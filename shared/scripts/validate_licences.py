@@ -11,7 +11,7 @@ from pathlib import Path
 
 HOLD_REMOTION_5_CODE = "HOLD_REMOTION_5_LICENSE_REVIEW"
 STRICT_REMOTION_PIN_RE = re.compile(r"^v?[0-4]\.(?:0|[1-9]\d*)\.(?:0|[1-9]\d*)$")
-NPM_ALIAS_RE = re.compile(r"^npm:((?:@[^/\s]+/)?[^@\s]+)@(.+)$")
+NPM_ALIAS_RE = re.compile(r"^npm:((?:@[^/\s]+/)?[^@\s]+)(?:@(.*))?$")
 
 CLOUD_SOURCE_MARKERS = (
     "cloud",
@@ -63,15 +63,27 @@ def _is_cloud_asset(asset: dict) -> bool:
     return any(marker in blob for marker in CLOUD_SOURCE_MARKERS) or asset.get("cloud_generated") is True
 
 
+def _norm_pkg_selector(pkg_name: str) -> str:
+    raw = str(pkg_name).strip()
+    leaf = raw.split(">")[-1].split("/")[-1] if "/" in raw and not raw.startswith("@") else raw.split(">")[-1]
+    if leaf.startswith("@"):
+        m = re.match(r"^(@[^/\s]+/[^@\s]+)(?:@.*)?$", leaf)
+        return m.group(1) if m else leaf
+    return re.split(r"@", leaf, maxsplit=1)[0]
+
+
 def check_remotion_spec(pkg_name: str, version_spec: str) -> list[str]:
     """Fail closed with HOLD_REMOTION_5_LICENSE_REVIEW for Remotion >=5.0.0, loose ranges, or npm:/git aliases."""
     spec = str(version_spec or "").strip()
     alias = NPM_ALIAS_RE.match(spec)
-    target_pkg = alias.group(1).strip() if alias else str(pkg_name).strip()
-    target_spec = alias.group(2).strip() if alias else spec
+    target_pkg = alias.group(1).strip() if alias else _norm_pkg_selector(pkg_name)
+    target_spec = (alias.group(2) or "").strip() if alias else spec
+    sel_pkg = _norm_pkg_selector(pkg_name)
     is_remotion = (
         target_pkg == "remotion"
         or target_pkg.startswith("@remotion/")
+        or sel_pkg == "remotion"
+        or sel_pkg.startswith("@remotion/")
         or pkg_name == "remotion"
         or pkg_name.startswith("@remotion/")
     )

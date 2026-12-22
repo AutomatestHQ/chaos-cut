@@ -61,7 +61,7 @@ AR_WORD_CHARS = r"\u0600-\u06FF\u0750-\u077F\u08A0-\u08FF\uFB50-\uFDFF\uFE70-\uF
 # Match actual Arabic letters (not bare comma/digits) for RTL rerouting.
 ARABIC_LETTER_RE = re.compile(r"[\u0621-\u064A\u066E-\u06D3\u0750-\u077F\u08A0-\u08FF\uFB50-\uFDFF\uFE70-\uFEFC]")
 NON_WORD_SPLIT_RE = re.compile(rf"[^\w{AR_WORD_CHARS}+#]+", re.UNICODE)
-AR_CLITIC_PREFIX_RE = re.compile(r"^(?:وال|بال|فال|كال|لل|ال|و|ب|ف|ك|ل)(?=[A-Za-z])")
+AR_CLITIC_PREFIX_RE = re.compile(r"^(?:وال|بال|فال|كال|لل|ال|و|ب|ف|ك|ل)\u0640?(?=[A-Za-z])")
 
 
 def _floor_frame(t_sec: float, fps: int) -> int:
@@ -91,7 +91,8 @@ def _logo_is_mentioned(logo: str, transcript: str, tokens: set[str]) -> bool:
     if len(parts) == 1:
         return parts[0] in tokens
     sep = rf"[^\w{AR_WORD_CHARS}+#]+"
-    pat = rf"(?<![\w{AR_WORD_CHARS}+#])" + sep.join(re.escape(p) for p in parts) + rf"(?![\w{AR_WORD_CHARS}+#])"
+    clitic = rf"(?:وال|بال|فال|كال|لل|ال|و|ب|ف|ك|ل)\u0640?"
+    pat = rf"(?<![\w{AR_WORD_CHARS}+#])(?:{clitic})?" + sep.join(re.escape(p) for p in parts) + rf"(?![\w{AR_WORD_CHARS}+#])"
     return bool(re.search(pat, transcript.lower(), re.UNICODE))
 
 

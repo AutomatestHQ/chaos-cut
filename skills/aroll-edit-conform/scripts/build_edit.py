@@ -186,6 +186,8 @@ def main(argv=None):
     ap.add_argument("--silero-onnx", default=None, help="Optional path to SHA-256 verified silero_vad.onnx")
     ap.add_argument("--silero-sha256", default=None, help="Expected SHA-256 hex digest for --silero-onnx")
     a = ap.parse_args(argv)
+    if a.use_silero_vad and (not a.silero_onnx or not a.silero_sha256):
+        ap.error("--use-silero-vad requires both --silero-onnx and --silero-sha256 (refusing silent stub fallback)")
     edl = json.load(open(a.edl, encoding="utf-8"))
     segs = edl["segments"]; w, h = a.size.split("x")
     v, au = [], []
