@@ -25,3 +25,7 @@ Owner's fallback course voice (V; the default is Chatterbox Nano since 2026-12-1
 ## Standard way of working
 
 Shared invariants for every mode: [references/house/standard-way-of-working.md](../../references/house/standard-way-of-working.md). House numbers: [shared/house-standards.json](../../shared/house-standards.json).
+
+## Bilingual & Dialect Code-Switched Training (3-Architecture 6 GB Playbook)
+- Full empirical playbook (`4.0-11.5 s` silence-snapped clauses, dual-ASR bilingual transcript hygiene, 3 commercial-safe architectures within `rog.vram.peak_ceiling_gb` derived guard, Gate-0 sanity checks, and the 11-pair blind King-of-the-Hill tournament): [references/bilingual-3arch-training-and-tournament.md](references/bilingual-3arch-training-and-tournament.md).
+- Clause & transcript validator: `python3 skills/voice-clone-lora-training/scripts/curate_bilingual_corpus.py --help`.
