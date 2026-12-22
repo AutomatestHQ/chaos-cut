@@ -179,7 +179,7 @@ class TestBrandIsolationAndBgmAndPackIssue48(unittest.TestCase):
             self.assertEqual(rc_strict, 1)
 
             bad_kit = Path(td) / "bad-kit.json"
-            bad_kit.write_text(json.dumps({"brand": {"name": "Automatest"}, "mascot": "pixel_companion"}), encoding="utf-8")
+            bad_kit.write_text(json.dumps({"brand": {"name": "Automatest"}, "mascot": "retro-studio"}), encoding="utf-8")
             with contextlib.redirect_stdout(io.StringIO()):
                 rc_bad = bic.main(["--allow", "automatest", str(bad_kit)])
             self.assertEqual(rc_bad, 1)
