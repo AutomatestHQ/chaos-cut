@@ -3,7 +3,7 @@
 # It joins the three ROG skills into one call:
 #   skills/rog-gpu-session + skills/gpu-job-on-shared-workstation: VRAM gate/guard (house rog.vram), resident-service state and health log
 #   skills/gpu-job-on-shared-workstation/scripts/thermal_watch.sh: house rog.thermal pause/resume/abort, whole process tree
-#   skills/rog-fan-control/scripts/fan_session.sh: render fan preset, restored on exit (stock fans if omg-fan is not installed)
+#   skills/rog-fan-control/scripts/fan_session.sh: render fan preset, restored on exit (stock fans if fans-during-jobs is not installed)
 #
 # Usage:
 #   rog_gpu_job.sh thresholds

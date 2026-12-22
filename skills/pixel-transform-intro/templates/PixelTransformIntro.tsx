@@ -1,4 +1,4 @@
-// Pixel transformation intro, ported from the OMG "Control" v4 render (omg-studio/remotion/src/revamp-proto/RerenderV4.tsx: PixelWipe, ColdOpen, KWord).
+// Pixel transformation intro, ported from the retro "Control" v4 render (retro-studio/remotion/src/revamp-proto/RerenderV4.tsx: PixelWipe, ColdOpen, KWord).
 // Sequence at 30 fps: spring punch-in + decaying shake on the A-roll (hook word pops) -> 12-frame stepped 8-bit pixel dissolve that never covers
 // the face -> hard cut to a typed retro title card with a sprite pop -> (outside this file) the same dissolve in reverse into the main plate.
 // Every number is the v4 number; only text, colours, fonts, plate and sprite became props. All motion is frame-driven (useCurrentFrame, spring):
@@ -43,7 +43,7 @@ export type PixelTransformIntroProps = {
   arabicLine?: string;                              // v4: the yellow Arabic line under the typed text
   hookWord?: string;                                // Arabic word that pops over the plate before the title word
   brandWord?: string;                               // Latin word that follows it, in the accent colour
-  sprite?: { frames: string[]; popAt?: number };    // staticFile() paths; cycled every 5 frames. REQUIRED in OMG videos (Pixel Ahmed), optional elsewhere
+  sprite?: { frames: string[]; popAt?: number };    // staticFile() paths; cycled every 5 frames. REQUIRED in retro videos (pixel companion), optional elsewhere
   fonts: { ar: string; en: string };
   colors?: Colors;
 };

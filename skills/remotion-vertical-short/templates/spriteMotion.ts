@@ -1,4 +1,4 @@
-// Pixel presenter sprite motion rule (owner Mohab, 2026-12-12, pt75u): the sprite either has GOOD movement or just pops up and pops out.
+// Pixel presenter sprite motion rule (owner the owner, 2026-12-12, pt75u): the sprite either has GOOD movement or just pops up and pops out.
 // Exactly two modes: "pop" (animated entrance, ONE still pose with an optional subtle bob, pop out) and "animated" (a real motion
 // cycle with at least minUniqueFrames distinct drawings). BANNED: alternating between 2 frames (A-B-A-B) while on screen: it looks bad.
 // Pure module (no imports): used by PixelCharacter.tsx at render time and by export_overlays.ts to write plan.json sprite entries.

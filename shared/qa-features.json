@@ -6,7 +6,7 @@
       "description": "A 1080x1920 Short (every plan from the two Short templates)",
       "derive_any": [
         {
-          "template_prefix": "omg"
+          "template_prefix": "retro"
         },
         {
           "template_prefix": "automatest"
@@ -17,19 +17,19 @@
       "description": "Any on-screen text card or title (cold-open title, chapter or name cards)",
       "derive_any": [
         {
-          "template_prefix": "omg"
+          "template_prefix": "retro"
         },
         {
           "template_prefix": "automatest"
         }
       ]
     },
-    "brand_omg": {
-      "description": "Brand is OMG (One More Game)",
+    "brand_retro": {
+      "description": "Brand is retro (the retro gaming channel)",
       "derive_any": [
         {
           "path": "brand.name",
-          "equals": "OMG"
+          "equals": "retro"
         }
       ]
     },
@@ -52,7 +52,7 @@
       ]
     },
     "sprite": {
-      "description": "A pixel-art presenter sprite appears (required for OMG, optional elsewhere)",
+      "description": "A pixel-art presenter sprite appears (required for retro, optional elsewhere)",
       "derive_any": [
         {
           "path": "sprite.required",

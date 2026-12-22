@@ -48,7 +48,7 @@ export const AutomatestShortComposition: React.FC<AutomatestShortProps> = ({
   const activeBeat = beats.find((b) => frame >= b.startFrame && frame < b.endFrame) ?? beats[0];
   const isSplit = activeBeat?.framing === "half_and_half_50_50";
 
-  // Robo-Mohab 6 fps one-shot (8-12 frames) settling into 0.5 Hz (2px) servo-breathing + 3.2s LED blink
+  // pixel companion 6 fps one-shot (8-12 frames) settling into 0.5 Hz (2px) servo-breathing + 3.2s LED blink
   const beatLocalFrame = Math.max(0, frame - (activeBeat?.startFrame ?? 0));
   const spriteCount = activeBeat?.roboFrames?.length ?? 0;
   const oneShotIdx = spriteCount > 0 ? Math.min(spriteCount - 1, Math.floor((beatLocalFrame / fps) * 6)) : 0;

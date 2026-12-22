@@ -1,11 +1,11 @@
 # Approved English voice chain: Chatterbox Nano on the ROG GPU (Automatest voice and English dubs)
 
-Use this chain for every Automatest voice-generation task and every English dub (course English edition, Automatest Shorts narration in English). Approved by Mohab's blind ear picks on 2026-12-11 and moved to the ROG GPU on 2026-12-12 by his decision (relayed by Omar). Decision record and blind-test history: [chatterbox-nano-default-voice.md](chatterbox-nano-default-voice.md).
+Use this chain for every Automatest voice-generation task and every English dub (course English edition, Automatest Shorts narration in English). Approved by the owner's blind ear picks on 2026-12-11 and moved to the ROG GPU on 2026-12-12 by his decision (relayed by Course Producer). Decision record and blind-test history: [chatterbox-nano-default-voice.md](chatterbox-nano-default-voice.md).
 
 Scripts: [`shared/scripts/english_dub_chain/`](../../../shared/scripts/english_dub_chain/) (driver `run_english_dub_chain.sh`, `nano_render.py`, `chain_audio.py`, `audio_qa.py`, `dfn.py`, `endub_house.py`, install README and ROLLBACK, resolved requirement freezes).
 
 ## The chain
-1. **Chatterbox Nano** voice clone of Mohab's real English reference `ref/c09.wav` (11.96 s, 24 kHz), trimmed, 24 kHz mono. Defaults kept: temperature 0.8, top_k 1000, top_p 0.95, repetition 1.2, loudness normalisation on. Text over 400 characters is split on sentences and joined with 0.25 s gaps.
+1. **Chatterbox Nano** voice clone of the owner's real English reference `ref/c09.wav` (11.96 s, 24 kHz), trimmed, 24 kHz mono. Defaults kept: temperature 0.8, top_k 1000, top_p 0.95, repetition 1.2, loudness normalisation on. Text over 400 characters is split on sentences and joined with 0.25 s gaps.
 2. **Mix with synthetic pink room tone**: non-repeating band-limited pink noise at -58 dBFS (seed 20261206), 0.25 s lead and 0.5 s tail, 6 ms in / 15 ms out fades, highpass 60 Hz, resampled to 48 kHz. Never loop a recorded source-room slice (`mix_v2` looped a 1 s slice of the gated Zoom source that held a speech tail, causing a 0.18 s croak every 0.85 s in pauses).
 3. **DeepFilterNet3 on the final mix**, attenuation limit 24 dB (house key denoise.deepfilternet_atten_lim_db), from the pinned local model folder.
 4. **Loudness** to -14 LUFS (house key loudness.integrated_lufs), true peak at or below -1.5 dBTP (house key loudness.true_peak_max_dbtp). The driver exits 3 if the result is outside the target +-0.5 LU or above the true-peak ceiling.
@@ -35,7 +35,7 @@ Paths are configurable and default to the ROG install layout (`~/ai/voice/englis
 The scripts read the attenuation limit, loudness, true peak and the VRAM gate from `shared/house-standards.json`.
 
 ## Long scripts (announcements, narration of a minute or more)
-The single-line driver renders one seed. For a long script use `shared/scripts/narration_render/run_narration.sh` (README there): chunks of one paragraph, seed 9999 first, an ASR check per take, re-seeding of slipped chunks from the approved six, a TTS-input-only pronunciation lexicon, assembly with planned gaps, then this same mix, DFN3 and level steps. **Known deviation (2026-12-14, 3:16 file):** the level step missed the true-peak ceiling by 0.1 dB with the default limiter target; leveling again with the limiter target 0.8 dB lower passed. `finish_chain.py` applies the retry automatically and records it. Workflow and rules: `skills/mohab-voice-narration`.
+The single-line driver renders one seed. For a long script use `shared/scripts/narration_render/run_narration.sh` (README there): chunks of one paragraph, seed 9999 first, an ASR check per take, re-seeding of slipped chunks from the approved six, a TTS-input-only pronunciation lexicon, assembly with planned gaps, then this same mix, DFN3 and level steps. **Known deviation (2026-12-14, 3:16 file):** the level step missed the true-peak ceiling by 0.1 dB with the default limiter target; leveling again with the limiter target 0.8 dB lower passed. `finish_chain.py` applies the retry automatically and records it. Workflow and rules: `skills/brand-overlay-loader/SKILL.md`.
 
 ## Pins
 - Code: resemble-ai/chatterbox commit ab55923c27757c90cfcc407baa57dc25a7d25217 (MIT; upstream retired, so never use "latest").
@@ -52,9 +52,9 @@ The single-line driver renders one seed. For a long script use `shared/scripts/n
 4. The single-line mix adds 0.25 s lead and 0.5 s tail of room tone (the box mix used a 30 s canvas).
 
 ## ROG GPU use, heat and fans
-- Runs on the ROG GPU path by Mohab's decision. CPU-only is a last resort: it reached 88 C within about 40 s in testing.
+- Runs on the ROG GPU path by the owner's decision. CPU-only is a last resort: it reached 88 C within about 40 s in testing.
 - `--device auto` prefers the GPU: cuda when an NVIDIA GPU is visible, otherwise cpu (a machine without a GPU). `--device cpu` is a deliberate parallel lane, not a fallback. The driver has no VRAM or thermal logic of its own; admission, VRAM and thermals belong to the ROG GPU session below (and later to `skills/rog-gpu-watch`). The ROG install copy of the driver still has its older auto rule (CPU when llama-coder listens on 127.0.0.1:18080 or GPU memory is short).
-- The driver runs the whole chain inside the shared ROG GPU-job helper `shared/scripts/rog_gpu_job.sh`, which joins the three ROG skills: `skills/rog-gpu-session` and `skills/gpu-job-on-shared-workstation` (VRAM gate and guard, resident-service state and health log) and `skills/rog-fan-control` (render fan preset through `fan_session.sh`, restored on exit; stock fans if `omg-fan` is not installed). Rules and numbers: `cards/aspects/thermal-gpu-session.md`.
+- The driver runs the whole chain inside the shared ROG GPU-job helper `shared/scripts/rog_gpu_job.sh`, which joins the three ROG skills: `skills/rog-gpu-session` and `skills/gpu-job-on-shared-workstation` (VRAM gate and guard, resident-service state and health log) and `skills/rog-fan-control` (render fan preset through `fan_session.sh`, restored on exit; stock fans if `fans-during-jobs` is not installed). Rules and numbers: `cards/aspects/thermal-gpu-session.md`.
   - `session-open` logs the llama-coder state and `/health` before the work; `run` does the thermal preflight, then runs the chain in its own process group under `fan_session.sh` (which runs `thermal_watch.sh`) and, on cuda, the VRAM guard at the house guard limit; `session-close` logs state and health again and appends a line to `service_downtime.log`. Logs go to `<OUT>.session/`.
   - llama-coder: the current owner rule keeps it stopped and not restarted after GPU jobs, so the helper never starts or stops it (it does not use `gpu_session.sh`, which restores the service).
   - Thermal thresholds are the house `rog.thermal` keys (pause, resume, abort), read by `thermal_watch.sh`; the chain has no thresholds of its own. The earlier chain-specific pause and resume values are retired.
@@ -68,4 +68,4 @@ The single-line driver renders one seed. For a long script use `shared/scripts/n
 - CPU-only run (line 6): -14.0 LUFS (house key loudness.integrated_lufs), -2.1 dBTP; the guard paused once at 88 C and resumed at 78 C.
 
 ## Disclosure
-Every output keeps the inaudible Perth watermark; never strip it. The watermark does not replace the AI-audio disclosure: for Udemy it is the fixed first sentence of the course description and must match what ships (AI dubbing / voice cloning). Publishing or uploading anything still needs Mohab's explicit yes.
+Every output keeps the inaudible Perth watermark; never strip it. The watermark does not replace the AI-audio disclosure: for Udemy it is the fixed first sentence of the course description and must match what ships (AI dubbing / voice cloning). Publishing or uploading anything still needs the owner's explicit yes.

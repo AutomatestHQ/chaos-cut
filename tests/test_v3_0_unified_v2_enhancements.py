@@ -12,6 +12,8 @@ import tempfile
 import types
 import unittest
 from pathlib import Path
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from overlay_support import overlay_path
 from unittest import mock
 
 import numpy as np
@@ -39,7 +41,7 @@ class TestUnifiedV3ZeroGlowFramingPodcastVoice(unittest.TestCase):
             res = unified.verify_raw_camera_source(raw_ok, expected_raw_filename="controlbui_021347_2.mp4", probe_metadata=False)
             self.assertEqual(res["filename"], "controlbui_021347_2.mp4")
 
-            v1_draft = inputs / "OMG - Control Short (v1 final).mp4"
+            v1_draft = inputs / "retro - Control Short (v1 final).mp4"
             v1_draft.write_bytes(b"draft")
             with self.assertRaises(ValueError):
                 unified.verify_raw_camera_source(v1_draft, probe_metadata=False)
@@ -112,11 +114,12 @@ class TestUnifiedV3ZeroGlowFramingPodcastVoice(unittest.TestCase):
         self.assertNotIn("volume=0.15[dry]", sh)
 
     def test_unified_v2_plan_is_native_only(self) -> None:
+        overlay_path('episodes/control-oldest-house')
         with tempfile.TemporaryDirectory() as td:
             plan = unified.build_unified_v2_execution_plan("control-oldest-house", Path(td), stack="native", version_label="v2")
             self.assertEqual(plan["stacksExecuted"], ["native"])
             self.assertEqual(list(plan["deliverables"]), ["native"])
-            self.assertTrue(plan["deliverables"]["native"]["finalMp4"].endswith("OMG - Control Short (v2 native).mp4"))
+            self.assertTrue(plan["deliverables"]["native"]["finalMp4"].endswith("retro - Control Short (v2 native).mp4"))
             self.assertEqual(plan["sharedStages"]["zeroGlowAndFramingContract"]["outerColoredRimGlowIntensity"], 0.0)
             self.assertEqual(plan["sharedStages"]["podcastAudioIsolation"]["dryRoomBleedRatio"], 0.0)
             for stack in ("artcraft", "both"):
@@ -145,6 +148,7 @@ class TestUnifiedV3ZeroGlowFramingPodcastVoice(unittest.TestCase):
         self.assertLessEqual(abs(pure_gr - tinted_gr), 1.0)
 
     def test_unified_episode_defaults_to_native_stack(self) -> None:
+        overlay_path('episodes/control-oldest-house')
         with tempfile.TemporaryDirectory() as td:
             default_plan = unified.build_unified_v2_execution_plan("control-oldest-house", Path(td))
             self.assertEqual(default_plan["requestedStack"], "native")

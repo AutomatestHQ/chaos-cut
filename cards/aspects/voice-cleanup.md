@@ -3,7 +3,7 @@ name: voice-cleanup
 description: >-
   Use when a presenter's recorded voice needs denoise and de-reverb before editing: DeepFilterNet3 at the house strength, then the shaping chain; Demucs only for music bleed.
 owns: [denoise.deepfilternet_cmd, denoise.deepfilternet_atten_lim_db, denoise.drop, denoise.podcast_atten_lim_db, denoise.scope]
-owner: Nova
+owner: Shorts Director
 ---
 # Aspect card: voice-cleanup
 
@@ -34,7 +34,7 @@ python3 skills/video-qa-gate/scripts/reverbtail.py work/dfn/voice_raw.wav
 
 ## Do not use when
 - Mastering the final mix: loudness-mastering card.
-- TTS or cloned voices: Omar's `tts-voice-clone-ab-tuning`.
+- TTS or cloned voices: the course producer's `tts-voice-clone-ab-tuning`.
 
 ## QA checks
 - [ ] noise floor and reverb tail improve vs raw (`voiceqa.py`, `reverbtail.py`)

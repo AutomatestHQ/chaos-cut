@@ -1,15 +1,15 @@
 ---
 name: shorts-producer
-description: General 9:16 vertical Studio Master Shorts producer (1080x1920, 30 fps) shared across themed short-form flavors such as OMG gaming Shorts and Automatest Zen-Automation Shorts. Enforces the 5-phase 42 to 46 second viral timeline, presenter restoration without a relight rig, 6 GB VRAM Digital Twin lip-sync, 6 fps 8 to 12 frame chroma-keyed 16-bit pixel mini-character acting, strict mentioned-only tool and platform logo firewall, public-use or Cinema Studio media, single-bus -14 LUFS (house key loudness.integrated_lufs) audio mastering, and 17-point QC.
+description: General 9:16 vertical Studio Master Shorts producer (1080x1920, 30 fps) shared across themed short-form flavors such as retro gaming Shorts and Automatest Zen-Automation Shorts. Enforces the 5-phase 42 to 46 second viral timeline, presenter restoration without a relight rig, 6 GB VRAM Digital Twin lip-sync, 6 fps 8 to 12 frame chroma-keyed 16-bit pixel mini-character acting, strict mentioned-only tool and platform logo firewall, public-use or Cinema Studio media, single-bus -14 LUFS (house key loudness.integrated_lufs) audio mastering, and 17-point QC.
 ---
 # Shorts Producer (Shared 9:16 Studio Master Base Engine)
 
-Provides the shared `1080x1920` (`9:16`, `30 fps`) production engine, retention timeline, presenter restoration, audio bus, pixel companion animation pipeline, and quality gates inherited by themed short-form flavors (`omg-shorts` and `automatest-shorts`).
+Provides the shared `1080x1920` (`9:16`, `30 fps`) production engine, retention timeline, presenter restoration, audio bus, pixel companion animation pipeline, and quality gates inherited by themed short-form flavors (`retro-shorts` and `automatest-shorts`).
 
 ## When to Use
 
 - Producing, storyboarding, scripting, or auditing any `9:16` (`1080x1920`) short-form presenter video on YouTube Shorts, TikTok, Instagram Reels, or Facebook Reels.
-- Pairing with a flavor skill: load **`omg-shorts`** for One More Game 8-bit gaming stories, or load **`automatest-shorts`** for Automatest futuristic Zen-Automation engineering Shorts.
+- Pairing with a flavor skill: load **`retro-shorts`** for the retro gaming channel 8-bit gaming stories, or load **`automatest-shorts`** for Automatest futuristic Zen-Automation engineering Shorts.
 
 ## Bundled References
 
@@ -26,7 +26,7 @@ Provides the shared `1080x1920` (`9:16`, `30 fps`) production engine, retention 
    - When using pre-baked studio base plates instead of new camera footage, drive 4-pass sequential lip-sync via `Ditto` (`Apache-2.0` + CPU `MediaPipe` swap; MuseTalk 1.5 is held pending the owner's decision and is not a pipeline step, see `skills/avatar-realistic-musetalk-rejected`) paired with identity-locked `Lanczos` and `skills/selfie-cam-restore` coherent pore-coring (`cards/aspects/upscaling-resize.md` bans `Real-ESRGAN` on real faces).
 
 3. **Shared 16-Bit Pixel Mini-Character Pipeline (Closed-Hole + Glow-Unmixing `#FF00FF` Keying):**
-   - Derive the companion directly from the presenter's raw episode frame (matching exact outfit, glasses, and beard silhouette, styled per flavor as human `Pixel Ahmed` or robotic `Robo-Mohab`).
+   - Derive the companion directly from the presenter's raw episode frame (matching exact outfit, glasses, and beard silhouette, styled per flavor as human `pixel companion` or robotic `pixel companion`).
    - Generate 6–8 states on flat `#FF00FF`, key globally (`R>196, B>196, G<82, |R-B|<48, min(R,B)-G>125`) so enclosed interior loops (cords, cages, reels, under-arm gaps) clear cleanly, unmix warm-crimson/astral-cyan outer light halos proportionally (`unmix_glow`), apply `3px` boundary AA despill, verify on a dark `#141820` contact sheet via `view_file`, and play **8 to 12 smooth minimalist frames once at `6 fps`** settling into `0.5 Hz` (`2px`) breathing + blinks + glasses/visor glint.
 
 4. **Public-Use Visuals & Strict Mentioned-Only Tool/Platform/Developer Logo Firewall:**
@@ -37,15 +37,15 @@ Provides the shared `1080x1920` (`9:16`, `30 fps`) production engine, retention 
    - Mount one continuous master audio track at Frame 0 (`-13.9` to -14 LUFS` (house key loudness.integrated_lufs), `TP <= -1.5 dBTP (house key loudness.true_peak_max_dbtp), `LRA 2.9-4.2 LU`), combining `100%`-isolated `MossFormer2_SE_48K` (NARA-WPE off by default since REVAMP) + `DeepFilterNet3 --pf` podcast voice (`0%` dry room bleed) studio speech with -25 LUFS (house key bgm.under_voice_lufs) ducked flavor music notched `-4.5 dB` at `2.4 kHz` and mono-PCM synthesized `48 kHz` WAV stingers.
    - Hold every callout badge for `>= 2.5s` (`75+` frames) with zero raw OS Unicode emojis.
 
-<!-- BEGIN nova-field-skills (added by Nova; additive, no existing text changed) -->
-## Field-tested stage skills for any 9:16 Short (Nova)
+<!-- BEGIN shorts-director-field-skills (added by Shorts Director; additive, no existing text changed) -->
+## Field-tested stage skills for any 9:16 Short (Shorts Director)
 
-Brand-agnostic, single-purpose stage skills proven on rendered OMG episodes:
+Brand-agnostic, single-purpose stage skills proven on rendered retro episodes:
 `brand-video-pipeline`, `brand-kit-manifest`, `voice-cleanup-loudness`, `loudness-mastering`, `aroll-edit-conform`, `presenter-matting`, `presenter-framing-vertical`, `word-captions-arabic-english`, `broll-fair-use-sourcing`, `asset-licences-log`, `retro-bgm-sfx`, `retro-sfx-synth`, `bgm-vocal-pocket-mix`, `remotion-vertical-short`, `short-cold-open`, `short-ending-freeze`, `end-card-stinger`, `video-qa-gate`, `external-review-triage`, `video-delivery-drive-and-publish`, `publish-metadata-preflight`. They take a brand
 kit, so a flavor skill can reuse them. Where they differ from the laws above (per-take measured face zone instead of a
 fixed band, linear master instead of loudnorm (TP gate -1.5 dBTP (house key loudness.true_peak_max_dbtp)), cold open at least 3 s (house key cold_open.min_s)), see
-`skills/omg-shorts/references/field-tested-overrides.md`; flavor owners decide whether to adopt each row.
-<!-- END nova-field-skills -->
+`skills/brand-overlay-loader/SKILL.md`; flavor owners decide whether to adopt each row.
+<!-- END shorts-director-field-skills -->
 
 ## Standard way of working
 

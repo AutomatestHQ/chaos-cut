@@ -1,9 +1,9 @@
 #!/usr/bin/env bash
 # SPDX-License-Identifier: Apache-2.0
-# Narration or announcement in Mohab's approved English voice, from an approved script to a leveled wav:
+# Narration or announcement in the owner's approved English voice, from an approved script to a leveled wav:
 #   plan chunks -> Chatterbox Nano takes (seed 9999) -> ASR check -> pick -> re-render slipped chunks with the next seeds -> assemble
 #   -> pink room-tone mix -> DeepFilterNet3 (house limit) -> house loudness (with the true-peak fallback) -> whole-file ASR.
-# Recipe, prerequisites and lessons: shared/scripts/narration_render/README.md and skills/mohab-voice-narration/SKILL.md.
+# Recipe, prerequisites and lessons: shared/scripts/narration_render/README.md and skills/brand-overlay-loader/SKILL.md
 #
 # usage: run_narration.sh --script script.md --ref REF.wav --workdir DIR [--section "Full script"] [--set full] [--prefix F]
 #                         [--name narration] [--seeds "9999 1234 2024 3141 4096 7777"] [--device auto|cpu|cuda]
@@ -15,7 +15,7 @@
 # Environment:
 #   ENDUB_ROOT            english-dub-chain install (default ~/ai/voice/english-dub-chain): venv-nano, venv-dfn3, models/, src/chatterbox
 #   ENDUB_NANO_PYTHON / ENDUB_DFN_PYTHON   override the two venv pythons
-#   NARR_ASR_PYTHON       python with faster-whisper (REQUIRED for a real run; on the ROG the existing ASR venv of the course-dub folder works,
+#   NARR_ASR_PYTHON       python with faster-whisper (REQUIRED for a real run; on the ROG the existing ASR venv of the voice-env folder works,
 #                         see README; it is declared in docs/setup/dependencies.json as the "asr" venv)
 #   NARR_ASR_MODEL        faster-whisper model folder or name (REQUIRED for a real run)
 #   NARR_ASR_COMPUTE      float32 (default; CPU) or int8_float16 (GPU)

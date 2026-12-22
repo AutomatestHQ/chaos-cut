@@ -1,6 +1,6 @@
 # Speech trim research: pauses, fillers, retakes (2026-12-12)
 
-Scope: how professionals remove pauses, filler words and mistakes from recorded speech so the cuts are not felt, for audio-only and video sources, any output (Shorts, long-form, courses, podcasts). Gathered by Nova with web search and page reads on 2026-12-12. Numbers in **bold** became defaults in `shared/house-standards.json` → `speech_trim`. "Consensus" = several independent sources agree; "opinion" = one source or a house choice.
+Scope: how professionals remove pauses, filler words and mistakes from recorded speech so the cuts are not felt, for audio-only and video sources, any output (Shorts, long-form, courses, podcasts). Gathered by Shorts Director with web search and page reads on 2026-12-12. Numbers in **bold** became defaults in `shared/house-standards.json` → `speech_trim`. "Consensus" = several independent sources agree; "opinion" = one source or a house choice.
 
 ## 1. Audio cut rules
 

@@ -260,11 +260,11 @@ class TestBrandIsolationScansRenderers(unittest.TestCase):
     def test_hardcoded_badge_in_a_renderer_is_a_leak_unless_allowed(self):
         d = Path(tempfile.mkdtemp(prefix="agybrand-", dir=ROOT / "tests"))
         try:
-            (d / "render.py").write_text('badge = "OMG STUDIO"\n')
+            (d / "render.py").write_text('badge = "RETRO-STUDIO"\n')
             self.assertEqual(run(sys.executable, BRAND, self.KIT, d).returncode, 1)
-            self.assertEqual(run(sys.executable, BRAND, "--allow", "omg", self.KIT, d).returncode, 0)
+            self.assertEqual(run(sys.executable, BRAND, "--allow", "retro", self.KIT, d).returncode, 0)
             (d / "render.py").write_text('badge = "AUTOMATEST"\n')
-            self.assertEqual(run(sys.executable, BRAND, "--allow", "omg", self.KIT, d).returncode, 1)
+            self.assertEqual(run(sys.executable, BRAND, "--allow", "retro", self.KIT, d).returncode, 1)
         finally:
             shutil.rmtree(d, ignore_errors=True)
 

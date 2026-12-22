@@ -11,6 +11,10 @@ import json
 import re
 import unittest
 from pathlib import Path
+import sys as _sys
+if str(Path(__file__).resolve().parent) not in _sys.path:
+    _sys.path.insert(0, str(Path(__file__).resolve().parent))
+from overlay_support import overlay_path  # private brand overlay fallback
 
 ROOT = Path(__file__).resolve().parents[1]
 ASPECTS = sorted((ROOT / "cards/aspects").glob("*.md"))
@@ -215,19 +219,19 @@ class TestCards(unittest.TestCase):
         self.assertTrue(HOUSE["shorts_formula"]["mascot"]["required"])
         self.assertGreaterEqual(HOUSE["shorts_formula"]["broll"]["min_clips_per_38s"], 5)
         packs = HOUSE["style_packs"]
-        self.assertEqual(set(packs), {"omg-retro-8bit", "automatest-tech", "neutral"})
-        self.assertTrue(packs["omg-retro-8bit"]["keep_v2_effects"] and packs["omg-retro-8bit"]["keep_v3_effects"])
+        self.assertEqual(set(packs), {"retro-8bit", "automatest-tech", "neutral"})
+        self.assertTrue(packs["retro-8bit"]["keep_v2_effects"] and packs["retro-8bit"]["keep_v3_effects"])
         self.assertTrue(packs["automatest-tech"]["effects"])
         kit = json.loads((ROOT / "skills/brand-kit-manifest/templates/brand-kit.example.json").read_text(encoding="utf-8"))
         self.assertIn(kit["style_pack"], packs)
         # every short media card links the shared formula and the framing card; none restates the rules or numbers
-        for name in ("omg-short", "automatest-short", "unbranded"):
+        for name in ("vertical-short", "unbranded"):
             card = (ROOT / f"cards/media-types/{name}.md").read_text(encoding="utf-8")
             self.assertIn("../aspects/shorts-formula.md", card, name)
             self.assertIn("../aspects/framing-safe-zones.md", card, name)
             self.assertNotRegex(card, r"(?i)keep-out|headroom|B-roll density|top/bottom split", name)
-        self.assertIn("omg-retro-8bit", (ROOT / "cards/media-types/omg-short.md").read_text(encoding="utf-8"))
-        self.assertIn("automatest-tech", (ROOT / "cards/media-types/automatest-short.md").read_text(encoding="utf-8"))
+        self.assertIn("retro-8bit", (overlay_path("cards/media-types/omg-short.md")).read_text(encoding="utf-8"))
+        self.assertIn("automatest-tech", (overlay_path("cards/media-types/automatest-short.md")).read_text(encoding="utf-8"))
         for card in ("framing-safe-zones", "qa-gate", "shorts-formula"):
             txt = (ROOT / f"cards/aspects/{card}.md").read_text(encoding="utf-8")
             self.assertRegex(txt, r"(?i)keep-out")

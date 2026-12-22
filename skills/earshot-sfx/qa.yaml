@@ -35,14 +35,14 @@ items:
     how: Compare sfx.json with the files in public/sfx (sha256sum) and with the pin in docs/setup/dependencies.json.
     evidence: sfx.json rows and the licence log rows
 - id: earshot-sfx.omg_default_8bit
-  title: OMG keeps the 8-bit kit unless one realistic accent is justified
-  description: For OMG the sounds come from retro-sfx-synth; an earshot sound in an OMG Short has a one-line reason in the plan.
+  title: retro keeps the 8-bit kit unless one realistic accent is justified
+  description: For retro the sounds come from retro-sfx-synth; an earshot sound in an retro Short has a one-line reason in the plan.
   kind: manual
   severity: minor
   stage: plan
   when_all:
   - earshot_sfx
-  - brand_omg
+  - brand_retro
   manual:
     how: Compare the cue list sounds with the synth kit names.
     evidence: the cue list and the reason line

@@ -8,7 +8,7 @@
 #
 # usage: GUARD_OWNER_OK=1 guarded_run.sh LOGPREFIX -- command args...
 #   Runs the command in its own process group and samples the CPU (Tctl) and the GPU (nvidia-smi) temperature every GUARD_INTERVAL s.
-#   Abort rule (Mohab's emergency rule of 2026-12-13): CPU above GUARD_CPU_C (default 90) OR GPU above GUARD_GPU_C (default 85),
+#   Abort rule (the owner's emergency rule of 2026-12-13): CPU above GUARD_CPU_C (default 90) OR GPU above GUARD_GPU_C (default 85),
 #   sustained for GUARD_SUSTAIN_S seconds (default 30). A reading back at or below the limit resets that sensor's timer.
 #   The command's process group gets SIGTERM, then SIGKILL 2 s later if still alive; exit code 97 = stopped hot.
 #   If a temperature cannot be read, the script stops the job (fail closed) instead of running unguarded.

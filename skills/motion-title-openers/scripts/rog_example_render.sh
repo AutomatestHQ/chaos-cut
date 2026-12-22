@@ -3,9 +3,9 @@
 # Run it on the ROG, from a checkout of video-producer (VP defaults to this script's repo). Logs go to VP/.chaos-engine-state/logs.
 #   bash skills/motion-title-openers/scripts/rog_example_render.sh [--allow-swangle] motion-title-openers HandjetTitleOpenerExample
 #   bash skills/motion-title-openers/scripts/rog_example_render.sh no-source-documentary-broll CameraBoardExample
-#   BRAND=automatest bash ...   (brand kit from skills/brand-kit-manifest/templates/brand-kit.<BRAND>.example.json; default omg)
+#   BRAND=automatest bash ...   (brand kit from skills/brand-kit-manifest/templates/brand-kit.<BRAND>.example.json; default retro)
 #   bash ... motion-sfx-transitions OpenerWithSfxExample   (needs $WORK/public/sfx/* and $WORK/public/data/sfx_cues.json first)
-# Output: $WORK/renders/<Comp>.mp4 and $WORK/renders/<Comp>_mid.png. WORK defaults to ~/omg-motiongen/<skill> (never dist/build/out).
+# Output: $WORK/renders/<Comp>.mp4 and $WORK/renders/<Comp>_mid.png. WORK defaults to ~/retro-motiongen/<skill> (never dist/build/out).
 # The checks (opener_lint, opener_frames_check or camera_move_check) are run by the caller on the result.
 set -euo pipefail
 ALLOW_SWANGLE="${ALLOW_SWANGLE:-0}"
@@ -43,12 +43,12 @@ else
   echo "rog_example_render: NVIDIA GPU unavailable for --gl=angle-egl; refusing silent CPU --gl=swangle fallback in production (pass --allow-swangle or CHAOSCUT_ALLOW_CPU_TESTS=1)" >&2
   exit 2
 fi
-WORK=${WORK:-$HOME/omg-motiongen/$SKILL}
+WORK=${WORK:-$HOME/retro-motiongen/$SKILL}
 LOGD="$VP/.chaos-engine-state/logs"; mkdir -p "$LOGD" "$WORK/src" "$WORK/public/fonts" "$WORK/public/brand" "$WORK/renders"
 TPL="$VP/skills/$SKILL/templates"; OPEN="$VP/skills/motion-title-openers/templates"; VS="$VP/skills/remotion-vertical-short/templates"
 systemctl --user is-active gpuwatch.service >/dev/null || { echo "gpuwatch.service is not active: stop"; exit 3; }
 systemctl --user is-active llama-coder.service >/dev/null 2>&1 && { echo "llama-coder is running: it must stay off"; exit 3; }
-BRAND=${BRAND:-omg}; KITF="$VP/skills/brand-kit-manifest/templates/brand-kit.$BRAND.example.json"
+BRAND=${BRAND:-retro}; KITF="$VP/skills/brand-kit-manifest/templates/brand-kit.$BRAND.example.json"
 cp "$OPEN/brandFont.ts" "$VS/bidiRuns.ts" "$WORK/src/"
 case "$SKILL" in motion-title-openers|motion-sfx-transitions) cp "$OPEN/openerMath.ts" "$OPEN/HandjetTitleOpener.tsx" "$WORK/src/";; esac
 [ "$SKILL" = motion-sfx-transitions ] && { mkdir -p "$WORK/public/data"; cp "$TPL/SfxTrack.tsx" "$WORK/src/"; cp "$TPL/example/opener_lines.json" "$WORK/public/data/"; }

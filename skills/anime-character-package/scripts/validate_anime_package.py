@@ -203,10 +203,10 @@ def validate(pkg: Path, strict: bool = False, allow_small: bool = False, for_bra
         return {"ok": False, "errors": [f"character.json is not valid JSON: {ex}"], "warnings": [], "info": info}
     se = schema_errors(m)
     errors.extend("schema " + x for x in se)
-    # scope (owner 2026-12-12): anime characters are for Automatest and school or course projects, never OMG channel videos
+    # scope (owner 2026-12-12): anime characters are for Automatest and school or course projects, never retro channel videos
     brand = (m.get("scope") or {}).get("brand")
-    if for_brand == "omg" or brand == "omg":
-        E("anime characters are never used in OMG channel videos (house key anime.scope): use the pixel companion for OMG; ambient backgrounds may be OMG")
+    if for_brand == "retro" or brand == "retro":
+        E("anime characters are never used in retro channel videos (house key anime.scope): use the pixel companion for retro; ambient backgrounds may be retro")
     elif for_brand and brand and for_brand != brand:
         E(f"--for-brand {for_brand} but the manifest says scope.brand {brand}")
     info["brand"] = brand or for_brand
@@ -411,7 +411,7 @@ def main(argv=None) -> int:
     ap.add_argument("--json", action="store_true")
     ap.add_argument("--allow-small", action="store_true", help="accept a canvas below the house minimum (test fixtures only)")
     ap.add_argument("--allow-fixture", action="store_true", help="accept the synthetic_test_fixture provenance that make_placeholder_package.py writes (test fixtures only; never for a deliverable)")
-    ap.add_argument("--for-brand", choices=["automatest", "school", "omg"], help="the brand the request is for; 'omg' is always rejected (anime characters are never OMG)")
+    ap.add_argument("--for-brand", choices=["automatest", "school", "retro"], help="the brand the request is for; 'retro' is always rejected (anime characters are never retro)")
     a = ap.parse_args(argv)
     p = Path(a.package)
     if not p.is_dir():

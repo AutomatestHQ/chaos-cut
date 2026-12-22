@@ -3,7 +3,7 @@ name: qa-gate
 description: >-
   Use when before showing or delivering any render: QA pack plus the mechanical gate on the final file (format, loudness, colour, safe zones, picture speckle/boil/face luma, matte shimmer).
 owns: [qa_thresholds, qa_review, input_limited, launch_video]
-owner: Nova
+owner: Shorts Director
 ---
 # Aspect card: qa-gate
 
@@ -81,7 +81,7 @@ VQ_ROIS="face:X:Y:W:H wall:X:Y:W:H" ALPHA_VIDEO=alpha.mkv SOURCE_VIDEO=plate.mkv
 
 ## QA checks
 - [ ] the FINAL file and the plate entering denoise (`SOURCE_PLATE`) are constant frame rate (`cfr_check.py`; phone VFR must be conformed first)
-- [ ] the final's `comment` tag `omg_lossy_generations=N` is within the house maximum (set by `render_short.sh` via `lossy_generation.py`; `GEN_REQUIRED=1` enforces the tag)
+- [ ] the final's `comment` tag `retro_lossy_generations=N` is within the house maximum (set by `render_short.sh` via `lossy_generation.py`; `GEN_REQUIRED=1` enforces the tag)
 - [ ] `QA_PROFILE=short` (default) for every Short: a missing presenter input (`OVERLAYS_JSON`, `ALPHA_VIDEO`, `CLEAN_RENDER`, `CAPTIONS_JSON`, `PLAN_JSON`, `SPLIT_PANEL`) is a FAIL, never a skipped check; a check that crashes is a FAIL
 - [ ] face keep-out, split headroom and framing stability pass (rules in `framing-safe-zones`); mascot and B-roll density pass from `PLAN_JSON` (rules in `shorts-formula`)
 - [ ] headroom band and golden-ratio eye line pass (`headroom.py`, rules in `framing-safe-zones`; `SOURCE_CROPPED_HAIR` is a reshoot WARN)

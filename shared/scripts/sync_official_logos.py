@@ -140,6 +140,13 @@ def verify_or_sync(registry_path: Path, do_sync: bool = False) -> tuple[list[str
     for label, entry, geom in _iter_pinned_assets(reg):
         rel = entry["file"]
         target = base_dir / rel
+        if not target.is_file():
+            if str(Path(__file__).resolve().parent) not in sys.path:
+                sys.path.insert(0, str(Path(__file__).resolve().parent))
+            import brand_overlay_paths
+            overlay_target = brand_overlay_paths.registry_logo_path(reg_path, rel)
+            if overlay_target.is_file():
+                target = overlay_target
         expected_sha = entry["sha256"]
 
         if not target.is_file():

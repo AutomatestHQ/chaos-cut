@@ -2,7 +2,7 @@
 # SPDX-License-Identifier: Apache-2.0
 """Invisible AI provenance for a final MP4: IPTC digitalSourceType in an XMP packet (top-level uuid box) plus an mdta tag, and a verifier.
 
-Owner rule (Mohab, 2026-12-12): AI disclosure is machine-readable only. Nothing on screen, nothing spoken, nothing in title or description.
+Owner rule (the owner, 2026-12-12): AI disclosure is machine-readable only. Nothing on screen, nothing spoken, nothing in title or description.
 This tool writes metadata only; it never changes picture or sound and never uploads. Pure stdlib plus ffmpeg for the stream copy.
 
   embed_provenance.py embed IN.mp4 OUT.mp4 --source-type trainedAlgorithmicMedia|compositeWithTrainedAlgorithmicMedia|compositeSynthetic|URI

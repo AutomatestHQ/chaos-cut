@@ -1,12 +1,12 @@
 ---
 name: video-retrospective
 description: >-
-  Use after every delivered video (OMG Short, Automatest Short or long-form, school project) and before the video counts as done: file the learning retrospective (what worked, what failed, owner feedback and A/B picks, QA misses turned into new checks, time and cost per stage), route every lesson to its single owner card, skill or house key as a concrete diff, promote provisional limits after two real uses, append the dated lessons log and the metrics trend, and route portable cross-repo harness/design lessons to AutomatestHQ/chaos-engine via upstream_pr.
+  Use after every delivered video (retro Short, Automatest Short or long-form, school project) and before the video counts as done: file the learning retrospective (what worked, what failed, owner feedback and A/B picks, QA misses turned into new checks, time and cost per stage), route every lesson to its single owner card, skill or house key as a concrete diff, promote provisional limits after two real uses, append the dated lessons log and the metrics trend, and route portable cross-repo harness/design lessons to AutomatestHQ/chaos-engine via upstream_pr.
 ---
 
 # Video retrospective (mandatory final stage)
 
-A video is not done until its retro passes. The stage gate is `retro-filed` in the final gate of `shared/stage-gates/omg-short.stage-gates.json`; numbers and paths are the `retro` house keys (owner card `cards/aspects/video-retrospective.md`).
+A video is not done until its retro passes. The stage gate is `retro-filed` in the final gate of `shared/stage-gates/vertical-short.stage-gates.json`; numbers and paths are the `retro` house keys (owner card `cards/aspects/video-retrospective.md`).
 
 ## Use when
 - A video was delivered to the owner (Drive folder or chat) and the owner has given feedback or approved it.

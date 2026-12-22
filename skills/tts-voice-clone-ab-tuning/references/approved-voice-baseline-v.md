@@ -34,4 +34,4 @@ Peak VRAM 4457 MiB (`nvidia-smi` total, gate 4768); llama-coder downtime 241 s, 
 - Speeding up lines to fit (atempo 0.88-1.15x): retired. Rephrase or add a pause instead.
 
 ## Next lever
-Remaining gap is flat delivery. Retrain the adapter on the expressive recording (`skills/automatest-training/references/en-expressive-recording-script-v2.md`), re-run best-of-N, then one blind A/B against V. One variable at a time.
+Remaining gap is flat delivery. Retrain the adapter on the expressive recording (`skills/brand-overlay-loader/SKILL.md`), re-run best-of-N, then one blind A/B against V. One variable at a time.

@@ -1,6 +1,6 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "$id": "https://github.com/MohabMohie/video-producer/skills/ambient-background-package/schemas/ambient-manifest.schema.json",
+  "$id": "https://github.com/the upstream repository/skills/ambient-background-package/schemas/ambient-manifest.schema.json",
   "title": "Ambient background package manifest (ambient.json)",
   "type": "object",
   "required": [
@@ -56,7 +56,7 @@
         "brand": {
           "type": "string",
           "enum": [
-            "omg",
+            "retro",
             "automatest",
             "school"
           ]
@@ -73,7 +73,7 @@
           "description": "legacy v1.0 field, ignored; use brand"
         }
       },
-      "description": "brand is the video's brand. Ambient backgrounds are allowed for omg, automatest and school (house key ambient.scope)."
+      "description": "brand is the video's brand. Ambient backgrounds are allowed for retro, automatest and school (house key ambient.scope)."
     },
     "canvas": {
       "type": "object",
@@ -410,9 +410,9 @@
       "type": "string",
       "enum": [
         "painted",
-        "omg-pixel"
+        "retro-pixel"
       ],
-      "description": "painted (default) or omg-pixel (8-bit retro pixel art of the OMG brand kit)"
+      "description": "painted (default) or retro-pixel (8-bit retro pixel art of the retro brand kit)"
     },
     "pixel": {
       "type": "object",
@@ -430,7 +430,7 @@
         "palette_source": {
           "type": "string",
           "enum": [
-            "omg-brand",
+            "retro-brand",
             "game"
           ]
         },
@@ -453,7 +453,7 @@
           "type": "string"
         }
       },
-      "description": "Required when style_profile is omg-pixel. palette_source game needs game (the featured game) and the palette is that game's palette, the same one the text colours come from."
+      "description": "Required when style_profile is retro-pixel. palette_source game needs game (the featured game) and the palette is that game's palette, the same one the text colours come from."
     },
     "presenter_composite": {
       "type": "object",
@@ -482,7 +482,7 @@
           "type": "number"
         }
       },
-      "description": "Present when a matted presenter is composited on top (OMG Mode A). Adds the silhouette, face and headroom keep-out zones."
+      "description": "Present when a matted presenter is composited on top (retro Mode A). Adds the silhouette, face and headroom keep-out zones."
     },
     "dof_blur": {
       "type": "array",

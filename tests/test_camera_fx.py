@@ -30,6 +30,10 @@ import camera_qa as cq  # noqa: E402
 import house_standards as hs  # noqa: E402
 import pixel_transform as pt  # noqa: E402
 import remotion_math as rm  # noqa: E402
+import sys as _sys
+if str(Path(__file__).resolve().parent) not in _sys.path:
+    _sys.path.insert(0, str(Path(__file__).resolve().parent))
+from overlay_support import overlay_path  # private brand overlay fallback
 
 GOLD = json.loads((ROOT / "tests/fixtures/camera_fx/remotion_goldens.json").read_text(encoding="utf-8"))
 EXAMPLE = json.loads((CAM / "templates/camera-plan.example.json").read_text(encoding="utf-8"))
@@ -367,7 +371,7 @@ class TestRegistration(unittest.TestCase):
             self.assertIn(f"`skills/{name}`", (ROOT / "references/house/router.md").read_text(encoding="utf-8"))
             self.assertIn(name, (ROOT / "AGENTS.md").read_text(encoding="utf-8"))
             self.assertIn(name, (ROOT / "README.md").read_text(encoding="utf-8"))
-            self.assertIn(name, (ROOT / "cards/media-types/omg-short.md").read_text(encoding="utf-8"))
+            self.assertIn(name, (overlay_path("cards/media-types/omg-short.md")).read_text(encoding="utf-8"))
 
     def test_templates_are_neutral_and_never_warp(self) -> None:
         import re

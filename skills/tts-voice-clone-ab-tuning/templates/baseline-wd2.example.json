@@ -1,6 +1,6 @@
 {
  "name": "baseline-wd2",
- "description": "Frozen Qwen3-TTS 1.7B LoRA fallback ('V') preset recovered from course-dub (2026-12-06). Keep Chatterbox Nano as primary; use this only when Nano cannot run.",
+ "description": "Frozen Qwen3-TTS 1.7B LoRA fallback ('V') preset recovered from voice-env (2026-12-06). Keep Chatterbox Nano as primary; use this only when Nano cannot run.",
  "model": {
   "repo": "Qwen/Qwen3-TTS-12Hz-1.7B-Base",
   "license": "Apache-2.0",

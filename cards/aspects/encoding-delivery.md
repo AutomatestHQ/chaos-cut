@@ -3,7 +3,7 @@ name: encoding-delivery
 description: >-
   Use when rendering and encoding a final: lossless intermediates, one Remotion raw render, then the ONLY lossy NVENC GPU pass with the house recipe; Drive delivery without publishing.
 owns: [encode.final, encode.draft, encode.remotion_concurrency, encode.remotion_raw, delivery, encode.rawvideo_pipe, encode.done_marker, encode.background_jobs, encode.inputs]
-owner: Nova
+owner: Shorts Director
 ---
 # Aspect card: encoding-delivery
 

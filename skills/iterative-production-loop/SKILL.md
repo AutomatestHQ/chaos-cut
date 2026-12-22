@@ -1,7 +1,7 @@
 ---
 name: iterative-production-loop
 license: Apache-2.0
-description: Use on every ChaosCut video production run (OMG Shorts, Automatest Shorts, long-form) to enforce staged checkpoints, immutable vN versioning, fail triage (own-processing vs INPUT-LIMITED), root-cause-first probing, preflight-skip tainting, and mandatory post-delivery retrospectives.
+description: Use on every ChaosCut video production run (retro Shorts, Automatest Shorts, long-form) to enforce staged checkpoints, immutable vN versioning, fail triage (own-processing vs INPUT-LIMITED), root-cause-first probing, preflight-skip tainting, and mandatory post-delivery retrospectives.
 ---
 # Iterative Production Loop (Mandatory Default)
 

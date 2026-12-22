@@ -66,15 +66,15 @@ class TestSpecAndHouseKeys(unittest.TestCase):
     def test_scope_and_text_rule_are_everywhere(self):
         for f in ("skills/ambient-background-package/SKILL.md", "skills/ambient-background-package/references/SPEC.md", "AGENTS.md", "references/house/router.md"):
             t = (ROOT / f).read_text(encoding="utf-8")
-            self.assertRegex(t, r"(?i)OMG", f)  # ambient backgrounds are allowed for OMG since the owner request pt87u
-            self.assertNotRegex(t, r"(?i)ambient[^\n]{0,80}(never (for )?OMG|not for OMG)", f)
+            self.assertRegex(t, r"(?i)retro", f)  # ambient backgrounds are allowed for OMG since the owner request pt87u
+            self.assertNotRegex(t, r"(?i)ambient[^\n]{0,80}(never (for )?retro|not for retro)", f)
             self.assertIn("Automatest", t, f)
             self.assertIn("mbient", t, f)
         for f in ("skills/ambient-background-package/SKILL.md", "skills/ambient-background-package/references/SPEC.md", "AGENTS.md", "cards/aspects/character-animation.md"):
             t = (ROOT / f).read_text(encoding="utf-8").lower()
             self.assertTrue("never renders text" in t or "never render text" in t or "never draws text" in t or "never any text" in t, f)
         scope = house_standards.get("ambient.scope")
-        self.assertTrue(any("OMG" in x for x in scope["allowed"]), scope)
+        self.assertTrue(any("retro" in x.lower() for x in scope["allowed"]), scope)
         self.assertIn("never renders", house_standards.get("ambient.renderer.text_rule"))
         spec = (SK / "references/SPEC.md").read_text(encoding="utf-8")
         for needle in ("sky, far, mid, near", "loop", "provenance", "no static", "WCAG 2.3.1", "Harding", "reserved_zones", "AI generation brief", "Human artist brief",
@@ -93,7 +93,7 @@ class TestSpecAndHouseKeys(unittest.TestCase):
 
     def test_schema_and_template(self):
         schema = json.loads((SK / "schemas/ambient-manifest.schema.json").read_text(encoding="utf-8"))
-        self.assertEqual(schema["properties"]["scope"]["properties"]["brand"]["enum"], ["omg", "automatest", "school"])
+        self.assertEqual(schema["properties"]["scope"]["properties"]["brand"]["enum"], ["retro", "automatest", "school"])
         self.assertEqual(schema["properties"]["canvas"]["properties"]["fps"]["enum"], [60])
         tpl = json.loads((SK / "templates/ambient.manifest.example.json").read_text(encoding="utf-8"))
         self.assertEqual(vp.check_schema(tpl, schema, schema), [])
@@ -140,10 +140,10 @@ class TestValidator(unittest.TestCase):
     def test_scope_omg_is_allowed_for_ambient(self):
         p = self.fresh("scope-omg")
         m = load(p)
-        m["scope"]["brand"] = "omg"
+        m["scope"]["brand"] = "retro"
         save(p, m)
         self.assertFalse(any("scope" in e for e in self.errs(p)), self.errs(p))
-        self.assertEqual(self.errs(p, for_brand="omg"), [])
+        self.assertEqual(self.errs(p, for_brand="retro"), [])
         self.assertTrue(any("--for-brand" in e for e in self.errs(p, for_brand="school")))
         m["scope"]["brand"] = "other"
         save(p, m)

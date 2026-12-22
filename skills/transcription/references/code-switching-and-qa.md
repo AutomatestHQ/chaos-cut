@@ -8,7 +8,7 @@ Every number below has a source in this repo or in the audit file; none was inve
 | GPU large-v3 int8_float16 (2743 MiB) | ep01 0.39 in 3.3 s, ep02 0.148 in 5.7 s |
 | CPU medium float32 | ep01 0.407 in 78 s, ep02 0.227 in 115 s |
 | CPU large-v3 float32 | OOM-killed on the 6-8 GB reference box (`asr.forbidden`) |
-| CPU large-v3 int8 | garbage Arabic (omg-studio `notes/asr/try_clean.json`: 18 tokens, `try_noprompt.json`: 3 tokens, against 62 tokens for medium float32) |
+| CPU large-v3 int8 | garbage Arabic (retro-studio `notes/asr/try_clean.json`: 18 tokens, `try_noprompt.json`: 3 tokens, against 62 tokens for medium float32) |
 | GPU large-v3 float16 | 4439 MiB, too close to the 4768 MiB gate (`asr.forbidden`) |
 The GPU int8_float16 profile is therefore both the fastest and the most accurate one that fits, which is why the owner asked for GPU first (t80u). WER is against the approved script, so ad-libs count as errors; read it as direction.
 

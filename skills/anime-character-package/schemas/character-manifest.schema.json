@@ -432,7 +432,7 @@
           "enum": [
             "automatest",
             "school",
-            "omg"
+            "retro"
           ]
         },
         "projects": {
@@ -442,7 +442,7 @@
           }
         }
       },
-      "description": "Optional. Which brand or project the character is for. Anime characters are never for OMG, 'omg' is listed only so the validator can reject it with a clear message (house key anime.scope)."
+      "description": "Optional. Which brand or project the character is for. Anime characters are never for retro, 'retro' is listed only so the validator can reject it with a clear message (house key anime.scope)."
     },
     "placeholder": {
       "type": "boolean",

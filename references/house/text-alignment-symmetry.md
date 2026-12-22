@@ -1,6 +1,6 @@
 # Text alignment and symmetry: why the rule exists, and what broke
 
-Owner rule, 2026-12-12 (Mohab, on the WW2 horizontal render): subtitle words were misaligned; "alignment is important and so is symmetry", for captions and for every card with text (character names, chapter information). Rules and numbers: aspect card `cards/aspects/captions-ar-en.md` and the house keys `text_alignment.*`, `safe_zones_1920x1080`. This file is the evidence the rule is grounded in. It is a learning note: the WW2 render itself was NOT changed or re-rendered.
+Owner rule, 2026-12-12 (the owner, on the WW2 horizontal render): subtitle words were misaligned; "alignment is important and so is symmetry", for captions and for every card with text (character names, chapter information). Rules and numbers: aspect card `cards/aspects/captions-ar-en.md` and the house keys `text_alignment.*`, `safe_zones_1920x1080`. This file is the evidence the rule is grounded in. It is a learning note: the WW2 render itself was NOT changed or re-rendered.
 
 ## What was measured (read-only, on frames of the delivered 1920x1080 60 fps render)
 Tool: `skills/video-qa-gate/scripts/text_alignment.py`, run on frames pulled with ffmpeg at nine times between 1.5 s and 286.5 s. Crops with ink boxes, baselines and the centre axis are kept outside the repo, in the studio research folder for 2026-12-12 (they show a minor's name, so they are not committed).

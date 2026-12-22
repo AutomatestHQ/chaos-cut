@@ -1,9 +1,9 @@
 #!/usr/bin/env python3
 """alpha_check.py ALPHA.mkv FINAL.mp4 [--plan PLAN.json]
 
-Alpha-vs-render check (Karim addendum P2): the presenter alpha must describe THIS final. FAIL (exit 1) when the frame counts differ,
+Alpha-vs-render check (Orchestrator addendum P2): the presenter alpha must describe THIS final. FAIL (exit 1) when the frame counts differ,
 or when the presenter is found on fewer than qa_thresholds.alpha_presenter_min_pct of the frames inside the plan's presenter windows
-(plan["presenter"], exported by export_overlays.ts; without a plan, of all frames). Geometric alignment (Karim round 9 P1-4, qa_thresholds.alpha_align):
+(plan["presenter"], exported by export_overlays.ts; without a plan, of all frames). Geometric alignment (Orchestrator round 9 P1-4, qa_thresholds.alpha_align):
 on sampled frames the YuNet face box found on the FINAL must be covered by the alpha (face_box_coverage_min), and the alpha top within the face-box
 columns must sit at the expected distance above the face-box bottom (top_to_face_bottom_over_face_h_range). FAIL when more than frames_fail_pct_max
 of the judged frames are misaligned. Exit 2 = bad input."""

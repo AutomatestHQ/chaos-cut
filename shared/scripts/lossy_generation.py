@@ -1,11 +1,11 @@
 #!/usr/bin/env python3
 """lossy_generation.py get FILE | next FILE | check-plate FILE: lossy-generation bookkeeping for the one-lossy-pass rule.
 
-`get`         prints the omg_lossy_generations count stored in the container `comment` tag (`omg_lossy_generations=N`) of FILE (empty when untagged).
+`get`         prints the retro_lossy_generations count stored in the container `comment` tag (`retro_lossy_generations=N`) of FILE (empty when untagged).
 `next`        prints the generation number the NEXT lossy encode of FILE will have: lossless inputs (FFV1, raw, PNG, ...) -> 1;
               tagged lossy files -> tag + 1; untagged lossy files (e.g. a Remotion render) -> 2 (the file itself counts as generation 1).
 `check-plate` audits a pre-Remotion staged presenter plate (aroll_studio.* / aroll_wrapped.mkv) and exits 0 only if lossless or tagged near-lossless (<= 1).
-Use: ffmpeg ... -metadata comment=omg_lossy_generations=$(python3 shared/scripts/lossy_generation.py next IN) ...
+Use: ffmpeg ... -metadata comment=retro_lossy_generations=$(python3 shared/scripts/lossy_generation.py next IN) ...
 The QA gate fails when the tag exceeds qa_thresholds.max_lossy_generations."""
 import json, re, subprocess, sys
 
@@ -16,9 +16,9 @@ def probe(path):
     j = json.loads(subprocess.run(["ffprobe", "-v", "error", "-show_entries", "format_tags:stream=codec_type,codec_name", "-of", "json", path], capture_output=True, text=True, timeout=30).stdout or "{}")
     codecs = [s.get("codec_name") for s in j.get("streams", []) if s.get("codec_type") == "video"] or [s.get("codec_name") for s in j.get("streams", [])]
     tags = {k.lower(): v for k, v in (j.get("format", {}).get("tags") or {}).items()}
-    # MP4 keeps only known keys, so the count rides in the standard `comment` tag as `omg_lossy_generations=N` (MKV may use its own key).
-    m = re.search(r"omg_lossy_generations=(\d+)", tags.get("comment", ""))
-    return (codecs[0] if codecs else None), (m.group(1) if m else tags.get("omg_lossy_generations", ""))
+    # MP4 keeps only known keys, so the count rides in the standard `comment` tag as `retro_lossy_generations=N` (MKV may use its own key).
+    m = re.search(r"retro_lossy_generations=(\d+)", tags.get("comment", ""))
+    return (codecs[0] if codecs else None), (m.group(1) if m else tags.get("retro_lossy_generations", ""))
 
 
 def audit_pre_remotion_plate(path):
@@ -36,7 +36,7 @@ def audit_pre_remotion_plate(path):
             "codec": codec,
             "lossy_generations": gen,
             "lossless": gen == 0,
-            "reason": "" if gen <= 1 else f"pre-Remotion plate already at omg_lossy_generations={gen} > 1",
+            "reason": "" if gen <= 1 else f"pre-Remotion plate already at retro_lossy_generations={gen} > 1",
         }
     return {
         "ok": False,
@@ -65,7 +65,7 @@ def build_pre_remotion_stage_cmd(src_path, out_path, *, lossless=False, use_nven
             cmd += ["-c:v", "h264_nvenc", "-preset", "p7", "-tune", "hq", "-rc", "constqp", "-qp", qp, "-profile:v", "high", "-pix_fmt", "yuv420p", "-g", "15", "-bf", "0"]
     else:
         cmd += ["-c:v", "libx264", "-preset", "slow", "-qp", qp, "-profile:v", "high", "-pix_fmt", "yuv420p", "-g", "15", "-bf", "0"]
-    return cmd + ["-color_range", "tv", "-colorspace", "bt709", "-color_primaries", "bt709", "-color_trc", "bt709", "-movflags", "+faststart", "-an", "-metadata", f"comment=omg_lossy_generations={gen}", out_s]
+    return cmd + ["-color_range", "tv", "-colorspace", "bt709", "-color_primaries", "bt709", "-color_trc", "bt709", "-movflags", "+faststart", "-an", "-metadata", f"comment=retro_lossy_generations={gen}", out_s]
 
 
 def main(argv):

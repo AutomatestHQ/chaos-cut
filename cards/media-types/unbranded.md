@@ -1,7 +1,7 @@
 ---
 name: unbranded
 description: >-
-  Use when producing an unbranded Short or long-form video that must carry neither OMG nor Automatest branding (issue #18).
+  Use when producing an unbranded Short or long-form video that must carry neither retro nor Automatest branding (issue #18).
 owner: shared
 ---
 # Media card: unbranded
@@ -33,4 +33,4 @@ Ordered links only; rules live in the aspect cards. Overrides below are the only
 | Aspect | Override | Why |
 | --- | --- | --- |
 | Brand kit | neutral kit; `brand_isolation_check.py` must PASS before the QA gate | #18 |
-| Shorts | `style_pack` neutral; the mascot is an original sprite from the neutral kit, never OMG or Automatest assets | brand isolation |
+| Shorts | `style_pack` neutral; the mascot is an original sprite from the neutral kit, never retro or Automatest assets | brand isolation |

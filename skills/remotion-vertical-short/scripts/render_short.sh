@@ -501,7 +501,7 @@ conform(){
   local in_vid=$1 out_vid=$2 gen
   gen=$("$VP_PY" "$HERE/../../../shared/scripts/lossy_generation.py" next "$in_vid")
   "${NICE_PFX[@]}" ffmpeg -nostdin -v error -y -filter_threads 2 -sws_dither none "${HWACCEL_DEC[@]}" -threads 2 -i "$in_vid" -vf "scale=out_color_matrix=bt709:out_range=tv:sws_dither=none,format=yuv420p" -threads 3 "${VENC[@]}" -c:a copy \
-    -metadata comment="omg_lossy_generations=${gen}" "$out_vid"
+    -metadata comment="retro_lossy_generations=${gen}" "$out_vid"
 }
 conform_fast_qa(){
   local in_vid=$1 out_vid=$2 gen
@@ -510,7 +510,7 @@ conform_fast_qa(){
     "${NICE_PFX[@]}" ffmpeg -nostdin -v error -y -filter_threads 2 -sws_dither none "${HWACCEL_DEC[@]}" -threads 2 -i "$in_vid" -vf "scale=out_color_matrix=bt709:out_range=tv:sws_dither=none,format=yuv420p" \
       -threads 3 -c:v "$(hs encode.draft.codec)" -preset "$(hs encode.draft.preset)" -rc vbr -cq "$CQ" -b:v 0 -pix_fmt yuv420p \
       -color_range tv -colorspace bt709 -color_primaries bt709 -color_trc bt709 -an \
-      -metadata comment="omg_lossy_generations=${gen}" "$out_vid" && return 0
+      -metadata comment="retro_lossy_generations=${gen}" "$out_vid" && return 0
   fi
   if [[ "$CPU_OPT_IN" -eq 0 ]]; then
     echo "render_short: NVENC $(hs encode.draft.codec) unavailable for clean QA conform; refusing silent CPU fallback" >&2
@@ -519,14 +519,14 @@ conform_fast_qa(){
   read -r -a DRAFT_FALLBACK <<<"$(hs encode.draft.fallback)"
   "${NICE_PFX[@]}" ffmpeg -nostdin -v error -y -filter_threads 2 -sws_dither none -threads 2 -i "$in_vid" -vf "scale=out_color_matrix=bt709:out_range=tv:sws_dither=none,format=yuv420p" \
     -threads 3 "${DRAFT_FALLBACK[@]}" -pix_fmt yuv420p -color_range tv -colorspace bt709 -color_primaries bt709 -color_trc bt709 -an \
-    -metadata comment="omg_lossy_generations=${gen}" "$out_vid"
+    -metadata comment="retro_lossy_generations=${gen}" "$out_vid"
 }
 
 if [[ "$AUDIO_REMUX" -eq 1 ]]; then
   PRE_PCM="${FINAL%.mp4}.pre_pcm.mkv"
   gen_cur=$("$VP_PY" "$HERE/../../../shared/scripts/lossy_generation.py" get "$PRE" 2>/dev/null || echo 1)
   "${NICE_PFX[@]}" ffmpeg -nostdin -v error -y -threads 2 -i "$PRE" -threads 1 -i "$AUDIO_WAV" -map 0:v:0 -map 1:a:0 -c:v copy -c:a pcm_s24le \
-    -metadata comment="omg_lossy_generations=${gen_cur}" "$PRE_PCM"
+    -metadata comment="retro_lossy_generations=${gen_cur}" "$PRE_PCM"
   MASTER_IN="$PRE_PCM"
 elif [[ "$SINGLE_PASS_OVERLAY" -eq 1 && -n "$BASE_PLATE" && -f "$BASE_PLATE" ]]; then
   BASE_ABS=$(abspath "$BASE_PLATE")
@@ -536,7 +536,7 @@ elif [[ "$SINGLE_PASS_OVERLAY" -eq 1 && -n "$BASE_PLATE" && -f "$BASE_PLATE" ]];
     PRE_PCM="${FINAL%.mp4}.pre_pcm.mkv"
     "$VP_PY" "$HERE/direct_10bit_compositor.py" "${COMP_FLAGS[@]}" --audio-wav "$AUDIO_WAV" --lossless-pcm --out "$PRE_PCM" >/dev/null
     gen_10b=$("$VP_PY" "$HERE/../../../shared/scripts/lossy_generation.py" get "$PRE_PCM" 2>/dev/null || echo 1)
-    "${NICE_PFX[@]}" ffmpeg -nostdin -v error -y -threads 2 -i "$PRE_PCM" -c:v copy -an -metadata comment="omg_lossy_generations=${gen_10b}" "$PRE"
+    "${NICE_PFX[@]}" ffmpeg -nostdin -v error -y -threads 2 -i "$PRE_PCM" -c:v copy -an -metadata comment="retro_lossy_generations=${gen_10b}" "$PRE"
     MASTER_IN="$PRE_PCM"
   else
     "$VP_PY" "$HERE/direct_10bit_compositor.py" "${COMP_FLAGS[@]}" --out "$PRE" >/dev/null
@@ -556,14 +556,14 @@ elif [[ "$LAYERED_RENDER" -eq 1 ]]; then
     "${NICE_PFX[@]}" ffmpeg -nostdin -v error -y -filter_complex_threads 2 -sws_dither none "${HWACCEL_DEC[@]}" -threads 1 -i "$BASE_FOR_COMP" -threads 1 -i "$OVERLAY_RAW" -threads 1 -i "$AUDIO_WAV" \
       -filter_complex "[0:v]format=yuv444p10le[b10];[1:v]format=yuva444p10le[o10];[b10][o10]overlay=0:0:eof_action=pass:format=auto,scale=out_color_matrix=bt709:out_range=tv:sws_dither=none,format=yuv420p[v]" \
       -map "[v]" -map 2:a:0 -threads 2 "${VENC[@]}" -c:a pcm_s24le \
-      -metadata comment="omg_lossy_generations=${gen_layer}" "$PRE_PCM"
-    "${NICE_PFX[@]}" ffmpeg -nostdin -v error -y -threads 2 -i "$PRE_PCM" -c:v copy -an -metadata comment="omg_lossy_generations=${gen_layer}" "$PRE"
+      -metadata comment="retro_lossy_generations=${gen_layer}" "$PRE_PCM"
+    "${NICE_PFX[@]}" ffmpeg -nostdin -v error -y -threads 2 -i "$PRE_PCM" -c:v copy -an -metadata comment="retro_lossy_generations=${gen_layer}" "$PRE"
     MASTER_IN="$PRE_PCM"
   else
     "${NICE_PFX[@]}" ffmpeg -nostdin -v error -y -filter_complex_threads 2 -sws_dither none "${HWACCEL_DEC[@]}" -threads 2 -i "$BASE_FOR_COMP" -threads 1 -i "$OVERLAY_RAW" \
       -filter_complex "[0:v]format=yuv444p10le[b10];[1:v]format=yuva444p10le[o10];[b10][o10]overlay=0:0:eof_action=pass:format=auto,scale=out_color_matrix=bt709:out_range=tv:sws_dither=none,format=yuv420p[v]" \
       -map "[v]" -map 0:a:0? -threads 2 "${VENC[@]}" -c:a copy \
-      -metadata comment="omg_lossy_generations=${gen_layer}" "$PRE"
+      -metadata comment="retro_lossy_generations=${gen_layer}" "$PRE"
     MASTER_IN="$PRE"
   fi
 else
@@ -572,7 +572,7 @@ else
     PRE_PCM="${FINAL%.mp4}.pre_pcm.mkv"
     gen_cur=$("$VP_PY" "$HERE/../../../shared/scripts/lossy_generation.py" get "$PRE" 2>/dev/null || echo 1)
     "${NICE_PFX[@]}" ffmpeg -nostdin -v error -y -threads 2 -i "$PRE" -threads 1 -i "$AUDIO_WAV" -map 0:v:0 -map 1:a:0 -c:v copy -c:a pcm_s24le \
-      -metadata comment="omg_lossy_generations=${gen_cur}" "$PRE_PCM"
+      -metadata comment="retro_lossy_generations=${gen_cur}" "$PRE_PCM"
     MASTER_IN="$PRE_PCM"
   else
     MASTER_IN="$PRE"
@@ -586,7 +586,7 @@ if [[ "$AUDIO_REMUX" -eq 0 && -f "$CLEAN_RAW" ]]; then
     echo "render_short: reusing conformed $CLEAN_RENDER"
   fi
 fi
-# Preserve omg_lossy_generations tag directly into $FINAL without mv -f
+# Preserve retro_lossy_generations tag directly into $FINAL without mv -f
 GEN_FINAL=$("$VP_PY" "$HERE/../../../shared/scripts/lossy_generation.py" get "$MASTER_IN" 2>/dev/null || true)
 MASTER_OUT="$FINAL"
 if [ -n "$GEN_FINAL" ]; then
@@ -598,7 +598,7 @@ else
   bash "$LOUD_DIR/loudnorm_master.sh" "$MASTER_IN" "$MASTER_OUT" "$REP" "$TI" "$TTP"
 fi
 if [ -n "$GEN_FINAL" ]; then
-  "${NICE_PFX[@]}" ffmpeg -nostdin -v error -y -threads 2 -i "$MASTER_OUT" -c copy -metadata comment="omg_lossy_generations=${GEN_FINAL}" -movflags +faststart "$FINAL"
+  "${NICE_PFX[@]}" ffmpeg -nostdin -v error -y -threads 2 -i "$MASTER_OUT" -c copy -metadata comment="retro_lossy_generations=${GEN_FINAL}" -movflags +faststart "$FINAL"
 fi
 T_CONFORM_SEC=$("$VP_PY" - "$TC0" <<'PY'
 import sys, time
@@ -614,7 +614,7 @@ from pathlib import Path
 out_p = Path(sys.argv[1])
 out_p.parent.mkdir(parents=True, exist_ok=True)
 out_p.write_text(json.dumps({
-    "schema": "omg.stage_timing_telemetry.v1",
+    "schema": "retro.stage_timing_telemetry.v1",
     "conformOnly": bool(int(sys.argv[2])),
     "browserExecutable": sys.argv[3] or None,
     "remotionRenderSec": float(sys.argv[5]),

@@ -18,6 +18,10 @@ REPO = Path(__file__).resolve().parents[1]
 NR = REPO / "shared" / "scripts" / "narration_render"
 sys.path.insert(0, str(NR))
 import narr_common as nc  # noqa: E402
+import sys as _sys
+if str(Path(__file__).resolve().parent) not in _sys.path:
+    _sys.path.insert(0, str(Path(__file__).resolve().parent))
+from overlay_support import overlay_path  # private brand overlay fallback
 
 HAVE_AUDIO = importlib.util.find_spec("numpy") is not None and importlib.util.find_spec("soundfile") is not None
 
@@ -208,13 +212,14 @@ class TestDriverAndDocs(unittest.TestCase):
 
     def test_skills_are_routed_and_documented(self) -> None:
         router = (REPO / "references/house/router.md").read_text(encoding="utf-8")
-        for skill in ("mohab-speaking-style", "mohab-voice-narration"):
+        for skill in ("owner-speaking-style", "owner-voice-narration"):
+            skill_md = overlay_path(f"skills/{skill}/SKILL.md")  # moved to the private overlay; skips when absent
             self.assertIn(f"skills/{skill}", router)
-            md = (REPO / "skills" / skill / "SKILL.md").read_text(encoding="utf-8")
+            md = skill_md.read_text(encoding="utf-8")
             self.assertTrue(md.startswith(f"---\nname: {skill}\ndescription: Use when"), skill)
-            self.assertTrue((REPO / "skills" / skill / "qa.yaml").is_file(), skill)
-        narr = (REPO / "skills/mohab-voice-narration/SKILL.md").read_text(encoding="utf-8")
-        for needle in ("run_narration.sh", "pronunciation-lexicon.tsv", "NARR_ASR_MODEL", "voice-asset-backup", "mohab-speaking-style"):
+            self.assertTrue(overlay_path(f"skills/{skill}/qa.yaml").is_file(), skill)
+        narr = (overlay_path("skills/owner-voice-narration/SKILL.md")).read_text(encoding="utf-8")
+        for needle in ("run_narration.sh", "pronunciation-lexicon.tsv", "NARR_ASR_MODEL", "voice-asset-backup", "owner-speaking-style"):
             self.assertIn(needle, narr)
         readme = (NR / "README.md").read_text(encoding="utf-8")
         for needle in ("venv-nano", "venv-dfn3", "llama-coder", "rog_gpu_job.sh", "ffmpeg", "never commit", "ref/c09.wav"):
@@ -225,12 +230,12 @@ class TestDriverAndDocs(unittest.TestCase):
 
 
 class ReviewFixes(unittest.TestCase):
-    """Tests added for the Nova review of PR #47."""
+    """Tests added for the Shorts Director review of PR #47."""
 
     def test_plan_keeps_spoken_draft_paragraphs_and_subsections(self) -> None:
         with tempfile.TemporaryDirectory() as td:
             t = Path(td)
-            text = ("# Title\nSpeaker: Mohab. Draft by Omar.\n\n## Full script\nOpening line here.\n\nDraft mode is a setting in the app.\n\n"
+            text = ("# Title\nSpeaker: the owner. Draft by Course Producer.\n\n## Full script\nOpening line here.\n\nDraft mode is a setting in the app.\n\n"
                     "### Details\nSpeaker volume is on the left.\n\n## Next section\nNot spoken.\n")
             s, out = t / "s.md", t / "jobs.json"
             s.write_text(text, encoding="utf-8")
@@ -244,7 +249,7 @@ class ReviewFixes(unittest.TestCase):
             self.assertEqual(r.returncode, 0, r.stderr)
             spoken = " ".join(j["text"] for j in json.loads(out.read_text(encoding="utf-8"))["full"])
             self.assertIn("Draft mode is a setting", spoken)
-            self.assertNotIn("Draft by Omar", spoken, "only the header line before the first heading is dropped")
+            self.assertNotIn("Draft by Course Producer", spoken, "only the header line before the first heading is dropped")
             self.assertIn("dropped the template header line", r.stderr)
 
     def test_render_chunks_dry_run(self) -> None:
@@ -438,14 +443,14 @@ class ReviewFixes(unittest.TestCase):
             self.assertEqual(r.returncode, 7, r.stdout + r.stderr)
 
     def test_no_private_paths_in_recipe(self) -> None:
-        for p in list(NR.iterdir()) + list((REPO / "skills" / "mohab-voice-narration").rglob("*")):
+        for p in list(NR.iterdir()) + list((REPO / "skills" / "owner-voice-narration").rglob("*")):
             if p.is_file():
                 self.assertNotIn("/" + "home/", p.read_text(encoding="utf-8"), p.name)
 
     def test_smoke_banner_present(self) -> None:
-        for p in (NR / "README.md", REPO / "skills/mohab-voice-narration/SKILL.md"):
+        for p in (NR / "README.md", overlay_path("skills/owner-voice-narration/SKILL.md")):
             self.assertIn("Smoke-verified on the ROG 2026-12-14 (levels and pipeline); multi-seed and long-file runs not yet exercised", p.read_text(encoding="utf-8"), p.name)
-        self.assertIn("status: pending", (REPO / "skills/mohab-voice-narration/qa.yaml").read_text(encoding="utf-8"))
+        self.assertIn("status: pending", (overlay_path("skills/owner-voice-narration/qa.yaml")).read_text(encoding="utf-8"))
 
 
 if __name__ == "__main__":

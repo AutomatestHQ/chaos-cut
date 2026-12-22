@@ -1,6 +1,6 @@
-# OMG REVAMP: presenter image-quality findings (Nova, 2026-12-11, Africa/Cairo)
+# retro REVAMP: presenter image-quality findings (Shorts Director, 2026-12-11, Africa/Cairo)
 
-> Level 3 evidence for the REVAMP EPIC decisions. Copied from the research run (omg-studio/research/revamp, 2026-12-11). Paths like `exp/`, `metrics/`, `gpu/` refer to that research folder, not this repo. House numbers derived from it live in `shared/house-standards.json`.
+> Level 3 evidence for the REVAMP EPIC decisions. Copied from the research run (retro-studio/research/revamp, 2026-12-11). Paths like `exp/`, `metrics/`, `gpu/` refer to that research folder, not this repo. House numbers derived from it live in `shared/house-standards.json`.
 
 
 Scope: the newest done Short, **Control v2 (native + artcraft)** from Drive folder "(Done) Control", against its raw phone source `controlbui_021347_2.mp4`.
@@ -52,7 +52,7 @@ The repo chain ADDS the noise. Stage-by-stage reproduction of `shared/scripts/en
 
 Encode stage (after the composite 1.25x Lanczos scale): repo 3-gen path PSNR-Y 30.53 dB, 17.9 MB / 8 s; winner one-gen `libx264 -crf 18 -preset slow -tune film aq-mode=3:aq-strength=0.8 deblock=-1,-1` 31.36 dB, 16.1 MB. Final face speckle 0.78 % (repo) vs 0.18 % (winner).
 
-GPU experiments on the ROG (RTX 3060 6 GB; llama-coder was already inactive and left OFF per Mohab 21:35; thermal log `gpu/logs/thermal.log`):
+GPU experiments on the ROG (RTX 3060 6 GB; llama-coder was already inactive and left OFF per the owner 21:35; thermal log `gpu/logs/thermal.log`):
 
 | GPU job | Result | Peak VRAM (torch) / card | Runtime | Temps |
 |---|---|---|---|---|
@@ -72,7 +72,7 @@ Note: BiRefNet+ViTMatte here = 68 s for 150 frames (~0.45 s/frame) vs 858 s in t
 3. **Grade (gentle, face-first)**: `eq=gamma=1.10:contrast=1.03:saturation=1.06,colorbalance=rs=0.02:bs=-0.02` - target face mean Y 75-95 (8-bit), never darken the face. Drop `omg_studio_hd_haldclut.png` for presenter plates (keep LUTs for B-roll/backgrounds only, and only after a face-luma check).
 4. **Matte on the denoised plate**: BiRefNet fp16 1024^2 coarse -> ViTMatte-small fp16 at half-res with 10 px trimap -> bilinear upsample -> **motion-gated EMA** (`w = 0.75 where box9(|I_t - I_t-1|) < 6 else 0; a_t = w*a_t-1 + (1-w)*a_raw_t`) -> 1 px feather (Gaussian sigma 0.6). Keep foreground decontam as is (edge-band only).
 5. **Composite**: light wrap 2-3 px at 0.10-0.15 from the background blur; match background grain to the plate (none added to the plate).
-6. **Sharpen LAST, once**: `cas=strength=0.15` on the presenter plate (never > 0.20; no unsharp). No Real-ESRGAN, no GFPGAN/CodeFormer on Ahmed.
+6. **Sharpen LAST, once**: `cas=strength=0.15` on the presenter plate (never > 0.20; no unsharp). No Real-ESRGAN, no GFPGAN/CodeFormer on the presenter.
 7. **Scale**: Lanczos only; max presenter scale 1.15x from a 1080-wide plate (beyond that, frame wider instead).
 8. **Grain**: none by default. If banding shows in dark gradients, use `deband=1thr=0.01:2thr=0.01:3thr=0.01:blur=0` or static-pattern grain `noise=alls=1:allf=u` (never `allf=t`).
 9. **One lossy generation**: intermediates lossless (FFV1 / PNG / ProRes 4444 for alpha only), Remotion render with `--codec=h264 --crf=16` or ProRes, final encode once: `-c:v libx264 -preset slow -tune film -crf 18 -x264-params aq-mode=3:aq-strength=0.8:deblock=-1,-1 -profile:v high -pix_fmt yuv420p -g 15 -bf 2 -flags +cgop -color_primaries bt709 -color_trc bt709 -colorspace bt709 -movflags +faststart` (~16 Mbps for 1080x1920 30p; YouTube's 1080p SDR recommendation is 8 Mbps, VBR, closed GOP of half the frame rate, 2 B-frames [1]). Do not re-encode the Remotion output a second time.
@@ -81,33 +81,33 @@ Note: BiRefNet+ViTMatte here = 68 s for 150 frames (~0.45 s/frame) vs 858 s in t
 ## 4. Pro-practices checklist
 
 - **Colour**: tag and verify BT.709 4-tuple at every stage [1]; detect phone HDR (HLG/PQ) and tonemap once; white-balance on skin first (neutralise the 3000 K bulb by -0.02 blue/+0.02 red, not a LUT); skin line on the vectorscope; looks/LUTs on backgrounds and B-roll, not the face.
-- **Lighting/shading at capture** (biggest win per minute): key light 45 deg off-axis at eye level (a cheap LED panel or a window), Ahmed 1-1.5 m from the wall, phone locked to 30 fps / 1/60 s shutter / ISO <= 400 (Blackmagic Camera or the phone's Pro mode), exposure locked on the face. Relight in post only as low-frequency gain (<= 6 %); no fake Fresnel rims on a noisy plate.
+- **Lighting/shading at capture** (biggest win per minute): key light 45 deg off-axis at eye level (a cheap LED panel or a window), the presenter 1-1.5 m from the wall, phone locked to 30 fps / 1/60 s shutter / ISO <= 400 (Blackmagic Camera or the phone's Pro mode), exposure locked on the face. Relight in post only as low-frequency gain (<= 6 %); no fake Fresnel rims on a noisy plate.
 - **Denoise**: temporal first, before matting and sharpening; fftdnoiz s3-4 (CPU) as default; nlmeans s2 only for spatial cleanup; check waxy skin, trails behind hands, banding in gradients [2][3]. Full-reference metrics penalise good denoising, so also judge by eye [3].
 - **Matte**: denoised input; BiRefNet + ViTMatte; temporal stabilisation mandatory (gated EMA 0.75 or 3-frame median); gate = edge shimmer <= 3.0 on static edges.
-- **Upscale**: never AI-upscale or face-restore Ahmed; GAN restorers invent texture and can drift identity [4][5]; Lanczos only, max 1.15x.
+- **Upscale**: never AI-upscale or face-restore the presenter; GAN restorers invent texture and can drift identity [4][5]; Lanczos only, max 1.15x.
 - **Sharpen/grain**: sharpen once, last, CAS <= 0.20; no temporal grain; static grain or deband only for banding.
 - **Encode**: one lossy generation; x264 slow, CRF 18, tune film, aq-mode 3; closed GOP 15; faststart.
 - **Framing**: eyes on the upper-third line (y ~ 640 of 1920), headroom 130 px under the 180 px top safe zone, face never under captions; safe zones top 180 / bottom 420 / right 144.
 - **Editing/montage**: a visual change every 2-3 s (cut, punch-in, text beat, cutaway) placed on topic shifts, not on a timer; leave the payoff clean; cut on word boundaries; J/L cuts into B-roll [6][7].
 - **Motion graphics**: spring-eased punch-ins (1.00 -> 1.08 over 6 frames, Remotion `spring({damping: 200})`), kinetic word pops on stressed words, 8-bit pixel-dissolve or scanline wipe on topic shifts, parallax on the background plate (bg 0.6x of fg motion). One effect per beat, never on the face.
 - **Sound design**: whoosh on every punch-in, 8-bit blip on text beats, low hit on reveals, all ducked under voice; self-synthesised (retro-sfx-synth).
-- **Retention**: frame 1 = moving image + one big text line (Mohab's 3 s cold open stays, but it must move and promise the payoff); first cut by ~1.5 s inside the cold open; loopable ending (last frame echoes the first) after the outro rule (outro after the voice ends) [6][8].
+- **Retention**: frame 1 = moving image + one big text line (the owner's 3 s cold open stays, but it must move and promise the payoff); first cut by ~1.5 s inside the cold open; loopable ending (last frame echoes the first) after the outro rule (outro after the voice ends) [6][8].
 
-## 5. GPU experiments still worth running (ROG approved by Mohab 21:35)
+## 5. GPU experiments still worth running (ROG approved by the owner 21:35)
 - BasicVSR++ / RVRT / VRT / Shift-Net temporal AI denoise (mmagic needs torchvision + mmcv; not installed in this session): expected -30-50 % more noise than fftdnoiz at equal detail; ~3-6 GB VRAM at 540x960 tiles; risk: identity-safe but slow (~1-2 fps).
 - Full 38 s Control re-render with the winner chain to measure total wall time (expected ~15 min vs 45 min).
 - faster-whisper large-v3 int8_float16 on CUDA for Arabic word timings (2.3 GB VRAM): expected 4-6x faster than CPU medium; not run this session (no time); model `Systran/faster-whisper-medium` is already cached on the ROG.
 
-## 6. Concrete skill changes for MohabMohie/video-producer
-- **presenter-matting**: replace the "Formula v8.1" prose with the 4-step order in section 3 (denoise -> BiRefNet -> ViTMatte half-res fp16 -> motion-gated EMA 0.75 -> 1 px feather); add `alpha_temporal_ema.py` (code in `/workspace/omg-studio/research/revamp/gpu/shimmer.py::ema_gated`) and a shimmer gate <= 3.0.
+## 6. Concrete skill changes for the upstream repository
+- **presenter-matting**: replace the "Formula v8.1" prose with the 4-step order in section 3 (denoise -> BiRefNet -> ViTMatte half-res fp16 -> motion-gated EMA 0.75 -> 1 px feather); add `alpha_temporal_ema.py` (code in `/workspace/retro-studio/research/revamp/gpu/shimmer.py::ema_gated`) and a shimmer gate <= 3.0.
 - **ai-video-restore-relight**: delete stage 3 (Real-ESRGAN pore residual), Fresnel rim, Rembrandt synthetic key and the CAS 0.40; keep only low-frequency delight (<= 6 %). Rename the skill "presenter-plate-cleanup".
 - **shared/scripts/enhance_and_matte_presenter.py::restore_hd_grade**: new filter graph `fps=30,fftdnoiz=sigma=3:prev=1:next=1,eq=gamma=1.10:contrast=1.03:saturation=1.06,colorbalance=rs=0.02:bs=-0.02` (no LUT, no CAS, no noise); output FFV1 not CRF16 H.264.
 - **video-qa-gate**: add `tools/vqmetrics.py` as a gate: face speckle <= 0.6 %, static-region thp <= 0.5, face mean Y 75-95, alpha shimmer <= 3.0; plus VFR, HDR-transfer and generation-count checks.
-- **shorts-producer / omg-shorts / artcraft-suite / presenter-matting / ai-video-restore-relight**: the same "10-stage voice" and "Calibrated Visual Parity" paragraphs are pasted in all five; move to one reference and link it. Remove "1.5 % shared post-composite sensor grain" and "noise=alls=2:allf=t" everywhere.
+- **shorts-producer / retro-shorts / artcraft-suite / presenter-matting / ai-video-restore-relight**: the same "10-stage voice" and "Calibrated Visual Parity" paragraphs are pasted in all five; move to one reference and link it. Remove "1.5 % shared post-composite sensor grain" and "noise=alls=2:allf=t" everywhere.
 - **remotion-vertical-short**: render once at CRF 16 (or ProRes) and make the final encode the ONLY lossy x264 pass with the settings in section 3 step 9.
-- **New skill `capture-brief-phone-presenter`**: the lighting/phone-settings checklist above, sent to Ahmed before each shoot.
+- **New skill `capture-brief-phone-presenter`**: the lighting/phone-settings checklist above, sent to the presenter before each shoot.
 - **voice-cleanup-loudness / podcast_voice_isolator.py**: DFN3 `--pf -a 24` (not uncapped/42); drop NARA-WPE (no measurable dereverb on phone audio) and afftdn; keep HPF 80 Hz, 200-400 Hz cut, 3:1 comp, 3-5 kHz presence, 5-8 kHz de-ess; room tone under J/L cuts.
-  - Superseded 2026-12-12 (Omar re-review P2): the podcast chain (podcast_voice_isolator.py) runs DeepFilterNet3 at 42 dB (house key denoise.podcast_atten_lim_db), not 24; 24 dB is the Shorts/presenter chain only.
+  - Superseded 2026-12-12 (Course Producer re-review P2): the podcast chain (podcast_voice_isolator.py) runs DeepFilterNet3 at 42 dB (house key denoise.podcast_atten_lim_db), not 24; 24 dB is the Shorts/presenter chain only.
 - **Every skill and script that mentions grain** (`noise=alls=2:allf=t`, "1.5 % sensor grain"): delete; add "no grain on presenter plates; deband backgrounds only after the YT-sim check".
 - **remotion-vertical-short / loudness-mastering / video-delivery**: final encode = x264 slow, `-tune film -crf 18`, aq-mode 3, deblock -1,-1, closed GOP 15; reject PR #17's CRF 6 yuv444p -> CRF 13 path; add `tools/enc_test.sh`-style YT-sim (VP9 3 Mbps) to the QA gate.
 - **Any ffmpeg `vignette` use**: always `dither=0` (default dither doubled background boil).
@@ -116,7 +116,7 @@ Note: BiRefNet+ViTMatte here = 68 s for 150 frames (~0.45 s/frame) vs 858 s in t
 - **New skill `shorts-motion-beats`**: punch-in / kinetic word / pixel-dissolve / SFX hit recipes with timing rules.
 
 
-## 8. Addendum (22:00-22:30): extra measured experiments requested by Mohab
+## 8. Addendum (22:00-22:30): extra measured experiments requested by the owner
 
 ### 8.1 Final encode (decision: CRF 18 `-tune film` single pass; reject PR #17's CRF 6 yuv444p -> CRF 13)
 Source = lossless winner presenter plate after the composite scale (`exp/C2_scaled.mkv`, 8 s, 1080x1920). Each upload candidate was then re-encoded the way YouTube serves Shorts (simulated: `libvpx-vp9 -b:v 3M -maxrate 4M -bufsize 6M -deadline good -cpu-used 4`) and scored against the lossless plate. VMAF is not built into either ffmpeg (box or ROG), so SSIM/PSNR are reported. Script: `tools/enc_test.sh`; raw output `enc/results_clean.txt`.
@@ -146,7 +146,7 @@ Same job (BiRefNet + ViTMatte, 90 frames), `power_test.sh` switches with `powerp
 The GPU is not the bottleneck (same 1800 MHz SM clock and ~60 W in both); balanced only speeds up the CPU side (ffmpeg decode, numpy, trimaps) and takes the CPU to 94.6 C, 1 C under the 95-96 C reboot point. Caveat: a 12 s DeepFilterNet CPU run may have overlapped the start of the balanced run. Rule: GPU sessions run under power-saver, `nice -n 10`, CPU threads capped at 7, thermal guard pauses at 90 C; never switch to balanced/performance automatically.
 
 ### 8.4 DeepFilterNet3 strength (decision: `deep-filter --pf -a 24`)
-Ahmed's Control voice, raw 2-22 s, 48 kHz mono, ROG `~/.local/bin/deep-filter` (CPU, ~3 s per 20 s). Metrics `tools/voiceqa.py`, `tools/reverbtail.py`; spectrograms `sheets/voice_dfn_spectrograms.png`. DNSMOS/SRMR not installed, so these are proxies: noise floor = energy of the quietest 15 % of frames; HF ratio = 4-8 kHz vs 0.1-1 kHz energy in speech frames (a drop means dulled consonants); tail = level 20-90 ms after each speech offset relative to the offset (lower = drier = less room echo).
+the presenter's Control voice, raw 2-22 s, 48 kHz mono, ROG `~/.local/bin/deep-filter` (CPU, ~3 s per 20 s). Metrics `tools/voiceqa.py`, `tools/reverbtail.py`; spectrograms `sheets/voice_dfn_spectrograms.png`. DNSMOS/SRMR not installed, so these are proxies: noise floor = energy of the quietest 15 % of frames; HF ratio = 4-8 kHz vs 0.1-1 kHz energy in speech frames (a drop means dulled consonants); tail = level 20-90 ms after each speech offset relative to the offset (lower = drier = less room echo).
 | Variant | Noise floor | SNR proxy | HF 4-8k / LF | Reverb tail | Verdict |
 |---|---|---|---|---|---|
 | raw (phone already applied its own NR) | -49.2 dB | 27.4 dB | -31.9 dB | -7.6 dB | roomy |
@@ -170,7 +170,7 @@ Order (pro practice: input transform -> balance -> match -> secondaries -> look 
 Findings: the skin secondary moves skin 3.5 deg toward the skin-tone line; ffmpeg `vignette` DITHERS BY DEFAULT and doubled background boil (0.36 -> 0.80): always `dither=0`. Sheet: `sheets/grade_repo_vs_winner_vs_nodes.png` (repo | winner | D2). OpenColorIO is not needed for an SDR phone pipeline; use it only if log/ACES camera footage arrives (`ociodisplay`/`ocio` filter is not in either ffmpeg build).
 
 ### 8.6 Remotion motion-beats prototype (built and rendered)
-`proto/revamp_beats_proto.mp4` (6 s, 1080x1920, rendered in 33 s on the box with `--concurrency=4`), source `/workspace/omg-studio/remotion/src/revamp-proto/{Beats.tsx,index.ts}` (new files; `Root.tsx` untouched; entry `npx remotion render src/revamp-proto/index.ts RevampBeats`). Sheet `proto/proto_sheet.png`.
+`proto/revamp_beats_proto.mp4` (6 s, 1080x1920, rendered in 33 s on the box with `--concurrency=4`), source `/workspace/retro-studio/remotion/src/revamp-proto/{Beats.tsx,index.ts}` (new files; `Root.tsx` untouched; entry `npx remotion render src/revamp-proto/index.ts RevampBeats`). Sheet `proto/proto_sheet.png`.
 - Beat 1: speech-synced spring punch-in (scale 1.00 -> 1.12, `spring({damping:14, stiffness:180, mass:0.6})`, origin at the eyes) + kinetic Arabic word pop with overshoot and accent glow flash + whoosh.
 - Beat 2: 8-bit pixel dissolve (12x22 grid, seeded random order, 10 frames) into a typed Press-Start title card with scanlines and an Arabic sub-line, then dissolve back + pixel-shatter SFX.
 - Beat 3: impact hit: 10-frame exponentially decaying camera shake (18 px, seeded) + per-word staggered Arabic reveal (8 frames apart, last word in accent red) + a blip per word.
@@ -178,17 +178,17 @@ Arabic renders connected (Handjet). QA notes for the real build: kinetic words o
 
 ### 8.7 Research digest: rules to bake into the skills
 **Sound (no echo)**: chain order clean -> shape -> control [16][17]: DFN3 `--pf -a 24` (denoise + effective dereverb, measured) -> HPF 80 Hz -> cut 200-400 Hz -2 to -4 dB Q 1.0-1.4 (boxy room) -> compressor 3:1, attack 10 ms, release 100 ms, 3-6 dB GR (or two in series at 2-3 dB) -> presence +1 to +3 dB at 3-5 kHz -> de-esser 5-8 kHz, 3-6 dB max on sibilants only (Arabic س/ش/ص) -> optional light saturation -> -14 LUFS, limiter -2.0, TP <= -1.5. Room-tone: keep 0.5 s of DFN-processed room tone under J/L cuts so silence never drops to digital zero. Heavier generative restorers (Resemble Enhance, VoiceFixer) score higher on badly degraded speech [18] but can change the voice timbre; only try them on takes DFN3 can't save, and A/B blind.
-**Lighting (shoot)** [19][20][21]: one soft key (LED panel + diffusion or softbox) 45 deg off-axis, slightly above eye level, angled down; glasses -> raise the key and angle it more to avoid lens reflections; bounce fill (white foam board) on the shadow side; Ahmed >= 1.5 m from the wall; a warm practical lamp in the background for depth; overhead ceiling light OFF (mixed colour temperature can't be graded out cleanly); ring light only as a low fill, never as the key (flat face, ring reflections in glasses). Phone: 30 fps locked, shutter 1/60, ISO <= 400, exposure/focus lock on the face, HDR video off.
+**Lighting (shoot)** [19][20][21]: one soft key (LED panel + diffusion or softbox) 45 deg off-axis, slightly above eye level, angled down; glasses -> raise the key and angle it more to avoid lens reflections; bounce fill (white foam board) on the shadow side; the presenter >= 1.5 m from the wall; a warm practical lamp in the background for depth; overhead ceiling light OFF (mixed colour temperature can't be graded out cleanly); ring light only as a low fill, never as the key (flat face, ring reflections in glasses). Phone: 30 fps locked, shutter 1/60, ISO <= 400, exposure/focus lock on the face, HDR video off.
 **Lighting (post)**: relight only as low-frequency gain (<= 6 %); IC-Light is Apache-2.0 but per-frame (flicker) [22]; temporal relighters (TC-Light) are CC BY-NC-SA, so not commercial-safe [23]; NormalCrafter (MIT) gives temporally consistent normals for a normal-map relight experiment [24]. Rim/light-wrap only on the matted plate, 2-3 px, 0.10-0.15, sampled from the background.
 **Denoise/upscale SOTA**: transformer/recurrent video denoisers (VRT, Shift-Net, BasicVSR++, RVRT) lead synthetic benchmarks [25]; a CVPR 2025 study shows tuned classic denoisers stay competitive and more controllable on real noise [26]; our measurement agrees (fftdnoiz beats every other CPU option; AI video denoise is the open GPU experiment). Never GAN-upscale or face-restore a real presenter [4][5].
 **Retention / YouTube** (YouTube's own metric is "Stayed to watch" vs "Swiped away", decided in the initial seconds [27][28]): frame 1 = motion + one big specific text line; first cut by ~1.5 s [8]; a visual change every 2-3 s placed on topic shifts, payoff left clean [6][7]; word-by-word captions with 1-2 highlighted words per sentence [6]; loopable last beat. Shorts can be up to 3 minutes [29]; title <= 100 chars [30]. Test & Compare (A/B up to 3 titles/thumbnails, winner by watch time) works on long-form only, NOT on Shorts [31] -> for Shorts, iterate the first frame and hook across uploads and read Stayed-to-watch per Short. Upload: H.264 High, closed GOP of half the frame rate, 2 B-frames, BT.709, 30 fps as recorded [1].
 
 ### 8.8 Decisions (one per requested test)
 1. Final encode: x264 `-preset slow -tune film -crf 18 -x264-params aq-mode=3:aq-strength=0.8:deblock=-1,-1`, one lossy generation from a lossless intermediate. Reject PR #17's CRF 6 yuv444p -> CRF 13 (no measurable gain after YouTube's re-encode, 2.3x size, 1.8x time).
-2. Power profile: stay on power-saver (original) for GPU jobs; balanced is 20 % faster but hit 94.6 C CPU. If a profile is ever switched, wrap it in `trap 'powerprofilesctl set "$ORIG"' EXIT` (as `~/ai/omg-revamp/power_test.sh` does).
+2. Power profile: stay on power-saver (original) for GPU jobs; balanced is 20 % faster but hit 94.6 C CPU. If a profile is ever switched, wrap it in `trap 'powerprofilesctl set "$ORIG"' EXIT` (as `~/ai/retro-revamp/power_test.sh` does).
 3. Grain: delete the 1.5 % temporal grain rule; no grain on presenter plates; deband backgrounds only where needed.
 4. DeepFilterNet3: `--pf -a 24` default; NARA-WPE and afftdn out of the voice chain.
-   - Superseded 2026-12-12 (Omar re-review P2): the podcast chain (podcast_voice_isolator.py) runs DeepFilterNet3 at 42 dB (house key denoise.podcast_atten_lim_db), not 24; 24 dB is the Shorts/presenter chain only.
+   - Superseded 2026-12-12 (Course Producer re-review P2): the podcast chain (podcast_voice_isolator.py) runs DeepFilterNet3 at 42 dB (house key denoise.podcast_atten_lim_db), not 24; 24 dB is the Shorts/presenter chain only.
 
 ### 8.9 Still not done
 - AI video denoise (BasicVSR++/RVRT/VRT) and faster-whisper CUDA on the ROG.
@@ -213,7 +213,7 @@ Arabic renders connected (Handjet). QA notes for the real build: kinetic words o
 - Remotion beats prototype: `proto/revamp_beats_proto.mp4`, `proto/proto_sheet.png`
 - Grade comparison: `sheets/grade_repo_vs_winner_vs_nodes.png`; voice spectrograms: `sheets/voice_dfn_spectrograms.png`
 - Alpha sheets: `gpu/out/alpha_edge_birefnet_vitmatte_ema.png`, `gpu/out/alpha_tstd_*.png`
-- Metrics JSON: `metrics/*.json`; variant clips: `exp/`; GPU scripts/logs: `gpu/` (ROG copy in `~/ai/omg-revamp/`, rollback in its ROLLBACK.md)
+- Metrics JSON: `metrics/*.json`; variant clips: `exp/`; GPU scripts/logs: `gpu/` (ROG copy in `~/ai/retro-revamp/`, rollback in its ROLLBACK.md)
 ## Sources (continued)
 [13] colorgrade.video, Colour grading workflow order: https://colorgrade.video/color-grading-tutorial/workflow
 [14] Blackmagic Design, DaVinci Resolve 20 Colorist Guide (balancing, secondaries, skin-tone indicator): https://documents.blackmagicdesign.com/UserManuals/DaVinci-Resolve-20-Colorist-Guide.pdf
@@ -248,7 +248,7 @@ Arabic renders connected (Handjet). QA notes for the real build: kinetic words o
 - CPU medium fp32 scored 0.407 / 0.227 (ep01 / ep02) in 78 / 115 s.
 - **The winner is large-v3 int8_float16: 0.39 / 0.148 in 3.3 / 5.7 s, using 2743 MiB.**
 - large-v3 fp16 scores about the same but needs 4439 MiB, which is too close to the gate.
-- The raw results are in `rerender/asr/` and on the ROG at `~/ai/omg-revamp/asr/results.jsonl`.
+- The raw results are in `rerender/asr/` and on the ROG at `~/ai/retro-revamp/asr/results.jsonl`.
 - For the re-render captions, medium int8 was used, because the matte job held the GPU. The words are aligned to the approved script with difflib, so the displayed text is always the script text.
 
 **Full re-render of Control:** `rerender/render/control_v3_revamp.mp4` (38.6 s, 1080x1920, 30 fps CFR).
@@ -288,4 +288,4 @@ Arabic renders connected (Handjet). QA notes for the real build: kinetic words o
 3. B-roll is a single still with a Ken Burns move. The real fair-use gameplay clips are not on the box.
 4. The light wrap is static-background only, with no colour match of the key to the background.
 5. The face metrics against old v2 and ep02 need face-tracked ROIs.
-6. There's no independent adversarial review yet. Omar, Karim and agy are due to review.
+6. There's no independent adversarial review yet. Course Producer, Orchestrator and agy are due to review.

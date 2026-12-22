@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# English dub chain (Mohab-approved 2026-12-11): Chatterbox Nano clone -> mix -> DeepFilterNet3 (house denoise limit) -> house loudness / true peak.
+# English dub chain (the owner-approved 2026-12-11): Chatterbox Nano clone -> mix -> DeepFilterNet3 (house denoise limit) -> house loudness / true peak.
 # usage: run_english_dub_chain.sh (--text "line" | --text-file F) --out out.wav [--seed 9999] [--ref REF] [--device auto|cpu|cuda] [--atten DB] [--keep] [--dry-run]
 # Paths (configurable; defaults = the ROG install folder layout, where this folder holds the venvs, models and ref/):
 #   ENDUB_ROOT          install root (default: this script's folder; the ROG uses ~/ai/voice/english-dub-chain)
@@ -51,7 +51,7 @@ OUT="$(realpath -m "$OUT")"; OUTDIR="$(dirname "$OUT")"
 LUFS_T="$(hs get loudness.integrated_lufs)"; TP_T="$(hs get loudness.true_peak_max_dbtp)"
 CEIL_MIB="$(hs vram gate_mib)"
 pick_device() {
-  # Mohab prefers the GPU. --device cpu is a deliberate parallel lane, not a fallback.
+  # the owner prefers the GPU. --device cpu is a deliberate parallel lane, not a fallback.
   # auto = cuda when an NVIDIA GPU is visible, else cpu. VRAM admission and thermals belong to the ROG GPU session
   # (shared/scripts/rog_gpu_job.sh and, later, skills/rog-gpu-watch), not to this driver.
   if [ "$DEVICE" != auto ]; then echo "$DEVICE"; return; fi

@@ -1,14 +1,14 @@
-# English dub chain (Mohab-approved 2026-12-11)
+# English dub chain (the owner-approved 2026-12-11)
 
-Chatterbox Nano voice clone of Mohab's real English reference -> room-tone mix -> DeepFilterNet3 on the final mix (attenuation limit 24 dB, house key denoise.deepfilternet_atten_lim_db) -> -14 LUFS (house key loudness.integrated_lufs) / -1.5 dBTP (house key loudness.true_peak_max_dbtp).
+Chatterbox Nano voice clone of the owner's real English reference -> room-tone mix -> DeepFilterNet3 on the final mix (attenuation limit 24 dB, house key denoise.deepfilternet_atten_lim_db) -> -14 LUFS (house key loudness.integrated_lufs) / -1.5 dBTP (house key loudness.true_peak_max_dbtp).
 V (Qwen3-TTS LoRA) is the fallback. Chatterbox Turbo was tested and rejected by ear (not installed here, not copied).
-Moved from the shared box to this ROG on 2026-12-12 (Africa/Cairo). Docs of record: MohabMohie/video-producer, skills/tts-voice-clone-ab-tuning/references/chatterbox-nano-default-voice.md.
+Moved from the shared box to this ROG on 2026-12-12 (Africa/Cairo). Docs of record: the upstream repository, skills/tts-voice-clone-ab-tuning/references/chatterbox-nano-default-voice.md.
 
 ## Run it
     cd ~/ai/voice/english-dub-chain
     ./run_english_dub_chain.sh --text "One English line." --out out/line.wav            # auto device
     ./run_english_dub_chain.sh --text-file script.txt --out out/line.wav --seed 9999 --device cpu
-Options: --seed (default 9999; the approved best-of-6 seeds were 1234 2024 3141 4096 7777 9999), --ref (default ref/c09.wav, Mohab's real recording),
+Options: --seed (default 9999; the approved best-of-6 seeds were 1234 2024 3141 4096 7777 9999), --ref (default ref/c09.wav, the owner's real recording),
 --device auto|cpu|cuda, --atten (default: house key denoise.deepfilternet_atten_lim_db, 24 dB), --keep, --dry-run (validate arguments and print the plan, no model loaded) (keep intermediates in OUT.work/). A JSON report is written next to the wav (OUT.report.json).
 Text over 400 characters is split on sentence boundaries and joined with 0.25 s gaps. This tool renders ONE seed; the approved box flow rendered 6 seeds per line and picked the best (skills/tts-best-of-n-take-selection). For best-of-6 call it once per seed and pick by ear/WER.
 Exit code 3 = loudness gate failed (outside -14 +-0.5 LUFS (house key loudness.integrated_lufs) or true peak above -1.5 dBTP (house key loudness.true_peak_max_dbtp)).
@@ -23,7 +23,7 @@ Exit code 3 = loudness gate failed (outside -14 +-0.5 LUFS (house key loudness.i
 - venv-nano (Python 3.13, torch 2.15.0+cu132, torchaudio 2.11.1, transformers 5.27.1, numpy 2.5.5; since 2026-12-14, was torch 2.6.0+cu124; freeze: requirements-nano.resolved.txt), venv-dfn3 (Python 3.11, torch 2.2.2+cpu, numpy 1.26.4, deepfilternet 0.5.6; requirements-dfn3.pinned.txt = box pins, requirements-dfn3.resolved.txt = what was installed)
 - src/chatterbox (git, detached at ab55923c27757c90cfcc407baa57dc25a7d25217)
 - models/hf (Nano weights, revision 71ccd1d0081b430592cea481f4307e764e07bc64), models/DeepFilterNet3 (model_120.ckpt.best sha256 23b92884f63ccf54bb026014604625ab231657b6480df65db4095c4c171e6003)
-- ref/c09.wav (Mohab's real reference, 11.96 s, 24 kHz, sha256 c7a4d73a55f05b5b2986b0cbfbbf1f5cbc965f3f2d4a66d159eddca666c6ba0c; same file as ~/course-dub/train/clips/c09.wav)
+- ref/c09.wav (the owner's real reference, 11.96 s, 24 kHz, sha256 c7a4d73a55f05b5b2986b0cbfbbf1f5cbc965f3f2d4a66d159eddca666c6ba0c; same file as ~/voice-env/train/clips/c09.wav)
 - archive-from-box/cb-work (box scripts, notes, metrics, picks, takes and the approved J/G reference wavs; no Turbo, no venvs, no HF cache), transfer/ (the two tarballs it came from, sha256 in ROLLBACK.md)
 - out/acceptance (test outputs and reports), logs/
 
@@ -46,7 +46,7 @@ Code ab55923c27757c90cfcc407baa57dc25a7d25217 (resemble-ai/chatterbox, MIT). Nan
 ## Not recoverable
 The blind-test clips J.mp4, K.mp4, M.mp4, N.mp4 (and G/H) no longer exist on the box or in Drive search. The audio of G and J survives as WAV in archive-from-box/cb-work/denoise/mix (cb_repro.wav = G pre-denoise, J_dfn24_l14.wav = J); K/N audio equals G/Turbo mixes (Turbo was rejected by ear; Turbo takes were not copied).
 
-## Repo copy (MohabMohie/video-producer, shared/scripts/english_dub_chain/)
+## Repo copy (the upstream repository, shared/scripts/english_dub_chain/)
 This README is the ROG install README, kept as the record of the install. The repo copy of the scripts adds:
 - configurable paths: ENDUB_ROOT (install root, default this folder), ENDUB_NANO_PYTHON, ENDUB_DFN_PYTHON, ENDUB_DFN_MODEL, ENDUB_WORK_DIR, ENDUB_HOUSE_STANDARDS;
 - house values read from shared/house-standards.json through endub_house.py (attenuation limit, loudness, true peak, VRAM gate) instead of literals;

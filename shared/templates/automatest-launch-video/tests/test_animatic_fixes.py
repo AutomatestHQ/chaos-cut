@@ -1,4 +1,4 @@
-"""CPU-only static checks for Nova's five G2 animatic review fixes."""
+"""CPU-only static checks for the shorts director's five G2 animatic review fixes."""
 
 import ast
 import json

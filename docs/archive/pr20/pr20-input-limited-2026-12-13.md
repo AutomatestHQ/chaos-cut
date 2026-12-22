@@ -1,6 +1,6 @@
 # INPUT-LIMITED gate on the real PR 20 take (2026-12-13)
 
-Owner rule (Mohab Mohie, 2026-12-13): do the best with the footage we have and never reject a video because of its input quality; a fail our own processing causes still blocks. Thresholds are unchanged.
+Owner rule (the owner, 2026-12-13): do the best with the footage we have and never reject a video because of its input quality; a fail our own processing causes still blocks. Thresholds are unchanged.
 This file records what the new gate does on the real render pr20v3_final.mp4 (sha256 first 16: 4cfad7a8501970a8; 1080x1920, 30 fps, 11.008 s; I -14.1 LUFS, true peak -1.9 dBTP, LRA 3.6 LU). The video is not committed. The gate output is pr20-real-render-2026-12-12.qa.txt (re-run at this commit).
 
 ## How the proof works

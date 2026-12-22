@@ -53,8 +53,11 @@ def _make_tagged_bt709(out_path: Path, size: str = "320x180", fps: int = 30, dur
         "-c:v", "libx264", "-pix_fmt", "yuv420p", "-g", "15",
         "-x264-params", "colorprim=bt709:transfer=bt709:colormatrix=bt709:fullrange=off",
         "-color_primaries", "bt709", "-color_trc", "bt709", "-colorspace", "bt709", "-color_range", "tv",
-        str(out_path),
+        str(out_path) + ".untagged.mp4",
     )
+    # FFmpeg 7 no longer writes the MP4 colr box on encode; remux losslessly with +write_colr
+    # so the fixture carries the container colr (nclx bt709/bt709/bt709, tv) the gate checks.
+    _ff("-i", str(out_path) + ".untagged.mp4", "-c", "copy", "-movflags", "+write_colr", str(out_path))
 
 
 class TestBitstreamColorAndFlash(unittest.TestCase):

@@ -1,5 +1,5 @@
 {
- "schema": "omg.source_feasibility.v1",
+ "schema": "retro.source_feasibility.v1",
  "source": "HollowKnig_024008_1.mp4",
  "sample_fps": 10.0,
  "frames": 528,
@@ -58,5 +58,5 @@
  "feedback": [
   "alpha_vs_render: the YuNet face box is covered by the presenter alpha on only 67% of frames at best (need 90% of frames at coverage >= 0.95): a close, tilted face leaves background in the box corners at the chin; film further back with the head upright."
  ],
- "owner_rule": "Mohab Mohie, 2026-12-13: a framing fail the source footage cannot satisfy is reported INPUT-LIMITED, not blocked; thresholds unchanged"
+ "owner_rule": "the owner, 2026-12-13: a framing fail the source footage cannot satisfy is reported INPUT-LIMITED, not blocked; thresholds unchanged"
 }

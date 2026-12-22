@@ -3,7 +3,7 @@ name: loudness-mastering
 description: >-
   Use when a mix or final file must hit the house loudness and true peak with one linear gain and an oversampled limiter, and music must sit under the voice.
 owns: [loudness.integrated_lufs, loudness.true_peak_max_dbtp, loudness.limiter_dbfs, loudness.limiter_oversample_hz, loudness.method, bgm.under_voice_lufs, bgm.under_voice_mode, bgm.under_voice_lu, bgm.under_voice_lu_range, bgm.no_voice_music_lufs_range, bgm.under_voice_note, bgm.vocal_pocket_eq, bgm.highpass_hz, bgm.long_dialogue, bgm.fade_out, sfx_mix]
-owner: Nova
+owner: Shorts Director
 ---
 # Aspect card: loudness-mastering
 

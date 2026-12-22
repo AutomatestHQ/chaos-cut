@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
-"""Course-dub audio QA gate: HF click/glitch detector and non-speech gap-bed / digital-zero verifier.
+"""Voice-env audio QA gate: HF click/glitch detector and non-speech gap-bed / digital-zero verifier.
 
-Ported from course-dub/scripts/glitch.py and noise_verify.py; thresholds live in
+Ported from voice-env/scripts/glitch.py and noise_verify.py; thresholds live in
 shared/house-standards.json (qa_thresholds.dub_audio_qa).
 Usage: audio_qa.py WAV [--spans-json PATH | --lead S --tail S] [--strict] [--json]
 """

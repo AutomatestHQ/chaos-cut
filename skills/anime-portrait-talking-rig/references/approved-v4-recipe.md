@@ -21,7 +21,7 @@ Rejected along the way: MuseTalk-style mouth repaint on realistic footage ("very
 - Life layer: blinks every 3-5 s, glances in pauses, glasses glint sweep, brow raise and 3 px shoulder lift on stressed words, 0.6% breathing, hair on an underdamped spring.
 - Motion (v4 = `--motion tilt`): 2D rotation about the chin pivot. Tilt `0.85 sin(2 pi t/5.3+0.4) + 0.35 sin(2 pi t/2.3+1.3) + 0.25 env`, nod `0.4 sin(2 pi t/3.1) + 1.3 env + 0.5 brow`, both through springs (omega 30). Measured range: tilt -0.99 to +1.15 deg, nod -0.35 to +1.74 px.
 - 60 fps: critically damped springs sampled at 960 Hz (mouth) and 240 Hz (head).
-- Audio: -14 LUFS (house key loudness.integrated_lufs), true peak <= -1.5 dBTP (house key loudness.true_peak_max_dbtp) (-1.5 dBTP (house key loudness.true_peak_max_dbtp) house gate, owner decision 2026-12-11, Nova) by gain + limiter, no speed or pitch change (see the loudness reference).
+- Audio: -14 LUFS (house key loudness.integrated_lufs), true peak <= -1.5 dBTP (house key loudness.true_peak_max_dbtp) (-1.5 dBTP (house key loudness.true_peak_max_dbtp) house gate, owner decision 2026-12-11, Shorts Director) by gain + limiter, no speed or pitch change (see the loudness reference).
 
 ## Measured v4 deliverable
 1080x1080, 60 fps, 536 frames, 8.93 s, H.264 yuv420p bt709, AAC 48 kHz, -14.2 LUFS, TP -1.5 dBTP (house key loudness.true_peak_max_dbtp). Mouth lag -16.7 ms (mouth slightly ahead). Head speed max 0.60 px/frame. Render time about 25 s CPU.

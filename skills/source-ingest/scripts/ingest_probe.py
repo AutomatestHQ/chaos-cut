@@ -34,7 +34,7 @@ HERE = Path(__file__).resolve().parent
 REPO = HERE.parents[2]
 HOUSE = REPO / "shared" / "house-standards.json"
 SOURCE_FEASIBILITY_SCRIPT = REPO / "skills" / "video-qa-gate" / "scripts" / "source_feasibility.py"
-SOURCE_FEASIBILITY_SCHEMA = "omg.source_feasibility.v1"
+SOURCE_FEASIBILITY_SCHEMA = "retro.source_feasibility.v1"
 VIDEO_EXT = {".mp4", ".mov", ".m4v", ".mkv", ".webm", ".3gp", ".avi"}
 AUDIO_EXT = {".wav", ".m4a", ".aac", ".mp3", ".opus", ".ogg", ".oga", ".flac", ".wma", ".amr"}
 DOC_EXT = {".docx", ".doc", ".gdoc", ".txt", ".md", ".odt", ".pdf"}
@@ -589,7 +589,7 @@ def main(argv=None) -> int:
     ap.add_argument("--feasibility-window-s", type=float, help="window seconds for source_feasibility.py scan")
     ap.add_argument("--feasibility-fps", type=float, help="optional --sample-fps for source_feasibility.py scan")
     ap.add_argument("--feasibility-panel-h", type=float, default=1060.0, help="panel height for source_feasibility.py scan")
-    ap.add_argument("--feasibility-pin", help="optional omg.source_window_pin.v1 JSON passed to source_feasibility.py --pin")
+    ap.add_argument("--feasibility-pin", help="optional retro.source_window_pin.v1 JSON passed to source_feasibility.py --pin")
     ap.add_argument("--skip-feasibility", action="store_true", help="explicitly opt out of source_feasibility.py during ingest")
     a = ap.parse_args(argv)
     for tool in ("ffprobe", "ffmpeg"):

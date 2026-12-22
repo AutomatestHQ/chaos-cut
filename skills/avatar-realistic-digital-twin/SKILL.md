@@ -4,7 +4,7 @@ description: Use when real presenter footage or a photoreal still must speak new
 ---
 # Avatar family (a): realistic digital twin
 
-> **Mohab's rule (2026-12-11), flagged by Nova:** the deliverable is full-face/head performance generation, never mouth-warp lip-sync (Wav2Lip/MuseTalk-style patch warping) as the final look: see [`cards/media-types/avatar-digital-twin.md`](../../cards/media-types/avatar-digital-twin.md). The `--mode musetalk` route below is **non-deliverable** (preview or comparison only). Nothing below was deleted.
+> **the owner's rule (2026-12-11), flagged by Shorts Director:** the deliverable is full-face/head performance generation, never mouth-warp lip-sync (Wav2Lip/MuseTalk-style patch warping) as the final look: see [`cards/media-types/avatar-digital-twin.md`](../../cards/media-types/avatar-digital-twin.md). The `--mode musetalk` route below is **non-deliverable** (preview or comparison only). Nothing below was deleted.
 
 ## Use when
 - The owner explicitly asks for a photoreal talking twin (real footage or a real photo) for this deliverable.
@@ -13,7 +13,7 @@ description: Use when real presenter footage or a photoreal still must speak new
 ## Don't use when
 - By default. **Owner's recorded verdict:** MuseTalk-style mouth repaint on his real footage looked very poor and was rejected (Wav2Lip and SadTalker are the same family). Running this route is the owner's choice per deliverable, never the default.
 - The avatar is illustrated or anime: use family (b). A sprite companion: use family (c).
-- The Automatest course English edition, until the owner settles the open decision recorded in `skills/automatest-training/references/english-ai-dub-edition.md`.
+- The Automatest course English edition, until the owner settles the open decision recorded in `skills/brand-overlay-loader/SKILL.md`.
 
 ## Inputs
 - Real presenter plates (8 to 12 loops of 10 to 15 s) or one front-facing photo; the voice WAV (for Automatest course work: the fallback clone "V" (the default English dub voice is Chatterbox Nano), passed as `--tts precomputed-wav`).
@@ -38,7 +38,7 @@ description: Use when real presenter footage or a photoreal still must speak new
 | :--- | :--- | :--- |
 | (a) Realistic digital twin | `skills/avatar-realistic-digital-twin` | photoreal footage or a real photo that must talk |
 | (b) Anime avatar | `skills/anime-portrait-talking-rig` | an illustrated portrait of the presenter that talks (approved v4) |
-| (c) Pixel companion | `skills/avatar-pixel-companion` | a 16-bit sprite mini-presenter (Robo-Mohab, Pixel Ahmed) that acts, not lip-syncs |
+| (c) Pixel companion | `skills/avatar-pixel-companion` | a 16-bit sprite mini-presenter (pixel companion, pixel companion) that acts, not lip-syncs |
 
 ## Standard way of working
 

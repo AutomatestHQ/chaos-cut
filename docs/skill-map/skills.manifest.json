@@ -1,2644 +1,2426 @@
 {
- "schema": "video-producer/skills-manifest/v1",
- "generated_by": "docs/skill-map/tools/skillmap_audit.py",
- "note": "path = current location; target_path = location after the phase-2 move (docs/skill-map/PROPOSAL.md). status pending = lives on a topic branch, not yet on this branch.",
- "entry": "SKILL.md",
- "qa": {
-  "schema_doc": "docs/skill-map/QA_SCHEMA.md",
-  "builder": "shared/scripts/build_qa_checklist.py",
-  "feature_registry": "shared/qa-features.json",
-  "declaration": "<skill folder>/qa.yaml (items, or none: <reason>)"
- },
- "categories": {
-  "pipeline": "Orchestration and the edit/compose/render stages of a Short",
-  "audio": "Voice cleanup, music, SFX, mix and loudness mastering",
-  "voice": "Voice generation: TTS cloning, best-of-N, dubbing, recording scripts",
-  "captions": "Word-synced captions, ASR drafts, text layout",
-  "presenter": "Presenter footage: capture, denoise, grade, matte, frame",
-  "animation": "Anime characters, ambient backgrounds, pixel sprites",
-  "avatars": "Realistic twin family and avatar acceptance",
-  "qa": "Mechanical gates, review triage",
-  "hardware": "ROG GPU, thermal and fan management",
-  "brands": "Brand playbooks and brand kits (OMG, Automatest)",
-  "delivery": "Drive hand-off and publish metadata preflight",
-  "governance": "Provenance, licences, and the box-level governance skills"
- },
- "skills": [
-  {
-   "name": "ai-generated-asset-provenance",
-   "path": "skills/ai-generated-asset-provenance",
-   "target_path": "skills/governance/ai-generated-asset-provenance",
-   "category": "governance",
-   "stages": [
-    "x"
-   ],
-   "brands": [
-    "generic"
-   ],
-   "status": "existing",
-   "purpose": "Provenance, terms and credit for AI-generated assets",
-   "triggers": [
-    "AI-generated asset",
-    "C2PA",
-    "commercial use"
-   ],
-   "depends_on": [],
-   "brand_leaks": [],
-   "uses_cards": [],
-   "uses_shared": [],
-   "files": 4,
-   "scripts": 1,
-   "skill_md_lines": 47,
-   "qa": {
-    "declared": true,
-    "items": 1,
-    "none": false
-   }
-  },
-  {
-   "name": "ai-video-restore-relight",
-   "path": "skills/ai-video-restore-relight",
-   "target_path": "skills/presenter/ai-video-restore-relight",
-   "category": "presenter",
-   "stages": [
-    "aroll"
-   ],
-   "brands": [
-    "generic"
-   ],
-   "status": "redirect-stub",
-   "purpose": "Redirect stub for the old name; use presenter-plate-cleanup",
-   "triggers": [
-    "old link ai-video-restore-relight"
-   ],
-   "depends_on": [
-    "presenter-plate-cleanup"
-   ],
-   "brand_leaks": [],
-   "uses_cards": [
-    "colour-correction",
-    "colour-grading",
-    "denoise",
-    "matting-cutout"
-   ],
-   "uses_shared": [],
-   "files": 2,
-   "scripts": 0,
-   "skill_md_lines": 7,
-   "qa": {
-    "declared": true,
-    "items": 0,
-    "none": true
-   }
-  },
-  {
-   "name": "anime-art-upscale-x4",
-   "path": "skills/anime-art-upscale-x4",
-   "target_path": "skills/animation/anime-art-upscale-x4",
-   "category": "animation",
-   "stages": [
-    "compose"
-   ],
-   "brands": [
-    "generic"
-   ],
-   "status": "existing",
-   "purpose": "Sharpen an anime portrait once with Real-ESRGAN anime x4",
-   "triggers": [
-    "upscale anime art"
-   ],
-   "depends_on": [
-    "ai-generated-asset-provenance",
-    "anime-portrait-talking-rig",
-    "avatar-pixel-companion",
-    "avatar-realistic-digital-twin"
-   ],
-   "brand_leaks": [],
-   "uses_cards": [],
-   "uses_shared": [],
-   "files": 2,
-   "scripts": 0,
-   "skill_md_lines": 28,
-   "qa": {
-    "declared": true,
-    "items": 1,
-    "none": false
-   }
-  },
-  {
-   "name": "anime-drawn-mouth-set",
-   "path": "skills/anime-drawn-mouth-set",
-   "target_path": "skills/animation/anime-drawn-mouth-set",
-   "category": "animation",
-   "stages": [
-    "compose"
-   ],
-   "brands": [
-    "generic"
-   ],
-   "status": "existing",
-   "purpose": "Draw the mouth shape set A-H, X matching the line art",
-   "triggers": [
-    "mouth shapes",
-    "drawn mouth"
-   ],
-   "depends_on": [
-    "anime-motion-expression-timeline",
-    "anime-portrait-layer-split",
-    "anime-portrait-talking-rig",
-    "anime-viseme-timing"
-   ],
-   "brand_leaks": [],
-   "uses_cards": [],
-   "uses_shared": [],
-   "files": 2,
-   "scripts": 0,
-   "skill_md_lines": 25,
-   "qa": {
-    "declared": true,
-    "items": 1,
-    "none": false
-   }
-  },
-  {
-   "name": "anime-motion-expression-timeline",
-   "path": "skills/anime-motion-expression-timeline",
-   "target_path": "skills/animation/anime-motion-expression-timeline",
-   "category": "animation",
-   "stages": [
-    "compose"
-   ],
-   "brands": [
-    "generic"
-   ],
-   "status": "existing",
-   "purpose": "Head motion, blinks, glances and expressions at 60 fps with a cue check",
-   "triggers": [
-    "blinks",
-    "nods",
-    "expression cues",
-    "60 fps"
-   ],
-   "depends_on": [
-    "anime-drawn-mouth-set",
-    "anime-portrait-talking-rig"
-   ],
-   "brand_leaks": [],
-   "uses_cards": [],
-   "uses_shared": [],
-   "files": 3,
-   "scripts": 1,
-   "skill_md_lines": 29,
-   "qa": {
-    "declared": true,
-    "items": 1,
-    "none": false
-   }
-  },
-  {
-   "name": "anime-portrait-layer-split",
-   "path": "skills/anime-portrait-layer-split",
-   "target_path": "skills/animation/anime-portrait-layer-split",
-   "category": "animation",
-   "stages": [
-    "compose"
-   ],
-   "brands": [
-    "generic"
-   ],
-   "status": "existing",
-   "purpose": "Split a portrait into rig layers",
-   "triggers": [
-    "layer split",
-    "rig layers",
-    "clean plate"
-   ],
-   "depends_on": [
-    "anime-drawn-mouth-set",
-    "anime-portrait-talking-rig",
-    "anime-viseme-timing"
-   ],
-   "brand_leaks": [],
-   "uses_cards": [],
-   "uses_shared": [],
-   "files": 2,
-   "scripts": 0,
-   "skill_md_lines": 28,
-   "qa": {
-    "declared": true,
-    "items": 1,
-    "none": false
-   }
-  },
-  {
-   "name": "anime-portrait-talking-rig",
-   "path": "skills/anime-portrait-talking-rig",
-   "target_path": "skills/animation/anime-portrait-talking-rig",
-   "category": "animation",
-   "stages": [
-    "compose"
-   ],
-   "brands": [
-    "generic"
-   ],
-   "status": "existing",
-   "purpose": "Single-still anime talking rig (preview route only under the no-warp rule)",
-   "triggers": [
-    "anime preview",
-    "animatic",
-    "Rhubarb",
-    "talking portrait"
-   ],
-   "depends_on": [
-    "ai-generated-asset-provenance",
-    "anime-art-upscale-x4",
-    "anime-drawn-mouth-set",
-    "anime-motion-expression-timeline",
-    "anime-portrait-layer-split",
-    "anime-viseme-timing",
-    "avatar-pixel-companion",
-    "avatar-realistic-digital-twin"
-   ],
-   "brand_leaks": [
-    "automatest-shorts"
-   ],
-   "uses_cards": [
-    "avatar-anime-cartoon"
-   ],
-   "uses_shared": [
-    "shared/scripts/house_standards.py"
-   ],
-   "files": 13,
-   "scripts": 8,
-   "skill_md_lines": 78,
-   "qa": {
-    "declared": true,
-    "items": 2,
-    "none": false
-   }
-  },
-  {
-   "name": "anime-viseme-timing",
-   "path": "skills/anime-viseme-timing",
-   "target_path": "skills/animation/anime-viseme-timing",
-   "category": "animation",
-   "stages": [
-    "voice",
-    "compose"
-   ],
-   "brands": [
-    "generic"
-   ],
-   "status": "existing",
-   "purpose": "Time drawn mouth shapes to a voice with Rhubarb and word gating",
-   "triggers": [
-    "visemes",
-    "mouth timing",
-    "Rhubarb"
-   ],
-   "depends_on": [
-    "anime-drawn-mouth-set",
-    "anime-portrait-talking-rig"
-   ],
-   "brand_leaks": [],
-   "uses_cards": [],
-   "uses_shared": [],
-   "files": 2,
-   "scripts": 0,
-   "skill_md_lines": 29,
-   "qa": {
-    "declared": true,
-    "items": 1,
-    "none": false
-   }
-  },
-  {
-   "name": "aroll-edit-conform",
-   "path": "skills/aroll-edit-conform",
-   "target_path": "skills/pipeline/aroll-edit-conform",
-   "category": "pipeline",
-   "stages": [
-    "aroll"
-   ],
-   "brands": [
-    "generic"
-   ],
-   "status": "existing",
-   "purpose": "Conform a presenter take to an edit list into vertical A-roll plus voice track",
-   "triggers": [
-    "cut list",
-    "speed-ups",
-    "conform A-roll"
-   ],
-   "depends_on": [],
-   "brand_leaks": [],
-   "uses_cards": [
-    "colour-correction"
-   ],
-   "uses_shared": [],
-   "files": 3,
-   "scripts": 1,
-   "skill_md_lines": 36,
-   "qa": {
-    "declared": true,
-    "items": 2,
-    "none": false
-   }
-  },
-  {
-   "name": "asset-licences-log",
-   "path": "skills/asset-licences-log",
-   "target_path": "skills/governance/asset-licences-log",
-   "category": "governance",
-   "stages": [
-    "broll",
-    "deliver"
-   ],
-   "brands": [
-    "generic"
-   ],
-   "status": "existing",
-   "purpose": "Record licence, source and span of every clip, font, track and tool",
-   "triggers": [
-    "licence log",
-    "sources",
-    "credits"
-   ],
-   "depends_on": [],
-   "brand_leaks": [],
-   "uses_cards": [
-    "broll-licensing"
-   ],
-   "uses_shared": [],
-   "files": 2,
-   "scripts": 0,
-   "skill_md_lines": 36,
-   "qa": {
-    "declared": true,
-    "items": 1,
-    "none": false
-   }
-  },
-  {
-   "name": "automatest-shorts",
-   "path": "skills/automatest-shorts",
-   "target_path": "brands/automatest/automatest-shorts",
-   "category": "brands",
-   "stages": [
-    "plan",
-    "script",
-    "compose"
-   ],
-   "brands": [
-    "automatest"
-   ],
-   "status": "existing",
-   "purpose": "Automatest Zen-Automation Short brand playbook",
-   "triggers": [
-    "Automatest Short",
-    "Robo-Mohab"
-   ],
-   "depends_on": [
-    "anime-portrait-talking-rig"
-   ],
-   "brand_leaks": [],
-   "uses_cards": [
-    "automatest-short",
-    "shorts-formula"
-   ],
-   "uses_shared": [],
-   "files": 3,
-   "scripts": 0,
-   "skill_md_lines": 31,
-   "qa": {
-    "declared": true,
-    "items": 3,
-    "none": false
-   }
-  },
-  {
-   "name": "automatest-training",
-   "path": "skills/automatest-training",
-   "target_path": "brands/automatest/automatest-training",
-   "category": "brands",
-   "stages": [
-    "plan",
-    "script",
-    "voice",
-    "compose"
-   ],
-   "brands": [
-    "automatest"
-   ],
-   "status": "existing",
-   "purpose": "Automatest 16:9 course and workshop playbook, English dub edition",
-   "triggers": [
-    "Automatest course",
-    "Udemy lecture",
-    "training video"
-   ],
-   "depends_on": [
-    "anime-portrait-talking-rig",
-    "gpu-job-on-shared-workstation",
-    "meaning-first-dub-localization",
-    "tts-voice-clone-ab-tuning"
-   ],
-   "brand_leaks": [],
-   "uses_cards": [],
-   "uses_shared": [],
-   "files": 5,
-   "scripts": 0,
-   "skill_md_lines": 29,
-   "qa": {
-    "declared": true,
-    "items": 0,
-    "none": true
-   }
-  },
-  {
-   "name": "avatar-hyperframes-character-eval",
-   "path": "skills/avatar-hyperframes-character-eval",
-   "target_path": "skills/animation/avatar-hyperframes-character-eval",
-   "category": "animation",
-   "stages": [
-    "compose"
-   ],
-   "brands": [
-    "generic"
-   ],
-   "status": "existing",
-   "purpose": "Evaluation record: 2D character explainer rendered from HTML (HyperFrames)",
-   "triggers": [
-    "HyperFrames",
-    "HTML character explainer"
-   ],
-   "depends_on": [
-    "anime-portrait-talking-rig",
-    "avatar-likeness-voice-acceptance",
-    "avatar-pixel-companion"
-   ],
-   "brand_leaks": [],
-   "uses_cards": [],
-   "uses_shared": [],
-   "files": 2,
-   "scripts": 0,
-   "skill_md_lines": 23,
-   "qa": {
-    "declared": true,
-    "items": 0,
-    "none": true
-   }
-  },
-  {
-   "name": "avatar-likeness-voice-acceptance",
-   "path": "skills/avatar-likeness-voice-acceptance",
-   "target_path": "skills/avatars/avatar-likeness-voice-acceptance",
-   "category": "avatars",
-   "stages": [
-    "qa"
-   ],
-   "brands": [
-    "generic"
-   ],
-   "status": "existing",
-   "purpose": "Blind likeness and voice acceptance of a twin, avatar or cloned voice",
-   "triggers": [
-    "accept avatar",
-    "accept voice",
-    "likeness"
-   ],
-   "depends_on": [
-    "anime-portrait-talking-rig",
-    "avatar-pixel-companion",
-    "avatar-realistic-digital-twin"
-   ],
-   "brand_leaks": [],
-   "uses_cards": [],
-   "uses_shared": [
-    "shared/scripts/mediapipe_insightface_swap.py"
-   ],
-   "files": 2,
-   "scripts": 0,
-   "skill_md_lines": 34,
-   "qa": {
-    "declared": true,
-    "items": 1,
-    "none": false
-   }
-  },
-  {
-   "name": "avatar-pixel-companion",
-   "path": "skills/avatar-pixel-companion",
-   "target_path": "skills/animation/avatar-pixel-companion",
-   "category": "animation",
-   "stages": [
-    "compose"
-   ],
-   "brands": [
-    "omg",
-    "automatest"
-   ],
-   "status": "existing",
-   "purpose": "Pixel sprite of the presenter (Pixel Ahmed, Robo-Mohab) beside the speaker",
-   "triggers": [
-    "pixel sprite",
-    "mascot",
-    "Pixel Ahmed",
-    "Robo-Mohab"
-   ],
-   "depends_on": [
-    "anime-portrait-talking-rig",
-    "avatar-realistic-digital-twin",
-    "shorts-producer"
-   ],
-   "brand_leaks": [
-    "automatest-shorts",
-    "omg-shorts"
-   ],
-   "uses_cards": [],
-   "uses_shared": [
-    "shared/remotion-template/AnimatedPixelCharacter.tsx",
-    "shared/remotion/AutomatestShortComposition.tsx",
-    "shared/scripts/video_producer_ctl.py"
-   ],
-   "files": 2,
-   "scripts": 0,
-   "skill_md_lines": 40,
-   "qa": {
-    "declared": true,
-    "items": 5,
-    "none": false
-   }
-  },
-  {
-   "name": "avatar-realistic-digital-twin",
-   "path": "skills/avatar-realistic-digital-twin",
-   "target_path": "skills/avatars/avatar-realistic-digital-twin",
-   "category": "avatars",
-   "stages": [
-    "compose"
-   ],
-   "brands": [
-    "generic"
-   ],
-   "status": "existing",
-   "purpose": "Photoreal twin on real footage, owner's explicit choice only",
-   "triggers": [
-    "digital twin",
-    "Ditto",
-    "LivePortrait"
-   ],
-   "depends_on": [
-    "anime-portrait-talking-rig",
-    "avatar-pixel-companion",
-    "avatar-realistic-musetalk-rejected",
-    "presenter-plate-cleanup",
-    "rog-gpu-session"
-   ],
-   "brand_leaks": [
-    "automatest-training"
-   ],
-   "uses_cards": [
-    "avatar-digital-twin"
-   ],
-   "uses_shared": [
-    "shared/scripts/mediapipe_insightface_swap.py",
-    "shared/scripts/rog_digital_twin_runner.py"
-   ],
-   "files": 2,
-   "scripts": 0,
-   "skill_md_lines": 45,
-   "qa": {
-    "declared": true,
-    "items": 0,
-    "none": true
-   }
-  },
-  {
-   "name": "avatar-realistic-heygen-free-tier",
-   "path": "skills/avatar-realistic-heygen-free-tier",
-   "target_path": "skills/avatars/avatar-realistic-heygen-free-tier",
-   "category": "avatars",
-   "stages": [
-    "compose"
-   ],
-   "brands": [
-    "generic"
-   ],
-   "status": "existing",
-   "purpose": "Hosted HeyGen twin or dub: limits, consent, licence checks",
-   "triggers": [
-    "HeyGen",
-    "hosted avatar"
-   ],
-   "depends_on": [
-    "anime-portrait-talking-rig",
-    "avatar-likeness-voice-acceptance",
-    "avatar-realistic-digital-twin"
-   ],
-   "brand_leaks": [],
-   "uses_cards": [],
-   "uses_shared": [],
-   "files": 2,
-   "scripts": 0,
-   "skill_md_lines": 33,
-   "qa": {
-    "declared": true,
-    "items": 0,
-    "none": true
-   }
-  },
-  {
-   "name": "avatar-realistic-musetalk-rejected",
-   "path": "skills/avatar-realistic-musetalk-rejected",
-   "target_path": "skills/avatars/avatar-realistic-musetalk-rejected",
-   "category": "avatars",
-   "stages": [
-    "qa"
-   ],
-   "brands": [
-    "generic"
-   ],
-   "status": "existing",
-   "purpose": "Record of rejected mouth-repaint lip-sync tools (do not use)",
-   "triggers": [
-    "MuseTalk (rejected route)",
-    "Wav2Lip",
-    "SadTalker proposed"
-   ],
-   "depends_on": [
-    "anime-portrait-talking-rig",
-    "avatar-realistic-digital-twin",
-    "avatar-realistic-heygen-free-tier",
-    "avatar-realistic-synthetic-still",
-    "presenter-plate-cleanup"
-   ],
-   "brand_leaks": [],
-   "uses_cards": [],
-   "uses_shared": [],
-   "files": 2,
-   "scripts": 0,
-   "skill_md_lines": 30,
-   "qa": {
-    "declared": true,
-    "items": 0,
-    "none": true
-   }
-  },
-  {
-   "name": "avatar-realistic-synthetic-still",
-   "path": "skills/avatar-realistic-synthetic-still",
-   "target_path": "skills/avatars/avatar-realistic-synthetic-still",
-   "category": "avatars",
-   "stages": [
-    "compose"
-   ],
-   "brands": [
-    "generic"
-   ],
-   "status": "existing",
-   "purpose": "Photoreal still of a fictional presenter from local models",
-   "triggers": [
-    "synthetic presenter still",
-    "Z-Image"
-   ],
-   "depends_on": [
-    "anime-portrait-talking-rig",
-    "avatar-realistic-digital-twin",
-    "avatar-realistic-musetalk-rejected",
-    "rog-gpu-session"
-   ],
-   "brand_leaks": [],
-   "uses_cards": [],
-   "uses_shared": [],
-   "files": 2,
-   "scripts": 0,
-   "skill_md_lines": 32,
-   "qa": {
-    "declared": true,
-    "items": 0,
-    "none": true
-   }
-  },
-  {
-   "name": "bgm-vocal-pocket-mix",
-   "path": "skills/bgm-vocal-pocket-mix",
-   "target_path": "skills/audio/bgm-vocal-pocket-mix",
-   "category": "audio",
-   "stages": [
-    "compose"
-   ],
-   "brands": [
-    "generic"
-   ],
-   "status": "existing",
-   "purpose": "Mix music under the voice with a vocal-pocket EQ, ducks and fades",
-   "triggers": [
-    "music under voice",
-    "ducking",
-    "bed level"
-   ],
-   "depends_on": [],
-   "brand_leaks": [],
-   "uses_cards": [
-    "loudness-mastering"
-   ],
-   "uses_shared": [
-    "shared/scripts/house_standards.py"
-   ],
-   "files": 3,
-   "scripts": 1,
-   "skill_md_lines": 38,
-   "qa": {
-    "declared": true,
-    "items": 1,
-    "none": false
-   }
-  },
-  {
-   "name": "brand-kit-manifest",
-   "path": "skills/brand-kit-manifest",
-   "target_path": "skills/pipeline/brand-kit-manifest",
-   "category": "pipeline",
-   "stages": [
-    "plan"
-   ],
-   "brands": [
-    "generic"
-   ],
-   "status": "existing",
-   "purpose": "Create or check the brand kit manifest before any stage reads it",
-   "triggers": [
-    "brand kit",
-    "style pack",
-    "colours, fonts, assets, rights"
-   ],
-   "depends_on": [],
-   "brand_leaks": [
-    "omg-shorts"
-   ],
-   "uses_cards": [
-    "framing-safe-zones",
-    "shorts-formula"
-   ],
-   "uses_shared": [],
-   "files": 4,
-   "scripts": 1,
-   "skill_md_lines": 35,
-   "qa": {
-    "declared": true,
-    "items": 1,
-    "none": false
-   }
-  },
-  {
-   "name": "brand-video-pipeline",
-   "path": "skills/brand-video-pipeline",
-   "target_path": "skills/pipeline/brand-video-pipeline",
-   "category": "pipeline",
-   "stages": [
-    "plan"
-   ],
-   "brands": [
-    "generic"
-   ],
-   "status": "existing",
-   "purpose": "Stage order and gates for a branded vertical Short, naming the skill for each stage",
-   "triggers": [
-    "plan a whole Short",
-    "which stage next",
-    "gates"
-   ],
-   "depends_on": [],
-   "brand_leaks": [],
-   "uses_cards": [
-    "qa-gate"
-   ],
-   "uses_shared": [
-    "shared/scripts/stream_matte.py"
-   ],
-   "files": 3,
-   "scripts": 1,
-   "skill_md_lines": 84,
-   "qa": {
-    "declared": true,
-    "items": 0,
-    "none": true
-   }
-  },
-  {
-   "name": "broll-fair-use-sourcing",
-   "path": "skills/broll-fair-use-sourcing",
-   "target_path": "skills/pipeline/broll-fair-use-sourcing",
-   "category": "pipeline",
-   "stages": [
-    "broll"
-   ],
-   "brands": [
-    "generic"
-   ],
-   "status": "existing",
-   "purpose": "Source short, muted, transformative fair-use B-roll and check it for HUD and logos",
-   "triggers": [
-    "B-roll",
-    "gameplay clip",
-    "fair use",
-    "trailer"
-   ],
-   "depends_on": [],
-   "brand_leaks": [],
-   "uses_cards": [
-    "broll-licensing"
-   ],
-   "uses_shared": [
-    "shared/scripts/house_standards.py"
-   ],
-   "files": 3,
-   "scripts": 1,
-   "skill_md_lines": 62,
-   "qa": {
-    "declared": true,
-    "items": 2,
-    "none": false
-   }
-  },
-  {
-   "name": "capture-brief-presenter",
-   "path": "skills/capture-brief-presenter",
-   "target_path": "skills/presenter/capture-brief-presenter",
-   "category": "presenter",
-   "stages": [
-    "plan",
-    "aroll"
-   ],
-   "brands": [
-    "generic"
-   ],
-   "status": "stub-to-card",
-   "purpose": "Lighting and phone-settings brief for the presenter before a shoot (stub; card holds rules)",
-   "triggers": [
-    "before shoot",
-    "lighting",
-    "phone settings"
-   ],
-   "depends_on": [],
-   "brand_leaks": [],
-   "uses_cards": [
-    "lighting-capture"
-   ],
-   "uses_shared": [],
-   "files": 2,
-   "scripts": 0,
-   "skill_md_lines": 9,
-   "qa": {
-    "declared": true,
-    "items": 0,
-    "none": true
-   }
-  },
-  {
-   "name": "colour-grade-node-chain",
-   "path": "skills/colour-grade-node-chain",
-   "target_path": "skills/presenter/colour-grade-node-chain",
-   "category": "presenter",
-   "stages": [
-    "aroll"
-   ],
-   "brands": [
-    "generic"
-   ],
-   "status": "stub-to-card",
-   "purpose": "Node-order grade for a presenter plate (stub; card holds rules)",
-   "triggers": [
-    "grade",
-    "skin line",
-    "vectorscope"
-   ],
-   "depends_on": [],
-   "brand_leaks": [],
-   "uses_cards": [
-    "colour-grading"
-   ],
-   "uses_shared": [],
-   "files": 2,
-   "scripts": 0,
-   "skill_md_lines": 9,
-   "qa": {
-    "declared": true,
-    "items": 1,
-    "none": false
-   }
-  },
-  {
-   "name": "end-card-stinger",
-   "path": "skills/end-card-stinger",
-   "target_path": "skills/pipeline/end-card-stinger",
-   "category": "pipeline",
-   "stages": [
-    "compose"
-   ],
-   "brands": [
-    "generic"
-   ],
-   "status": "existing",
-   "purpose": "End card or outro plate placed after voice and video end",
-   "triggers": [
-    "end card",
-    "outro",
-    "stinger",
-    "credit line"
-   ],
-   "depends_on": [],
-   "brand_leaks": [],
-   "uses_cards": [
-    "retention-editing"
-   ],
-   "uses_shared": [],
-   "files": 4,
-   "scripts": 1,
-   "skill_md_lines": 34,
-   "qa": {
-    "declared": true,
-    "items": 1,
-    "none": false
-   }
-  },
-  {
-   "name": "expressive-voice-recording-script",
-   "path": "skills/expressive-voice-recording-script",
-   "target_path": "skills/voice/expressive-voice-recording-script",
-   "category": "voice",
-   "stages": [
-    "script",
-    "voice"
-   ],
-   "brands": [
-    "generic"
-   ],
-   "status": "existing",
-   "purpose": "Write an expressive recording script for a flat clone or more training data",
-   "triggers": [
-    "flat voice",
-    "recording script",
-    "more training data"
-   ],
-   "depends_on": [],
-   "brand_leaks": [
-    "automatest-training"
-   ],
-   "uses_cards": [],
-   "uses_shared": [],
-   "files": 5,
-   "scripts": 0,
-   "skill_md_lines": 43,
-   "qa": {
-    "declared": true,
-    "items": 0,
-    "none": true
-   }
-  },
-  {
-   "name": "external-review-triage",
-   "path": "skills/external-review-triage",
-   "target_path": "skills/qa/external-review-triage",
-   "category": "qa",
-   "stages": [
-    "qa"
-   ],
-   "brands": [
-    "generic"
-   ],
-   "status": "existing",
-   "purpose": "Decide what is true in outside review feedback before changing anything",
-   "triggers": [
-    "reviewer notes",
-    "fix pack",
-    "feedback"
-   ],
-   "depends_on": [],
-   "brand_leaks": [],
-   "uses_cards": [],
-   "uses_shared": [],
-   "files": 3,
-   "scripts": 0,
-   "skill_md_lines": 71,
-   "qa": {
-    "declared": true,
-    "items": 1,
-    "none": false
-   }
-  },
-  {
-   "name": "gpu-job-on-shared-workstation",
-   "path": "skills/gpu-job-on-shared-workstation",
-   "target_path": "skills/hardware/gpu-job-on-shared-workstation",
-   "category": "hardware",
-   "stages": [
-    "x"
-   ],
-   "brands": [
-    "generic"
-   ],
-   "status": "existing",
-   "purpose": "VRAM gate, one model at a time, thermal watch, rollback for jobs on a shared GPU",
-   "triggers": [
-    "VRAM guard",
-    "shared workstation",
-    "ROLLBACK"
-   ],
-   "depends_on": [
-    "rog-gpu-session"
-   ],
-   "brand_leaks": [],
-   "uses_cards": [
-    "thermal-gpu-session"
-   ],
-   "uses_shared": [
-    "shared/scripts/house_standards.py",
-    "shared/scripts/rog_digital_twin_runner.py"
-   ],
-   "files": 6,
-   "scripts": 3,
-   "skill_md_lines": 68,
-   "qa": {
-    "declared": true,
-    "items": 1,
-    "none": false
-   }
-  },
-  {
-   "name": "loudness-mastering",
-   "path": "skills/loudness-mastering",
-   "target_path": "skills/audio/loudness-mastering",
-   "category": "audio",
-   "stages": [
-    "render",
-    "qa"
-   ],
-   "brands": [
-    "generic"
-   ],
-   "status": "existing",
-   "purpose": "Master to the house loudness and true peak; measure loudness per section",
-   "triggers": [
-    "master audio",
-    "LUFS",
-    "true peak",
-    "limiter"
-   ],
-   "depends_on": [],
-   "brand_leaks": [],
-   "uses_cards": [
-    "loudness-mastering"
-   ],
-   "uses_shared": [
-    "shared/scripts/house_standards.py"
-   ],
-   "files": 7,
-   "scripts": 5,
-   "skill_md_lines": 64,
-   "qa": {
-    "declared": true,
-    "items": 2,
-    "none": false
-   }
-  },
-  {
-   "name": "matte-temporal-smoothing",
-   "path": "skills/matte-temporal-smoothing",
-   "target_path": "skills/presenter/matte-temporal-smoothing",
-   "category": "presenter",
-   "stages": [
-    "aroll"
-   ],
-   "brands": [
-    "generic"
-   ],
-   "status": "existing",
-   "purpose": "Stop matte edge shimmer: motion-gated EMA, feather, light wrap",
-   "triggers": [
-    "shimmer",
-    "crawling edges",
-    "alpha smoothing"
-   ],
-   "depends_on": [],
-   "brand_leaks": [],
-   "uses_cards": [
-    "matting-cutout"
-   ],
-   "uses_shared": [],
-   "files": 5,
-   "scripts": 3,
-   "skill_md_lines": 9,
-   "qa": {
-    "declared": true,
-    "items": 1,
-    "none": false
-   }
-  },
-  {
-   "name": "meaning-first-dub-localization",
-   "path": "skills/meaning-first-dub-localization",
-   "target_path": "skills/voice/meaning-first-dub-localization",
-   "category": "voice",
-   "stages": [
-    "script",
-    "voice"
-   ],
-   "brands": [
-    "generic"
-   ],
-   "status": "existing",
-   "purpose": "Meaning-first dub text, sentence timing, no speed-up of speech",
-   "triggers": [
-    "dub",
-    "translate speech",
-    "localisation"
-   ],
-   "depends_on": [
-    "loudness-mastering",
-    "tts-best-of-n-take-selection"
-   ],
-   "brand_leaks": [],
-   "uses_cards": [],
-   "uses_shared": [],
-   "files": 6,
-   "scripts": 3,
-   "skill_md_lines": 67,
-   "qa": {
-    "declared": true,
-    "items": 2,
-    "none": false
-   }
-  },
-  {
-   "name": "motion-graphics-beats",
-   "path": "skills/motion-graphics-beats",
-   "target_path": "skills/pipeline/motion-graphics-beats",
-   "category": "pipeline",
-   "stages": [
-    "compose"
-   ],
-   "brands": [
-    "generic"
-   ],
-   "status": "stub-to-card",
-   "purpose": "Motion beats for Remotion: punch-in, kinetic word, pixel dissolve, shake",
-   "triggers": [
-    "motion graphics",
-    "punch-in",
-    "kinetic word",
-    "dissolve"
-   ],
-   "depends_on": [],
-   "brand_leaks": [],
-   "uses_cards": [
-    "motion-graphics-beats"
-   ],
-   "uses_shared": [],
-   "files": 3,
-   "scripts": 0,
-   "skill_md_lines": 9,
-   "qa": {
-    "declared": true,
-    "items": 1,
-    "none": false
-   }
-  },
-  {
-   "name": "omg-shorts",
-   "path": "skills/omg-shorts",
-   "target_path": "brands/omg/omg-shorts",
-   "category": "brands",
-   "stages": [
-    "plan",
-    "script",
-    "compose",
-    "qa"
-   ],
-   "brands": [
-    "omg"
-   ],
-   "status": "existing",
-   "purpose": "OMG (One More Game) brand playbook, episode lessons and owner gates",
-   "triggers": [
-    "OMG Short",
-    "Pixel Ahmed",
-    "One More Game"
-   ],
-   "depends_on": [
-    "ai-generated-asset-provenance",
-    "anime-portrait-talking-rig",
-    "aroll-edit-conform",
-    "asset-licences-log",
-    "automatest-shorts",
-    "automatest-training",
-    "avatar-pixel-companion",
-    "bgm-vocal-pocket-mix",
-    "brand-kit-manifest",
-    "brand-video-pipeline",
-    "broll-fair-use-sourcing",
-    "end-card-stinger",
-    "external-review-triage",
-    "gpu-job-on-shared-workstation",
-    "loudness-mastering",
-    "meaning-first-dub-localization",
-    "presenter-framing-vertical",
-    "presenter-matting",
-    "presenter-plate-cleanup",
-    "publish-metadata-preflight",
-    "remotion-vertical-short",
-    "retro-bgm-sfx",
-    "retro-sfx-synth",
-    "short-cold-open",
-    "short-ending-freeze",
-    "shorts-producer",
-    "tts-voice-clone-ab-tuning",
-    "video-delivery-drive-and-publish",
-    "video-qa-gate",
-    "voice-cleanup-loudness",
-    "word-captions-arabic-english"
-   ],
-   "brand_leaks": [],
-   "uses_cards": [
-    "colour-correction",
-    "colour-grading",
-    "denoise",
-    "lighting-capture",
-    "matting-cutout",
-    "upscaling-resize"
-   ],
-   "uses_shared": [
-    "shared/brand/brand.json",
-    "shared/scripts/02_local_matting_and_audio.sh",
-    "shared/scripts/produce_unified_episode.py",
-    "shared/scripts/trim_clean_broll_no_logos.py"
-   ],
-   "files": 16,
-   "scripts": 0,
-   "skill_md_lines": 72,
-   "qa": {
-    "declared": true,
-    "items": 2,
-    "none": false
-   }
-  },
-  {
-   "name": "presenter-framing-vertical",
-   "path": "skills/presenter-framing-vertical",
-   "target_path": "skills/presenter/presenter-framing-vertical",
-   "category": "presenter",
-   "stages": [
-    "compose"
-   ],
-   "brands": [
-    "generic"
-   ],
-   "status": "existing",
-   "purpose": "Face-exclusion zone, callout dock, headroom, top-anchored crops and splits",
-   "triggers": [
-    "framing",
-    "headroom",
-    "face zone",
-    "callout dock"
-   ],
-   "depends_on": [],
-   "brand_leaks": [],
-   "uses_cards": [
-    "framing-safe-zones"
-   ],
-   "uses_shared": [],
-   "files": 4,
-   "scripts": 0,
-   "skill_md_lines": 41,
-   "qa": {
-    "declared": true,
-    "items": 5,
-    "none": false
-   }
-  },
-  {
-   "name": "presenter-matting",
-   "path": "skills/presenter-matting",
-   "target_path": "skills/presenter/presenter-matting",
-   "category": "presenter",
-   "stages": [
-    "aroll"
-   ],
-   "brands": [
-    "generic"
-   ],
-   "status": "existing",
-   "purpose": "Cut the presenter out of a messy room and place on a brand background",
-   "triggers": [
-    "matte",
-    "cutout",
-    "studio look",
-    "background replace"
-   ],
-   "depends_on": [
-    "matte-temporal-smoothing"
-   ],
-   "brand_leaks": [
-    "omg-shorts"
-   ],
-   "uses_cards": [
-    "matting-cutout"
-   ],
-   "uses_shared": [
-    "shared/scripts/rog_digital_twin_runner.py",
-    "shared/scripts/stream_matte.py"
-   ],
-   "files": 5,
-   "scripts": 3,
-   "skill_md_lines": 71,
-   "qa": {
-    "declared": true,
-    "items": 2,
-    "none": false
-   }
-  },
-  {
-   "name": "presenter-plate-cleanup",
-   "path": "skills/presenter-plate-cleanup",
-   "target_path": "skills/presenter/presenter-plate-cleanup",
-   "category": "presenter",
-   "stages": [
-    "aroll"
-   ],
-   "brands": [
-    "generic"
-   ],
-   "status": "existing",
-   "purpose": "Clean up a presenter plate (conform, denoise, correct, grade, matte, composite); licence matrix",
-   "triggers": [
-    "clean plate",
-    "restore footage",
-    "licence matrix"
-   ],
-   "depends_on": [
-    "ai-video-restore-relight"
-   ],
-   "brand_leaks": [],
-   "uses_cards": [
-    "colour-correction",
-    "colour-grading",
-    "denoise",
-    "lighting-capture",
-    "matting-cutout",
-    "upscaling-resize"
-   ],
-   "uses_shared": [
-    "shared/scripts/restore_and_relight_presenter.py"
-   ],
-   "files": 4,
-   "scripts": 0,
-   "skill_md_lines": 22,
-   "qa": {
-    "declared": true,
-    "items": 0,
-    "none": true
-   }
-  },
-  {
-   "name": "publish-metadata-preflight",
-   "path": "skills/publish-metadata-preflight",
-   "target_path": "skills/delivery/publish-metadata-preflight",
-   "category": "delivery",
-   "stages": [
-    "deliver"
-   ],
-   "brands": [
-    "generic"
-   ],
-   "status": "existing",
-   "purpose": "Draft and lint publish metadata and pass the preflight before asking for a yes",
-   "triggers": [
-    "title",
-    "description",
-    "pinned comment",
-    "publish"
-   ],
-   "depends_on": [],
-   "brand_leaks": [],
-   "uses_cards": [],
-   "uses_shared": [],
-   "files": 3,
-   "scripts": 1,
-   "skill_md_lines": 42,
-   "qa": {
-    "declared": true,
-    "items": 2,
-    "none": false
-   }
-  },
-  {
-   "name": "remotion-vertical-short",
-   "path": "skills/remotion-vertical-short",
-   "target_path": "skills/pipeline/remotion-vertical-short",
-   "category": "pipeline",
-   "stages": [
-    "compose",
-    "render"
-   ],
-   "brands": [
-    "generic"
-   ],
-   "status": "existing",
-   "purpose": "Build and render a 1080x1920 Remotion Short from A-roll, B-roll, captions, audio",
-   "triggers": [
-    "Remotion",
-    "compose",
-    "render a Short",
-    "templates"
-   ],
-   "depends_on": [
-    "end-card-stinger",
-    "loudness-mastering",
-    "presenter-framing-vertical",
-    "short-cold-open"
-   ],
-   "brand_leaks": [],
-   "uses_cards": [
-    "encoding-delivery",
-    "motion-graphics-beats"
-   ],
-   "uses_shared": [
-    "shared/scripts/house_standards.py",
-    "shared/scripts/lossy_generation.py"
-   ],
-   "files": 17,
-   "scripts": 1,
-   "skill_md_lines": 102,
-   "qa": {
-    "declared": true,
-    "items": 3,
-    "none": false
-   }
-  },
-  {
-   "name": "retro-bgm-sfx",
-   "path": "skills/retro-bgm-sfx",
-   "target_path": "skills/audio/retro-bgm-sfx",
-   "category": "audio",
-   "stages": [
-    "compose"
-   ],
-   "brands": [
-    "generic"
-   ],
-   "status": "existing",
-   "purpose": "Self-synthesise an original chiptune background loop",
-   "triggers": [
-    "chiptune loop",
-    "royalty-free music",
-    "BGM"
-   ],
-   "depends_on": [],
-   "brand_leaks": [],
-   "uses_cards": [],
-   "uses_shared": [],
-   "files": 3,
-   "scripts": 1,
-   "skill_md_lines": 44,
-   "qa": {
-    "declared": true,
-    "items": 2,
-    "none": false
-   }
-  },
-  {
-   "name": "retro-sfx-synth",
-   "path": "skills/retro-sfx-synth",
-   "target_path": "skills/audio/retro-sfx-synth",
-   "category": "audio",
-   "stages": [
-    "compose"
-   ],
-   "brands": [
-    "generic"
-   ],
-   "status": "existing",
-   "purpose": "Self-synthesise a small original 8-bit SFX kit",
-   "triggers": [
-    "8-bit SFX",
-    "blip",
-    "whoosh",
-    "stinger"
-   ],
-   "depends_on": [],
-   "brand_leaks": [],
-   "uses_cards": [],
-   "uses_shared": [],
-   "files": 3,
-   "scripts": 1,
-   "skill_md_lines": 33,
-   "qa": {
-    "declared": true,
-    "items": 1,
-    "none": false
-   }
-  },
-  {
-   "name": "rog-fan-control",
-   "path": "skills/rog-fan-control",
-   "target_path": "skills/hardware/rog-fan-control",
-   "category": "hardware",
-   "stages": [
-    "x"
-   ],
-   "brands": [
-    "generic"
-   ],
-   "status": "stub-to-card",
-   "purpose": "Render fan curve and Balanced-profile handling on the ROG (stub; card holds rules)",
-   "triggers": [
-    "fans",
-    "thermals",
-    "heavy render"
-   ],
-   "depends_on": [],
-   "brand_leaks": [],
-   "uses_cards": [
-    "thermal-gpu-session"
-   ],
-   "uses_shared": [],
-   "files": 8,
-   "scripts": 6,
-   "skill_md_lines": 8,
-   "qa": {
-    "declared": true,
-    "items": 1,
-    "none": false
-   }
-  },
-  {
-   "name": "rog-gpu-session",
-   "path": "skills/rog-gpu-session",
-   "target_path": "skills/hardware/rog-gpu-session",
-   "category": "hardware",
-   "stages": [
-    "x"
-   ],
-   "brands": [
-    "generic"
-   ],
-   "status": "existing",
-   "purpose": "One GPU job on the ROG next to llama-coder: gate, run, restore, log",
-   "triggers": [
-    "GPU job on ROG",
-    "TTS",
-    "ASR",
-    "upscale"
-   ],
-   "depends_on": [
-    "gpu-job-on-shared-workstation",
-    "rog-fan-control"
-   ],
-   "brand_leaks": [],
-   "uses_cards": [
-    "thermal-gpu-session"
-   ],
-   "uses_shared": [
-    "shared/scripts/00_bootstrap_rog_linux_mint.sh",
-    "shared/scripts/gdrive_episode_lifecycle.py"
-   ],
-   "files": 2,
-   "scripts": 0,
-   "skill_md_lines": 34,
-   "qa": {
-    "declared": true,
-    "items": 1,
-    "none": false
-   }
-  },
-  {
-   "name": "short-cold-open",
-   "path": "skills/short-cold-open",
-   "target_path": "skills/pipeline/short-cold-open",
-   "category": "pipeline",
-   "stages": [
-    "compose"
-   ],
-   "brands": [
-    "generic"
-   ],
-   "status": "existing",
-   "purpose": "Animated title or episode card before the presenter speaks",
-   "triggers": [
-    "cold open",
-    "title card",
-    "frame 0"
-   ],
-   "depends_on": [],
-   "brand_leaks": [],
-   "uses_cards": [
-    "retention-editing"
-   ],
-   "uses_shared": [],
-   "files": 3,
-   "scripts": 0,
-   "skill_md_lines": 34,
-   "qa": {
-    "declared": true,
-    "items": 1,
-    "none": false
-   }
-  },
-  {
-   "name": "short-ending-freeze",
-   "path": "skills/short-ending-freeze",
-   "target_path": "skills/pipeline/short-ending-freeze",
-   "category": "pipeline",
-   "stages": [
-    "aroll",
-    "compose"
-   ],
-   "brands": [
-    "generic"
-   ],
-   "status": "existing",
-   "purpose": "Freeze or fade on the last clean frame before the presenter looks away",
-   "triggers": [
-    "ending",
-    "look-down",
-    "freeze frame"
-   ],
-   "depends_on": [],
-   "brand_leaks": [],
-   "uses_cards": [
-    "retention-editing"
-   ],
-   "uses_shared": [],
-   "files": 4,
-   "scripts": 2,
-   "skill_md_lines": 35,
-   "qa": {
-    "declared": true,
-    "items": 1,
-    "none": false
-   }
-  },
-  {
-   "name": "shorts-producer",
-   "path": "skills/shorts-producer",
-   "target_path": "skills/pipeline/shorts-producer",
-   "category": "pipeline",
-   "stages": [
-    "plan",
-    "script",
-    "compose"
-   ],
-   "brands": [
-    "generic"
-   ],
-   "status": "existing",
-   "purpose": "Shared 9:16 Short engine: timeline phases, retention arc, QC list",
-   "triggers": [
-    "any vertical Short or TikTok",
-    "beat plan",
-    "retention arc"
-   ],
-   "depends_on": [
-    "avatar-realistic-musetalk-rejected"
-   ],
-   "brand_leaks": [
-    "omg-shorts"
-   ],
-   "uses_cards": [
-    "colour-grading"
-   ],
-   "uses_shared": [],
-   "files": 3,
-   "scripts": 0,
-   "skill_md_lines": 52,
-   "qa": {
-    "declared": true,
-    "items": 0,
-    "none": true
-   }
-  },
-  {
-   "name": "shorts-retention-editing",
-   "path": "skills/shorts-retention-editing",
-   "target_path": "skills/pipeline/shorts-retention-editing",
-   "category": "pipeline",
-   "stages": [
-    "compose"
-   ],
-   "brands": [
-    "generic"
-   ],
-   "status": "stub-to-card",
-   "purpose": "Retention editing rules for a Short (stub; rules live in the retention card)",
-   "triggers": [
-    "first cut",
-    "change cadence",
-    "loop",
-    "YouTube rules"
-   ],
-   "depends_on": [],
-   "brand_leaks": [],
-   "uses_cards": [
-    "retention-editing"
-   ],
-   "uses_shared": [],
-   "files": 2,
-   "scripts": 0,
-   "skill_md_lines": 9,
-   "qa": {
-    "declared": true,
-    "items": 1,
-    "none": false
-   }
-  },
-  {
-   "name": "subtitle-asr-draft",
-   "path": "skills/subtitle-asr-draft",
-   "target_path": "skills/captions/subtitle-asr-draft",
-   "category": "captions",
-   "stages": [
-    "script",
-    "captions"
-   ],
-   "brands": [
-    "generic"
-   ],
-   "status": "existing",
-   "purpose": "ASR draft of Egyptian Arabic with English terms for subtitles or a dub source",
-   "triggers": [
-    "transcribe",
-    "ASR",
-    "draft subtitles"
-   ],
-   "depends_on": [
-    "meaning-first-dub-localization",
-    "word-captions-arabic-english"
-   ],
-   "brand_leaks": [],
-   "uses_cards": [
-    "subtitles"
-   ],
-   "uses_shared": [
-    "shared/scripts/video_producer_ctl.py"
-   ],
-   "files": 2,
-   "scripts": 0,
-   "skill_md_lines": 44,
-   "qa": {
-    "declared": true,
-    "items": 1,
-    "none": false
-   }
-  },
-  {
-   "name": "temporal-denoise",
-   "path": "skills/temporal-denoise",
-   "target_path": "skills/presenter/temporal-denoise",
-   "category": "presenter",
-   "stages": [
-    "aroll"
-   ],
-   "brands": [
-    "generic"
-   ],
-   "status": "stub-to-card",
-   "purpose": "Conform to CFR once, then temporal denoise (stub; card holds rules)",
-   "triggers": [
-    "noisy footage",
-    "boiling skin"
-   ],
-   "depends_on": [],
-   "brand_leaks": [],
-   "uses_cards": [
-    "denoise"
-   ],
-   "uses_shared": [],
-   "files": 2,
-   "scripts": 0,
-   "skill_md_lines": 9,
-   "qa": {
-    "declared": true,
-    "items": 1,
-    "none": false
-   }
-  },
-  {
-   "name": "tts-best-of-n-take-selection",
-   "path": "skills/tts-best-of-n-take-selection",
-   "target_path": "skills/voice/tts-best-of-n-take-selection",
-   "category": "voice",
-   "stages": [
-    "voice"
-   ],
-   "brands": [
-    "generic"
-   ],
-   "status": "existing",
-   "purpose": "Render N seeds per line and pick the best by hard filters and metrics",
-   "triggers": [
-    "best take",
-    "seeds",
-    "WER",
-    "ECAPA"
-   ],
-   "depends_on": [
-    "meaning-first-dub-localization",
-    "tts-blind-ab-test",
-    "tts-voice-clone-ab-tuning"
-   ],
-   "brand_leaks": [],
-   "uses_cards": [],
-   "uses_shared": [],
-   "files": 2,
-   "scripts": 0,
-   "skill_md_lines": 28,
-   "qa": {
-    "declared": true,
-    "items": 1,
-    "none": false
-   }
-  },
-  {
-   "name": "tts-blind-ab-test",
-   "path": "skills/tts-blind-ab-test",
-   "target_path": "skills/voice/tts-blind-ab-test",
-   "category": "voice",
-   "stages": [
-    "voice",
-    "qa"
-   ],
-   "brands": [
-    "generic"
-   ],
-   "status": "existing",
-   "purpose": "Blind A/B of two variants for the owner with a hidden key",
-   "triggers": [
-    "A/B test",
-    "blind test",
-    "owner ear"
-   ],
-   "depends_on": [
-    "tts-voice-clone-ab-tuning"
-   ],
-   "brand_leaks": [],
-   "uses_cards": [],
-   "uses_shared": [],
-   "files": 2,
-   "scripts": 0,
-   "skill_md_lines": 28,
-   "qa": {
-    "declared": true,
-    "items": 1,
-    "none": false
-   }
-  },
-  {
-   "name": "tts-tontaube-english-recipe",
-   "path": "skills/tts-tontaube-english-recipe",
-   "target_path": "skills/voice/tts-tontaube-english-recipe",
-   "category": "voice",
-   "stages": [
-    "voice"
-   ],
-   "brands": [
-    "generic"
-   ],
-   "status": "existing",
-   "purpose": "English narration in the owner's cloned voice with the Tontaube TTS; benchmark anchor",
-   "triggers": [
-    "Tontaube",
-    "English narration recipe"
-   ],
-   "depends_on": [
-    "tts-best-of-n-take-selection",
-    "tts-blind-ab-test",
-    "tts-voice-clone-ab-tuning"
-   ],
-   "brand_leaks": [],
-   "uses_cards": [],
-   "uses_shared": [],
-   "files": 2,
-   "scripts": 0,
-   "skill_md_lines": 41,
-   "qa": {
-    "declared": true,
-    "items": 0,
-    "none": true
-   }
-  },
-  {
-   "name": "tts-voice-clone-ab-tuning",
-   "path": "skills/tts-voice-clone-ab-tuning",
-   "target_path": "skills/voice/tts-voice-clone-ab-tuning",
-   "category": "voice",
-   "stages": [
-    "voice"
-   ],
-   "brands": [
-    "generic"
-   ],
-   "status": "existing",
-   "purpose": "Clone or improve a real person's voice with local TTS, blind A/B per variable; holds the approved English chain notes",
-   "triggers": [
-    "clone voice",
-    "Chatterbox",
-    "LoRA",
-    "English voice"
-   ],
-   "depends_on": [
-    "meaning-first-dub-localization",
-    "tts-best-of-n-take-selection",
-    "tts-blind-ab-test",
-    "voice-cleanup-loudness",
-    "voice-clone-lora-training"
-   ],
-   "brand_leaks": [
-    "automatest-training"
-   ],
-   "uses_cards": [],
-   "uses_shared": [
-    "shared/scripts/rog_digital_twin_runner.py"
-   ],
-   "files": 10,
-   "scripts": 4,
-   "skill_md_lines": 70,
-   "qa": {
-    "declared": true,
-    "items": 1,
-    "none": false
-   }
-  },
-  {
-   "name": "video-delivery-drive-and-publish",
-   "path": "skills/video-delivery-drive-and-publish",
-   "target_path": "skills/delivery/video-delivery-drive-and-publish",
-   "category": "delivery",
-   "stages": [
-    "deliver"
-   ],
-   "brands": [
-    "generic"
-   ],
-   "status": "existing",
-   "purpose": "Hand a finished video to the owner through a Drive folder and link",
-   "triggers": [
-    "deliver",
-    "Drive link",
-    "hand off"
-   ],
-   "depends_on": [],
-   "brand_leaks": [],
-   "uses_cards": [
-    "encoding-delivery"
-   ],
-   "uses_shared": [],
-   "files": 2,
-   "scripts": 0,
-   "skill_md_lines": 52,
-   "qa": {
-    "declared": true,
-    "items": 1,
-    "none": false
-   }
-  },
-  {
-   "name": "video-qa-gate",
-   "path": "skills/video-qa-gate",
-   "target_path": "skills/qa/video-qa-gate",
-   "category": "qa",
-   "stages": [
-    "qa"
-   ],
-   "brands": [
-    "generic"
-   ],
-   "status": "existing",
-   "purpose": "QA pack and mechanical gate before showing or delivering any render",
-   "triggers": [
-    "before showing a render",
-    "QA",
-    "gate",
-    "contact sheet"
-   ],
-   "depends_on": [
-    "external-review-triage",
-    "loudness-mastering"
-   ],
-   "brand_leaks": [],
-   "uses_cards": [
-    "qa-gate"
-   ],
-   "uses_shared": [
-    "shared/scripts/house_standards.py",
-    "shared/scripts/lossy_generation.py"
-   ],
-   "files": 26,
-   "scripts": 24,
-   "skill_md_lines": 79,
-   "qa": {
-    "declared": true,
-    "items": 11,
-    "none": false
-   }
-  },
-  {
-   "name": "voice-cleanup-loudness",
-   "path": "skills/voice-cleanup-loudness",
-   "target_path": "skills/audio/voice-cleanup-loudness",
-   "category": "audio",
-   "stages": [
-    "voice"
-   ],
-   "brands": [
-    "generic"
-   ],
-   "status": "existing",
-   "purpose": "Clean a recorded presenter voice (room noise, music bleed) and level it",
-   "triggers": [
-    "noisy voice",
-    "clean voice",
-    "DeepFilterNet"
-   ],
-   "depends_on": [
-    "loudness-mastering",
-    "tts-voice-clone-ab-tuning"
-   ],
-   "brand_leaks": [],
-   "uses_cards": [
-    "voice-cleanup"
-   ],
-   "uses_shared": [
-    "shared/scripts/house_standards.py"
-   ],
-   "files": 5,
-   "scripts": 3,
-   "skill_md_lines": 73,
-   "qa": {
-    "declared": true,
-    "items": 1,
-    "none": false
-   }
-  },
-  {
-   "name": "voice-clone-lora-training",
-   "path": "skills/voice-clone-lora-training",
-   "target_path": "skills/voice/voice-clone-lora-training",
-   "category": "voice",
-   "stages": [
-    "voice"
-   ],
-   "brands": [
-    "generic"
-   ],
-   "status": "existing",
-   "purpose": "Fine-tune a local TTS into a single-speaker LoRA on a 6 GB GPU",
-   "triggers": [
-    "LoRA voice training",
-    "Qwen3-TTS"
-   ],
-   "depends_on": [
-    "rog-gpu-session",
-    "tts-blind-ab-test",
-    "tts-voice-clone-ab-tuning"
-   ],
-   "brand_leaks": [],
-   "uses_cards": [],
-   "uses_shared": [],
-   "files": 2,
-   "scripts": 0,
-   "skill_md_lines": 27,
-   "qa": {
-    "declared": true,
-    "items": 1,
-    "none": false
-   }
-  },
-  {
-   "name": "word-captions-arabic-english",
-   "path": "skills/word-captions-arabic-english",
-   "target_path": "skills/captions/word-captions-arabic-english",
-   "category": "captions",
-   "stages": [
-    "captions"
-   ],
-   "brands": [
-    "generic"
-   ],
-   "status": "existing",
-   "purpose": "Word-synced burned-in Arabic/English captions with inline LTR terms",
-   "triggers": [
-    "captions",
-    "subtitles burned in",
-    "word timing",
-    "RTL"
-   ],
-   "depends_on": [
-    "meaning-first-dub-localization",
-    "subtitle-asr-draft"
-   ],
-   "brand_leaks": [],
-   "uses_cards": [
-    "captions-ar-en"
-   ],
-   "uses_shared": [],
-   "files": 9,
-   "scripts": 7,
-   "skill_md_lines": 82,
-   "qa": {
-    "declared": true,
-    "items": 6,
-    "none": false
-   }
-  }
- ],
- "pending_components": [
-  {
-   "name": "anime-character-package",
-   "category": "animation",
-   "stages": [
-    "compose"
-   ],
-   "brands": [
-    "automatest"
-   ],
-   "purpose": "Layered anime character resource package: spec, validator, timeline, fframes render (never OMG)",
-   "triggers": [
-    "anime character",
-    "Persona style",
-    "layered package",
-    "fframes"
-   ],
-   "status": "pending",
-   "branch": "ChaosEngine/anime-pkg-spec",
-   "intended_paths": "skills/anime-character-package/SKILL.md"
-  },
-  {
-   "name": "ambient-background-package",
-   "category": "animation",
-   "stages": [
-    "compose"
-   ],
-   "brands": [
-    "automatest"
-   ],
-   "purpose": "Living ambient backgrounds (birds, fire flicker, smoke, sway) rendered with fframes",
-   "triggers": [
-    "living background",
-    "ambient",
-    "WW2 still alive"
-   ],
-   "status": "pending-TODO-link",
-   "branch": "none yet",
-   "intended_paths": "skills/ambient-background-package/SKILL.md (may instead land as a section of anime-character-package)"
-  },
-  {
-   "name": "english-dub-chain",
-   "category": "voice",
-   "stages": [
-    "voice"
-   ],
-   "brands": [
-    "automatest"
-   ],
-   "purpose": "Approved English voice chain: Chatterbox Nano clone, room tone, DFN3, loudness, on the ROG GPU",
-   "triggers": [
-    "English voice",
-    "English dub",
-    "Automatest voice"
-   ],
-   "status": "pending",
-   "branch": "ChaosEngine/english-dub-chain",
-   "intended_paths": "shared/scripts/english_dub_chain/ and skills/tts-voice-clone-ab-tuning/references/english-dub-chain.md"
-  },
-  {
-   "name": "text-alignment-gate",
-   "category": "qa",
-   "stages": [
-    "captions",
-    "qa"
-   ],
-   "brands": [
-    "generic"
-   ],
-   "purpose": "Alignment and symmetry gate for captions and text cards, plus shared layout module",
-   "triggers": [
-    "caption alignment",
-    "text card",
-    "symmetry",
-    "baseline"
-   ],
-   "status": "pending",
-   "branch": "ChaosEngine/text-align",
-   "intended_paths": "shared/scripts/text_layout.py; skills/video-qa-gate/scripts/text_alignment.py; references/house/text-alignment-symmetry.md"
-  },
-  {
-   "name": "rog-gpu-watch",
-   "category": "hardware",
-   "stages": [
-    "x"
-   ],
-   "brands": [
-    "generic"
-   ],
-   "purpose": "GPU and thermal watcher and scheduler on the ROG: GPU first, CPU as a parallel lane, fans and power mode",
-   "triggers": [
-    "schedule GPU jobs",
-    "thermal watch",
-    "CPU lane"
-   ],
-   "status": "pending-TODO-link",
-   "branch": "ChaosEngine/rog-gpu-watch",
-   "intended_paths": "skills/rog-gpu-watch/SKILL.md"
-  },
-  {
-   "name": "pixel-sprite-motion-rule",
-   "category": "animation",
-   "stages": [
-    "compose",
-    "qa"
-   ],
-   "brands": [
-    "omg",
-    "automatest"
-   ],
-   "purpose": "Sprite motion rule: smooth real movement or clean pop in/hold/pop out, never a two-frame loop; Pixel Ahmed required in OMG, optional elsewhere",
-   "triggers": [
-    "sprite motion",
-    "Pixel Ahmed",
-    "two-frame loop"
-   ],
-   "status": "pending-TODO-link",
-   "branch": "ChaosEngine/sprite-motion",
-   "intended_paths": "skills/avatar-pixel-companion/SKILL.md (rule) plus a check script, path TBD by that branch"
-  }
- ],
- "cards": [
-  {
-   "name": "broll-licensing",
-   "path": "cards/aspects/broll-licensing.md",
-   "kind": "aspects",
-   "owns": [
-    "broll.max_clip_s"
-   ],
-   "links_skills": []
-  },
-  {
-   "name": "captions-ar-en",
-   "path": "cards/aspects/captions-ar-en.md",
-   "kind": "aspects",
-   "owns": [
-    "asr",
-    "captions"
-   ],
-   "links_skills": [
-    "word-captions-arabic-english"
-   ]
-  },
-  {
-   "name": "character-animation",
-   "path": "cards/aspects/character-animation.md",
-   "kind": "aspects",
-   "owns": [
-    "anime"
-   ],
-   "links_skills": [
-    "anime-motion-expression-timeline",
-    "video-qa-gate"
-   ]
-  },
-  {
-   "name": "colour-correction",
-   "path": "cards/aspects/colour-correction.md",
-   "kind": "aspects",
-   "owns": [
-    "picture.conform_vf",
-    "picture.hdr_tonemap_vf",
-    "picture.grade_balance_vf",
-    "picture.face_luma_target_8bit"
-   ],
-   "links_skills": [
-    "video-qa-gate"
-   ]
-  },
-  {
-   "name": "colour-grading",
-   "path": "cards/aspects/colour-grading.md",
-   "kind": "aspects",
-   "owns": [
-    "picture.order",
-    "picture.grade_look_vf",
-    "picture.grade_skin_vf",
-    "picture.grade_finish_vf",
-    "picture.skin_hue_target_deg",
-    "picture.luts",
-    "picture.vignette_rule"
-   ],
-   "links_skills": [
-    "video-qa-gate"
-   ]
-  },
-  {
-   "name": "denoise",
-   "path": "cards/aspects/denoise.md",
-   "kind": "aspects",
-   "owns": [
-    "picture.temporal_denoise_vf",
-    "picture.temporal_denoise_dark_take_sigma",
-    "picture.grain",
-    "picture.deband_vf",
-    "picture.deband_rule",
-    "picture.video_denoise"
-   ],
-   "links_skills": [
-    "video-qa-gate"
-   ]
-  },
-  {
-   "name": "encoding-delivery",
-   "path": "cards/aspects/encoding-delivery.md",
-   "kind": "aspects",
-   "owns": [
-    "encode.final",
-    "encode.draft",
-    "encode.remotion_concurrency",
-    "encode.remotion_raw",
-    "delivery",
-    "encode.rawvideo_pipe",
-    "encode.done_marker",
-    "encode.background_jobs",
-    "encode.inputs"
-   ],
-   "links_skills": [
-    "remotion-vertical-short",
-    "video-qa-gate"
-   ]
-  },
-  {
-   "name": "explainer-structure",
-   "path": "cards/aspects/explainer-structure.md",
-   "kind": "aspects",
-   "owns": [
-    "explainer"
-   ],
-   "links_skills": []
-  },
-  {
-   "name": "framing-safe-zones",
-   "path": "cards/aspects/framing-safe-zones.md",
-   "kind": "aspects",
-   "owns": [
-    "safe_zones_1080x1920.top",
-    "safe_zones_1080x1920.bottom",
-    "safe_zones_1080x1920.right",
-    "safe_zones_1080x1920.left",
-    "framing"
-   ],
-   "links_skills": [
-    "remotion-vertical-short",
-    "video-qa-gate"
-   ]
-  },
-  {
-   "name": "lighting-capture",
-   "path": "cards/aspects/lighting-capture.md",
-   "kind": "aspects",
-   "owns": [],
-   "links_skills": []
-  },
-  {
-   "name": "loudness-mastering",
-   "path": "cards/aspects/loudness-mastering.md",
-   "kind": "aspects",
-   "owns": [
-    "loudness.integrated_lufs",
-    "loudness.true_peak_max_dbtp",
-    "loudness.limiter_dbfs",
-    "loudness.limiter_oversample_hz",
-    "loudness.method",
-    "bgm.under_voice_lufs",
-    "bgm.under_voice_mode",
-    "bgm.under_voice_lu",
-    "bgm.under_voice_lu_range",
-    "bgm.no_voice_music_lufs_range",
-    "bgm.under_voice_note",
-    "bgm.vocal_pocket_eq",
-    "bgm.highpass_hz",
-    "bgm.long_dialogue",
-    "sfx_mix"
-   ],
-   "links_skills": [
-    "loudness-mastering"
-   ]
-  },
-  {
-   "name": "matting-cutout",
-   "path": "cards/aspects/matting-cutout.md",
-   "kind": "aspects",
-   "owns": [
-    "matte.coarse",
-    "matte.refine",
-    "matte.temporal",
-    "matte.feather_sigma_px",
-    "matte.light_wrap",
-    "matte.edge",
-    "matte.script"
-   ],
-   "links_skills": [
-    "matte-temporal-smoothing",
-    "video-qa-gate"
-   ]
-  },
-  {
-   "name": "motion-graphics-beats",
-   "path": "cards/aspects/motion-graphics-beats.md",
-   "kind": "aspects",
-   "owns": [
-    "motion",
-    "style_packs"
-   ],
-   "links_skills": [
-    "motion-graphics-beats",
-    "remotion-vertical-short",
-    "video-qa-gate"
-   ]
-  },
-  {
-   "name": "qa-gate",
-   "path": "cards/aspects/qa-gate.md",
-   "kind": "aspects",
-   "owns": [
-    "qa_thresholds",
-    "qa_review"
-   ],
-   "links_skills": [
-    "video-qa-gate"
-   ]
-  },
-  {
-   "name": "retention-editing",
-   "path": "cards/aspects/retention-editing.md",
-   "kind": "aspects",
-   "owns": [
-    "cold_open.min_s",
-    "cold_open.house_s",
-    "cold_open.voice_from_frame0",
-    "retention"
-   ],
-   "links_skills": [
-    "video-qa-gate"
-   ]
-  },
-  {
-   "name": "shorts-formula",
-   "path": "cards/aspects/shorts-formula.md",
-   "kind": "aspects",
-   "owns": [
-    "shorts_formula"
-   ],
-   "links_skills": []
-  },
-  {
-   "name": "subtitles",
-   "path": "cards/aspects/subtitles.md",
-   "kind": "aspects",
-   "owns": [],
-   "links_skills": []
-  },
-  {
-   "name": "thermal-gpu-session",
-   "path": "cards/aspects/thermal-gpu-session.md",
-   "kind": "aspects",
-   "owns": [
-    "rog"
-   ],
-   "links_skills": [
-    "gpu-job-on-shared-workstation",
-    "rog-fan-control"
-   ]
-  },
-  {
-   "name": "upscaling-resize",
-   "path": "cards/aspects/upscaling-resize.md",
-   "kind": "aspects",
-   "owns": [
-    "picture.upscale",
-    "picture.sharpen_last_vf",
-    "picture.sharpen_max"
-   ],
-   "links_skills": []
-  },
-  {
-   "name": "voice-cleanup",
-   "path": "cards/aspects/voice-cleanup.md",
-   "kind": "aspects",
-   "owns": [
-    "denoise.deepfilternet_cmd",
-    "denoise.deepfilternet_atten_lim_db",
-    "denoise.drop",
-    "denoise.podcast_atten_lim_db",
-    "denoise.scope"
-   ],
-   "links_skills": [
-    "video-qa-gate"
-   ]
-  },
-  {
-   "name": "automatest-course",
-   "path": "cards/media-types/automatest-course.md",
-   "kind": "media-types",
-   "owns": [],
-   "links_skills": [
-    "automatest-training"
-   ]
-  },
-  {
-   "name": "automatest-short",
-   "path": "cards/media-types/automatest-short.md",
-   "kind": "media-types",
-   "owns": [],
-   "links_skills": [
-    "automatest-shorts",
-    "shorts-producer"
-   ]
-  },
-  {
-   "name": "avatar-anime-cartoon",
-   "path": "cards/media-types/avatar-anime-cartoon.md",
-   "kind": "media-types",
-   "owns": [],
-   "links_skills": [
-    "ai-generated-asset-provenance",
-    "anime-drawn-mouth-set",
-    "anime-motion-expression-timeline",
-    "anime-portrait-talking-rig",
-    "anime-viseme-timing",
-    "avatar-likeness-voice-acceptance"
-   ]
-  },
-  {
-   "name": "avatar-digital-twin",
-   "path": "cards/media-types/avatar-digital-twin.md",
-   "kind": "media-types",
-   "owns": [],
-   "links_skills": [
-    "avatar-likeness-voice-acceptance",
-    "avatar-realistic-digital-twin",
-    "avatar-realistic-heygen-free-tier",
-    "avatar-realistic-musetalk-rejected",
-    "avatar-realistic-synthetic-still"
-   ]
-  },
-  {
-   "name": "avatar-pixel-companion",
-   "path": "cards/media-types/avatar-pixel-companion.md",
-   "kind": "media-types",
-   "owns": [],
-   "links_skills": [
-    "avatar-pixel-companion"
-   ]
-  },
-  {
-   "name": "dub-localization",
-   "path": "cards/media-types/dub-localization.md",
-   "kind": "media-types",
-   "owns": [],
-   "links_skills": [
-    "meaning-first-dub-localization",
-    "subtitle-asr-draft",
-    "tts-best-of-n-take-selection",
-    "tts-blind-ab-test",
-    "tts-voice-clone-ab-tuning"
-   ]
-  },
-  {
-   "name": "omg-long-form-story",
-   "path": "cards/media-types/omg-long-form-story.md",
-   "kind": "media-types",
-   "owns": [],
-   "links_skills": [
-    "omg-shorts"
-   ]
-  },
-  {
-   "name": "omg-short",
-   "path": "cards/media-types/omg-short.md",
-   "kind": "media-types",
-   "owns": [],
-   "links_skills": [
-    "brand-kit-manifest",
-    "omg-shorts",
-    "video-delivery-drive-and-publish"
-   ]
-  },
-  {
-   "name": "unbranded",
-   "path": "cards/media-types/unbranded.md",
-   "kind": "media-types",
-   "owns": [],
-   "links_skills": [
-    "brand-kit-manifest"
-   ]
-  }
- ]
+  "schema": "video-producer/skills-manifest/v1",
+  "generated_by": "docs/skill-map/tools/skillmap_audit.py",
+  "note": "path = current location; target_path = location after the phase-2 move (docs/skill-map/PROPOSAL.md). status pending = lives on a topic branch, not yet on this branch.",
+  "entry": "SKILL.md",
+  "qa": {
+    "schema_doc": "docs/skill-map/QA_SCHEMA.md",
+    "builder": "shared/scripts/build_qa_checklist.py",
+    "feature_registry": "shared/qa-features.json",
+    "declaration": "<skill folder>/qa.yaml (items, or none: <reason>)"
+  },
+  "categories": {
+    "pipeline": "Orchestration and the edit/compose/render stages of a Short",
+    "audio": "Voice cleanup, music, SFX, mix and loudness mastering",
+    "voice": "Voice generation: TTS cloning, best-of-N, dubbing, recording scripts",
+    "captions": "Word-synced captions, ASR drafts, text layout",
+    "presenter": "Presenter footage: capture, denoise, grade, matte, frame",
+    "animation": "Anime characters, ambient backgrounds, pixel sprites",
+    "avatars": "Realistic twin family and avatar acceptance",
+    "qa": "Mechanical gates, review triage",
+    "hardware": "ROG GPU, thermal and fan management",
+    "brands": "Brand playbooks and brand kits (retro, Automatest)",
+    "delivery": "Drive hand-off and publish metadata preflight",
+    "governance": "Provenance, licences, and the box-level governance skills"
+  },
+  "skills": [
+    {
+      "name": "ai-generated-asset-provenance",
+      "path": "skills/ai-generated-asset-provenance",
+      "target_path": "skills/governance/ai-generated-asset-provenance",
+      "category": "governance",
+      "stages": [
+        "x"
+      ],
+      "brands": [
+        "generic"
+      ],
+      "status": "existing",
+      "purpose": "Provenance, terms and credit for AI-generated assets",
+      "triggers": [
+        "AI-generated asset",
+        "C2PA",
+        "commercial use"
+      ],
+      "depends_on": [],
+      "brand_leaks": [],
+      "uses_cards": [],
+      "uses_shared": [],
+      "files": 4,
+      "scripts": 1,
+      "skill_md_lines": 47,
+      "qa": {
+        "declared": true,
+        "items": 1,
+        "none": false
+      }
+    },
+    {
+      "name": "anime-art-upscale-x4",
+      "path": "skills/anime-art-upscale-x4",
+      "target_path": "skills/animation/anime-art-upscale-x4",
+      "category": "animation",
+      "stages": [
+        "compose"
+      ],
+      "brands": [
+        "generic"
+      ],
+      "status": "existing",
+      "purpose": "Sharpen an anime portrait once with Real-ESRGAN anime x4",
+      "triggers": [
+        "upscale anime art"
+      ],
+      "depends_on": [
+        "ai-generated-asset-provenance",
+        "anime-portrait-talking-rig",
+        "avatar-pixel-companion",
+        "avatar-realistic-digital-twin"
+      ],
+      "brand_leaks": [],
+      "uses_cards": [],
+      "uses_shared": [],
+      "files": 2,
+      "scripts": 0,
+      "skill_md_lines": 28,
+      "qa": {
+        "declared": true,
+        "items": 1,
+        "none": false
+      }
+    },
+    {
+      "name": "anime-drawn-mouth-set",
+      "path": "skills/anime-drawn-mouth-set",
+      "target_path": "skills/animation/anime-drawn-mouth-set",
+      "category": "animation",
+      "stages": [
+        "compose"
+      ],
+      "brands": [
+        "generic"
+      ],
+      "status": "existing",
+      "purpose": "Draw the mouth shape set A-H, X matching the line art",
+      "triggers": [
+        "mouth shapes",
+        "drawn mouth"
+      ],
+      "depends_on": [
+        "anime-motion-expression-timeline",
+        "anime-portrait-layer-split",
+        "anime-portrait-talking-rig",
+        "anime-viseme-timing"
+      ],
+      "brand_leaks": [],
+      "uses_cards": [],
+      "uses_shared": [],
+      "files": 2,
+      "scripts": 0,
+      "skill_md_lines": 25,
+      "qa": {
+        "declared": true,
+        "items": 1,
+        "none": false
+      }
+    },
+    {
+      "name": "anime-motion-expression-timeline",
+      "path": "skills/anime-motion-expression-timeline",
+      "target_path": "skills/animation/anime-motion-expression-timeline",
+      "category": "animation",
+      "stages": [
+        "compose"
+      ],
+      "brands": [
+        "generic"
+      ],
+      "status": "existing",
+      "purpose": "Head motion, blinks, glances and expressions at 60 fps with a cue check",
+      "triggers": [
+        "blinks",
+        "nods",
+        "expression cues",
+        "60 fps"
+      ],
+      "depends_on": [
+        "anime-drawn-mouth-set",
+        "anime-portrait-talking-rig"
+      ],
+      "brand_leaks": [],
+      "uses_cards": [],
+      "uses_shared": [],
+      "files": 3,
+      "scripts": 1,
+      "skill_md_lines": 29,
+      "qa": {
+        "declared": true,
+        "items": 1,
+        "none": false
+      }
+    },
+    {
+      "name": "anime-portrait-layer-split",
+      "path": "skills/anime-portrait-layer-split",
+      "target_path": "skills/animation/anime-portrait-layer-split",
+      "category": "animation",
+      "stages": [
+        "compose"
+      ],
+      "brands": [
+        "generic"
+      ],
+      "status": "existing",
+      "purpose": "Split a portrait into rig layers",
+      "triggers": [
+        "layer split",
+        "rig layers",
+        "clean plate"
+      ],
+      "depends_on": [
+        "anime-drawn-mouth-set",
+        "anime-portrait-talking-rig",
+        "anime-viseme-timing"
+      ],
+      "brand_leaks": [],
+      "uses_cards": [],
+      "uses_shared": [],
+      "files": 2,
+      "scripts": 0,
+      "skill_md_lines": 28,
+      "qa": {
+        "declared": true,
+        "items": 1,
+        "none": false
+      }
+    },
+    {
+      "name": "anime-portrait-talking-rig",
+      "path": "skills/anime-portrait-talking-rig",
+      "target_path": "skills/animation/anime-portrait-talking-rig",
+      "category": "animation",
+      "stages": [
+        "compose"
+      ],
+      "brands": [
+        "generic"
+      ],
+      "status": "existing",
+      "purpose": "Single-still anime talking rig (preview route only under the no-warp rule)",
+      "triggers": [
+        "anime preview",
+        "animatic",
+        "Rhubarb",
+        "talking portrait"
+      ],
+      "depends_on": [
+        "ai-generated-asset-provenance",
+        "anime-art-upscale-x4",
+        "anime-drawn-mouth-set",
+        "anime-motion-expression-timeline",
+        "anime-portrait-layer-split",
+        "anime-viseme-timing",
+        "avatar-pixel-companion",
+        "avatar-realistic-digital-twin"
+      ],
+      "brand_leaks": [
+        "automatest-shorts"
+      ],
+      "uses_cards": [
+        "avatar-anime-cartoon"
+      ],
+      "uses_shared": [
+        "shared/scripts/house_standards.py"
+      ],
+      "files": 13,
+      "scripts": 8,
+      "skill_md_lines": 78,
+      "qa": {
+        "declared": true,
+        "items": 2,
+        "none": false
+      }
+    },
+    {
+      "name": "anime-viseme-timing",
+      "path": "skills/anime-viseme-timing",
+      "target_path": "skills/animation/anime-viseme-timing",
+      "category": "animation",
+      "stages": [
+        "voice",
+        "compose"
+      ],
+      "brands": [
+        "generic"
+      ],
+      "status": "existing",
+      "purpose": "Time drawn mouth shapes to a voice with Rhubarb and word gating",
+      "triggers": [
+        "visemes",
+        "mouth timing",
+        "Rhubarb"
+      ],
+      "depends_on": [
+        "anime-drawn-mouth-set",
+        "anime-portrait-talking-rig"
+      ],
+      "brand_leaks": [],
+      "uses_cards": [],
+      "uses_shared": [],
+      "files": 2,
+      "scripts": 0,
+      "skill_md_lines": 29,
+      "qa": {
+        "declared": true,
+        "items": 1,
+        "none": false
+      }
+    },
+    {
+      "name": "aroll-edit-conform",
+      "path": "skills/aroll-edit-conform",
+      "target_path": "skills/pipeline/aroll-edit-conform",
+      "category": "pipeline",
+      "stages": [
+        "aroll"
+      ],
+      "brands": [
+        "generic"
+      ],
+      "status": "existing",
+      "purpose": "Conform a presenter take to an edit list into vertical A-roll plus voice track",
+      "triggers": [
+        "cut list",
+        "speed-ups",
+        "conform A-roll"
+      ],
+      "depends_on": [],
+      "brand_leaks": [],
+      "uses_cards": [
+        "colour-correction"
+      ],
+      "uses_shared": [],
+      "files": 3,
+      "scripts": 1,
+      "skill_md_lines": 36,
+      "qa": {
+        "declared": true,
+        "items": 2,
+        "none": false
+      }
+    },
+    {
+      "name": "asset-licences-log",
+      "path": "skills/asset-licences-log",
+      "target_path": "skills/governance/asset-licences-log",
+      "category": "governance",
+      "stages": [
+        "broll",
+        "deliver"
+      ],
+      "brands": [
+        "generic"
+      ],
+      "status": "existing",
+      "purpose": "Record licence, source and span of every clip, font, track and tool",
+      "triggers": [
+        "licence log",
+        "sources",
+        "credits"
+      ],
+      "depends_on": [],
+      "brand_leaks": [],
+      "uses_cards": [
+        "broll-licensing"
+      ],
+      "uses_shared": [],
+      "files": 2,
+      "scripts": 0,
+      "skill_md_lines": 36,
+      "qa": {
+        "declared": true,
+        "items": 1,
+        "none": false
+      }
+    },
+    {
+      "name": "avatar-hyperframes-character-eval",
+      "path": "skills/avatar-hyperframes-character-eval",
+      "target_path": "skills/animation/avatar-hyperframes-character-eval",
+      "category": "animation",
+      "stages": [
+        "compose"
+      ],
+      "brands": [
+        "generic"
+      ],
+      "status": "existing",
+      "purpose": "Evaluation record: 2D character explainer rendered from HTML (HyperFrames)",
+      "triggers": [
+        "HyperFrames",
+        "HTML character explainer"
+      ],
+      "depends_on": [
+        "anime-portrait-talking-rig",
+        "avatar-likeness-voice-acceptance",
+        "avatar-pixel-companion"
+      ],
+      "brand_leaks": [],
+      "uses_cards": [],
+      "uses_shared": [],
+      "files": 2,
+      "scripts": 0,
+      "skill_md_lines": 23,
+      "qa": {
+        "declared": true,
+        "items": 0,
+        "none": true
+      }
+    },
+    {
+      "name": "avatar-likeness-voice-acceptance",
+      "path": "skills/avatar-likeness-voice-acceptance",
+      "target_path": "skills/avatars/avatar-likeness-voice-acceptance",
+      "category": "avatars",
+      "stages": [
+        "qa"
+      ],
+      "brands": [
+        "generic"
+      ],
+      "status": "existing",
+      "purpose": "Blind likeness and voice acceptance of a twin, avatar or cloned voice",
+      "triggers": [
+        "accept avatar",
+        "accept voice",
+        "likeness"
+      ],
+      "depends_on": [
+        "anime-portrait-talking-rig",
+        "avatar-pixel-companion",
+        "avatar-realistic-digital-twin"
+      ],
+      "brand_leaks": [],
+      "uses_cards": [],
+      "uses_shared": [
+        "shared/scripts/mediapipe_insightface_swap.py"
+      ],
+      "files": 2,
+      "scripts": 0,
+      "skill_md_lines": 34,
+      "qa": {
+        "declared": true,
+        "items": 1,
+        "none": false
+      }
+    },
+    {
+      "name": "avatar-pixel-companion",
+      "path": "skills/avatar-pixel-companion",
+      "target_path": "skills/animation/avatar-pixel-companion",
+      "category": "animation",
+      "stages": [
+        "compose"
+      ],
+      "brands": [
+        "retro",
+        "automatest"
+      ],
+      "status": "existing",
+      "purpose": "Pixel sprite of the presenter (pixel companion, pixel companion) beside the speaker",
+      "triggers": [
+        "pixel sprite",
+        "mascot",
+        "pixel companion",
+        "pixel companion"
+      ],
+      "depends_on": [
+        "anime-portrait-talking-rig",
+        "avatar-realistic-digital-twin",
+        "shorts-producer"
+      ],
+      "brand_leaks": [
+        "automatest-shorts",
+        "retro-shorts"
+      ],
+      "uses_cards": [],
+      "uses_shared": [
+        "shared/remotion-template/AnimatedPixelCharacter.tsx",
+        "shared/remotion/AutomatestShortComposition.tsx",
+        "shared/scripts/video_producer_ctl.py"
+      ],
+      "files": 2,
+      "scripts": 0,
+      "skill_md_lines": 40,
+      "qa": {
+        "declared": true,
+        "items": 5,
+        "none": false
+      }
+    },
+    {
+      "name": "avatar-realistic-digital-twin",
+      "path": "skills/avatar-realistic-digital-twin",
+      "target_path": "skills/avatars/avatar-realistic-digital-twin",
+      "category": "avatars",
+      "stages": [
+        "compose"
+      ],
+      "brands": [
+        "generic"
+      ],
+      "status": "existing",
+      "purpose": "Photoreal twin on real footage, owner's explicit choice only",
+      "triggers": [
+        "digital twin",
+        "Ditto",
+        "LivePortrait"
+      ],
+      "depends_on": [
+        "anime-portrait-talking-rig",
+        "avatar-pixel-companion",
+        "avatar-realistic-musetalk-rejected",
+        "presenter-plate-cleanup",
+        "rog-gpu-session"
+      ],
+      "brand_leaks": [
+        "automatest-training"
+      ],
+      "uses_cards": [
+        "avatar-digital-twin"
+      ],
+      "uses_shared": [
+        "shared/scripts/mediapipe_insightface_swap.py",
+        "shared/scripts/rog_digital_twin_runner.py"
+      ],
+      "files": 2,
+      "scripts": 0,
+      "skill_md_lines": 45,
+      "qa": {
+        "declared": true,
+        "items": 0,
+        "none": true
+      }
+    },
+    {
+      "name": "avatar-realistic-heygen-free-tier",
+      "path": "skills/avatar-realistic-heygen-free-tier",
+      "target_path": "skills/avatars/avatar-realistic-heygen-free-tier",
+      "category": "avatars",
+      "stages": [
+        "compose"
+      ],
+      "brands": [
+        "generic"
+      ],
+      "status": "existing",
+      "purpose": "Hosted HeyGen twin or dub: limits, consent, licence checks",
+      "triggers": [
+        "HeyGen",
+        "hosted avatar"
+      ],
+      "depends_on": [
+        "anime-portrait-talking-rig",
+        "avatar-likeness-voice-acceptance",
+        "avatar-realistic-digital-twin"
+      ],
+      "brand_leaks": [],
+      "uses_cards": [],
+      "uses_shared": [],
+      "files": 2,
+      "scripts": 0,
+      "skill_md_lines": 33,
+      "qa": {
+        "declared": true,
+        "items": 0,
+        "none": true
+      }
+    },
+    {
+      "name": "avatar-realistic-musetalk-rejected",
+      "path": "skills/avatar-realistic-musetalk-rejected",
+      "target_path": "skills/avatars/avatar-realistic-musetalk-rejected",
+      "category": "avatars",
+      "stages": [
+        "qa"
+      ],
+      "brands": [
+        "generic"
+      ],
+      "status": "existing",
+      "purpose": "Record of rejected mouth-repaint lip-sync tools (do not use)",
+      "triggers": [
+        "MuseTalk (rejected route)",
+        "Wav2Lip",
+        "SadTalker proposed"
+      ],
+      "depends_on": [
+        "anime-portrait-talking-rig",
+        "avatar-realistic-digital-twin",
+        "avatar-realistic-heygen-free-tier",
+        "avatar-realistic-synthetic-still",
+        "presenter-plate-cleanup"
+      ],
+      "brand_leaks": [],
+      "uses_cards": [],
+      "uses_shared": [],
+      "files": 2,
+      "scripts": 0,
+      "skill_md_lines": 30,
+      "qa": {
+        "declared": true,
+        "items": 0,
+        "none": true
+      }
+    },
+    {
+      "name": "avatar-realistic-synthetic-still",
+      "path": "skills/avatar-realistic-synthetic-still",
+      "target_path": "skills/avatars/avatar-realistic-synthetic-still",
+      "category": "avatars",
+      "stages": [
+        "compose"
+      ],
+      "brands": [
+        "generic"
+      ],
+      "status": "existing",
+      "purpose": "Photoreal still of a fictional presenter from local models",
+      "triggers": [
+        "synthetic presenter still",
+        "Z-Image"
+      ],
+      "depends_on": [
+        "anime-portrait-talking-rig",
+        "avatar-realistic-digital-twin",
+        "avatar-realistic-musetalk-rejected",
+        "rog-gpu-session"
+      ],
+      "brand_leaks": [],
+      "uses_cards": [],
+      "uses_shared": [],
+      "files": 2,
+      "scripts": 0,
+      "skill_md_lines": 32,
+      "qa": {
+        "declared": true,
+        "items": 0,
+        "none": true
+      }
+    },
+    {
+      "name": "bgm-vocal-pocket-mix",
+      "path": "skills/bgm-vocal-pocket-mix",
+      "target_path": "skills/audio/bgm-vocal-pocket-mix",
+      "category": "audio",
+      "stages": [
+        "compose"
+      ],
+      "brands": [
+        "generic"
+      ],
+      "status": "existing",
+      "purpose": "Mix music under the voice with a vocal-pocket EQ, ducks and fades",
+      "triggers": [
+        "music under voice",
+        "ducking",
+        "bed level"
+      ],
+      "depends_on": [],
+      "brand_leaks": [],
+      "uses_cards": [
+        "loudness-mastering"
+      ],
+      "uses_shared": [
+        "shared/scripts/house_standards.py"
+      ],
+      "files": 3,
+      "scripts": 1,
+      "skill_md_lines": 38,
+      "qa": {
+        "declared": true,
+        "items": 1,
+        "none": false
+      }
+    },
+    {
+      "name": "brand-kit-manifest",
+      "path": "skills/brand-kit-manifest",
+      "target_path": "skills/pipeline/brand-kit-manifest",
+      "category": "pipeline",
+      "stages": [
+        "plan"
+      ],
+      "brands": [
+        "generic"
+      ],
+      "status": "existing",
+      "purpose": "Create or check the brand kit manifest before any stage reads it",
+      "triggers": [
+        "brand kit",
+        "style pack",
+        "colours, fonts, assets, rights"
+      ],
+      "depends_on": [],
+      "brand_leaks": [
+        "retro-shorts"
+      ],
+      "uses_cards": [
+        "framing-safe-zones",
+        "shorts-formula"
+      ],
+      "uses_shared": [],
+      "files": 4,
+      "scripts": 1,
+      "skill_md_lines": 35,
+      "qa": {
+        "declared": true,
+        "items": 1,
+        "none": false
+      }
+    },
+    {
+      "name": "brand-video-pipeline",
+      "path": "skills/brand-video-pipeline",
+      "target_path": "skills/pipeline/brand-video-pipeline",
+      "category": "pipeline",
+      "stages": [
+        "plan"
+      ],
+      "brands": [
+        "generic"
+      ],
+      "status": "existing",
+      "purpose": "Stage order and gates for a branded vertical Short, naming the skill for each stage",
+      "triggers": [
+        "plan a whole Short",
+        "which stage next",
+        "gates"
+      ],
+      "depends_on": [],
+      "brand_leaks": [],
+      "uses_cards": [
+        "qa-gate"
+      ],
+      "uses_shared": [
+        "shared/scripts/stream_matte.py"
+      ],
+      "files": 3,
+      "scripts": 1,
+      "skill_md_lines": 84,
+      "qa": {
+        "declared": true,
+        "items": 0,
+        "none": true
+      }
+    },
+    {
+      "name": "broll-fair-use-sourcing",
+      "path": "skills/broll-fair-use-sourcing",
+      "target_path": "skills/pipeline/broll-fair-use-sourcing",
+      "category": "pipeline",
+      "stages": [
+        "broll"
+      ],
+      "brands": [
+        "generic"
+      ],
+      "status": "existing",
+      "purpose": "Source short, muted, transformative fair-use B-roll and check it for HUD and logos",
+      "triggers": [
+        "B-roll",
+        "gameplay clip",
+        "fair use",
+        "trailer"
+      ],
+      "depends_on": [],
+      "brand_leaks": [],
+      "uses_cards": [
+        "broll-licensing"
+      ],
+      "uses_shared": [
+        "shared/scripts/house_standards.py"
+      ],
+      "files": 3,
+      "scripts": 1,
+      "skill_md_lines": 62,
+      "qa": {
+        "declared": true,
+        "items": 2,
+        "none": false
+      }
+    },
+    {
+      "name": "capture-brief-presenter",
+      "path": "skills/capture-brief-presenter",
+      "target_path": "skills/presenter/capture-brief-presenter",
+      "category": "presenter",
+      "stages": [
+        "plan",
+        "aroll"
+      ],
+      "brands": [
+        "generic"
+      ],
+      "status": "stub-to-card",
+      "purpose": "Lighting and phone-settings brief for the presenter before a shoot (stub; card holds rules)",
+      "triggers": [
+        "before shoot",
+        "lighting",
+        "phone settings"
+      ],
+      "depends_on": [],
+      "brand_leaks": [],
+      "uses_cards": [
+        "lighting-capture"
+      ],
+      "uses_shared": [],
+      "files": 2,
+      "scripts": 0,
+      "skill_md_lines": 9,
+      "qa": {
+        "declared": true,
+        "items": 0,
+        "none": true
+      }
+    },
+    {
+      "name": "colour-grade-node-chain",
+      "path": "skills/colour-grade-node-chain",
+      "target_path": "skills/presenter/colour-grade-node-chain",
+      "category": "presenter",
+      "stages": [
+        "aroll"
+      ],
+      "brands": [
+        "generic"
+      ],
+      "status": "stub-to-card",
+      "purpose": "Node-order grade for a presenter plate (stub; card holds rules)",
+      "triggers": [
+        "grade",
+        "skin line",
+        "vectorscope"
+      ],
+      "depends_on": [],
+      "brand_leaks": [],
+      "uses_cards": [
+        "colour-grading"
+      ],
+      "uses_shared": [],
+      "files": 2,
+      "scripts": 0,
+      "skill_md_lines": 9,
+      "qa": {
+        "declared": true,
+        "items": 1,
+        "none": false
+      }
+    },
+    {
+      "name": "end-card-stinger",
+      "path": "skills/end-card-stinger",
+      "target_path": "skills/pipeline/end-card-stinger",
+      "category": "pipeline",
+      "stages": [
+        "compose"
+      ],
+      "brands": [
+        "generic"
+      ],
+      "status": "existing",
+      "purpose": "End card or outro plate placed after voice and video end",
+      "triggers": [
+        "end card",
+        "outro",
+        "stinger",
+        "credit line"
+      ],
+      "depends_on": [],
+      "brand_leaks": [],
+      "uses_cards": [
+        "retention-editing"
+      ],
+      "uses_shared": [],
+      "files": 4,
+      "scripts": 1,
+      "skill_md_lines": 34,
+      "qa": {
+        "declared": true,
+        "items": 1,
+        "none": false
+      }
+    },
+    {
+      "name": "expressive-voice-recording-script",
+      "path": "skills/expressive-voice-recording-script",
+      "target_path": "skills/voice/expressive-voice-recording-script",
+      "category": "voice",
+      "stages": [
+        "script",
+        "voice"
+      ],
+      "brands": [
+        "generic"
+      ],
+      "status": "existing",
+      "purpose": "Write an expressive recording script for a flat clone or more training data",
+      "triggers": [
+        "flat voice",
+        "recording script",
+        "more training data"
+      ],
+      "depends_on": [],
+      "brand_leaks": [
+        "automatest-training"
+      ],
+      "uses_cards": [],
+      "uses_shared": [],
+      "files": 5,
+      "scripts": 0,
+      "skill_md_lines": 43,
+      "qa": {
+        "declared": true,
+        "items": 0,
+        "none": true
+      }
+    },
+    {
+      "name": "external-review-triage",
+      "path": "skills/external-review-triage",
+      "target_path": "skills/qa/external-review-triage",
+      "category": "qa",
+      "stages": [
+        "qa"
+      ],
+      "brands": [
+        "generic"
+      ],
+      "status": "existing",
+      "purpose": "Decide what is true in outside review feedback before changing anything",
+      "triggers": [
+        "reviewer notes",
+        "fix pack",
+        "feedback"
+      ],
+      "depends_on": [],
+      "brand_leaks": [],
+      "uses_cards": [],
+      "uses_shared": [],
+      "files": 3,
+      "scripts": 0,
+      "skill_md_lines": 71,
+      "qa": {
+        "declared": true,
+        "items": 1,
+        "none": false
+      }
+    },
+    {
+      "name": "gpu-job-on-shared-workstation",
+      "path": "skills/gpu-job-on-shared-workstation",
+      "target_path": "skills/hardware/gpu-job-on-shared-workstation",
+      "category": "hardware",
+      "stages": [
+        "x"
+      ],
+      "brands": [
+        "generic"
+      ],
+      "status": "existing",
+      "purpose": "VRAM gate, one model at a time, thermal watch, rollback for jobs on a shared GPU",
+      "triggers": [
+        "VRAM guard",
+        "shared workstation",
+        "ROLLBACK"
+      ],
+      "depends_on": [
+        "rog-gpu-session"
+      ],
+      "brand_leaks": [],
+      "uses_cards": [
+        "thermal-gpu-session"
+      ],
+      "uses_shared": [
+        "shared/scripts/house_standards.py",
+        "shared/scripts/rog_digital_twin_runner.py"
+      ],
+      "files": 6,
+      "scripts": 3,
+      "skill_md_lines": 68,
+      "qa": {
+        "declared": true,
+        "items": 1,
+        "none": false
+      }
+    },
+    {
+      "name": "loudness-mastering",
+      "path": "skills/loudness-mastering",
+      "target_path": "skills/audio/loudness-mastering",
+      "category": "audio",
+      "stages": [
+        "render",
+        "qa"
+      ],
+      "brands": [
+        "generic"
+      ],
+      "status": "existing",
+      "purpose": "Master to the house loudness and true peak; measure loudness per section",
+      "triggers": [
+        "master audio",
+        "LUFS",
+        "true peak",
+        "limiter"
+      ],
+      "depends_on": [],
+      "brand_leaks": [],
+      "uses_cards": [
+        "loudness-mastering"
+      ],
+      "uses_shared": [
+        "shared/scripts/house_standards.py"
+      ],
+      "files": 7,
+      "scripts": 5,
+      "skill_md_lines": 64,
+      "qa": {
+        "declared": true,
+        "items": 2,
+        "none": false
+      }
+    },
+    {
+      "name": "matte-temporal-smoothing",
+      "path": "skills/matte-temporal-smoothing",
+      "target_path": "skills/presenter/matte-temporal-smoothing",
+      "category": "presenter",
+      "stages": [
+        "aroll"
+      ],
+      "brands": [
+        "generic"
+      ],
+      "status": "existing",
+      "purpose": "Stop matte edge shimmer: motion-gated EMA, feather, light wrap",
+      "triggers": [
+        "shimmer",
+        "crawling edges",
+        "alpha smoothing"
+      ],
+      "depends_on": [],
+      "brand_leaks": [],
+      "uses_cards": [
+        "matting-cutout"
+      ],
+      "uses_shared": [],
+      "files": 5,
+      "scripts": 3,
+      "skill_md_lines": 9,
+      "qa": {
+        "declared": true,
+        "items": 1,
+        "none": false
+      }
+    },
+    {
+      "name": "meaning-first-dub-localization",
+      "path": "skills/meaning-first-dub-localization",
+      "target_path": "skills/voice/meaning-first-dub-localization",
+      "category": "voice",
+      "stages": [
+        "script",
+        "voice"
+      ],
+      "brands": [
+        "generic"
+      ],
+      "status": "existing",
+      "purpose": "Meaning-first dub text, sentence timing, no speed-up of speech",
+      "triggers": [
+        "dub",
+        "translate speech",
+        "localisation"
+      ],
+      "depends_on": [
+        "loudness-mastering",
+        "tts-best-of-n-take-selection"
+      ],
+      "brand_leaks": [],
+      "uses_cards": [],
+      "uses_shared": [],
+      "files": 6,
+      "scripts": 3,
+      "skill_md_lines": 67,
+      "qa": {
+        "declared": true,
+        "items": 2,
+        "none": false
+      }
+    },
+    {
+      "name": "motion-graphics-beats",
+      "path": "skills/motion-graphics-beats",
+      "target_path": "skills/pipeline/motion-graphics-beats",
+      "category": "pipeline",
+      "stages": [
+        "compose"
+      ],
+      "brands": [
+        "generic"
+      ],
+      "status": "stub-to-card",
+      "purpose": "Motion beats for Remotion: punch-in, kinetic word, pixel dissolve, shake",
+      "triggers": [
+        "motion graphics",
+        "punch-in",
+        "kinetic word",
+        "dissolve"
+      ],
+      "depends_on": [],
+      "brand_leaks": [],
+      "uses_cards": [
+        "motion-graphics-beats"
+      ],
+      "uses_shared": [],
+      "files": 3,
+      "scripts": 0,
+      "skill_md_lines": 9,
+      "qa": {
+        "declared": true,
+        "items": 1,
+        "none": false
+      }
+    },
+    {
+      "name": "presenter-framing-vertical",
+      "path": "skills/presenter-framing-vertical",
+      "target_path": "skills/presenter/presenter-framing-vertical",
+      "category": "presenter",
+      "stages": [
+        "compose"
+      ],
+      "brands": [
+        "generic"
+      ],
+      "status": "existing",
+      "purpose": "Face-exclusion zone, callout dock, headroom, top-anchored crops and splits",
+      "triggers": [
+        "framing",
+        "headroom",
+        "face zone",
+        "callout dock"
+      ],
+      "depends_on": [],
+      "brand_leaks": [],
+      "uses_cards": [
+        "framing-safe-zones"
+      ],
+      "uses_shared": [],
+      "files": 4,
+      "scripts": 0,
+      "skill_md_lines": 41,
+      "qa": {
+        "declared": true,
+        "items": 5,
+        "none": false
+      }
+    },
+    {
+      "name": "presenter-matting",
+      "path": "skills/presenter-matting",
+      "target_path": "skills/presenter/presenter-matting",
+      "category": "presenter",
+      "stages": [
+        "aroll"
+      ],
+      "brands": [
+        "generic"
+      ],
+      "status": "existing",
+      "purpose": "Cut the presenter out of a messy room and place on a brand background",
+      "triggers": [
+        "matte",
+        "cutout",
+        "studio look",
+        "background replace"
+      ],
+      "depends_on": [
+        "matte-temporal-smoothing"
+      ],
+      "brand_leaks": [
+        "retro-shorts"
+      ],
+      "uses_cards": [
+        "matting-cutout"
+      ],
+      "uses_shared": [
+        "shared/scripts/rog_digital_twin_runner.py",
+        "shared/scripts/stream_matte.py"
+      ],
+      "files": 5,
+      "scripts": 3,
+      "skill_md_lines": 71,
+      "qa": {
+        "declared": true,
+        "items": 2,
+        "none": false
+      }
+    },
+    {
+      "name": "presenter-plate-cleanup",
+      "path": "skills/presenter-plate-cleanup",
+      "target_path": "skills/presenter/presenter-plate-cleanup",
+      "category": "presenter",
+      "stages": [
+        "aroll"
+      ],
+      "brands": [
+        "generic"
+      ],
+      "status": "existing",
+      "purpose": "Clean up a presenter plate (conform, denoise, correct, grade, matte, composite); licence matrix",
+      "triggers": [
+        "clean plate",
+        "restore footage",
+        "licence matrix"
+      ],
+      "depends_on": [
+        "ai-video-restore-relight"
+      ],
+      "brand_leaks": [],
+      "uses_cards": [
+        "colour-correction",
+        "colour-grading",
+        "denoise",
+        "lighting-capture",
+        "matting-cutout",
+        "upscaling-resize"
+      ],
+      "uses_shared": [
+        "shared/scripts/restore_and_relight_presenter.py"
+      ],
+      "files": 4,
+      "scripts": 0,
+      "skill_md_lines": 22,
+      "qa": {
+        "declared": true,
+        "items": 0,
+        "none": true
+      }
+    },
+    {
+      "name": "publish-metadata-preflight",
+      "path": "skills/publish-metadata-preflight",
+      "target_path": "skills/delivery/publish-metadata-preflight",
+      "category": "delivery",
+      "stages": [
+        "deliver"
+      ],
+      "brands": [
+        "generic"
+      ],
+      "status": "existing",
+      "purpose": "Draft and lint publish metadata and pass the preflight before asking for a yes",
+      "triggers": [
+        "title",
+        "description",
+        "pinned comment",
+        "publish"
+      ],
+      "depends_on": [],
+      "brand_leaks": [],
+      "uses_cards": [],
+      "uses_shared": [],
+      "files": 3,
+      "scripts": 1,
+      "skill_md_lines": 42,
+      "qa": {
+        "declared": true,
+        "items": 2,
+        "none": false
+      }
+    },
+    {
+      "name": "remotion-vertical-short",
+      "path": "skills/remotion-vertical-short",
+      "target_path": "skills/pipeline/remotion-vertical-short",
+      "category": "pipeline",
+      "stages": [
+        "compose",
+        "render"
+      ],
+      "brands": [
+        "generic"
+      ],
+      "status": "existing",
+      "purpose": "Build and render a 1080x1920 Remotion Short from A-roll, B-roll, captions, audio",
+      "triggers": [
+        "Remotion",
+        "compose",
+        "render a Short",
+        "templates"
+      ],
+      "depends_on": [
+        "end-card-stinger",
+        "loudness-mastering",
+        "presenter-framing-vertical",
+        "short-cold-open"
+      ],
+      "brand_leaks": [],
+      "uses_cards": [
+        "encoding-delivery",
+        "motion-graphics-beats"
+      ],
+      "uses_shared": [
+        "shared/scripts/house_standards.py",
+        "shared/scripts/lossy_generation.py"
+      ],
+      "files": 17,
+      "scripts": 1,
+      "skill_md_lines": 102,
+      "qa": {
+        "declared": true,
+        "items": 3,
+        "none": false
+      }
+    },
+    {
+      "name": "retro-bgm-sfx",
+      "path": "skills/retro-bgm-sfx",
+      "target_path": "skills/audio/retro-bgm-sfx",
+      "category": "audio",
+      "stages": [
+        "compose"
+      ],
+      "brands": [
+        "generic"
+      ],
+      "status": "existing",
+      "purpose": "Self-synthesise an original chiptune background loop",
+      "triggers": [
+        "chiptune loop",
+        "royalty-free music",
+        "BGM"
+      ],
+      "depends_on": [],
+      "brand_leaks": [],
+      "uses_cards": [],
+      "uses_shared": [],
+      "files": 3,
+      "scripts": 1,
+      "skill_md_lines": 44,
+      "qa": {
+        "declared": true,
+        "items": 2,
+        "none": false
+      }
+    },
+    {
+      "name": "retro-sfx-synth",
+      "path": "skills/retro-sfx-synth",
+      "target_path": "skills/audio/retro-sfx-synth",
+      "category": "audio",
+      "stages": [
+        "compose"
+      ],
+      "brands": [
+        "generic"
+      ],
+      "status": "existing",
+      "purpose": "Self-synthesise a small original 8-bit SFX kit",
+      "triggers": [
+        "8-bit SFX",
+        "blip",
+        "whoosh",
+        "stinger"
+      ],
+      "depends_on": [],
+      "brand_leaks": [],
+      "uses_cards": [],
+      "uses_shared": [],
+      "files": 3,
+      "scripts": 1,
+      "skill_md_lines": 33,
+      "qa": {
+        "declared": true,
+        "items": 1,
+        "none": false
+      }
+    },
+    {
+      "name": "rog-fan-control",
+      "path": "skills/rog-fan-control",
+      "target_path": "skills/hardware/rog-fan-control",
+      "category": "hardware",
+      "stages": [
+        "x"
+      ],
+      "brands": [
+        "generic"
+      ],
+      "status": "stub-to-card",
+      "purpose": "Render fan curve and Balanced-profile handling on the ROG (stub; card holds rules)",
+      "triggers": [
+        "fans",
+        "thermals",
+        "heavy render"
+      ],
+      "depends_on": [],
+      "brand_leaks": [],
+      "uses_cards": [
+        "thermal-gpu-session"
+      ],
+      "uses_shared": [],
+      "files": 8,
+      "scripts": 6,
+      "skill_md_lines": 8,
+      "qa": {
+        "declared": true,
+        "items": 1,
+        "none": false
+      }
+    },
+    {
+      "name": "rog-gpu-session",
+      "path": "skills/rog-gpu-session",
+      "target_path": "skills/hardware/rog-gpu-session",
+      "category": "hardware",
+      "stages": [
+        "x"
+      ],
+      "brands": [
+        "generic"
+      ],
+      "status": "existing",
+      "purpose": "One GPU job on the ROG next to llama-coder: gate, run, restore, log",
+      "triggers": [
+        "GPU job on ROG",
+        "TTS",
+        "ASR",
+        "upscale"
+      ],
+      "depends_on": [
+        "gpu-job-on-shared-workstation",
+        "rog-fan-control"
+      ],
+      "brand_leaks": [],
+      "uses_cards": [
+        "thermal-gpu-session"
+      ],
+      "uses_shared": [
+        "shared/scripts/00_bootstrap_rog_linux_mint.sh",
+        "shared/scripts/gdrive_episode_lifecycle.py"
+      ],
+      "files": 2,
+      "scripts": 0,
+      "skill_md_lines": 34,
+      "qa": {
+        "declared": true,
+        "items": 1,
+        "none": false
+      }
+    },
+    {
+      "name": "short-cold-open",
+      "path": "skills/short-cold-open",
+      "target_path": "skills/pipeline/short-cold-open",
+      "category": "pipeline",
+      "stages": [
+        "compose"
+      ],
+      "brands": [
+        "generic"
+      ],
+      "status": "existing",
+      "purpose": "Animated title or episode card before the presenter speaks",
+      "triggers": [
+        "cold open",
+        "title card",
+        "frame 0"
+      ],
+      "depends_on": [],
+      "brand_leaks": [],
+      "uses_cards": [
+        "retention-editing"
+      ],
+      "uses_shared": [],
+      "files": 3,
+      "scripts": 0,
+      "skill_md_lines": 34,
+      "qa": {
+        "declared": true,
+        "items": 1,
+        "none": false
+      }
+    },
+    {
+      "name": "short-ending-freeze",
+      "path": "skills/short-ending-freeze",
+      "target_path": "skills/pipeline/short-ending-freeze",
+      "category": "pipeline",
+      "stages": [
+        "aroll",
+        "compose"
+      ],
+      "brands": [
+        "generic"
+      ],
+      "status": "existing",
+      "purpose": "Freeze or fade on the last clean frame before the presenter looks away",
+      "triggers": [
+        "ending",
+        "look-down",
+        "freeze frame"
+      ],
+      "depends_on": [],
+      "brand_leaks": [],
+      "uses_cards": [
+        "retention-editing"
+      ],
+      "uses_shared": [],
+      "files": 4,
+      "scripts": 2,
+      "skill_md_lines": 35,
+      "qa": {
+        "declared": true,
+        "items": 1,
+        "none": false
+      }
+    },
+    {
+      "name": "shorts-producer",
+      "path": "skills/shorts-producer",
+      "target_path": "skills/pipeline/shorts-producer",
+      "category": "pipeline",
+      "stages": [
+        "plan",
+        "script",
+        "compose"
+      ],
+      "brands": [
+        "generic"
+      ],
+      "status": "existing",
+      "purpose": "Shared 9:16 Short engine: timeline phases, retention arc, QC list",
+      "triggers": [
+        "any vertical Short or TikTok",
+        "beat plan",
+        "retention arc"
+      ],
+      "depends_on": [
+        "avatar-realistic-musetalk-rejected"
+      ],
+      "brand_leaks": [
+        "retro-shorts"
+      ],
+      "uses_cards": [
+        "colour-grading"
+      ],
+      "uses_shared": [],
+      "files": 3,
+      "scripts": 0,
+      "skill_md_lines": 52,
+      "qa": {
+        "declared": true,
+        "items": 0,
+        "none": true
+      }
+    },
+    {
+      "name": "shorts-retention-editing",
+      "path": "skills/shorts-retention-editing",
+      "target_path": "skills/pipeline/shorts-retention-editing",
+      "category": "pipeline",
+      "stages": [
+        "compose"
+      ],
+      "brands": [
+        "generic"
+      ],
+      "status": "stub-to-card",
+      "purpose": "Retention editing rules for a Short (stub; rules live in the retention card)",
+      "triggers": [
+        "first cut",
+        "change cadence",
+        "loop",
+        "YouTube rules"
+      ],
+      "depends_on": [],
+      "brand_leaks": [],
+      "uses_cards": [
+        "retention-editing"
+      ],
+      "uses_shared": [],
+      "files": 2,
+      "scripts": 0,
+      "skill_md_lines": 9,
+      "qa": {
+        "declared": true,
+        "items": 1,
+        "none": false
+      }
+    },
+    {
+      "name": "subtitle-asr-draft",
+      "path": "skills/subtitle-asr-draft",
+      "target_path": "skills/captions/subtitle-asr-draft",
+      "category": "captions",
+      "stages": [
+        "script",
+        "captions"
+      ],
+      "brands": [
+        "generic"
+      ],
+      "status": "existing",
+      "purpose": "ASR draft of Egyptian Arabic with English terms for subtitles or a dub source",
+      "triggers": [
+        "transcribe",
+        "ASR",
+        "draft subtitles"
+      ],
+      "depends_on": [
+        "meaning-first-dub-localization",
+        "word-captions-arabic-english"
+      ],
+      "brand_leaks": [],
+      "uses_cards": [
+        "subtitles"
+      ],
+      "uses_shared": [
+        "shared/scripts/video_producer_ctl.py"
+      ],
+      "files": 2,
+      "scripts": 0,
+      "skill_md_lines": 44,
+      "qa": {
+        "declared": true,
+        "items": 1,
+        "none": false
+      }
+    },
+    {
+      "name": "temporal-denoise",
+      "path": "skills/temporal-denoise",
+      "target_path": "skills/presenter/temporal-denoise",
+      "category": "presenter",
+      "stages": [
+        "aroll"
+      ],
+      "brands": [
+        "generic"
+      ],
+      "status": "stub-to-card",
+      "purpose": "Conform to CFR once, then temporal denoise (stub; card holds rules)",
+      "triggers": [
+        "noisy footage",
+        "boiling skin"
+      ],
+      "depends_on": [],
+      "brand_leaks": [],
+      "uses_cards": [
+        "denoise"
+      ],
+      "uses_shared": [],
+      "files": 2,
+      "scripts": 0,
+      "skill_md_lines": 9,
+      "qa": {
+        "declared": true,
+        "items": 1,
+        "none": false
+      }
+    },
+    {
+      "name": "tts-best-of-n-take-selection",
+      "path": "skills/tts-best-of-n-take-selection",
+      "target_path": "skills/voice/tts-best-of-n-take-selection",
+      "category": "voice",
+      "stages": [
+        "voice"
+      ],
+      "brands": [
+        "generic"
+      ],
+      "status": "existing",
+      "purpose": "Render N seeds per line and pick the best by hard filters and metrics",
+      "triggers": [
+        "best take",
+        "seeds",
+        "WER",
+        "ECAPA"
+      ],
+      "depends_on": [
+        "meaning-first-dub-localization",
+        "tts-blind-ab-test",
+        "tts-voice-clone-ab-tuning"
+      ],
+      "brand_leaks": [],
+      "uses_cards": [],
+      "uses_shared": [],
+      "files": 2,
+      "scripts": 0,
+      "skill_md_lines": 28,
+      "qa": {
+        "declared": true,
+        "items": 1,
+        "none": false
+      }
+    },
+    {
+      "name": "tts-blind-ab-test",
+      "path": "skills/tts-blind-ab-test",
+      "target_path": "skills/voice/tts-blind-ab-test",
+      "category": "voice",
+      "stages": [
+        "voice",
+        "qa"
+      ],
+      "brands": [
+        "generic"
+      ],
+      "status": "existing",
+      "purpose": "Blind A/B of two variants for the owner with a hidden key",
+      "triggers": [
+        "A/B test",
+        "blind test",
+        "owner ear"
+      ],
+      "depends_on": [
+        "tts-voice-clone-ab-tuning"
+      ],
+      "brand_leaks": [],
+      "uses_cards": [],
+      "uses_shared": [],
+      "files": 2,
+      "scripts": 0,
+      "skill_md_lines": 28,
+      "qa": {
+        "declared": true,
+        "items": 1,
+        "none": false
+      }
+    },
+    {
+      "name": "tts-voice-clone-ab-tuning",
+      "path": "skills/tts-voice-clone-ab-tuning",
+      "target_path": "skills/voice/tts-voice-clone-ab-tuning",
+      "category": "voice",
+      "stages": [
+        "voice"
+      ],
+      "brands": [
+        "generic"
+      ],
+      "status": "existing",
+      "purpose": "Clone or improve a real person's voice with local TTS, blind A/B per variable; holds the approved English chain notes",
+      "triggers": [
+        "clone voice",
+        "Chatterbox",
+        "LoRA",
+        "English voice"
+      ],
+      "depends_on": [
+        "meaning-first-dub-localization",
+        "tts-best-of-n-take-selection",
+        "tts-blind-ab-test",
+        "voice-cleanup-loudness",
+        "voice-clone-lora-training"
+      ],
+      "brand_leaks": [
+        "automatest-training"
+      ],
+      "uses_cards": [],
+      "uses_shared": [
+        "shared/scripts/rog_digital_twin_runner.py"
+      ],
+      "files": 10,
+      "scripts": 4,
+      "skill_md_lines": 70,
+      "qa": {
+        "declared": true,
+        "items": 1,
+        "none": false
+      }
+    },
+    {
+      "name": "video-delivery-drive-and-publish",
+      "path": "skills/video-delivery-drive-and-publish",
+      "target_path": "skills/delivery/video-delivery-drive-and-publish",
+      "category": "delivery",
+      "stages": [
+        "deliver"
+      ],
+      "brands": [
+        "generic"
+      ],
+      "status": "existing",
+      "purpose": "Hand a finished video to the owner through a Drive folder and link",
+      "triggers": [
+        "deliver",
+        "Drive link",
+        "hand off"
+      ],
+      "depends_on": [],
+      "brand_leaks": [],
+      "uses_cards": [
+        "encoding-delivery"
+      ],
+      "uses_shared": [],
+      "files": 2,
+      "scripts": 0,
+      "skill_md_lines": 52,
+      "qa": {
+        "declared": true,
+        "items": 1,
+        "none": false
+      }
+    },
+    {
+      "name": "video-qa-gate",
+      "path": "skills/video-qa-gate",
+      "target_path": "skills/qa/video-qa-gate",
+      "category": "qa",
+      "stages": [
+        "qa"
+      ],
+      "brands": [
+        "generic"
+      ],
+      "status": "existing",
+      "purpose": "QA pack and mechanical gate before showing or delivering any render",
+      "triggers": [
+        "before showing a render",
+        "QA",
+        "gate",
+        "contact sheet"
+      ],
+      "depends_on": [
+        "external-review-triage",
+        "loudness-mastering"
+      ],
+      "brand_leaks": [],
+      "uses_cards": [
+        "qa-gate"
+      ],
+      "uses_shared": [
+        "shared/scripts/house_standards.py",
+        "shared/scripts/lossy_generation.py"
+      ],
+      "files": 26,
+      "scripts": 24,
+      "skill_md_lines": 79,
+      "qa": {
+        "declared": true,
+        "items": 11,
+        "none": false
+      }
+    },
+    {
+      "name": "voice-cleanup-loudness",
+      "path": "skills/voice-cleanup-loudness",
+      "target_path": "skills/audio/voice-cleanup-loudness",
+      "category": "audio",
+      "stages": [
+        "voice"
+      ],
+      "brands": [
+        "generic"
+      ],
+      "status": "existing",
+      "purpose": "Clean a recorded presenter voice (room noise, music bleed) and level it",
+      "triggers": [
+        "noisy voice",
+        "clean voice",
+        "DeepFilterNet"
+      ],
+      "depends_on": [
+        "loudness-mastering",
+        "tts-voice-clone-ab-tuning"
+      ],
+      "brand_leaks": [],
+      "uses_cards": [
+        "voice-cleanup"
+      ],
+      "uses_shared": [
+        "shared/scripts/house_standards.py"
+      ],
+      "files": 5,
+      "scripts": 3,
+      "skill_md_lines": 73,
+      "qa": {
+        "declared": true,
+        "items": 1,
+        "none": false
+      }
+    },
+    {
+      "name": "voice-clone-lora-training",
+      "path": "skills/voice-clone-lora-training",
+      "target_path": "skills/voice/voice-clone-lora-training",
+      "category": "voice",
+      "stages": [
+        "voice"
+      ],
+      "brands": [
+        "generic"
+      ],
+      "status": "existing",
+      "purpose": "Fine-tune a local TTS into a single-speaker LoRA on a 6 GB GPU",
+      "triggers": [
+        "LoRA voice training",
+        "Qwen3-TTS"
+      ],
+      "depends_on": [
+        "rog-gpu-session",
+        "tts-blind-ab-test",
+        "tts-voice-clone-ab-tuning"
+      ],
+      "brand_leaks": [],
+      "uses_cards": [],
+      "uses_shared": [],
+      "files": 2,
+      "scripts": 0,
+      "skill_md_lines": 27,
+      "qa": {
+        "declared": true,
+        "items": 1,
+        "none": false
+      }
+    },
+    {
+      "name": "word-captions-arabic-english",
+      "path": "skills/word-captions-arabic-english",
+      "target_path": "skills/captions/word-captions-arabic-english",
+      "category": "captions",
+      "stages": [
+        "captions"
+      ],
+      "brands": [
+        "generic"
+      ],
+      "status": "existing",
+      "purpose": "Word-synced burned-in Arabic/English captions with inline LTR terms",
+      "triggers": [
+        "captions",
+        "subtitles burned in",
+        "word timing",
+        "RTL"
+      ],
+      "depends_on": [
+        "meaning-first-dub-localization",
+        "subtitle-asr-draft"
+      ],
+      "brand_leaks": [],
+      "uses_cards": [
+        "captions-ar-en"
+      ],
+      "uses_shared": [],
+      "files": 9,
+      "scripts": 7,
+      "skill_md_lines": 82,
+      "qa": {
+        "declared": true,
+        "items": 6,
+        "none": false
+      }
+    },
+    {
+      "name": "brand-overlay-loader",
+      "owner": "CORE",
+      "stage": "routing",
+      "path": "skills/brand-overlay-loader/SKILL.md"
+    }
+  ],
+  "pending_components": [
+    {
+      "name": "anime-character-package",
+      "category": "animation",
+      "stages": [
+        "compose"
+      ],
+      "brands": [
+        "automatest"
+      ],
+      "purpose": "Layered anime character resource package: spec, validator, timeline, fframes render (never retro)",
+      "triggers": [
+        "anime character",
+        "Persona style",
+        "layered package",
+        "fframes"
+      ],
+      "status": "pending",
+      "branch": "ChaosEngine/anime-pkg-spec",
+      "intended_paths": "skills/anime-character-package/SKILL.md"
+    },
+    {
+      "name": "ambient-background-package",
+      "category": "animation",
+      "stages": [
+        "compose"
+      ],
+      "brands": [
+        "automatest"
+      ],
+      "purpose": "Living ambient backgrounds (birds, fire flicker, smoke, sway) rendered with fframes",
+      "triggers": [
+        "living background",
+        "ambient",
+        "WW2 still alive"
+      ],
+      "status": "pending-TODO-link",
+      "branch": "none yet",
+      "intended_paths": "skills/ambient-background-package/SKILL.md (may instead land as a section of anime-character-package)"
+    },
+    {
+      "name": "english-dub-chain",
+      "category": "voice",
+      "stages": [
+        "voice"
+      ],
+      "brands": [
+        "automatest"
+      ],
+      "purpose": "Approved English voice chain: Chatterbox Nano clone, room tone, DFN3, loudness, on the ROG GPU",
+      "triggers": [
+        "English voice",
+        "English dub",
+        "Automatest voice"
+      ],
+      "status": "pending",
+      "branch": "ChaosEngine/english-dub-chain",
+      "intended_paths": "shared/scripts/english_dub_chain/ and skills/tts-voice-clone-ab-tuning/references/english-dub-chain.md"
+    },
+    {
+      "name": "text-alignment-gate",
+      "category": "qa",
+      "stages": [
+        "captions",
+        "qa"
+      ],
+      "brands": [
+        "generic"
+      ],
+      "purpose": "Alignment and symmetry gate for captions and text cards, plus shared layout module",
+      "triggers": [
+        "caption alignment",
+        "text card",
+        "symmetry",
+        "baseline"
+      ],
+      "status": "pending",
+      "branch": "ChaosEngine/text-align",
+      "intended_paths": "shared/scripts/text_layout.py; skills/video-qa-gate/scripts/text_alignment.py; references/house/text-alignment-symmetry.md"
+    },
+    {
+      "name": "rog-gpu-watch",
+      "category": "hardware",
+      "stages": [
+        "x"
+      ],
+      "brands": [
+        "generic"
+      ],
+      "purpose": "GPU and thermal watcher and scheduler on the ROG: GPU first, CPU as a parallel lane, fans and power mode",
+      "triggers": [
+        "schedule GPU jobs",
+        "thermal watch",
+        "CPU lane"
+      ],
+      "status": "pending-TODO-link",
+      "branch": "ChaosEngine/rog-gpu-watch",
+      "intended_paths": "skills/rog-gpu-watch/SKILL.md"
+    },
+    {
+      "name": "pixel-sprite-motion-rule",
+      "category": "animation",
+      "stages": [
+        "compose",
+        "qa"
+      ],
+      "brands": [
+        "retro",
+        "automatest"
+      ],
+      "purpose": "Sprite motion rule: smooth real movement or clean pop in/hold/pop out, never a two-frame loop; pixel companion required in retro, optional elsewhere",
+      "triggers": [
+        "sprite motion",
+        "pixel companion",
+        "two-frame loop"
+      ],
+      "status": "pending-TODO-link",
+      "branch": "ChaosEngine/sprite-motion",
+      "intended_paths": "skills/avatar-pixel-companion/SKILL.md (rule) plus a check script, path TBD by that branch"
+    }
+  ],
+  "cards": [
+    {
+      "name": "broll-licensing",
+      "path": "cards/aspects/broll-licensing.md",
+      "kind": "aspects",
+      "owns": [
+        "broll.max_clip_s"
+      ],
+      "links_skills": []
+    },
+    {
+      "name": "captions-ar-en",
+      "path": "cards/aspects/captions-ar-en.md",
+      "kind": "aspects",
+      "owns": [
+        "asr",
+        "captions"
+      ],
+      "links_skills": [
+        "word-captions-arabic-english"
+      ]
+    },
+    {
+      "name": "character-animation",
+      "path": "cards/aspects/character-animation.md",
+      "kind": "aspects",
+      "owns": [
+        "anime"
+      ],
+      "links_skills": [
+        "anime-motion-expression-timeline",
+        "video-qa-gate"
+      ]
+    },
+    {
+      "name": "colour-correction",
+      "path": "cards/aspects/colour-correction.md",
+      "kind": "aspects",
+      "owns": [
+        "picture.conform_vf",
+        "picture.hdr_tonemap_vf",
+        "picture.grade_balance_vf",
+        "picture.face_luma_target_8bit"
+      ],
+      "links_skills": [
+        "video-qa-gate"
+      ]
+    },
+    {
+      "name": "colour-grading",
+      "path": "cards/aspects/colour-grading.md",
+      "kind": "aspects",
+      "owns": [
+        "picture.order",
+        "picture.grade_look_vf",
+        "picture.grade_skin_vf",
+        "picture.grade_finish_vf",
+        "picture.skin_hue_target_deg",
+        "picture.luts",
+        "picture.vignette_rule"
+      ],
+      "links_skills": [
+        "video-qa-gate"
+      ]
+    },
+    {
+      "name": "denoise",
+      "path": "cards/aspects/denoise.md",
+      "kind": "aspects",
+      "owns": [
+        "picture.temporal_denoise_vf",
+        "picture.temporal_denoise_dark_take_sigma",
+        "picture.grain",
+        "picture.deband_vf",
+        "picture.deband_rule",
+        "picture.video_denoise"
+      ],
+      "links_skills": [
+        "video-qa-gate"
+      ]
+    },
+    {
+      "name": "encoding-delivery",
+      "path": "cards/aspects/encoding-delivery.md",
+      "kind": "aspects",
+      "owns": [
+        "encode.final",
+        "encode.draft",
+        "encode.remotion_concurrency",
+        "encode.remotion_raw",
+        "delivery",
+        "encode.rawvideo_pipe",
+        "encode.done_marker",
+        "encode.background_jobs",
+        "encode.inputs"
+      ],
+      "links_skills": [
+        "remotion-vertical-short",
+        "video-qa-gate"
+      ]
+    },
+    {
+      "name": "explainer-structure",
+      "path": "cards/aspects/explainer-structure.md",
+      "kind": "aspects",
+      "owns": [
+        "explainer"
+      ],
+      "links_skills": []
+    },
+    {
+      "name": "framing-safe-zones",
+      "path": "cards/aspects/framing-safe-zones.md",
+      "kind": "aspects",
+      "owns": [
+        "safe_zones_1080x1920.top",
+        "safe_zones_1080x1920.bottom",
+        "safe_zones_1080x1920.right",
+        "safe_zones_1080x1920.left",
+        "framing"
+      ],
+      "links_skills": [
+        "remotion-vertical-short",
+        "video-qa-gate"
+      ]
+    },
+    {
+      "name": "lighting-capture",
+      "path": "cards/aspects/lighting-capture.md",
+      "kind": "aspects",
+      "owns": [],
+      "links_skills": []
+    },
+    {
+      "name": "loudness-mastering",
+      "path": "cards/aspects/loudness-mastering.md",
+      "kind": "aspects",
+      "owns": [
+        "loudness.integrated_lufs",
+        "loudness.true_peak_max_dbtp",
+        "loudness.limiter_dbfs",
+        "loudness.limiter_oversample_hz",
+        "loudness.method",
+        "bgm.under_voice_lufs",
+        "bgm.under_voice_mode",
+        "bgm.under_voice_lu",
+        "bgm.under_voice_lu_range",
+        "bgm.no_voice_music_lufs_range",
+        "bgm.under_voice_note",
+        "bgm.vocal_pocket_eq",
+        "bgm.highpass_hz",
+        "bgm.long_dialogue",
+        "sfx_mix"
+      ],
+      "links_skills": [
+        "loudness-mastering"
+      ]
+    },
+    {
+      "name": "matting-cutout",
+      "path": "cards/aspects/matting-cutout.md",
+      "kind": "aspects",
+      "owns": [
+        "matte.coarse",
+        "matte.refine",
+        "matte.temporal",
+        "matte.feather_sigma_px",
+        "matte.light_wrap",
+        "matte.edge",
+        "matte.script"
+      ],
+      "links_skills": [
+        "matte-temporal-smoothing",
+        "video-qa-gate"
+      ]
+    },
+    {
+      "name": "motion-graphics-beats",
+      "path": "cards/aspects/motion-graphics-beats.md",
+      "kind": "aspects",
+      "owns": [
+        "motion",
+        "style_packs"
+      ],
+      "links_skills": [
+        "motion-graphics-beats",
+        "remotion-vertical-short",
+        "video-qa-gate"
+      ]
+    },
+    {
+      "name": "qa-gate",
+      "path": "cards/aspects/qa-gate.md",
+      "kind": "aspects",
+      "owns": [
+        "qa_thresholds",
+        "qa_review"
+      ],
+      "links_skills": [
+        "video-qa-gate"
+      ]
+    },
+    {
+      "name": "retention-editing",
+      "path": "cards/aspects/retention-editing.md",
+      "kind": "aspects",
+      "owns": [
+        "cold_open.min_s",
+        "cold_open.house_s",
+        "cold_open.voice_from_frame0",
+        "retention"
+      ],
+      "links_skills": [
+        "video-qa-gate"
+      ]
+    },
+    {
+      "name": "shorts-formula",
+      "path": "cards/aspects/shorts-formula.md",
+      "kind": "aspects",
+      "owns": [
+        "shorts_formula"
+      ],
+      "links_skills": []
+    },
+    {
+      "name": "subtitles",
+      "path": "cards/aspects/subtitles.md",
+      "kind": "aspects",
+      "owns": [],
+      "links_skills": []
+    },
+    {
+      "name": "thermal-gpu-session",
+      "path": "cards/aspects/thermal-gpu-session.md",
+      "kind": "aspects",
+      "owns": [
+        "rog"
+      ],
+      "links_skills": [
+        "gpu-job-on-shared-workstation",
+        "rog-fan-control"
+      ]
+    },
+    {
+      "name": "upscaling-resize",
+      "path": "cards/aspects/upscaling-resize.md",
+      "kind": "aspects",
+      "owns": [
+        "picture.upscale",
+        "picture.sharpen_last_vf",
+        "picture.sharpen_max"
+      ],
+      "links_skills": []
+    },
+    {
+      "name": "voice-cleanup",
+      "path": "cards/aspects/voice-cleanup.md",
+      "kind": "aspects",
+      "owns": [
+        "denoise.deepfilternet_cmd",
+        "denoise.deepfilternet_atten_lim_db",
+        "denoise.drop",
+        "denoise.podcast_atten_lim_db",
+        "denoise.scope"
+      ],
+      "links_skills": [
+        "video-qa-gate"
+      ]
+    },
+    {
+      "name": "automatest-course",
+      "path": "cards/media-types/long-form-explainer.md",
+      "kind": "media-types",
+      "owns": [],
+      "links_skills": [
+        "automatest-training"
+      ]
+    },
+    {
+      "name": "automatest-short",
+      "path": "cards/media-types/vertical-short.md",
+      "kind": "media-types",
+      "owns": [],
+      "links_skills": [
+        "automatest-shorts",
+        "shorts-producer"
+      ]
+    },
+    {
+      "name": "avatar-anime-cartoon",
+      "path": "cards/media-types/avatar-anime-cartoon.md",
+      "kind": "media-types",
+      "owns": [],
+      "links_skills": [
+        "ai-generated-asset-provenance",
+        "anime-drawn-mouth-set",
+        "anime-motion-expression-timeline",
+        "anime-portrait-talking-rig",
+        "anime-viseme-timing",
+        "avatar-likeness-voice-acceptance"
+      ]
+    },
+    {
+      "name": "avatar-digital-twin",
+      "path": "cards/media-types/avatar-digital-twin.md",
+      "kind": "media-types",
+      "owns": [],
+      "links_skills": [
+        "avatar-likeness-voice-acceptance",
+        "avatar-realistic-digital-twin",
+        "avatar-realistic-heygen-free-tier",
+        "avatar-realistic-musetalk-rejected",
+        "avatar-realistic-synthetic-still"
+      ]
+    },
+    {
+      "name": "avatar-pixel-companion",
+      "path": "cards/media-types/avatar-pixel-companion.md",
+      "kind": "media-types",
+      "owns": [],
+      "links_skills": [
+        "avatar-pixel-companion"
+      ]
+    },
+    {
+      "name": "dub-localization",
+      "path": "cards/media-types/dub-localization.md",
+      "kind": "media-types",
+      "owns": [],
+      "links_skills": [
+        "meaning-first-dub-localization",
+        "subtitle-asr-draft",
+        "tts-best-of-n-take-selection",
+        "tts-blind-ab-test",
+        "tts-voice-clone-ab-tuning"
+      ]
+    },
+    {
+      "name": "retro-long-form-story",
+      "path": "cards/media-types/long-form-explainer.md",
+      "kind": "media-types",
+      "owns": [],
+      "links_skills": [
+        "retro-shorts"
+      ]
+    },
+    {
+      "name": "retro-short",
+      "path": "cards/media-types/vertical-short.md",
+      "kind": "media-types",
+      "owns": [],
+      "links_skills": [
+        "brand-kit-manifest",
+        "retro-shorts",
+        "video-delivery-drive-and-publish"
+      ]
+    },
+    {
+      "name": "unbranded",
+      "path": "cards/media-types/unbranded.md",
+      "kind": "media-types",
+      "owns": [],
+      "links_skills": [
+        "brand-kit-manifest"
+      ]
+    }
+  ]
 }

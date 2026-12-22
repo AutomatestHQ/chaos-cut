@@ -18,9 +18,9 @@ description: >-
 - You need to conform the A-roll edit: use `aroll-edit-conform`.
 - You are looking for the repo-wide skill router: this page is not it; use the repo router once it exists.
 
-A proven pipeline for a 1080x1920, 30 fps, ~20-60 s voice-led Short, built once for a gaming channel (example only: "One More Game", Half-Life Short, 23.4 s) and made brand-agnostic here. You supply a **brand kit**; every stage reads it. Nothing in these skills is tied to one brand, language or character.
+A proven pipeline for a 1080x1920, 30 fps, ~20-60 s voice-led Short, built once for a gaming channel (example only: "the retro gaming channel", Half-Life Short, 23.4 s) and made brand-agnostic here. You supply a **brand kit**; every stage reads it. Nothing in these skills is tied to one brand, language or character.
 
-`VP` = your checkout of this repo (`MohabMohie/video-producer`), e.g. `export VP=~/src/video-producer`. Scripts live at `$VP/skills/<slug>/scripts/` (run them from your episode/project root, not from there). Run `bash $VP/skills/brand-video-pipeline/scripts/check_env.sh .` first.
+`VP` = your checkout of this repo (`the upstream repository`), e.g. `export VP=~/src/video-producer`. Scripts live at `$VP/skills/<slug>/scripts/` (run them from your episode/project root, not from there). Run `bash $VP/skills/brand-video-pipeline/scripts/check_env.sh .` first.
 
 ## Gates that sit above every stage (do not skip)
 1. **Entry/think-first.** In a checkout with `.chaos-engine/`, run `python3 .chaos-engine/tool.py entry --full` (skill `chaosengine-bot-entry`). Before anything external, pass `think-first` (Coach: `coach-think-first`).

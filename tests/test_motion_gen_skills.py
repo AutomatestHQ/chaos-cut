@@ -68,7 +68,7 @@ class TestOpenerLint(unittest.TestCase):
         self.assertNotIn("FONT", rules)
 
     def test_example_kits_declare_a_title_font_with_a_shipped_file(self) -> None:
-        for b in ("omg", "automatest"):
+        for b in ("retro", "automatest"):
             k = json.loads((ROOT / f"skills/brand-kit-manifest/templates/brand-kit.{b}.example.json").read_text(encoding="utf-8"))
             t = k["fonts"]["title"]
             self.assertTrue((ROOT / "shared/fonts" / Path(t["file"]).name).is_file(), b)

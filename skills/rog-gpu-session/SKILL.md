@@ -1,6 +1,6 @@
 ---
 name: rog-gpu-session
-description: Use when one GPU job (TTS, ASR, training, upscale, lip-sync pass) must run on the owner's ROG next to the resident llama-coder service; VRAM gate, one model at a time, stop and restore with a downtime log and /health check, thermals and rollback.
+description: Use when one GPU job (TTS, ASR, training, upscale, lip-sync pass) must run on the GPU workstation next to the resident llama-coder service; VRAM gate, one model at a time, stop and restore with a downtime log and /health check, thermals and rollback.
 ---
 # ROG GPU session
 
@@ -22,7 +22,7 @@ description: Use when one GPU job (TTS, ASR, training, upscale, lip-sync pass) m
 
 ## ROG Linux Mint pre-flight learnings (2026-12-11)
 - **Thermal & fan-curve gate:** Check `top -bn1 | head -n 15`, `sensors`, and `nvidia-smi` before heavy CPU/FFmpeg or GPU runs. If `powerprofilesctl=performance` and `asus_custom_fan_curve` caps fans near 55-57% at 98 C, switch to `powerprofilesctl set power-saver` (EPP `power`, no sudo; verified drop from 92-97 C to 77-83 C) and have the owner adjust `asus_custom_fan_curve` / `asus` pwm nodes (resolved dynamically by `name`, never hardcoded `hwmon` index). Keep `nice -n 10` and `-threads 7`. Stay on power-saver for GPU jobs (balanced measured 94.6 C CPU vs 87.8 C, only 20 % faster; see `gpu-job-on-shared-workstation`); no ad-hoc switching by agents (REVAMP, marked); the only automatic switch is the `skills/gpu-watch` governor (owner t80u), which keeps power-saver under load, never picks performance and restores the owner's profile when idle.
-- **Repo, Drive & YouTube pulls:** Use `gh repo clone` (HTTPS) when `~/.ssh` has no SSH key; use `shared/scripts/gdrive_episode_lifecycle.py` with `~/.config/omg/gdrive_oauth.json` when `rclone` has an empty token; run `UV_CACHE_DIR=<large-data-root>/<path-relative-to-home>/.uv-cache uvx --from yt-dlp yt-dlp` if `/usr/bin/yt-dlp` fails with HTTP 400.
+- **Repo, Drive & YouTube pulls:** Use `gh repo clone` (HTTPS) when `~/.ssh` has no SSH key; use `shared/scripts/gdrive_episode_lifecycle.py` with `~/.config/retro/gdrive_oauth.json` when `rclone` has an empty token; run `UV_CACHE_DIR=<large-data-root>/<path-relative-to-home>/.uv-cache uvx --from yt-dlp yt-dlp` if `/usr/bin/yt-dlp` fails with HTTP 400.
 - **Bootstrap venvs:** `shared/scripts/00_bootstrap_rog_linux_mint.sh` seeds `pip` (`uv venv --seed`) and `patch_ditto_liveportrait_mediapipe.sh` falls back to `uv pip` when `pip` is absent.
 
 ## Related

@@ -383,7 +383,7 @@ class Templates(unittest.TestCase):
         self.assertIn("captionDimOpacity", phrase_src)
         self.assertIn("captionPlateRgb", layout_src)
         self.assertIn("captionDimOpacity", layout_src)
-        kit = json.loads(self.read("skills/brand-kit-manifest/templates/brand-kit.omg.example.json"))
+        kit = json.loads(self.read("skills/brand-kit-manifest/templates/brand-kit.retro.example.json"))
         self.assertEqual(kit["colors"]["captionPlateRgb"], [17, 17, 17])
         self.assertAlmostEqual(kit["colors"]["captionDimOpacity"], 0.62)
 

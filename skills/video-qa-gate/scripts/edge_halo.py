@@ -4,8 +4,8 @@
 Coloured-rim (edge halo) gate around the cut-out presenter (house qa_thresholds.edge_halo). Per sampled frame: mean chroma magnitude
 sqrt((U-128)^2 + (V-128)^2) in the ring 1-4 px OUTSIDE the presenter alpha minus the same in the ring 8-12 px outside (the
 background next to the person). A coloured rim (orange spill, green fringe) raises the inner ring above its surroundings.
-The 95th percentile over EVERY frame with a presenter edge (at least edge_halo.min_frames when the clip has them, Omar next-job rule (a)) must be <= edge_halo.max.
-The threshold is interim (set without a measurement on real takes); see the house key status. Exit 0 pass, 1 halo, 2 bad input, 3 fewer presenter-edge frames than min_frames. INTERIM and NON-BLOCKING in qa_gate.sh until calibrated (Karim round 9 P1-5)."""
+The 95th percentile over EVERY frame with a presenter edge (at least edge_halo.min_frames when the clip has them, Course Producer next-job rule (a)) must be <= edge_halo.max.
+The threshold is interim (set without a measurement on real takes); see the house key status. Exit 0 pass, 1 halo, 2 bad input, 3 fewer presenter-edge frames than min_frames. INTERIM and NON-BLOCKING in qa_gate.sh until calibrated (Orchestrator round 9 P1-5)."""
 import json, os, shutil, subprocess, sys
 import numpy as np
 
@@ -119,7 +119,7 @@ def main(argv=None):
            "blocking": False, "note": "INTERIM, non-blocking until calibrated on real takes; coloured rims only: luma halos and dark fringes are not detected"}
     print(json.dumps(rep))
     if len(vals) < int(q["min_frames"]):
-        return 3   # too few presenter-edge frames for the p95 (Karim round 9 P1-5)
+        return 3   # too few presenter-edge frames for the p95 (Orchestrator round 9 P1-5)
     return 0 if p95 <= float(q["max"]) else 1
 
 

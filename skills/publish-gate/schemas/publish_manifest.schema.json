@@ -1,7 +1,7 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "video-producer/publish-manifest/v1",
-  "title": "OMG and Automatest per-video publish manifest",
+  "title": "retro and Automatest per-video publish manifest",
   "description": "Read by skills/publish-gate/scripts/publish_gate.py. The gate treats null and missing owner fields as unset and fails them; there is no default for declarations.made_for_kids. No numbers live here: thresholds are house keys publish_gate.*.",
   "type": "object",
   "required": [
@@ -31,10 +31,10 @@
     },
     "brand": {
       "enum": [
-        "OMG",
+        "retro",
         "Automatest"
       ],
-      "description": "OMG is Shorts-only; Automatest does Shorts and long-form (house key publish_gate.brand_formats)"
+      "description": "retro is Shorts-only; Automatest does Shorts and long-form (house key publish_gate.brand_formats)"
     },
     "format": {
       "enum": [
@@ -409,7 +409,7 @@
       "properties": {
         "made_for_kids": {
           "type": "object",
-          "description": "NO DEFAULT for unknown channels. Owner Directive #1 sets 'no' for OMG and Automatest channels, but value must still be explicitly recorded with decided_by: 'owner' and decided_on (template stays null).",
+          "description": "NO DEFAULT for unknown channels. Owner Directive #1 sets 'no' for retro and Automatest channels, but value must still be explicitly recorded with decided_by: 'owner' and decided_on (template stays null).",
           "required": [
             "value",
             "decided_by",

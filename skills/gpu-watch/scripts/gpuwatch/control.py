@@ -1,5 +1,5 @@
 """Fan and power controllers plus the governor that drives them from the watcher loop.
-Controllers come from the device profile (kind omg-fan / powerprofilesctl / asusctl / none); kind none means "report and skip",
+Controllers come from the device profile (kind fans-during-jobs / powerprofilesctl / asusctl / none); kind none means "report and skip",
 never an error, so the watcher runs on machines without any fan or power control.
 Governor policy (numbers in rog.watch.fan and rog.watch.power):
 - A lease that loads the machine (GPU, split, or a CPU lease that is not thermal_cost low) starts governing: the original
@@ -8,7 +8,7 @@ Governor policy (numbers in rog.watch.fan and rog.watch.power):
 - No loading lease for fan.idle_hold_s AND hottest <= fan.relax_below_c -> stock fans and the original profile restored.
 - Profiles listed in power.never_auto are never set automatically. balanced replaces gpu_job_profile only when the measured
   render-preset peak (rog.fan_measured.render_peak_c) exists and is <= power.balanced_peak_c_max.
-- The daemon restores on SIGTERM. omg-fan's own root dead-man restores stock if everything dies."""
+- The daemon restores on SIGTERM. fans-during-jobs's own root dead-man restores stock if everything dies."""
 from __future__ import annotations
 
 import json
@@ -37,9 +37,9 @@ class FanCtl:
     def apply(self, mode: str, ttl_s: int | None = None):
         if self.kind == "none":
             return False, "skipped: no fan controller (" + str(self.spec.get("reason", "none")) + ")"
-        if self.kind == "omg-fan":
+        if self.kind == "fans-during-jobs":
             preset = self.spec.get("modes", {}).get(mode, mode)
-            cmd = list(self.spec.get("cmd", ["sudo", "-n", "/usr/local/sbin/omg-fan"])) + [preset]
+            cmd = list(self.spec.get("cmd", ["sudo", "-n", "/usr/local/sbin/fans-during-jobs"])) + [preset]
             if mode != "stock" and ttl_s:
                 cmd += ["--ttl", str(int(ttl_s))]
             return _run(cmd, self.run)

@@ -1,10 +1,10 @@
 #!/usr/bin/env python3
 # SPDX-License-Identifier: Apache-2.0
 """
-OMG Formula v9.0 — Private-GitHub-First Google Drive Episode I/O & Package Cleaner
+retro Formula v9.0 — Private-GitHub-First Google Drive Episode I/O & Package Cleaner
 Google Drive stays 100% clean (raw Doc + raw MP4 in; final MP4 + qa_contact_sheet.png + publish_metadata.json out;
 ZERO .zip or .superseded uploads on Drive). Skills, shared tools, and episode asset packs live in the private
-MohabMohie/video-producer Git repository while OAuth credentials remain strictly local in ~/.config/omg/.
+the upstream repository Git repository while OAuth credentials remain strictly local in ~/.config/retro/.
 """
 from __future__ import annotations
 
@@ -43,7 +43,7 @@ def find_local_client_secret(explicit_path: str = "") -> Path | None:
     if explicit_path:
         candidates.append(Path(explicit_path).expanduser())
     candidates.extend([
-        Path.home() / ".config/omg/client_secret.json",
+        Path.home() / ".config/retro/client_secret.json",
         Path.home() / ".config/gws/client_secret.json",
     ])
     candidates.extend(sorted((Path.home() / "Downloads").glob("client_secret*.json")))
@@ -538,7 +538,7 @@ def resolve_access_token(token_file: Path, auto_auth: bool = True) -> str:
     if auto_auth:
         sec = find_local_client_secret()
         if sec is None:
-            raise DriveOAuthError("Place Desktop OAuth JSON at ~/.config/omg/client_secret.json first.")
+            raise DriveOAuthError("Place Desktop OAuth JSON at ~/.config/retro/client_secret.json first.")
         return interactive_oauth_login(sec, token_file)
     raise DriveOAuthError(f"No OAuth token at {token_file}")
 
@@ -588,7 +588,7 @@ def resolve_drive_client(
 
 def purge_drive_skill_packages(
     client: DriveClient,
-    omg_root_id: str = "11wV66tpX7u2BvO_KUjUms8Lxx-1KyIBF",
+    omg_root_id: str = "EXAMPLE_DRIVE_FOLDER_ID_000000000",
     dry_run: bool = False,
 ) -> dict[str, object]:
     trashed: list[dict[str, object]] = []
@@ -620,14 +620,17 @@ def overlay_git_episode_workspace(workdir: Path, repo_root: Path, episode_slug: 
     shared_src = repo_root / "shared"
     if shared_src.is_dir():
         shutil.copytree(shared_src, workdir / "shared", dirs_exist_ok=True)
-    omg_skill_src = repo_root / "skills/omg-shorts"
+    if str(Path(__file__).resolve().parent) not in sys.path:
+        sys.path.insert(0, str(Path(__file__).resolve().parent))
+    import brand_overlay_paths
+    omg_skill_src = brand_overlay_paths.legacy_path("skills/omg-shorts", repo_root)
     if omg_skill_src.is_dir():
         shutil.copy2(omg_skill_src / "SKILL.md", workdir / "SKILL.md")
         if (omg_skill_src / "references").is_dir():
             shutil.copytree(omg_skill_src / "references", workdir / "references", dirs_exist_ok=True)
     ep_path = ""
     if episode_slug:
-        cand = repo_root / "episodes" / episode_slug
+        cand = brand_overlay_paths.episode_pack_dir(episode_slug, repo_root)
         if not cand.is_dir():
             raise FileNotFoundError(f"Episode pack not found in git repo: {cand}")
         shutil.copytree(cand, workdir / "episode", dirs_exist_ok=True)
@@ -729,7 +732,7 @@ def _collect_upload_candidates(workdir: Path, suffixes: tuple[str, ...]) -> list
 
 # Default ext4 home workdir root for pulled episodes (never the system temp dir);
 # pass --workdir under <large-data-root> for large episode media/renders.
-DEFAULT_WORKDIR_ROOT = Path.home() / "ai" / "omg-episodes"
+DEFAULT_WORKDIR_ROOT = Path.home() / "ai" / "retro-episodes"
 
 
 def validate_drive_name(name: object) -> str | None:
@@ -831,7 +834,7 @@ def _pull_folder_items(
             rejected.append({"id": item_id, "name": str(name), "reason": bad_reason})
             print(f"REJECTED Drive item {name!r}: {bad_reason}", file=sys.stderr)
             continue
-        if is_legacy_drive_package_name(name) or name.startswith("OMG - ") or name in ("qa_contact_sheet.png", "publish_metadata.json") or is_telemetry_or_qa_artifact_name(name):
+        if is_legacy_drive_package_name(name) or name.startswith("retro - ") or name in ("qa_contact_sheet.png", "publish_metadata.json") or is_telemetry_or_qa_artifact_name(name):
             continue
         if mime == "application/vnd.google-apps.folder":
             if recursive:
@@ -917,7 +920,7 @@ def pull_raw_episode_from_drive(
     repo_root: Path = REPO_ROOT,
     episode_slug: str = "",
     purge_packages: bool = False,
-    omg_root_id: str = "11wV66tpX7u2BvO_KUjUms8Lxx-1KyIBF",
+    omg_root_id: str = "EXAMPLE_DRIVE_FOLDER_ID_000000000",
     dry_run: bool = False,
     recursive: bool = False,
     allow_scripts: bool = False,
@@ -1091,7 +1094,7 @@ def _drive_write_command(args: argparse.Namespace) -> str:
 
 def main(argv: list[str] | None = None) -> int:
     ap = argparse.ArgumentParser(description="Formula v9.0 Private-Git-First Google Drive Episode I/O")
-    ap.add_argument("--token-file", default=str(Path.home() / ".config/omg/gdrive_oauth.json"))
+    ap.add_argument("--token-file", default=str(Path.home() / ".config/retro/gdrive_oauth.json"))
     ap.add_argument("--repo-root", type=Path, default=REPO_ROOT)
     ap.add_argument("--no-auto-auth", action="store_true")
     ap.add_argument("--transport", choices=("auto", "oauth", "rclone"), default="auto", help="Drive transport (auto falls back to rclone if OAuth refresh fails)")
@@ -1102,15 +1105,15 @@ def main(argv: list[str] | None = None) -> int:
     p_auth.add_argument("--client-secret", default="")
 
     p_purge = sub.add_parser("purge-packages")
-    p_purge.add_argument("--omg-root", default="11wV66tpX7u2BvO_KUjUms8Lxx-1KyIBF")
+    p_purge.add_argument("--retro-root", default="EXAMPLE_DRIVE_FOLDER_ID_000000000")
     p_purge.add_argument("--dry-run", action="store_true")
     p_purge.add_argument("--owner-asked", action="store_true", help="Required for a real purge: the owner explicitly asked for it (Drive is read-only by default)")
 
     p_pull = sub.add_parser("pull")
     p_pull.add_argument("folder")
-    p_pull.add_argument("--episode", default="", help="Episode slug under episodes/<slug> in MohabMohie/video-producer")
+    p_pull.add_argument("--episode", default="", help="Episode slug under episodes/<slug> in the upstream repository")
     p_pull.add_argument("--workdir", default="")
-    p_pull.add_argument("--omg-root", default="11wV66tpX7u2BvO_KUjUms8Lxx-1KyIBF")
+    p_pull.add_argument("--retro-root", default="EXAMPLE_DRIVE_FOLDER_ID_000000000")
     p_pull.add_argument("--skip-purge", action="store_true", help="Default behavior: keep existing source files untouched")
     p_pull.add_argument("--purge-packages", action="store_true", help="Opt in to purging legacy Drive packages")
     p_pull.add_argument("--recursive", action="store_true", help="Recurse into non-legacy Drive subfolders")
@@ -1140,7 +1143,7 @@ def main(argv: list[str] | None = None) -> int:
     if args.cmd == "auth":
         sec = find_local_client_secret(args.client_secret)
         if sec is None:
-            raise SystemExit("ERROR: No local Desktop OAuth client_secret.json found in ~/.config/omg/")
+            raise SystemExit("ERROR: No local Desktop OAuth client_secret.json found in ~/.config/retro/")
         interactive_oauth_login(sec, tok_path)
         return 0
 
@@ -1157,7 +1160,7 @@ def main(argv: list[str] | None = None) -> int:
     if args.cmd == "purge-packages":
         print(
             json.dumps(
-                purge_drive_skill_packages(client, omg_root_id=args.omg_root, dry_run=args.dry_run),
+                purge_drive_skill_packages(client, omg_root_id=args.retro_root, dry_run=args.dry_run),
                 indent=2,
                 ensure_ascii=False,
             )
@@ -1165,7 +1168,7 @@ def main(argv: list[str] | None = None) -> int:
         return 0
     if args.cmd == "pull":
         fid = parse_drive_id(args.folder)
-        wdir = Path(args.workdir) if args.workdir else DEFAULT_WORKDIR_ROOT / f"omg-ep-{fid}"
+        wdir = Path(args.workdir) if args.workdir else DEFAULT_WORKDIR_ROOT / f"retro-ep-{fid}"
         res = pull_raw_episode_from_drive(
             client,
             fid,
@@ -1173,7 +1176,7 @@ def main(argv: list[str] | None = None) -> int:
             repo_root=args.repo_root,
             episode_slug=args.episode,
             purge_packages=bool(args.purge_packages and not args.skip_purge),
-            omg_root_id=args.omg_root,
+            omg_root_id=args.retro_root,
             dry_run=args.dry_run,
             recursive=bool(args.recursive),
             allow_scripts=bool(args.allow_scripts),

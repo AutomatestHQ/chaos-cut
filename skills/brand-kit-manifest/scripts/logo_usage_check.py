@@ -24,6 +24,7 @@ DEFAULT_REGISTRY = REPO_ROOT / "shared" / "brand-logos" / "registry.json"
 HEX_COLOR_RE = re.compile(r"^#(?:[0-9A-Fa-f]{3}|[0-9A-Fa-f]{6})$")
 
 sys.path.insert(0, str(REPO_ROOT / "shared" / "scripts"))
+import brand_overlay_paths  # noqa: E402  (brand logos may live in a private overlay)
 import house_standards  # noqa: E402
 
 
@@ -73,7 +74,7 @@ def load_registry_index(registry_path: Path) -> tuple[dict[str, dict[str, Any]],
             entry = {
                 "registry_id": rid,
                 "file": item["file"],
-                "resolved_path": (reg_dir / item["file"]).resolve(),
+                "resolved_path": brand_overlay_paths.registry_logo_path(registry_path, item["file"]).resolve(),
                 "sha256": str(item["sha256"]).lower(),
             }
             by_id[rid] = entry
@@ -86,7 +87,7 @@ def load_registry_index(registry_path: Path) -> tuple[dict[str, dict[str, Any]],
         entry = {
             "registry_id": rid,
             "file": item["file"],
-            "resolved_path": (reg_dir / item["file"]).resolve(),
+            "resolved_path": brand_overlay_paths.registry_logo_path(registry_path, item["file"]).resolve(),
             "sha256": str(item["sha256"]).lower(),
         }
         by_id[rid] = entry

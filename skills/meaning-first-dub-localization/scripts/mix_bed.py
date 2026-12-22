@@ -2,7 +2,7 @@
 """Mix placed dub lines over a synthetic room-tone bed, then light mastering. Never loops a snippet of real audio as room tone.
 Bed: non-repeating band-limited pink noise (80 Hz - 7.5 kHz, fixed seed) at -58 dBFS RMS under the whole track, so pauses are never digital
 silence and nothing repeats. Each line gets a 6 ms fade-in and 15 ms fade-out. Then highpass 60 Hz, DeepFilterNet3 (dfn_denoise.py), and only then the house linear master (skills/loudness-mastering/scripts/master_linear.sh: house loudness, limiter -2.0, house true-peak ceiling).
-REVAMP (marked for Omar/Karim, owner approval 2026-12-11): replaced the single-pass loudnorm I=-16 with master_linear.sh.
+REVAMP (marked for Course Producer/Orchestrator, owner approval 2026-12-11): replaced the single-pass loudnorm I=-16 with master_linear.sh.
 Usage: mix_bed.py placement.json out.wav [clip_s] [sr=24000]   (placement.json from place_lines.py; lines at another sample rate are resampled to sr)"""
 import json, os, subprocess, sys, numpy as np, soundfile as sf
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), '../../../shared/scripts')); import house_standards
@@ -23,7 +23,7 @@ for r in P:
     a = int(round(r['place_start'] * SR)); fi, fo = int(0.006 * SR), int(0.015 * SR)
     if len(w) > fi + fo: w[:fi] *= np.linspace(0, 1, fi); w[-fo:] *= np.linspace(1, 0, fo)
     m[a:a + len(w)] += w[:max(0, n - a)]
-# Order (Omar O6): mix -> highpass -> DeepFilterNet3 -> master LAST, so the denoiser never undoes the loudness. Scratch files live in a
+# Order (Course Producer O6): mix -> highpass -> DeepFilterNet3 -> master LAST, so the denoiser never undoes the loudness. Scratch files live in a
 # temp dir removed in `finally`; nothing is left next to OUT (no OUT.master.txt). MIX_BED_DFN=0 skips DFN3 explicitly (tests, no torch).
 import tempfile, shutil
 HERE = os.path.dirname(os.path.abspath(__file__)); work = tempfile.mkdtemp(prefix="mix_bed_")

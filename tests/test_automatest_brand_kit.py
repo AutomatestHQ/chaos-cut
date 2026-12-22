@@ -13,7 +13,9 @@ import zlib
 from pathlib import Path
 
 REPO_ROOT = Path(__file__).resolve().parents[1]
-KIT_PATH = REPO_ROOT / "shared" / "brand" / "automatest" / "brand-kit.json"
+sys.path.insert(0, str(REPO_ROOT / 'tests'))
+from overlay_support import overlay_dir_or_repo, overlay_path  # noqa: E402
+KIT_PATH = overlay_dir_or_repo("shared/brand/automatest/brand-kit.json")
 REGISTRY_PATH = REPO_ROOT / "shared" / "brand-logos" / "registry.json"
 CHECK_SCRIPT = REPO_ROOT / "skills" / "brand-kit-manifest" / "scripts" / "logo_usage_check.py"
 ISOLATION_SCRIPT = REPO_ROOT / "skills" / "brand-kit-manifest" / "scripts" / "brand_isolation_check.py"
@@ -49,6 +51,10 @@ def _run_check(*extra_args: str) -> subprocess.CompletedProcess[str]:
     )
 
 
+def setUpModule() -> None:
+    overlay_path("shared/brand/automatest/brand-kit.json")  # skips when the private overlay is absent
+
+
 class TestAutomatestBrandKit(unittest.TestCase):
     def test_canonical_kit_validates(self) -> None:
         res = _run_check("--kit", str(KIT_PATH))
@@ -78,7 +84,7 @@ class TestAutomatestBrandKit(unittest.TestCase):
             self.assertGreaterEqual(pair["wcag_ratio"], min_ratio, pair["name"])
 
     def test_official_asset_passes(self) -> None:
-        wordmark = REPO_ROOT / "shared" / "brand-logos" / "first-party" / "automatest" / "wordmark-clean.png"
+        wordmark = overlay_path("shared/brand-logos/first-party/automatest/wordmark-clean.png")
         chaos_sym = REPO_ROOT / "shared" / "brand-logos" / "first-party" / "chaosengine" / "symbol-dark.svg"
         res = _run_check("--kit", str(KIT_PATH), "--asset", str(wordmark), "--asset", str(chaos_sym))
         self.assertEqual(res.returncode, 0, res.stdout + res.stderr)
@@ -150,7 +156,7 @@ class TestAutomatestBrandKit(unittest.TestCase):
                 self.assertIn(needle, res.stdout, needle)
 
     def test_pack_dir_checks_delivered_logo_assets(self) -> None:
-        wordmark = REPO_ROOT / "shared" / "brand-logos" / "first-party" / "automatest" / "wordmark-clean.png"
+        wordmark = overlay_path("shared/brand-logos/first-party/automatest/wordmark-clean.png")
         with _scratch_tempdir() as td:
             pack = Path(td) / "pack"
             (pack / "brand" / "automatest").mkdir(parents=True)

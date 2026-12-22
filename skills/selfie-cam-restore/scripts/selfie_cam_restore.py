@@ -170,7 +170,7 @@ def check_raw_input_lock(input_path: Path, metadata: dict[str, Any] | None = Non
     codec, gen_tag = lossy_generation.probe(str(input_path))
     max_gens = int(house_standards.get("qa_thresholds.max_lossy_generations"))
     if str(gen_tag).strip().isdigit() and int(str(gen_tag).strip()) >= max_gens:
-        raise RestorationRefusal(f"Raw-Input Lock refused {input_path}: omg_lossy_generations={gen_tag} >= {max_gens}")
+        raise RestorationRefusal(f"Raw-Input Lock refused {input_path}: retro_lossy_generations={gen_tag} >= {max_gens}")
     return {"codec": codec, "lossy_tag": gen_tag, "probe": info}
 
 
@@ -1387,7 +1387,7 @@ def stage7_encode_master(
         cmd += ["-i", str(audio_wav)]
         no_audio = False
     cmd += ["-vf", "scale=out_color_matrix=bt709:out_range=tv:sws_dither=none,format=yuv420p"]
-    cmd += enc_args + ["-metadata", "comment=omg_lossy_generations=1;pipeline_rendered=true"]
+    cmd += enc_args + ["-metadata", "comment=retro_lossy_generations=1;pipeline_rendered=true"]
     if not no_audio:
         cmd += ["-c:a", "aac", "-b:a", abit, "-ar", sr]
     else:

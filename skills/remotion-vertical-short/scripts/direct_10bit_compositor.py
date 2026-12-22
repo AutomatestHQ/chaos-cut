@@ -4,7 +4,7 @@
 
 Composites a transparent Remotion RGBA/ProRes-4444 overlay track (`--props='{"pass":"overlays"}'`)
 directly over a 10-bit `FFV1` (`yuv444p10le`) denoised/light-wrapped presenter base plate + optional
-24-bit PCM master audio bus in ONE house `encode.final` NVENC GPU BT.709 encode (`omg_lossy_generations=1`).
+24-bit PCM master audio bus in ONE house `encode.final` NVENC GPU BT.709 encode (`retro_lossy_generations=1`).
 """
 from __future__ import annotations
 
@@ -131,7 +131,7 @@ def composite_10bit_single_pass(
     cmd.extend([
         *venc_args,
         "-metadata",
-        f"comment=omg_lossy_generations={next_gen}",
+        f"comment=retro_lossy_generations={next_gen}",
         str(out_video),
     ])
     subprocess.run(cmd, check=True, timeout=900)

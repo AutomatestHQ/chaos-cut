@@ -112,7 +112,7 @@ const Outro: React.FC = () => {
   const f = useCurrentFrame(); const { fps } = useVideoConfig(); const s = sp(f, fps, 10);
   return <AbsoluteFill style={{ background: INK }}>
     <Img src={staticFile(`revamp-rr/pa/${f < 24 ? ["03_talk_subtle","01_idle_calm"][Math.floor(f / 4) % 2] : "08_signature_point"}.png`)} style={{ position: "absolute", width: 420, left: 330, top: 560, imageRendering: "pixelated", transform: `scale(${s})` }} />
-    <div style={{ position: "absolute", top: 1040, left: 60, width: 876, textAlign: "center", fontFamily: EN_FONT, fontSize: 150, color: ACCENT, transform: `scale(${s})`, textShadow: "8px 8px 0 #000" }}>OMG</div>
+    <div style={{ position: "absolute", top: 1040, left: 60, width: 876, textAlign: "center", fontFamily: EN_FONT, fontSize: 150, color: ACCENT, transform: `scale(${s})`, textShadow: "8px 8px 0 #000" }}>retro</div>
     <div dir="rtl" style={{ position: "absolute", top: 1240, left: 60, width: 876, textAlign: "center", fontFamily: AR_FONT, fontSize: 64, color: "#fff", opacity: s }}>كل لعبة وراها قصة</div>
     {/* loop seam: last frames re-open the CONTROL title colour field so the replay cut feels intentional */}
     <AbsoluteFill style={{ background: INK, opacity: interpolate(f, [OUTRO - 8, OUTRO], [0, 1], { extrapolateLeft: "clamp", extrapolateRight: "clamp" }) }} />

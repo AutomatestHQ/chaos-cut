@@ -729,7 +729,7 @@ class StaticTests(unittest.TestCase):
         g = house_standards.get
         self.assertEqual(g("publish_gate.claim_block_over_s"), 60)
         self.assertEqual(g("broll.max_clip_s"), 3.0)
-        self.assertEqual(g("publish_gate.brand_formats")["OMG"], ["short"])
+        self.assertEqual(g("publish_gate.brand_formats")["retro"], ["short"])
         self.assertEqual(g("publish_gate.ai_disclosure.mode"), "embedded_metadata_only")
         self.assertEqual(g("publish_gate.ai_disclosure.studio_checkbox_default"), "off")
         self.assertEqual(g("publish_gate.auto_dub_policy"), "review_first")
@@ -753,7 +753,7 @@ class StaticTests(unittest.TestCase):
         for g in w["gates"]:
             for name, rel in re.findall(r"skill:([a-z0-9-]+)/(\S+)", g["check"]["command"]):
                 self.assertTrue((ROOT / "skills" / name / rel).is_file(), g["id"])
-        spec = ROOT / "shared/stage-gates/omg-short.stage-gates.json"
+        spec = ROOT / "shared/stage-gates/vertical-short.stage-gates.json"
         if spec.is_file():
             ids = set()
             d = json.loads(spec.read_text(encoding="utf-8"))

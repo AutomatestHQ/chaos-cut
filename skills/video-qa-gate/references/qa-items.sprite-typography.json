@@ -4,7 +4,7 @@
  "items": [
   {
    "id": "sprite.present_when_required",
-   "description": "The pixel presenter sprite of the video's own presenter appears when the brand kit requires it (OMG: Pixel Ahmed required; Automatest and other brands: optional add-on).",
+   "description": "The pixel presenter sprite of the video's own presenter appears when the brand kit requires it (retro: pixel companion required; Automatest and other brands: optional add-on).",
    "command": "PLAN_JSON=plan.json [BRAND_KIT=brand-kit.json] bash skills/video-qa-gate/scripts/qa_gate.sh FINAL.mp4  (check 'mascot')",
    "manual": false,
    "house_keys": [
@@ -61,7 +61,7 @@
   },
   {
    "id": "typography.palette_contrast",
-   "description": "Caption, highlight and card colours (OMG: per-video game palette, falling back to brand colours) keep legibility by WCAG contrast or an outline.",
+   "description": "Caption, highlight and card colours (retro: per-video game palette, falling back to brand colours) keep legibility by WCAG contrast or an outline.",
    "command": "python3 skills/brand-kit-manifest/scripts/brand_typography_check.py BRAND_KIT.json",
    "manual": false,
    "house_keys": [

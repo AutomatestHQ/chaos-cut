@@ -29,7 +29,7 @@
 
 ## English
 
-Hi Ahmed! 👋
+Hi the presenter! 👋
 
 To get the best quality, we need the original file exactly as the camera recorded it.
 

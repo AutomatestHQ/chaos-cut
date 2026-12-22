@@ -43,7 +43,7 @@
  },
  "blind_listening": {
   "pairs": 1,
-  "listener": "Mohab (owner)",
+  "listener": "the owner (owner)",
   "format": "two 48 kHz WAVs labelled only R and S, same linear master, new side randomised",
   "owner_words": "I can't hear the difference. Let's use the newer model.",
   "owner_result": "no audible difference; owner asked to use the newer model",
@@ -56,9 +56,9 @@
  "result": "pass",
  "non_inferior": true,
  "approver": {
-  "name": "Mohab",
+  "name": "the owner",
   "role": "owner",
-  "authorized_by": "Mohab: 'I can't hear the difference. Let's use the newer model.'"
+  "authorized_by": "the owner: 'I can't hear the difference. Let's use the newer model.'"
  },
  "evidence_files": [
   "docs/setup/ab-evidence/nano-huggingface-hub-2.8.0-blind-2026-12-21.md"

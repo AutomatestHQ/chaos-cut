@@ -1,5 +1,5 @@
 # Skill QA declaration. Schema: docs/skill-map/QA_SCHEMA.md. Thresholds name house keys only (shared/house-standards.json, retro.*).
-# Shift-left: these items are the final stage gate "retro-filed" (shared/stage-gates/omg-short.stage-gates.json).
+# Shift-left: these items are the final stage gate "retro-filed" (shared/stage-gates/vertical-short.stage-gates.json).
 schema: video-producer/skill-qa/v1
 skill: video-retrospective
 status: active

@@ -3,7 +3,7 @@ name: retention-editing
 description: >-
   Use when cutting or reviewing a Short or TikTok for retention: moving frame 1, cold open, first cut early, a visual change every few seconds on topic shifts, loopable ending, YouTube Shorts facts.
 owns: [cold_open.min_s, cold_open.house_s, cold_open.voice_from_frame0, cold_open.frameless_title, retention]
-owner: Nova
+owner: Shorts Director
 ---
 # Aspect card: retention-editing
 

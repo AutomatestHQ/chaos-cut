@@ -1,13 +1,13 @@
 #!/usr/bin/env python3
 # SPDX-License-Identifier: Apache-2.0
-"""Checks for Karim's granular voice, subtitle-ASR and avatar-experiment skills (router coverage is tests/test_skill_router.py)."""
+"""Checks for the orchestrator's granular voice, subtitle-ASR and avatar-experiment skills (router coverage is tests/test_skill_router.py)."""
 import re
 import unittest
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 SKILLS = [
-    "tts-tontaube-english-recipe", "subtitle-asr-draft", "avatar-realistic-heygen-free-tier",
+    "subtitle-asr-draft", "avatar-realistic-heygen-free-tier",
     "avatar-realistic-synthetic-still", "avatar-realistic-musetalk-rejected", "avatar-hyperframes-character-eval",
 ]
 

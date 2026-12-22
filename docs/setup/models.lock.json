@@ -69,7 +69,7 @@
    "size": 3090835702,
    "verification": "verified",
    "verified_at": "2026-12-12",
-   "verified_by": "Nova (measured)",
+   "verified_by": "Shorts Director (measured)",
    "verified_on": "rog-g14-ga401qm (RTX 3060 Laptop 6 GB, Linux Mint 22.3)",
    "evidence": "shared/house-standards.json#asr; references/house/agy-anime-lessons.md",
    "note": "int8_float16 peak 2743 MiB measured on the ROG"
@@ -122,7 +122,7 @@
    "size": 1530571735,
    "verification": "verified",
    "verified_at": "2026-12-12",
-   "verified_by": "Nova (measured)",
+   "verified_by": "Shorts Director (measured)",
    "verified_on": "box (Debian 13, CPU-only, ffmpeg 7.1.6)",
    "evidence": "shared/house-standards.json#asr; references/house/agy-anime-lessons.md",
    "note": "CPU float32 profile"
@@ -173,7 +173,7 @@
    ],
    "verification": "unverified",
    "verified_at": "2026-12-12",
-   "verified_by": "Nova",
+   "verified_by": "Shorts Director",
    "verified_on": "box",
    "evidence": "pinned-from-huggingface-2026-12-12",
    "note": "Only used by the optional smoke test (tests/test_transcription_smoke.py, CPU, run once from the hub unpinned); never measured for WER and not a production profile. From the transcription lock; merged into this lock as the one source of truth",
@@ -231,7 +231,7 @@
    "size": 1262145251,
    "verification": "verified",
    "verified_at": "2026-12-12",
-   "verified_by": "Nova (measured)",
+   "verified_by": "Shorts Director (measured)",
    "verified_on": "rog-g14-ga401qm (RTX 3060 Laptop 6 GB, Linux Mint 22.3)",
    "evidence": "references/house/agy-anime-lessons.md",
    "note": "Arabic CTC onsets median 23 ms vs Whisper 280 ms"
@@ -309,7 +309,7 @@
    "size": 444573014,
    "verification": "verified",
    "verified_at": "2026-12-11",
-   "verified_by": "Nova (measured)",
+   "verified_by": "Shorts Director (measured)",
    "verified_on": "rog-g14-ga401qm (RTX 3060 Laptop 6 GB, Linux Mint 22.3)",
    "evidence": "references/house/revamp-quality-findings.md",
    "note": "BiRefNet fp16 1024 px 150 frames: 51.9 s, edge shimmer 6.82; ViTMatte refine"
@@ -366,7 +366,7 @@
    "size": 206644706,
    "verification": "verified",
    "verified_at": "2026-12-11",
-   "verified_by": "Nova (measured)",
+   "verified_by": "Shorts Director (measured)",
    "verified_on": "rog-g14-ga401qm (RTX 3060 Laptop 6 GB, Linux Mint 22.3)",
    "evidence": "references/house/revamp-quality-findings.md",
    "note": "BiRefNet fp16 1024 px 150 frames: 51.9 s, edge shimmer 6.82; ViTMatte refine"
@@ -455,7 +455,7 @@
    "size": 2998584368,
    "verification": "verified",
    "verified_at": "2026-12-12",
-   "verified_by": "Mohab (blind ear picks) + Omar (ROG acceptance)",
+   "verified_by": "the owner (blind ear picks) + Course Producer (ROG acceptance)",
    "verified_on": "rog-g14-ga401qm (RTX 3060 Laptop 6 GB, Linux Mint 22.3)",
    "evidence": "skills/tts-voice-clone-ab-tuning/references/chatterbox-nano-default-voice.md; owner blind ear picks 2026-12-11 and ROG acceptance run 2026-12-12 (-14.0 LUFS, -1.7 dBTP, parity corr 0.99999999) recorded in the ROG install README (~/ai/voice/english-dub-chain/README.md, not in this repo)"
   },
@@ -529,7 +529,7 @@
    "size": 89127503,
    "verification": "unverified",
    "verified_at": "2026-12-12",
-   "verified_by": "Nova (pin recorded, not tested)",
+   "verified_by": "Shorts Director (pin recorded, not tested)",
    "verified_on": "none",
    "evidence": "pinned-from-download-sha256-only-2026-12-12",
    "note": "hash captured from the upstream file; the route was not re-tested for this lock"
@@ -566,7 +566,7 @@
    "size": 221552043,
    "verification": "unverified",
    "verified_at": "2026-12-12",
-   "verified_by": "Nova (pin recorded, not tested)",
+   "verified_by": "Shorts Director (pin recorded, not tested)",
    "verified_on": "none",
    "evidence": "pinned-from-download-sha256-only-2026-12-12",
    "note": "hash captured from the upstream file; the route was not re-tested for this lock"
@@ -603,7 +603,7 @@
    "size": 1134584330,
    "verification": "unverified",
    "verified_at": "2026-12-12",
-   "verified_by": "Nova (pin recorded, not tested)",
+   "verified_by": "Shorts Director (pin recorded, not tested)",
    "verified_on": "none",
    "evidence": "pinned-from-download-sha256-only-2026-12-12",
    "note": "hash captured from the upstream file; the route was not re-tested for this lock"
@@ -649,7 +649,7 @@
    ],
    "verification": "verified",
    "verified_at": "2026-12-12",
-   "verified_by": "Mohab (blind ear picks) + Omar (ROG acceptance)",
+   "verified_by": "the owner (blind ear picks) + Course Producer (ROG acceptance)",
    "verified_on": "rog-g14-ga401qm (RTX 3060 Laptop 6 GB, Linux Mint 22.3)",
    "evidence": "references/house/revamp-quality-findings.md; skills/tts-voice-clone-ab-tuning/references/chatterbox-nano-default-voice.md",
    "note": "DFN3 --pf -a 24 measured and approved by ear"
@@ -690,7 +690,7 @@
    "unzip": true,
    "verification": "verified",
    "verified_at": "2026-12-12",
-   "verified_by": "Mohab (blind ear picks) + Omar (ROG acceptance)",
+   "verified_by": "the owner (blind ear picks) + Course Producer (ROG acceptance)",
    "verified_on": "rog-g14-ga401qm (RTX 3060 Laptop 6 GB, Linux Mint 22.3)",
    "evidence": "skills/tts-voice-clone-ab-tuning/references/chatterbox-nano-default-voice.md; owner blind ear picks 2026-12-11 and ROG acceptance run 2026-12-12 (-14.0 LUFS, -1.7 dBTP, parity corr 0.99999999) recorded in the ROG install README (~/ai/voice/english-dub-chain/README.md, not in this repo)",
    "note": "model_120.ckpt.best matches the approved J mix"
@@ -718,7 +718,7 @@
    "size": 7983136,
    "verification": "unverified",
    "verified_at": "2026-12-12",
-   "verified_by": "Nova (pin recorded, not tested)",
+   "verified_by": "Shorts Director (pin recorded, not tested)",
    "verified_on": "none",
    "evidence": "pinned-from-download-sha256-only-2026-12-12",
    "note": "hash captured from the upstream file; the route was not re-tested for this lock"
@@ -746,7 +746,7 @@
    "size": 84141911,
    "verification": "unverified",
    "verified_at": "2026-12-12",
-   "verified_by": "Nova (pin recorded, not tested)",
+   "verified_by": "Shorts Director (pin recorded, not tested)",
    "verified_on": "none",
    "evidence": "pinned-from-download-sha256-only-2026-12-12",
    "note": "hash captured from the upstream file; the route was not re-tested for this lock"
@@ -776,7 +776,7 @@
    "size": 377664473,
    "verification": "verified",
    "verified_at": "2026-12-12",
-   "verified_by": "Nova (measured)",
+   "verified_by": "Shorts Director (measured)",
    "verified_on": "rog-g14-ga401qm (RTX 3060 Laptop 6 GB, Linux Mint 22.3)",
    "evidence": "references/house/agy-anime-lessons.md",
    "note": "English CTC onsets median 42 ms"
@@ -805,7 +805,7 @@
    "size": 3758596,
    "verification": "unverified",
    "verified_at": "2026-12-12",
-   "verified_by": "Nova (pin recorded, not tested)",
+   "verified_by": "Shorts Director (pin recorded, not tested)",
    "verified_on": "none",
    "evidence": "pinned-from-download-sha256-only-2026-12-12",
    "note": "hash captured from the upstream file; the route was not re-tested for this lock"
@@ -837,7 +837,7 @@
    "verification": "unverified",
    "verified_at": "2026-12-12",
    "reclassified_at": "2026-12-20",
-   "verified_by": "Nova (pin recorded, not tested)",
+   "verified_by": "Shorts Director (pin recorded, not tested)",
    "verified_on": "none",
    "evidence": "pinned-from-download-sha256-only-2026-12-12",
    "note": "Reclassified 2026-12-20 (#176): BSD-3-Clause applies to source code only; pretrained weights carry DIV2K/Flickr2K/OST academic-dataset taint. Opt-in archival repro only via --allow-unverified-dataset-weights (skipped by bulk fetch_models.py --profile extras/all)."
@@ -875,7 +875,7 @@
    "size": 232589,
    "verification": "unverified",
    "verified_at": "2026-12-12",
-   "verified_by": "Nova (pin recorded, not tested)",
+   "verified_by": "Shorts Director (pin recorded, not tested)",
    "verified_on": "none",
    "evidence": "pinned-from-repo-bundled-file-2026-12-12"
   },
@@ -931,7 +931,7 @@
    "size": 1621665983,
    "verification": "unverified",
    "verified_at": "2026-12-14",
-   "verified_by": "Omar (sha256 of the ROG cache copy)",
+   "verified_by": "Course Producer (sha256 of the ROG cache copy)",
    "verified_on": "ROG (Linux Mint, CPU)",
    "evidence": "pinned-from-huggingface-2026-12-14",
    "note": "Used for the whole-file check of the ChaosEngine announcement; a CPU run of this model was ended by earlyoom once on 2026-12-14 while memory was tight, so prefer faster-whisper-small for smoke checks. sha256 computed read-only on the ROG cache on 2026-12-14; not yet compared with the upstream file hashes"
@@ -1114,7 +1114,7 @@
    "size": 87225003,
    "verification": "verified",
    "verified_at": "2026-12-12",
-   "verified_by": "Nova",
+   "verified_by": "Shorts Director",
    "verified_on": "box (Debian 13, CPU-only, ffmpeg 7.1.6)",
    "evidence": "box:research/anime-acting/REPORT.md (prototype ran end to end, 0.87 s on 5.25 s audio; not in this repo)",
    "note": "functional run only, no A/B"
@@ -1131,9 +1131,9 @@
     "gpu"
    ],
    "brands": [
-    "omg"
+    "retro"
    ],
-   "role": "OMG English pixel display",
+   "role": "retro English pixel display",
    "target_dir": "${VP_FONTS_DIR}",
    "files": [
     {
@@ -1146,9 +1146,9 @@
    "size": 118204,
    "verification": "verified",
    "verified_at": "2026-12-12",
-   "verified_by": "Nova",
+   "verified_by": "Shorts Director",
    "verified_on": "box (Remotion render of the Control episode)",
-   "evidence": "episodes/control-oldest-house/data/episode_config.json"
+   "evidence": "<episode-workspace>"
   },
   {
    "id": "font-pixelify-sans",
@@ -1160,9 +1160,9 @@
     "gpu"
    ],
    "brands": [
-    "omg"
+    "retro"
    ],
-   "role": "OMG English pixel UI",
+   "role": "retro English pixel UI",
    "target_dir": "${VP_FONTS_DIR}",
    "files": [
     {
@@ -1175,10 +1175,10 @@
    "size": 79160,
    "verification": "unverified",
    "verified_at": "2026-12-12",
-   "verified_by": "Nova (pin recorded, not tested)",
+   "verified_by": "Shorts Director (pin recorded, not tested)",
    "verified_on": "none",
    "evidence": "pinned-from-shared/brand/brand.json-2026-12-12",
-   "note": "named in the OMG brand kit; no render check recorded"
+   "note": "named in the retro brand kit; no render check recorded"
   },
   {
    "id": "font-handjet",
@@ -1190,9 +1190,9 @@
     "gpu"
    ],
    "brands": [
-    "omg"
+    "retro"
    ],
-   "role": "OMG Arabic pixel primary (connected glyphs)",
+   "role": "retro Arabic pixel primary (connected glyphs)",
    "target_dir": "${VP_FONTS_DIR}",
    "files": [
     {
@@ -1205,7 +1205,7 @@
    "size": 283912,
    "verification": "verified",
    "verified_at": "2026-12-11",
-   "verified_by": "Nova",
+   "verified_by": "Shorts Director",
    "verified_on": "box (Chrome/Remotion render)",
    "evidence": "references/house/revamp-quality-findings.md",
    "note": "Arabic renders connected (Handjet)"
@@ -1221,7 +1221,7 @@
    ],
    "brands": [
     "automatest",
-    "omg"
+    "retro"
    ],
    "role": "Arabic subtitles (connected glyphs) in Remotion compositions",
    "target_dir": "${VP_FONTS_DIR}",
@@ -1236,7 +1236,7 @@
    "size": 599548,
    "verification": "unverified",
    "verified_at": "2026-12-12",
-   "verified_by": "Nova (pin recorded, not tested)",
+   "verified_by": "Shorts Director (pin recorded, not tested)",
    "verified_on": "none",
    "evidence": "pinned-from-google-fonts-commit-97b86ff6-2026-12-12",
    "note": "named in compositions/QA scripts; no render check recorded"
@@ -1252,7 +1252,7 @@
    ],
    "brands": [
     "automatest",
-    "omg"
+    "retro"
    ],
    "role": "Arabic fallback for QA sheets and ffmpeg drawtext",
    "target_dir": "${VP_FONTS_DIR}",
@@ -1267,7 +1267,7 @@
    "size": 844676,
    "verification": "unverified",
    "verified_at": "2026-12-12",
-   "verified_by": "Nova (pin recorded, not tested)",
+   "verified_by": "Shorts Director (pin recorded, not tested)",
    "verified_on": "none",
    "evidence": "pinned-from-google-fonts-commit-97b86ff6-2026-12-12",
    "note": "named in compositions/QA scripts; no render check recorded"
@@ -1297,7 +1297,7 @@
    "size": 656568,
    "verification": "unverified",
    "verified_at": "2026-12-12",
-   "verified_by": "Nova (pin recorded, not tested)",
+   "verified_by": "Shorts Director (pin recorded, not tested)",
    "verified_on": "none",
    "evidence": "pinned-from-google-fonts-commit-97b86ff6-2026-12-12",
    "note": "named in compositions/QA scripts; no render check recorded"
@@ -1327,7 +1327,7 @@
    "size": 656544,
    "verification": "unverified",
    "verified_at": "2026-12-12",
-   "verified_by": "Nova (pin recorded, not tested)",
+   "verified_by": "Shorts Director (pin recorded, not tested)",
    "verified_on": "none",
    "evidence": "pinned-from-google-fonts-commit-97b86ff6-2026-12-12",
    "note": "named in compositions/QA scripts; no render check recorded"
@@ -1357,7 +1357,7 @@
    "size": 187208,
    "verification": "unverified",
    "verified_at": "2026-12-12",
-   "verified_by": "Nova (pin recorded, not tested)",
+   "verified_by": "Shorts Director (pin recorded, not tested)",
    "verified_on": "none",
    "evidence": "pinned-from-google-fonts-commit-97b86ff6-2026-12-12",
    "note": "named in compositions/QA scripts; no render check recorded"
@@ -1387,7 +1387,7 @@
    "size": 251880,
    "verification": "unverified",
    "verified_at": "2026-12-12",
-   "verified_by": "Nova (pin recorded, not tested)",
+   "verified_by": "Shorts Director (pin recorded, not tested)",
    "verified_on": "none",
    "evidence": "pinned-from-google-fonts-commit-97b86ff6-2026-12-12",
    "note": "named in compositions/QA scripts; no render check recorded"
@@ -1409,7 +1409,7 @@
    "size": 0,
    "verification": "unverified",
    "verified_at": "2026-12-12",
-   "verified_by": "Nova (pin recorded, not tested)",
+   "verified_by": "Shorts Director (pin recorded, not tested)",
    "verified_on": "none",
    "evidence": "pinned-from-google-fonts-commit-97b86ff6-2026-12-12",
    "note": "named in compositions/QA scripts; no render check recorded"
@@ -1451,7 +1451,7 @@
    "size": 727532,
    "verification": "unverified",
    "verified_at": "2026-12-12",
-   "verified_by": "Nova (bundled in shared/fonts by sprite-motion; sha256 matches fonts-manifest.json)",
+   "verified_by": "Shorts Director (bundled in shared/fonts by sprite-motion; sha256 matches fonts-manifest.json)",
    "verified_on": "none",
    "evidence": "pinned-from-shared/fonts/fonts-manifest.json-2026-12-12",
    "note": "Automatest typography pair (sprite-motion 18fe37c); bundled copy verified against manifest sha256"
@@ -1481,7 +1481,7 @@
    "size": 537244,
    "verification": "unverified",
    "verified_at": "2026-12-12",
-   "verified_by": "Nova (bundled in shared/fonts by sprite-motion; sha256 matches fonts-manifest.json)",
+   "verified_by": "Shorts Director (bundled in shared/fonts by sprite-motion; sha256 matches fonts-manifest.json)",
    "verified_on": "none",
    "evidence": "pinned-from-shared/fonts/fonts-manifest.json-2026-12-12",
    "note": "Automatest typography pair (sprite-motion 18fe37c); bundled copy verified against manifest sha256"
@@ -1517,7 +1517,7 @@
    "size": 275796,
    "verification": "unverified",
    "verified_at": "2026-12-12",
-   "verified_by": "Nova (bundled in shared/fonts by sprite-motion; sha256 matches fonts-manifest.json)",
+   "verified_by": "Shorts Director (bundled in shared/fonts by sprite-motion; sha256 matches fonts-manifest.json)",
    "verified_on": "none",
    "evidence": "pinned-from-shared/fonts/fonts-manifest.json-2026-12-12",
    "note": "Automatest typography pair (sprite-motion 18fe37c); bundled copy verified against manifest sha256"
@@ -1526,14 +1526,14 @@
  "not_downloadable": [
   {
    "id": "rvm-mobilenetv3",
-   "reason": "RobustVideoMatting: GPL-3.0 code and VideoMatte240K non-commercial data. BLOCKED by owner decision 2026-12-11 (AGENTS.md Commercial SPDX Firewall; skills/presenter-matting/scripts/rvm_composite.py always refuses). Removed from the extras profile 2026-12-12 (Karim round 10 P1-2, Omar re-review P1-1); never downloaded, never installed. Matting route: BiRefNet or BEN2 + ViTMatte-small."
+   "reason": "RobustVideoMatting: GPL-3.0 code and VideoMatte240K non-commercial data. BLOCKED by owner decision 2026-12-11 (AGENTS.md Commercial SPDX Firewall; skills/presenter-matting/scripts/rvm_composite.py always refuses). Removed from the extras profile 2026-12-12 (Orchestrator round 10 P1-2, Course Producer re-review P1-1); never downloaded, never installed. Matting route: BiRefNet or BEN2 + ViTMatte-small."
   },
   {
    "id": "insightface-buffalo_l",
    "reason": "Non-commercial licence: BLOCKED by design (patch_ditto_liveportrait_mediapipe.sh refuses when its cache exists). Do not install."
   },
   {
-   "id": "mohab-voice-reference",
+   "id": "owner-voice-reference",
    "reason": "private recording (ref/c09.wav, sha256 c7a4d73a55f05b5b2986b0cbfbbf1f5cbc965f3f2d4a66d159eddca666c6ba0c). Never committed; fetch from the owner's Drive with rclone (docs/setup/ACCOUNTS.md)."
   },
   {

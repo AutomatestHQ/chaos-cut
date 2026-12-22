@@ -35,14 +35,14 @@ python3 $S/text_alignment.py check regions.json --video renders/x_final.mp4 --an
 ```
 Region format and checks: the docstring of `text_alignment.py`; a sample for a 16:9 broadcast layout is `references/text_regions.example.json`. Pillow renderers lay text out with `shared/scripts/text_layout.py` so the gate passes by construction.
 
-INPUT-LIMITED presenter framing gates (owner rule, Mohab Mohie, 2026-12-13: do the best with the footage we have, never reject a video for input quality; a fail caused by our own processing still blocks). Three gates measure how the presenter sits in the take, not how we processed it: `headroom` (eye line + headroom), `framing_stability` (head-top jitter) and `alpha_vs_render` (face-box coverage by the alpha). When one of them FAILS and the footage cannot satisfy it, the gate prints `WARN INPUT-LIMITED <check>` with the measured numbers and shoot feedback, and the exit code is not affected. Thresholds are never changed. It needs proof, so scan the whole take with the REAL matte (a dark-hair proxy overstated the hair top by about 30 px) and pass the report to the gate:
+INPUT-LIMITED presenter framing gates (owner rule, the owner, 2026-12-13: do the best with the footage we have, never reject a video for input quality; a fail caused by our own processing still blocks). Three gates measure how the presenter sits in the take, not how we processed it: `headroom` (eye line + headroom), `framing_stability` (head-top jitter) and `alpha_vs_render` (face-box coverage by the alpha). When one of them FAILS and the footage cannot satisfy it, the gate prints `WARN INPUT-LIMITED <check>` with the measured numbers and shoot feedback, and the exit code is not affected. Thresholds are never changed. It needs proof, so scan the whole take with the REAL matte (a dark-hair proxy overstated the hair top by about 30 px) and pass the report to the gate:
 ```bash
 python3 $S/source_feasibility.py scan --plate take_10fps.mp4 --alpha take_10fps.alpha.mkv --window-s 6.0 --out renders/x.source_feasibility.json --source TAKE.mp4
 SOURCE_FEASIBILITY_JSON=renders/x.source_feasibility.json QA_PROFILE=short ... bash $S/qa_gate.sh renders/x_final.mp4 ...
 ```
 A check is input-limited only when the report says `feasible: false` (no window of the take as long as the Short's longest presenter run passes, with a constant upward shift of the crop as the only allowed reframing and no scale-down) AND the gate's own output shows only the framing failure. A window that can pass, a frame-count mismatch, a missing presenter, a vertical alpha misalignment on more than house frames_fail_pct_max of the judged frames, a face not found, a crash, a missing report and every other gate stay FAIL (decision logic: `input_limited.py`, shell glue: `input_limited.sh`, tests: `tests/test_input_limited.py`, house key `input_limited`). Put the report's `feedback` lines in the hand-off so the next shoot fixes the cause.
 
-**Pinned source window (decision 2026-12-13 05:47, following Mohab's instruction of 2026-12-13: do the best with what we have, never reject on input quality).** When the owner or editor has fixed which source window the edit uses, that window is the input. Record the pin as a JSON file (schema `omg.source_window_pin.v1`: `source`, `start_s`, `end_s`, `pinned_by` (owner or editor), `reason`, optional `decided`), scan only that window, and give both files to the gate:
+**Pinned source window (decision 2026-12-13 05:47, following the owner's instruction of 2026-12-13: do the best with what we have, never reject on input quality).** When the owner or editor has fixed which source window the edit uses, that window is the input. Record the pin as a JSON file (schema `retro.source_window_pin.v1`: `source`, `start_s`, `end_s`, `pinned_by` (owner or editor), `reason`, optional `decided`), scan only that window, and give both files to the gate:
 ```bash
 python3 $S/source_feasibility.py scan --plate take_10fps.mp4 --alpha take_10fps.alpha.mkv --window-s 6.0 --pin pin.json --out renders/x.pinned_feasibility.json --source TAKE.mp4
 SOURCE_FEASIBILITY_JSON=renders/x.pinned_feasibility.json SOURCE_WINDOW_PIN_JSON=pin.json QA_PROFILE=short ... bash $S/qa_gate.sh renders/x_final.mp4 ...
@@ -86,7 +86,7 @@ Choose `TIMES` deliberately: frame 0 (hook), each layout change, each emphasis-c
 
 ### Sprite and typography QA items (owner 2026-12-12)
 Machine-readable list with id, description, command, house keys and severity: `references/qa-items.sprite-typography.json`.
-- [ ] **Sprite present when required** (`sprite.present_when_required`): OMG requires Pixel Ahmed; other brands optional. Gate check `mascot`.
+- [ ] **Sprite present when required** (`sprite.present_when_required`): retro requires pixel companion; other brands optional. Gate check `mascot`.
 - [ ] **Sprite motion mode** (`sprite.motion_mode`): every appearance is `pop` or `animated`. `sprite_motion_check.py`.
 - [ ] **No 2-frame alternation** (`sprite.no_two_frame_alternation`): plan sequence and rendered sprite pixels.
 - [ ] **Sprite placement** (`sprite.placement`): inside safe zones, clear of face keep-out and captions.

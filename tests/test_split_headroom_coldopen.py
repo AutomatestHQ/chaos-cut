@@ -224,7 +224,7 @@ class TestIngestProbeFeasibilityWiring(unittest.TestCase):
             "if 'badjson' in args[args.index('--source') + 1]:\n"
             "    out.write_text('{not json', encoding='utf-8'); sys.exit(0)\n"
             "rep = {\n"
-            "  'schema': 'omg.source_feasibility.v1',\n"
+            "  'schema': 'retro.source_feasibility.v1',\n"
             "  'source': args[args.index('--source') + 1],\n"
             "  'window_s': float(args[args.index('--window-s') + 1]),\n"
             "  'checks': {'headroom': {'feasible': True}, 'framing_stability': {'feasible': True}, 'alpha_vs_render': {'feasible': True}},\n"
@@ -243,7 +243,7 @@ class TestIngestProbeFeasibilityWiring(unittest.TestCase):
             sf_path = out_ok / "data" / "source_feasibility.json"
             self.assertTrue(sf_path.is_file())
             sf_data = json.loads(sf_path.read_text(encoding="utf-8"))
-            self.assertEqual(sf_data["schema"], "omg.source_feasibility.v1")
+            self.assertEqual(sf_data["schema"], "retro.source_feasibility.v1")
             rep = json.loads((out_ok / "intake_report.json").read_text(encoding="utf-8"))
             self.assertEqual(rep["source_feasibility"]["status"], "ok")
 

@@ -2,7 +2,7 @@
 """headroom.py ALPHA.mkv --size WxH [--video FINAL.mp4] [--yunet MODEL.onnx] [--plan PLAN.json]
                  [--split-beats S0:S1,..] [--split-panel Y0:Y1] [--source-alpha PLATE_ALPHA.mkv]
 
-Headroom band with the golden-ratio eye line (house framing.eye_line and framing.headroom, set by Nova under Mohab's
+Headroom band with the golden-ratio eye line (house framing.eye_line and framing.headroom, set by Shorts Director under the owner's
 2026-12-12 delegation). More headroom is NOT better: both have a minimum and a maximum.
 
 Eye line: YuNet eye y (mean of the two eye landmarks) on the final frames (--video), or when the landmarks are unusable

@@ -61,6 +61,8 @@ def declared_binaries():
 def local_modules():
     mods = {p.stem for p in tracked("*.py")}
     mods.update(p.parent.name for p in tracked("*__init__.py"))
+    # Optional private brand-overlay local modules (moved to automatest-brain; not third-party PyPI deps)
+    mods.update({"apply_timing", "rhythm_ranker"})
     return mods
 
 

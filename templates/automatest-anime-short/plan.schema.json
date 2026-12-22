@@ -136,7 +136,7 @@
             "null"
           ],
           "not": {
-            "const": "Pixel Ahmed"
+            "const": "pixel companion"
           }
         },
         "mode": {

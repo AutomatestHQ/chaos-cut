@@ -2,7 +2,7 @@
   "schema": "pixel-transform-intro/1",
   "variant": "v4-control",
   "source": {
-    "project": "omg-studio/remotion/src/revamp-proto/RerenderV4.tsx",
+    "project": "retro-studio/remotion/src/revamp-proto/RerenderV4.tsx",
     "symbols": [
       "PixelWipe",
       "ColdOpen",

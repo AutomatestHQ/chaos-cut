@@ -7,7 +7,7 @@ import React from "react";
 import { AbsoluteFill, OffthreadVideo, interpolate, staticFile, useCurrentFrame } from "remotion";
 
 export const PresenterFrame: React.FC<{
-  src: string; trimBefore?: number; zoom?: [from: number, to: number]; startZoom?: number;       // zoom 1.0 -> 1.12 etc over the first 90 frames, then held at to (clamped, never extrapolated past it: Karim round 9 P1-3), from the top edge
+  src: string; trimBefore?: number; zoom?: [from: number, to: number]; startZoom?: number;       // zoom 1.0 -> 1.12 etc over the first 90 frames, then held at to (clamped, never extrapolated past it: Orchestrator round 9 P1-3), from the top edge
   style?: React.CSSProperties; muted?: boolean;
 }> = ({ src, trimBefore = 0, zoom = [1, 1], startZoom, style, muted = true }) => {
   const frame = useCurrentFrame();
