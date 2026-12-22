@@ -171,6 +171,7 @@ def main(argv=None) -> int:
     ap.add_argument("retro")
     ap.add_argument("--repo", default=str(Path(__file__).resolve().parents[3]))
     ap.add_argument("--append", action="store_true")
+    ap.add_argument("--rejected-triage", type=Path, default=None, help="Optional rejected-triage.jsonl negative buffer")
     a = ap.parse_args(argv)
     try:
         retro = yaml.safe_load(Path(a.retro).read_text(encoding="utf-8"))
@@ -182,6 +183,25 @@ def main(argv=None) -> int:
         return 2
     repo = Path(a.repo)
     errs = check(retro, repo)
+    if a.rejected_triage is not None:
+        here_dir = str(Path(__file__).resolve().parent)
+        if here_dir not in sys.path:
+            sys.path.insert(0, here_dir)
+        import retro_propose_diff as rpd
+        try:
+            rej_fps = rpd.load_rejected_fingerprints(a.rejected_triage, required=True)
+        except (OSError, ValueError) as exc:
+            errs.append(f"rejected_triage: {exc}")
+            rej_fps = set()
+        for i, ls in enumerate(retro.get("lessons") or []):
+            fp = rpd.diff_fingerprint(str(ls.get("target") or ""), str(ls.get("diff") or ""))
+            if fp in rej_fps:
+                errs.append(f"lessons[{i}]: matches rejected-triage.jsonl fingerprint {fp[:12]}")
+        for i, miss in enumerate(retro.get("qa_misses") or []):
+            nc = miss.get("new_check") or {}
+            fp = rpd.diff_fingerprint(str(nc.get("target") or ""), str(nc.get("diff") or ""))
+            if fp in rej_fps:
+                errs.append(f"qa_misses[{i}].new_check: matches rejected-triage.jsonl fingerprint {fp[:12]}")
     for e in errs:
         print("FAIL", e)
     if errs:

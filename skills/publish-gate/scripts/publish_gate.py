@@ -54,8 +54,9 @@ def hs(key: str):
 
 
 class Gate:
-    def __init__(self, manifest: dict, root: Path, final: Path | None, phase: str, today: dt.date, out_dir: Path, plan: Path | None):
+    def __init__(self, manifest: dict, root: Path, final: Path | None, phase: str, today: dt.date, out_dir: Path, plan: Path | None, *, require_trusted_c2pa: bool = False):
         self.m, self.root, self.final, self.phase, self.today, self.out_dir, self.plan = manifest, root, final, phase, today, out_dir, plan
+        self.require_trusted_c2pa = require_trusted_c2pa
         self.p = PHASES[phase]
         self.results: list[dict] = []
         self.group = ""
@@ -557,7 +558,10 @@ class Gate:
             det = wm.get("detected_in_final")
             self.add("wm_detect", "FAIL" if det is False else ("WARN" if det is None else "PASS"), f"watermark detected in the final file: {det!r}", "Run the detector on the final audio and record the result")
         if not self.uses_ai():
-            self.add("embedded", "PASS", "no voice clone, AI dub or realistic AI media declared: no provenance mark required")
+            if self.require_trusted_c2pa:
+                self._check_trusted_c2pa([])
+            else:
+                self.add("embedded", "PASS", "no voice clone, AI dub or realistic AI media declared: no provenance mark required")
             return
         ep = a.get("embedded_provenance", {})
         methods = ep.get("methods", [])
@@ -574,19 +578,99 @@ class Gate:
         if rep["ok"] and ep.get("digital_source_type"):
             self.ok("type_matches", ep["digital_source_type"] == rep["xmp_digital_source_type"], "manifest digital_source_type matches the file", "Fix the manifest or re-embed")
         self.add("mdta", "PASS" if rep.get("mdta_tag") else "WARN", f"mdta tag {rep.get('mdta_tag')!r} (second, simpler copy of the mark)")
-        if a.get("ai_presenter") is True:
+        if self.require_trusted_c2pa:
+            self._check_trusted_c2pa(methods)
+            if a.get("ai_presenter") is True:
+                self.hidden_markers(a)
+        elif a.get("ai_presenter") is True:
             self.hidden_markers(a)
         elif "c2pa" in methods:
-            tool = shutil.which("c2patool")
-            if not tool:
-                self.add("c2pa", "WARN", "C2PA content credentials are claimed but c2patool is not installed, so they cannot be verified here", "Verify on a machine with c2patool, or drop c2pa from methods")
-            else:
-                try:
-                    done = subprocess.run([tool, str(self.final)], capture_output=True, text=True, timeout=60)
-                    self.add("c2pa", "PASS" if done.returncode == 0 else "FAIL", f"c2patool exit {done.returncode}", "Re-sign the final with the C2PA tool as the last step")
-                except subprocess.TimeoutExpired:
-                    self.add("c2pa", "FAIL", "c2patool timed out after 60s", "Check the final file and c2patool")
+            self._check_trusted_c2pa(methods)
         self.add("survival", "NOTE", "How much of the embedded mark survives YouTube's re-encode is unknown; the gate only proves it on the file we deliver")
+
+    def _check_trusted_c2pa(self, methods: list[str]) -> None:
+        strict = self.require_trusted_c2pa
+        if strict:
+            try:
+                acc = hs("publish_gate.hidden_markers.c2pa.accepted_validation_failure")
+            except KeyError:
+                self.add("c2pa_schema", "FAIL", "publish_gate.hidden_markers.c2pa.accepted_validation_failure key missing", "Restore house-standards.json schema")
+                acc = None
+            waiver_tokens = ("untrusted", "local test ca", "self-signed", "expired", "revoked", "todo")
+            if acc is not None and (not isinstance(acc, str) or not acc.strip()):
+                self.add("c2pa_schema", "FAIL", "publish_gate.hidden_markers.c2pa.accepted_validation_failure must be a non-empty string", "Restore house-standards.json schema")
+            elif isinstance(acc, str) and any(tok in acc.lower() for tok in waiver_tokens):
+                self.add("c2pa_accepted_override", "FAIL", f"--require-trusted-c2pa forbids validation waiver ({acc})", "Install a publicly trusted C2PA signing certificate and clear accepted_validation_failure")
+        elif "c2pa" not in methods:
+            return
+        if not (self.final and self.final.is_file()):
+            self.add("c2pa", "FAIL" if strict else "WARN", "final file missing, cannot verify C2PA credentials", "Pass --final")
+            return
+        tool = shutil.which("c2patool")
+        if not tool:
+            self.add("c2pa", "FAIL" if strict else "WARN", "C2PA content credentials cannot be verified: c2patool is not installed", "Install c2patool and sign the final with a publicly trusted C2PA cert")
+            return
+        try:
+            done = subprocess.run([tool, str(self.final)], capture_output=True, text=True, timeout=60)
+        except subprocess.TimeoutExpired:
+            self.add("c2pa", "FAIL", "c2patool timed out after 60s", "Check the final file and c2patool")
+            return
+        out = (done.stdout or "").strip()
+        if done.returncode != 0:
+            self.add("c2pa", "FAIL", f"c2patool exit {done.returncode}", "Re-sign the final with the C2PA tool as the last step")
+            return
+        if not strict:
+            self.add("c2pa", "PASS", f"c2patool exit {done.returncode}", "")
+            return
+        try:
+            doc = json.loads(out)
+        except ValueError:
+            self.add("c2pa", "FAIL", "c2patool returned empty or non-JSON output under --require-trusted-c2pa", "Sign with a publicly trusted C2PA certificate")
+            return
+        active_id = doc.get("active_manifest") if isinstance(doc, dict) else None
+        manifests = doc.get("manifests") if isinstance(doc, dict) else None
+        if not isinstance(active_id, str) or not active_id.strip() or not isinstance(manifests, dict) or active_id not in manifests:
+            self.add("c2pa", "FAIL", "c2patool JSON missing valid active_manifest in manifests", "Sign the final with a publicly trusted C2PA cert")
+            return
+        vr = doc.get("validation_results")
+        if not isinstance(vr, dict):
+            self.add("c2pa", "FAIL", "c2patool JSON missing object validation_results", "Upgrade c2patool or re-sign with a trusted C2PA cert")
+            return
+        am = vr.get("activeManifest")
+        if not isinstance(am, dict) or not isinstance(am.get("failure"), list):
+            self.add("c2pa", "FAIL", "c2patool JSON missing validation_results.activeManifest.failure list", "Re-sign with a publicly trusted C2PA cert")
+            return
+        failures = list(am["failure"])
+        deltas = vr.get("ingredientDeltas")
+        if deltas is not None and not isinstance(deltas, list):
+            self.add("c2pa", "FAIL", "c2patool validation_results.ingredientDeltas must be a list", "Verify c2patool output format")
+            return
+        for delta in deltas or []:
+            if not isinstance(delta, dict) or (delta.get("failure") is not None and not isinstance(delta.get("failure"), list)):
+                self.add("c2pa", "FAIL", "c2patool ingredientDeltas entry malformed", "Verify c2patool output format")
+                return
+            failures.extend(delta.get("failure") or [])
+        val_status = doc.get("validation_status")
+        pass_suffixes = (".validated", ".match", ".trusted", ".present", ".verified", ".insidevalidity", ".notrevoked")
+        bad_tokens = ("untrusted", "invalid", "mismatch", "failed", "error", "expired", "revoked")
+
+        def _status_ok(entry: Any) -> bool:
+            if not isinstance(entry, dict):
+                return False
+            code = str(entry.get("code") or "").strip().lower()
+            if not code.endswith(pass_suffixes):
+                return False
+            scrubbed = code.removesuffix(".notrevoked")
+            return not any(tok in scrubbed for tok in bad_tokens)
+
+        if failures:
+            self.add("c2pa", "FAIL", f"c2patool validation failures: {failures}", "Sign with a publicly trusted C2PA certificate")
+        elif val_status is not None and not isinstance(val_status, list):
+            self.add("c2pa", "FAIL", "c2patool validation_status must be a list", "Verify c2patool output format")
+        elif isinstance(val_status, list) and any(not _status_ok(v) for v in val_status):
+            self.add("c2pa", "FAIL", f"c2patool validation_status contains non-passing entry: {val_status}", "Sign with a publicly trusted C2PA certificate")
+        else:
+            self.add("c2pa", "PASS", "c2patool verified trusted C2PA manifest", "")
 
     def hidden_markers(self, a: dict) -> None:
         """Informational only (owner decision 2026-12-15 09:52, pt167u): read back the optional provenance stamp
@@ -863,7 +947,9 @@ def main(argv=None) -> int:
     ap.add_argument("--today")
     ap.add_argument("--json", action="store_true")
     ap.add_argument("--log", type=Path)
+    ap.add_argument("--require-trusted-c2pa", action="store_true", help="Fail closed on missing c2patool, unsigned MP4, or signingCredential.untrusted")
     a = ap.parse_args(argv)
+    req_trusted = bool(a.require_trusted_c2pa or os.environ.get("CHAOSCUT_REQUIRE_TRUSTED_C2PA", "").strip() == "1")
     try:
         m = json.loads(a.manifest.read_text(encoding="utf-8"))
         if not isinstance(m, dict):
@@ -884,7 +970,7 @@ def main(argv=None) -> int:
     if fin is not None and not fin.is_absolute():
         fin = root / fin
     out = (a.out_dir or (root / "qa" / "publish_gate")).resolve()
-    g = Gate(m, root, fin, a.phase, today, out, a.plan)
+    g = Gate(m, root, fin, a.phase, today, out, a.plan, require_trusted_c2pa=req_trusted)
     g.run([x for x in a.only.split(",") if x] if a.only else None)
     counts = {k: sum(1 for r in g.results if r["status"] == k) for k in ("PASS", "FAIL", "WARN", "NOTE", "INFO")}
     next_act = "FIX_PUBLISH_GATE_FAILS" if counts["FAIL"] else ("DELIVER_THEN_RUN_RETROSPECTIVE" if a.phase == "pre-delivery" else "READY_FOR_OWNER_PUBLISH_YES")

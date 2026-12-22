@@ -366,9 +366,30 @@ def report(video: str) -> dict:
         import c2pa
         with c2pa.Reader(video) as r:
             j = json.loads(r.json())
-        m = j["manifests"][j["active_manifest"]]
-        rep["c2pa_ingredients"] = [i.get("title") or "" for i in m.get("ingredients", [])]
-        rep["c2pa_failures"] = [f["code"] for f in j.get("validation_results", {}).get("activeManifest", {}).get("failure", [])]
+        if not isinstance(j, dict) or not isinstance(j.get("active_manifest"), str) or not j["active_manifest"].strip():
+            raise ValueError("missing active_manifest")
+        manifests = j.get("manifests")
+        if not isinstance(manifests, dict) or j["active_manifest"] not in manifests:
+            raise ValueError("active_manifest not in manifests")
+        m = manifests[j["active_manifest"]]
+        if not isinstance(m, dict):
+            raise ValueError("active manifest is not an object")
+        vr = j.get("validation_results")
+        if not isinstance(vr, dict):
+            raise ValueError("missing object validation_results")
+        am = vr.get("activeManifest")
+        if not isinstance(am, dict) or not isinstance(am.get("failure"), list):
+            raise ValueError("missing validation_results.activeManifest.failure list")
+        failures = list(am["failure"])
+        deltas = vr.get("ingredientDeltas")
+        if deltas is not None and not isinstance(deltas, list):
+            raise ValueError("validation_results.ingredientDeltas must be a list")
+        for delta in deltas or []:
+            if not isinstance(delta, dict) or (delta.get("failure") is not None and not isinstance(delta.get("failure"), list)):
+                raise ValueError("ingredientDeltas entry malformed")
+            failures.extend(delta.get("failure") or [])
+        rep["c2pa_ingredients"] = [i.get("title") or "" for i in m.get("ingredients", []) if isinstance(i, dict)]
+        rep["c2pa_failures"] = [f["code"] if isinstance(f, dict) and "code" in f else str(f) for f in failures]
     except Exception as e:
         rep["c2pa"] = "none found (" + (type(e).__name__ + ": " + str(e))[:200] + ")"
     return rep
@@ -393,6 +414,7 @@ def main() -> int:
     r = sub.add_parser("report")
     r.add_argument("--video", required=True)
     r.add_argument("--json", action="store_true")
+    r.add_argument("--require-trusted-c2pa", action="store_true", help="Exit 1 if C2PA is missing or reports signingCredential.untrusted")
     a = ap.parse_args()
     if a.cmd == "stamp":
         print(json.dumps(stamp(a.inp, a.out, head_s=a.head_s, tail_s=a.tail_s, ingredient=a.ingredient,
@@ -405,8 +427,17 @@ def main() -> int:
         print("signed ->", a.out)
         return 0
     rep = report(a.video)
+    req_trusted = bool(a.require_trusted_c2pa or os.environ.get("CHAOSCUT_REQUIRE_TRUSTED_C2PA", "").strip() == "1")
+    trusted_ok = True
+    if req_trusted:
+        failures = rep.get("c2pa_failures")
+        has_manifest = "c2pa" not in rep and "c2pa_ingredients" in rep
+        if not has_manifest or not isinstance(failures, list) or len(failures) > 0:
+            trusted_ok = False
+        rep["require_trusted_c2pa"] = True
+        rep["trusted_c2pa_ok"] = trusted_ok
     print(json.dumps(rep, indent=1) if a.json else rep)
-    return 0
+    return 0 if trusted_ok else 1
 
 
 if __name__ == "__main__":

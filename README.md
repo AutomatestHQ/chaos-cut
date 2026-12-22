@@ -209,6 +209,8 @@ video-producer/
 │   ├── test_anime_mouth_standard.py
 │   ├── test_publish_gate.py
 │   ├── test_episode_pack_contract.py
+│   ├── test_evalopt_rubric_gate.py
+│   ├── test_owner_gate_tooling.py
 │   ├── test_ep1_distilled_gates.py      # Episode 1 stationary co-planar subtitle, SVG recall, stinger & TTS lexicon gates
 │   ├── test_workstation_guards.py                   # Workstation hygiene & fail-closed preflight (E8, E9, S11, S12)
 │   ├── test_fail_closed_subchecks.py
