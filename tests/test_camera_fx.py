@@ -30,6 +30,9 @@ import camera_qa as cq  # noqa: E402
 import house_standards as hs  # noqa: E402
 import pixel_transform as pt  # noqa: E402
 import remotion_math as rm  # noqa: E402
+import sys as _sys
+if str(Path(__file__).resolve().parent) not in _sys.path:
+    _sys.path.insert(0, str(Path(__file__).resolve().parent))
 from overlay_support import overlay_path  # private brand overlay fallback
 
 GOLD = json.loads((ROOT / "tests/fixtures/camera_fx/remotion_goldens.json").read_text(encoding="utf-8"))

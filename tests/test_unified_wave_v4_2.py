@@ -49,6 +49,9 @@ import gdrive_episode_lifecycle as gdl  # noqa: E402
 import produce_unified_episode as pue  # noqa: E402
 import stream_matte  # noqa: E402
 import validate_episode_pack_completeness as vepc  # noqa: E402
+import sys as _sys
+if str(Path(__file__).resolve().parent) not in _sys.path:
+    _sys.path.insert(0, str(Path(__file__).resolve().parent))
 from overlay_support import overlay_path  # private brand overlay fallback
 
 

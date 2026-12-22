@@ -19,6 +19,9 @@ if str(SCRIPTS_DIR) not in sys.path:
     sys.path.insert(0, str(SCRIPTS_DIR))
 
 import video_producer_ctl as ctl  # noqa: E402
+import sys as _sys
+if str(Path(__file__).resolve().parent) not in _sys.path:
+    _sys.path.insert(0, str(Path(__file__).resolve().parent))
 from overlay_support import overlay_path  # private brand overlay fallback
 
 

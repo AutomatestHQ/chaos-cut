@@ -23,6 +23,9 @@ import check_bgm_stems  # noqa: E402
 import generate_cybernetic_zen_bgm as bgm  # noqa: E402
 import house_standards  # noqa: E402
 import validate_episode_pack_completeness as pack_val  # noqa: E402
+import sys as _sys
+if str(Path(__file__).resolve().parent) not in _sys.path:
+    _sys.path.insert(0, str(Path(__file__).resolve().parent))
 from overlay_support import overlay_path  # private brand overlay fallback
 
 HAS_FFMPEG = shutil.which("ffmpeg") is not None

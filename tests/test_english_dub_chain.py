@@ -18,6 +18,9 @@ CHAIN = ROOT / "shared/scripts/english_dub_chain"
 DRIVER = CHAIN / "run_english_dub_chain.sh"
 sys.path.insert(0, str(ROOT / "shared/scripts"))
 import house_standards  # noqa: E402
+import sys as _sys
+if str(Path(__file__).resolve().parent) not in _sys.path:
+    _sys.path.insert(0, str(Path(__file__).resolve().parent))
 from overlay_support import overlay_path  # private brand overlay fallback
 
 

@@ -24,6 +24,9 @@ import character_video_denoise as cvd  # noqa: E402
 import model_autofetch  # noqa: E402
 import selfie_cam_restore as scr  # noqa: E402
 import stream_matte as sm  # noqa: E402
+import sys as _sys
+if str(Path(__file__).resolve().parent) not in _sys.path:
+    _sys.path.insert(0, str(Path(__file__).resolve().parent))
 from overlay_support import overlay_path  # private brand overlay fallback
 
 

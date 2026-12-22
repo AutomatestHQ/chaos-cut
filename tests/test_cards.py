@@ -11,6 +11,9 @@ import json
 import re
 import unittest
 from pathlib import Path
+import sys as _sys
+if str(Path(__file__).resolve().parent) not in _sys.path:
+    _sys.path.insert(0, str(Path(__file__).resolve().parent))
 from overlay_support import overlay_path  # private brand overlay fallback
 
 ROOT = Path(__file__).resolve().parents[1]

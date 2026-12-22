@@ -17,6 +17,9 @@ SK = ROOT / "skills/anime-character-package"
 sys.path.insert(0, str(SK / "scripts"))
 import make_placeholder_package as mp  # noqa: E402
 import validate_anime_package as vp  # noqa: E402
+import sys as _sys
+if str(Path(__file__).resolve().parent) not in _sys.path:
+    _sys.path.insert(0, str(Path(__file__).resolve().parent))
 from overlay_support import overlay_path  # private brand overlay fallback
 
 STATE = ROOT / ".chaos-engine-state"

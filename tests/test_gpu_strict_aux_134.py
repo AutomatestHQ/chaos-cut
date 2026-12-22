@@ -24,6 +24,9 @@ if str(SCRIPTS_DIR) not in sys.path:
 import enhance_and_matte_presenter as emp  # noqa: E402
 import rog_digital_twin_runner as twin  # noqa: E402
 import stream_matte as sm  # noqa: E402
+import sys as _sys
+if str(Path(__file__).resolve().parent) not in _sys.path:
+    _sys.path.insert(0, str(Path(__file__).resolve().parent))
 from overlay_support import overlay_path  # private brand overlay fallback
 
 

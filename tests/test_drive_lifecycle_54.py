@@ -21,6 +21,9 @@ sys.path.insert(0, str(REPO_ROOT / "scripts/setup"))
 
 import doctor  # noqa: E402
 import gdrive_episode_lifecycle as lifecycle  # noqa: E402
+import sys as _sys
+if str(Path(__file__).resolve().parent) not in _sys.path:
+    _sys.path.insert(0, str(Path(__file__).resolve().parent))
 from overlay_support import overlay_path  # private brand overlay fallback
 
 
