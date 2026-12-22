@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
-"""brand_isolation_check.py [--allow omg|automatest] [--strict-positive-manifests] KIT.json [PATH ...]: fail (exit 1) when a project carries branding that is not its own.
-Default: an UNBRANDED project (neither OMG nor Automatest). `--allow omg` / `--allow automatest` exempts that brand's own markers, so an
-Automatest video is still checked for OMG leaks (and the reverse). Covers render code too (.py, .sh): hard-coded badge text, default
+"""brand_isolation_check.py [--allow retro|automatest] [--strict-positive-manifests] KIT.json [PATH ...]: fail (exit 1) when a project carries branding that is not its own.
+Default: an UNBRANDED project (neither retro nor Automatest). `--allow retro` / `--allow automatest` exempts that brand's own markers, so an
+Automatest video is still checked for retro leaks (and the reverse). Covers render code too (.py, .sh): hard-coded badge text, default
 brand strings and watermark names in a renderer count as leaks (agy anime-broadcast job: cold open, HUD, speaker plates, end card).
 
 Strips negative-list keys (`forbidden_*`, `banned_*`, `disallowed_*`) from JSON/YAML manifests before content scanning so policy
@@ -18,10 +18,10 @@ from typing import Any
 import yaml
 
 MARKERS = {
-    "OMG": [r"one\s*more\s*game", r"\bOMG\b", r"pixel[\s_-]*ahmed", r"omg[_-](studio|logo|intro|outro|stinger)", r"#?onemoregame"],
-    "Automatest": [r"automatest", r"robo[\s_-]*mohab", r"zen\s*shorts?"],
+    "retro": [r"retro[\s_-]*gaming", r"retro[_-](studio|logo|intro|outro|stinger)", r"\bretro-channel\b"],
+    "Automatest": [r"automatest", r"robo[\s_-]*owner", r"zen\s*shorts?"],
 }
-SIGNATURE_COLOURS = {"OMG": {"#FFD54F", "#26C6DA", "#E52521", "#43B047", "#2D7B8E"}, "Automatest": {"#0060A8", "#00263F", "#FFB547", "#FFD08A"}}
+SIGNATURE_COLOURS = {"retro": {"#FFD54F", "#26C6DA", "#E52521", "#43B047", "#2D7B8E"}, "Automatest": {"#0060A8", "#00263F", "#FFB547", "#FFD08A"}}
 TEXT_SUFFIXES = {".json", ".ts", ".tsx", ".js", ".md", ".txt", ".srt", ".vtt", ".yaml", ".yml", ".css", ".html", ".py", ".sh"}
 NEGATIVE_KEY_RE = re.compile(r"^(forbidden|banned|disallowed)_", re.I)
 

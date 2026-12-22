@@ -3,7 +3,7 @@ name: colour-grading
 description: >-
   Use when a corrected plate needs its creative grade in professional node order (balance, look, skin secondary, finish) with skin on the vectorscope skin line.
 owns: [picture.order, picture.grade_look_vf, picture.grade_skin_vf, picture.grade_finish_vf, picture.skin_hue_target_deg, picture.luts, picture.vignette_rule]
-owner: Nova
+owner: Shorts Director
 ---
 # Aspect card: colour-grading
 

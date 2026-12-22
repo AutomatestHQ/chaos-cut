@@ -3,7 +3,7 @@ name: matting-cutout
 description: >-
   Use when the presenter must be cut out of a messy room and composited over a brand background: BiRefNet then ViTMatte on the denoised plate, motion-gated EMA, feather and light wrap, shimmer gate.
 owns: [matte.coarse, matte.refine, matte.temporal, matte.feather_sigma_px, matte.light_wrap, matte.edge, matte.script, matte.source, matte.flicker, matte.fog_cleanup, matte.hair_prior]
-owner: Nova
+owner: Shorts Director
 ---
 # Aspect card: matting-cutout
 

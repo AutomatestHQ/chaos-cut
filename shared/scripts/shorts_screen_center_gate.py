@@ -8,7 +8,7 @@ Distilled from Automatest ChaosEngine Viral Shorts Episodes 1-3 (2026-12-21):
 2. Radial/pentagon mindmap nodes must use mirror-symmetric (+dx, dy) / (-dx, dy) coordinates with wide
    bottom-pair separation and horizontal clamping inside [stage_x0 + inner_margin .. stage_x1 - inner_margin]
    so spring overshoot never collides with card walls.
-3. Transparent 16-bit Robo-Mohab / pixel companion alcoves must keep 0 px overlap with lower-row cards and captions.
+3. Transparent 16-bit pixel companion / pixel companion alcoves must keep 0 px overlap with lower-row cards and captions.
 4. Multi-seed narration_render picks.json selection must index strictly by exact chunk ID (F00, F01, ...)
    from asr/round*.json when unflagging or selecting lowest-WER seed takes.
 """

@@ -8,6 +8,8 @@ import sys
 import tempfile
 import unittest
 from pathlib import Path
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from overlay_support import overlay_path
 
 import numpy as np
 
@@ -120,7 +122,9 @@ class TestFollowups(unittest.TestCase):
         sys.path.insert(0, str(ROOT / "skills/video-qa-gate/scripts"))
         import sprite_motion_check
         from PIL import Image
-        frames = list((ROOT / "episodes").glob("*/assets/sprites/pixel_ahmed_*/frames/*.png"))
+        frames = list((ROOT / "episodes").glob("*/assets/sprites/pixel_companion_*/frames/*.png"))
+        if not frames:
+            overlay_path("episodes/sonic-why-blue")
         self.assertTrue(frames)
         for path in frames:
             bad, _ = sprite_motion_check.check_sprite_assets([str(path)])

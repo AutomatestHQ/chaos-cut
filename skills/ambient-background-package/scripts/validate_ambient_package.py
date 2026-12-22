@@ -4,7 +4,7 @@
 
 Usage: validate_ambient_package.py PACKAGE [--strict] [--json] [--allow-small] [--qa] [--no-motion]
 
-Errors: schema, scope (never OMG), canvas and loop, camera drift, missing or malformed PNGs, plate bleed for the camera drift, sprite sheets,
+Errors: schema, scope (never retro), canvas and loop, camera drift, missing or malformed PNGs, plate bleed for the camera drift, sprite sheets,
 per-kind motion parameters against the house numbers (ambient.* keys), salient elements inside the safe zones and out of the reserved
 zones, provenance for every plate and sprite, approved without the owner. By default it also builds the looped timeline and runs the
 analytic motion gate (loop closure, speeds, flicker depth and randomness, bird crossings, camera). --qa adds a CPU preview render of one
@@ -86,7 +86,7 @@ def validate(pkg: Path, strict: bool = False, allow_small: bool = False, motion:
     CW, CH = c["delivery_width"], c["delivery_height"]
     ws = CW / 1080.0
     info = {"id": m["id"], "plates": len(m["plates"]), "sprites": len(m["sprites"]), "elements": len(m["elements"])}
-    # ---- scope: OMG, Automatest and school are all allowed for ambient backgrounds (owner 2026-12-12, OMG added by pt87u)
+    # ---- scope: retro, Automatest and school are all allowed for ambient backgrounds (owner 2026-12-12, retro added by pt87u)
     ar.check_scope(m, E, W_, for_brand)
     info["brand"] = m.get("scope", {}).get("brand")
     # ---- real motion only, style profile, presenter zones, declared blur, subtle caps, resolution
@@ -329,7 +329,7 @@ def main(argv=None) -> int:
     ap.add_argument("--allow-small", action="store_true")
     ap.add_argument("--qa", action="store_true", help="also render a CPU preview and run the render QA")
     ap.add_argument("--no-motion", action="store_true")
-    ap.add_argument("--for-brand", choices=["omg", "automatest", "school"], help="the brand the request is for; must match scope.brand")
+    ap.add_argument("--for-brand", choices=["retro", "automatest", "school"], help="the brand the request is for; must match scope.brand")
     a = ap.parse_args(argv)
     if not Path(a.package).is_dir():
         print(f"{a.package} is not a directory", file=sys.stderr)

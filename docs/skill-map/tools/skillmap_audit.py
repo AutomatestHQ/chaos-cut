@@ -59,7 +59,7 @@ SKILLS = sorted({f.split("/")[1] for f in FILES if f.startswith("skills/") and f
 
 def target_path(name: str, cat: str) -> str:
     if cat == "brands":
-        brand = "omg" if name.startswith("omg") else "automatest"
+        brand = "retro" if name.startswith("retro") else "automatest"
         return f"brands/{brand}/{name}"
     return f"skills/{cat}/{name}"
 
@@ -121,10 +121,10 @@ def inventory() -> dict[str, dict]:
             "shared": sorted(set(re.findall(r"shared/(?:scripts|remotion|remotion-template|brand|luts|overlays|templates)/[A-Za-z0-9_.\-]+", text))),
             "cards": sorted(set(re.findall(r"cards/(?:aspects|media-types)/([a-z\-]+)\.md", text))),
             "brand": {
-                "omg": len(re.findall(r"\bOMG\b|One More Game", mdtext)),
-                "pixel_ahmed": len(re.findall(r"Pixel Ahmed", mdtext)),
+                "retro": len(re.findall(r"\bOMG\b|the retro gaming channel", mdtext)),
+                "pixel_companion": len(re.findall(r"pixel companion", mdtext)),
                 "automatest": len(re.findall(r"Automatest", mdtext)),
-                "robo_mohab": len(re.findall(r"Robo-Mohab", mdtext)),
+                "pixel_companion": len(re.findall(r"pixel companion", mdtext)),
             },
         }
     return inv
@@ -296,7 +296,7 @@ def table_audit_skills(b: dict) -> str:
         i = b["inv"][s]
         e = ent[s]
         br = i["brand"]
-        brs = f"{'/'.join(e['brands'])} [OMG {br['omg']}, PA {br['pixel_ahmed']}, AT {br['automatest']}, RM {br['robo_mohab']}]"
+        brs = f"{'/'.join(e['brands'])} [retro {br['retro']}, PA {br['pixel_companion']}, AT {br['automatest']}, RM {br['pixel_companion']}]"
         notes = []
         if e["status"] != "existing":
             notes.append(e["status"])
@@ -411,7 +411,7 @@ def table_moves(b: dict) -> str:
 
 def table_tree(b: dict) -> str:
     lines = ["video-producer/", "|-- SKILL.md                      # THE entry point (router, map, diagrams); skills table is a generated block", "|-- AGENTS.md                     # thin contract: guardrails + verification gate, points to SKILL.md",
-             "|-- cards/                        # unchanged: media-types/ (Level 1), aspects/ (Level 2, rules and house keys)", "|-- templates/                    # video templates: omg-short/, automatest-anime-short/",
+             "|-- cards/                        # unchanged: media-types/ (Level 1), aspects/ (Level 2, rules and house keys)", "|-- templates/                    # video templates: retro-short/, automatest-anime-short/",
              "|-- shared/                       # unchanged in phase 2a: house-standards.json, scripts/, remotion*/", "|-- references/                   # house/ and three root references (deduplicated in phase 3)",
              "|-- docs/skill-map/               # AUDIT, PROPOSAL, ENTRY_DRAFT, skills.manifest.json, tools/", "|-- brands/"]
     br = {}

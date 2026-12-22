@@ -1,7 +1,7 @@
 import React from "react";
 import { AbsoluteFill, Audio, Img, spring, staticFile, useCurrentFrame, useVideoConfig } from "remotion";
 
-// Deterministic 12x20 8-bit mosaic dissolve (14 frames = 0.45s) revealing the 1.95s OMG Post-Speech Outro
+// Deterministic 12x20 8-bit mosaic dissolve (14 frames = 0.45s) revealing the 1.95s retro Post-Speech Outro
 export const PixelMosaicOutro: React.FC<{
   outroBg?: string;
   sfxPath?: string;
@@ -10,8 +10,8 @@ export const PixelMosaicOutro: React.FC<{
 }> = ({
   outroBg = "shared/brand/omg_outro_bumper_1080x1920.png",
   sfxPath = "shared/brand/sfx_omg_outro_chime.wav",
-  handle = "@OMG-OneMoreGame",
-  creatorCredit = "- Ahmed ZoOoM -",
+  handle = "@example-channel",
+  creatorCredit = "- the presenter -",
 }) => {
   const frame = useCurrentFrame();
   const { fps } = useVideoConfig();
@@ -59,7 +59,7 @@ export const PixelMosaicOutro: React.FC<{
                 letterSpacing: 6,
               }}
             >
-              OMG
+              retro
             </div>
             <div
               style={{
@@ -74,7 +74,7 @@ export const PixelMosaicOutro: React.FC<{
                 letterSpacing: 6,
               }}
             >
-              ONE MORE GAME
+              RETRO GAMING
             </div>
             <div
               style={{

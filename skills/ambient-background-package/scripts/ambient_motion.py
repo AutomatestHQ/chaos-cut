@@ -285,7 +285,7 @@ def build_timeline(m: dict) -> dict:
     for el in m["elements"]:
         insts += GENERATORS[el["kind"]](m, el, sprites, n)
     style = style_of(m)
-    if style == "omg-pixel":
+    if style == "retro-pixel":
         pixelize(m, slot_off, insts, n)
     r2 = lambda a, d=2: np.round(np.asarray(a, dtype=float), d).tolist()
     out = {
@@ -325,7 +325,7 @@ def hold_steps(a, k: int):
 
 
 def pixelize(m: dict, slot_off: dict, insts: list, n: int) -> None:
-    """OMG pixel profile: whole-pixel movement on the pixel grid, no rotation, no smooth fades, optional stepped animation."""
+    """retro pixel profile: whole-pixel movement on the pixel grid, no rotation, no smooth fades, optional stepped animation."""
     P = int(m["pixel"]["pixel_size"])
     k = step_frames(m)
     for s in SLOTS:
@@ -398,7 +398,7 @@ def check_timeline(tl: dict, m: dict) -> list[tuple[str, str]]:
     if np.abs(cdx).max() + np.abs(cdy).max() < 1e-6:
         res.append(("error", "camera drift is zero: a static background is not allowed (parallax and drift are required)"))
     step_cap = hs("ambient.sprite_step_px_max_at_1080w") * ws
-    pixel = style_of(m) == "omg-pixel"
+    pixel = style_of(m) == "retro-pixel"
     k_step = int(tl.get("step", 1) or 1) if pixel else 1
     if pixel:
         # stepped pixel animation moves once per held step, so the per-move cap scales with the hold

@@ -14,7 +14,7 @@ Nothing is assumed about the machine. Every step says what happens when a piece 
 | power-profiles-daemon (`powerprofilesctl`) or `asusctl` | energy mode control | `powerprofilesctl get` | power controller `none`; the governor skips profile changes |
 | `systemd-run --user` (systemd with a user manager) | one cgroup unit per queued job (isolation, optional `MemoryMax`) | `systemd-run --user --wait true` | each job runs in its own session instead (still isolated by process group; no memory cap) |
 | earlyoom (optional) | the RAM pause line is kept above its SIGTERM line | `cat /etc/default/earlyoom` | the configured RAM pause line applies |
-| Fan helper (`omg-fan` on ASUS GA401, see `skills/rog-fan-control`) | fan presets | `sudo -n /usr/local/sbin/omg-fan status` | fan controller `none`; firmware fans; jobs still run |
+| Fan helper (`fans-during-jobs` on ASUS GA401, see `skills/rog-fan-control`) | fan presets | `sudo -n /usr/local/sbin/fans-during-jobs status` | fan controller `none`; firmware fans; jobs still run |
 
 ## 2. Packages by distro
 - Ubuntu / Debian / Linux Mint: `sudo apt install python3 lm-sensors power-profiles-daemon`; NVIDIA: `sudo ubuntu-drivers install` (or `sudo apt install nvidia-driver-<version>`; `nvidia-utils-<version>` provides nvidia-smi).
@@ -27,7 +27,7 @@ Nothing is assumed about the machine. Every step says what happens when a piece 
 ## 3. Permissions and udev
 - Reading telemetry needs no root: hwmon, /proc, power_supply and the NVIDIA device nodes are world-readable on standard installs.
 - `powerprofilesctl set` is allowed for the local active user by polkit on most desktops; from a user service with no session it can be refused, which doctor and the governor report as a failed change (nothing else breaks).
-- Fan curves are root-only sysfs writes. Use a preset helper with one sudoers line (`skills/rog-fan-control/scripts/install-omg-fan.sh`, owner runs it once) and add `fan_control` to the device profile. Never store a password; the governor only uses `sudo -n`.
+- Fan curves are root-only sysfs writes. Use a preset helper with one sudoers line (`skills/rog-fan-control/scripts/install-fans-during-jobs.sh`, owner runs it once) and add `fan_control` to the device profile. Never store a password; the governor only uses `sudo -n`.
 - NVIDIA runtime power management (optional, saves battery on hybrid laptops): driver option `NVreg_DynamicPowerManagement=0x02` and the udev rule from the NVIDIA README setting `power/control=auto` for the GPU. gpuwatch never wakes a suspended GPU.
 - Keep the service alive without a login (headless boxes): `sudo loginctl enable-linger $USER` (optional).
 

@@ -2,12 +2,12 @@
 
 Decision (owner, 2026-12-12): **fframes is the standard renderer for anime character animation**: the rig, layer compositing and acting at 60 fps. It never renders subtitles or any text. Captions and text cards stay on Remotion (or cairo) and are composited on top of the fframes video (house key anime.renderer.text_rule). Shorts, captions, overlays, the alpha pass and the QA exporters stay on Remotion.
 
-Evidence: `research/fframe/EVALUATION.md` (omg-studio workspace): fframes 1.4.4 is MIT, headless on Linux with a CPU backend (tiny-skia), renders normal H.264 MP4s, but lays out mixed Arabic and English in the wrong order. That makes it unfit for captions and fine for a text-free character rig. Anime prototype comparison (`research/anime-acting/REPORT.md` section 6): the same 315 frame, 1080x1920, 60 fps rig rendered in 3.0 s including encode against 6.7 s for the cairo path, SSIM 0.995 and PSNR 42.1 dB between the two outputs, alpha PNG layers composited pixel-identically at 4 test points.
+Evidence: `research/fframe/EVALUATION.md` (retro-studio workspace): fframes 1.4.4 is MIT, headless on Linux with a CPU backend (tiny-skia), renders normal H.264 MP4s, but lays out mixed Arabic and English in the wrong order. That makes it unfit for captions and fine for a text-free character rig. Anime prototype comparison (`research/anime-acting/REPORT.md` section 6): the same 315 frame, 1080x1920, 60 fps rig rendered in 3.0 s including encode against 6.7 s for the cairo path, SSIM 0.995 and PSNR 42.1 dB between the two outputs, alpha PNG layers composited pixel-identically at 4 test points.
 
 Measured again with this package flow on a placeholder character (270x480, 240 frames): codegen plus warm cargo build about 10 s, render 0.3 s, Pillow preview versus fframes output PSNR 40.9 dB (encode loss).
 
 ## Where the build lives
-- **Toolchain home (default):** `omg-studio/research/fframe/` on the shared box, overridable with `FFRAMES_HOME`. It is self-contained; nothing is installed system-wide.
+- **Toolchain home (default):** `retro-studio/research/fframe/` on the shared box, overridable with `FFRAMES_HOME`. It is self-contained; nothing is installed system-wide.
   | Folder | What | Size seen |
   | --- | --- | --- |
   | `.rustup/` | Rust 1.100.1 stable (the system Rust 1.85 is too old for fframes) | 600 MB |

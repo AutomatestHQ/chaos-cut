@@ -12,7 +12,7 @@ import unittest
 from pathlib import Path
 
 REPO_ROOT = Path(__file__).resolve().parents[1]
-SPEC = REPO_ROOT / "shared" / "stage-gates" / "omg-short.stage-gates.json"
+SPEC = REPO_ROOT / "shared" / "stage-gates" / "vertical-short.stage-gates.json"
 STATUSES = {"existing", "planned", "pending-merge"}
 
 

@@ -1,4 +1,4 @@
-"""Round 11 (Karim round 10 + Omar re-review of PR 20 at 80318c5): matte flicker wired into the final gate, RVM blocked in the lock, stream_matte device and
+"""Round 11 (Orchestrator round 10 + Course Producer re-review of PR 20 at 80318c5): matte flicker wired into the final gate, RVM blocked in the lock, stream_matte device and
 revision rules, CI timeouts, float64 box blur, face-box validation, alpha_cleanup exit codes, BGM from frame 0, text-region export.
 numpy + ffmpeg + node (optional), CPU, a few seconds each. Runs under unittest (CI) and pytest."""
 import importlib.util
@@ -35,7 +35,7 @@ LOCK = json.loads((ROOT / "docs/setup/models.lock.json").read_text(encoding="utf
 
 
 class RvmBlocked(unittest.TestCase):
-    """Karim P1-2 / Omar P1-1: the GPL-3.0 RobustVideoMatting weights are not installable; setup docs agree with AGENTS.md."""
+    """Orchestrator P1-2 / Course Producer P1-1: the GPL-3.0 RobustVideoMatting weights are not installable; setup docs agree with AGENTS.md."""
 
     def test_no_gpl_model_in_the_lock(self):
         for m in LOCK["models"]:
@@ -67,7 +67,7 @@ class RvmBlocked(unittest.TestCase):
 
 
 class StreamMatte(unittest.TestCase):
-    """Omar P1-2: no silent CPU fallback; BiRefNet and ViTMatte load at the revisions pinned in the lock."""
+    """Course Producer P1-2: no silent CPU fallback; BiRefNet and ViTMatte load at the revisions pinned in the lock."""
     sm = _load("stream_matte", ROOT / "shared/scripts/stream_matte.py")
 
     def test_auto_refuses_the_cpu(self):
@@ -260,7 +260,7 @@ class RenderPathWiring(unittest.TestCase):
             (rd / "public/data/storyboard.json").write_text(json.dumps(sb))
             words = [{"word": w, "start": 0.2 * i, "end": 0.2 * i + 0.18, "lang": "ar"} for i, w in enumerate(["من", "فريق", "صغير"])]
             (rd / "public/data/words.json").write_text(json.dumps({"words": words}, ensure_ascii=False))
-            shutil.copy(ROOT / "skills/brand-kit-manifest/templates/brand-kit.omg.example.json", rd / "public/brand/brand-kit.json")
+            shutil.copy(ROOT / "skills/brand-kit-manifest/templates/brand-kit.retro.example.json", rd / "public/brand/brand-kit.json")
             shutil.copy(ROOT / "shared/house-standards.json", rd / "public/brand/house-standards.json")
             r = subprocess.run(["node", "--experimental-strip-types", str(T / "export_overlays.ts"), str(rd), str(Path(t) / "out")], capture_output=True, text=True)
             self.assertEqual(r.returncode, 0, r.stderr)
@@ -296,7 +296,7 @@ def _video(path, frame, n=30):
 
 @needs_tools
 class CaptionContrastPlate(unittest.TestCase):
-    """Karim round 11: a dark opaque plate over a mid-tone B-roll shot measured 1.3 because the old measure took the plate for the text and the B-roll behind it for the plate."""
+    """Orchestrator round 11: a dark opaque plate over a mid-tone B-roll shot measured 1.3 because the old measure took the plate for the text and the B-roll behind it for the plate."""
     BOX = {"id": "c1", "x": 20, "y": 120, "w": 360, "h": 70, "t0": 0.0, "t1": 1.0}
 
     @classmethod

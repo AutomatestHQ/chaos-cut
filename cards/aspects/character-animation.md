@@ -3,7 +3,7 @@ name: character-animation
 description: >-
   Use when an anime or cartoon character talks on screen at 60 fps from real animated frames: expressive cue coverage, listening loops for silent co-hosts, pause glances, living 60 fps backgrounds and the long-composite render path.
 owns: [anime, ambient]
-owner: Nova
+owner: Shorts Director
 ---
 # Aspect card: character-animation
 
@@ -45,7 +45,7 @@ The ONLY place this aspect's rules and numbers live. Numbers are read from `shar
 | `anime.head_step_max_px` | largest head offset step per frame |
 | `anime.package` | validator limits for a character package (canvas, registration, palette, line weight) |
 | `anime.renderer` | the renderer decision: fframes for the rig, never text |
-| `ambient.scope` | where ambient backgrounds may be used (OMG, Automatest, school and course projects; anime characters stay excluded from OMG) |
+| `ambient.scope` | where ambient backgrounds may be used (retro, Automatest, school and course projects; anime characters stay excluded from retro) |
 | `ambient.renderer` | fframes renders the background and never any text |
 | `ambient.art_source` | AI image tools primary with owner approval, human artist secondary |
 | `ambient.fps`, `ambient.loop_length_s_range`, `ambient.loop_default_s` | frame rate and loop length of an ambient background |
@@ -56,7 +56,7 @@ The ONLY place this aspect's rules and numbers live. Numbers are read from `shar
 | `ambient.motion_energy_min_per_s`, `ambient.motion_energy_max`, `ambient.zone_energy_ratio_max`, `ambient.loop_seam_ratio_max`, `ambient.energy_grid_px` | render QA: no static seconds, nothing competing, loop seam |
 | `ambient.flash_luminance_delta`, `ambient.flash_dark_luminance_below`, `ambient.flash_max_per_second`, `ambient.flash_house_max_per_second`, `ambient.flash_area_pct_max`, `ambient.flash_standard` | photosensitivity screen (WCAG 2.3.1, stricter house limit) |
 | `ambient.provisional` | which ambient numbers still need calibration on real renders |
-| `anime.scope` | where anime characters may be used (Automatest, school and course projects; never OMG) |
+| `anime.scope` | where anime characters may be used (Automatest, school and course projects; never retro) |
 | `anime.art_source` | AI image tools primary with owner approval, human artist secondary |
 
 ## Rules
@@ -66,8 +66,8 @@ The ONLY place this aspect's rules and numbers live. Numbers are read from `shar
 - **Silent co-hosts get a listening loop, never a frozen still.** Render one `anime.listen_loop_s` loop per character (mouth closed, slow blinks, small nods, glances) and play it under the speaker in split or podcast layouts; dim it slightly so the speaker leads. Loop seam check: `motion-graphics-beats` card, `loop_seam_check.py` (the agy loops were hand-built to look continuous and were not measured, so measure them).
 - **Backgrounds live too.** A static B-roll plate beside a 60 fps character feels dead (owner 2026-12-11). Animate the plate's sky, smoke, steam, birds and reflections at `anime.living_background_fps` as seamless loops (loop maths in `motion-graphics-beats`), never changing what the plate shows.
 - **Long multi-beat composites** use the sequential raw-video path in `encoding-delivery` (`encode.rawvideo_pipe`); render beats as separate clips first, so one bad beat re-renders alone.
-- **Character packages and the renderer (owner 2026-12-12):** scope is Automatest and school or course projects, never OMG channel videos (`anime.scope`). An anime character is a layered resource package (`skills/anime-character-package/references/SPEC.md`: layers, 8 mouth drawings in three sets, manifest, provenance, validator). Mouths are drawings swapped on Rhubarb timing with `anime.mouth_min_hold_frames`, the closing rule `anime.mouth_close_silence_ms` and the offset window `anime.mouth_sync_offset_ms_range`; blinks follow `anime.blink_interval_s`. **fframes (`anime.renderer`) renders the character rig only and never any text; captions and text cards stay on Remotion or cairo and are composited on top.** Build and per-line codegen: `skills/anime-character-package/references/FFRAMES-BUILD.md`. Art comes from AI image tools approved by the owner (`anime.art_source`); a human artist is the secondary route. Live2D automatic audio-to-mouth is an open owner decision (pending, not used).
-- **Ambient backgrounds (owner 2026-12-12):** scope (`ambient.scope`: OMG, Automatest and school or course projects, OMG added by owner request pt87u; anime characters stay excluded from OMG). Real motion only (`ambient.motion_source`), OMG pixel profile (`ambient.omg_pixel`), presenter-composite zone (`ambient.presenter`), subtle caps (`ambient.subtle`), optional declared light blur (`ambient.dof_blur`) and the same renderer rule (`ambient.renderer`: fframes never renders text). Depth plates move by `ambient.parallax_depth`, loops close by construction, and the render gate (`ambient.motion_energy_min_per_s`, `ambient.loop_seam_ratio_max`, `ambient.flash_max_per_second`) is `skills/ambient-background-package/scripts/check_ambient_render.py`.
+- **Character packages and the renderer (owner 2026-12-12):** scope is Automatest and school or course projects, never retro channel videos (`anime.scope`). An anime character is a layered resource package (`skills/anime-character-package/references/SPEC.md`: layers, 8 mouth drawings in three sets, manifest, provenance, validator). Mouths are drawings swapped on Rhubarb timing with `anime.mouth_min_hold_frames`, the closing rule `anime.mouth_close_silence_ms` and the offset window `anime.mouth_sync_offset_ms_range`; blinks follow `anime.blink_interval_s`. **fframes (`anime.renderer`) renders the character rig only and never any text; captions and text cards stay on Remotion or cairo and are composited on top.** Build and per-line codegen: `skills/anime-character-package/references/FFRAMES-BUILD.md`. Art comes from AI image tools approved by the owner (`anime.art_source`); a human artist is the secondary route. Live2D automatic audio-to-mouth is an open owner decision (pending, not used).
+- **Ambient backgrounds (owner 2026-12-12):** scope (`ambient.scope`: retro, Automatest and school or course projects, retro added by owner request pt87u; anime characters stay excluded from retro). Real motion only (`ambient.motion_source`), retro pixel profile (`ambient.retro_pixel`), presenter-composite zone (`ambient.presenter`), subtle caps (`ambient.subtle`), optional declared light blur (`ambient.dof_blur`) and the same renderer rule (`ambient.renderer`: fframes never renders text). Depth plates move by `ambient.parallax_depth`, loops close by construction, and the render gate (`ambient.motion_energy_min_per_s`, `ambient.loop_seam_ratio_max`, `ambient.flash_max_per_second`) is `skills/ambient-background-package/scripts/check_ambient_render.py`.
 - **Shared ROG:** several beats at once only with the worker cap in `rog.thermal`, under the thermal guard (`thermal-gpu-session`).
 
 ## Commands

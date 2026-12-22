@@ -99,7 +99,7 @@ Install: [INSTALL.md](INSTALL.md). Check: `python3 scripts/setup/doctor.py --pro
 | `power-profiles-daemon` | any | **unverified** (pinned 2026-12-12) | GPL-3.0 | gpu | apt: power-profiles-daemon | rog-fan-control fan_session.sh / fan_bench.sh | https://gitlab.freedesktop.org/upower/power-profiles-daemon |
 | `systemd-user` | systemd >= 249 | **unverified** (pinned 2026-12-12) | LGPL-2.1 | gpu | other: present on Ubuntu/Debian/Mint desktops | gpu_session.sh stop/restore of a resident service | https://systemd.io |
 | `asus-fan-tools` | optional: asusctl/supergfxctl (asus-linux.org) or the kernel asus_custom_fan_curve hwmon | **unverified** (pinned 2026-12-12) | MPL-2.0 | extras | other: see skills/rog-fan-control; ROG Mint uses the kernel hwmon interface (asusctl not installed) | rog-fan-control | https://asus-linux.org |
-| `omg-fan` | in-repo skills/rog-fan-control/scripts/omg-fan | **unverified** (pinned 2026-12-12) | repo | extras | other: owner only, sudo: sudo bash skills/rog-fan-control/scripts/install-omg-fan.sh (root-owned /usr/local/sbin/omg-fan + one passwordless sudoers line); ASUS GA401 only | fan presets for gpu-watch governor and fan_session.sh | in-repo |
+| `fans-during-jobs` | in-repo skills/rog-fan-control/scripts/fans-during-jobs | **unverified** (pinned 2026-12-12) | repo | extras | other: owner only, sudo: sudo bash skills/rog-fan-control/scripts/install-fans-during-jobs.sh (root-owned /usr/local/sbin/fans-during-jobs + one passwordless sudoers line); ASUS GA401 only | fan presets for gpu-watch governor and fan_session.sh | in-repo |
 | `gpu-watcher` | skills/gpu-watch (branch ChaosEngine/rog-gpu-watch, pending merge): Python 3.8+ stdlib only; NVML via ctypes (libnvidia-ml.so.1), nvidia-smi fallback | **unverified** (pinned 2026-12-12) | repo (Apache-2.0) | gpu | other: bash skills/gpu-watch/scripts/install.sh (steps and rollback: skills/gpu-watch/INSTALL.md; optional --with-pynvml) | GPU/thermal watcher, VRAM-lease scheduler, fan/power governor, asr_profile.py device pick | in-repo skills/gpu-watch |
 
 ## Agent harness (1)
@@ -211,8 +211,8 @@ Exact pins: `requirements-lock.txt` (core), `scripts/setup/requirements/dfn3.txt
 | Id | Source @ revision | Size | sha256 (largest file) | Verified | Licence | Profiles | Target dir | Role |
 |-|-|-|-|-|-|-|-|-|
 | `font-press-start-2p` (Press Start 2P) | https://raw.githubusercontent.com/google/fonts/97b86ff6f36da243cc5de16185f9e82eebec2970/ofl/pressstart2p/PressStart2P-Regular.ttf | 118 KB | 034c77f1f05ec894... | verified 2026-12-12 | OFL-1.1 | minimal, gpu | `${VP_FONTS_DIR}` | retro English pixel display |
-| `font-pixelify-sans` (Pixelify Sans) | https://raw.githubusercontent.com/google/fonts/97b86ff6f36da243cc5de16185f9e82eebec2970/ofl/pixelifysans/PixelifySans%5Bwght%5D.ttf | 79 KB | 9ba86cd010a4de30... | **unverified** (pinned 2026-12-12) | OFL-1.1 | minimal, gpu | `${VP_FONTS_DIR}` | OMG English pixel UI |
-| `font-handjet` (Handjet) | https://raw.githubusercontent.com/google/fonts/97b86ff6f36da243cc5de16185f9e82eebec2970/ofl/handjet/Handjet%5BELGR%2CELSH%2Cwght%5D.ttf | 284 KB | 9262749e8bb0b73e... | verified 2026-12-11 | OFL-1.1 | minimal, gpu | `${VP_FONTS_DIR}` | OMG Arabic pixel primary (connected glyphs) |
+| `font-pixelify-sans` (Pixelify Sans) | https://raw.githubusercontent.com/google/fonts/97b86ff6f36da243cc5de16185f9e82eebec2970/ofl/pixelifysans/PixelifySans%5Bwght%5D.ttf | 79 KB | 9ba86cd010a4de30... | **unverified** (pinned 2026-12-12) | OFL-1.1 | minimal, gpu | `${VP_FONTS_DIR}` | retro English pixel UI |
+| `font-handjet` (Handjet) | https://raw.githubusercontent.com/google/fonts/97b86ff6f36da243cc5de16185f9e82eebec2970/ofl/handjet/Handjet%5BELGR%2CELSH%2Cwght%5D.ttf | 284 KB | 9262749e8bb0b73e... | verified 2026-12-11 | OFL-1.1 | minimal, gpu | `${VP_FONTS_DIR}` | retro Arabic pixel primary (connected glyphs) |
 | `font-cairo` (Cairo) | https://raw.githubusercontent.com/google/fonts/97b86ff6f36da243cc5de16185f9e82eebec2970/ofl/cairo/Cairo%5Bslnt%2Cwght%5D.ttf | 600 KB | 667c987182391c91... | **unverified** (pinned 2026-12-12) | OFL-1.1 | minimal, gpu | `${VP_FONTS_DIR}` | Arabic subtitles (connected glyphs) in Remotion compositions |
 | `font-noto-sans-arabic` (Noto Sans Arabic) | https://raw.githubusercontent.com/google/fonts/97b86ff6f36da243cc5de16185f9e82eebec2970/ofl/notosansarabic/NotoSansArabic%5Bwdth%2Cwght%5D.ttf | 845 KB | 63111b5b2e074dd4... | **unverified** (pinned 2026-12-12) | OFL-1.1 | minimal, gpu | `${VP_FONTS_DIR}` | Arabic fallback for QA sheets and ffmpeg drawtext |
 | `font-lato` (Lato) | https://raw.githubusercontent.com/google/fonts/97b86ff6f36da243cc5de16185f9e82eebec2970/ofl/lato/Lato-Regular.ttf | 657 KB | d636e4683231f931... | **unverified** (pinned 2026-12-12) | OFL-1.1 | minimal, gpu | `${VP_FONTS_DIR}` | Automatest Latin body (Remotion compositions) |
@@ -226,14 +226,14 @@ Exact pins: `requirements-lock.txt` (core), `scripts/setup/requirements/dfn3.txt
 
 ## Not downloadable / blocked
 
-- `rvm-mobilenetv3`: RobustVideoMatting: GPL-3.0 code and VideoMatte240K non-commercial data. BLOCKED by owner decision 2026-12-11 (AGENTS.md Commercial SPDX Firewall; skills/presenter-matting/scripts/rvm_composite.py always refuses). Removed from the extras profile 2026-12-12 (Karim round 10 P1-2, Omar re-review P1-1); never downloaded, never installed. Matting route: BiRefNet or BEN2 + ViTMatte-small.
+- `rvm-mobilenetv3`: RobustVideoMatting: GPL-3.0 code and VideoMatte240K non-commercial data. BLOCKED by owner decision 2026-12-11 (AGENTS.md Commercial SPDX Firewall; skills/presenter-matting/scripts/rvm_composite.py always refuses). Removed from the extras profile 2026-12-12 (Orchestrator round 10 P1-2, Course Producer re-review P1-1); never downloaded, never installed. Matting route: BiRefNet or BEN2 + ViTMatte-small.
 - `insightface-buffalo_l`: Non-commercial licence: BLOCKED by design (patch_ditto_liveportrait_mediapipe.sh refuses when its cache exists). Do not install.
-- `mohab-voice-reference`: private recording (ref/c09.wav, sha256 c7a4d73a55f05b5b2986b0cbfbbf1f5cbc965f3f2d4a66d159eddca666c6ba0c). Never committed; fetch from the owner's Drive with rclone (docs/setup/ACCOUNTS.md).
+- `owner-voice-reference`: private recording (ref/c09.wav, sha256 c7a4d73a55f05b5b2986b0cbfbbf1f5cbc965f3f2d4a66d159eddca666c6ba0c). Never committed; fetch from the owner's Drive with rclone (docs/setup/ACCOUNTS.md).
 - `qwen3-tts-lora-V`: fallback voice (V) LoRA trained on the owner's voice; private, not in this lock (TODO: record its path and hash when it is next used).
 
 ## Accounts (names only)
 
-- **github** (required): read/write MohabMohie/video-producer. Secrets by name: GH_TOKEN.
+- **github** (required): read/write the upstream repository. Secrets by name: GH_TOKEN.
 - **google-drive**: pull raw takes, deliver renders (video-delivery-drive-and-publish). Secrets by name: rclone.conf (file, ~/.config/rclone), client_secret*.json (file, outside repo).
 - **heygen**: optional hosted avatar/translate route (cloud spend needs the owner's yes per job). Secrets by name: HEYGEN_API_KEY (connector-managed).
 - **huggingface**: downloads of public models (no login needed for anything in models.lock.json). Secrets by name: HF_TOKEN (optional).

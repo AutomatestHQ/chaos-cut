@@ -3,7 +3,7 @@ name: upscaling-resize
 description: >-
   Use when a plate must be scaled, upscaled or sharpened: Lanczos only on real faces, one sharpen pass last, no AI upscalers or face restorers on the presenter.
 owns: [picture.upscale, picture.sharpen_last_vf, picture.sharpen_max]
-owner: Nova
+owner: Shorts Director
 ---
 # Aspect card: upscaling-resize
 

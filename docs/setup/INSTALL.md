@@ -18,7 +18,7 @@ See exact sizes: `python3 scripts/setup/fetch_models.py --list --profile all`.
 ## 1. One command (Ubuntu / Debian / Mint: primary)
 
 ```bash
-gh repo clone MohabMohie/video-producer   # or: git clone https://github.com/MohabMohie/video-producer
+gh repo clone the upstream repository   # or: git clone https://github.com/the upstream repository
 cd video-producer
 scripts/setup/bootstrap.sh --profile minimal --dry-run   # read the plan first; changes nothing
 scripts/setup/bootstrap.sh --profile minimal             # sudo steps are PRINTED, not run
@@ -62,7 +62,7 @@ It only uses sudo for `apt-get install`, and only when you pass `--allow-sudo`; 
 
 ## 3. Fonts and brand kits
 
-Each brand kit declares its fonts (`fonts.latin`, `fonts.arabic`, `fonts.mono`; OMG today: Press Start 2P, Pixelify Sans, Handjet in `shared/brand/brand.json`).
+Each brand kit declares its fonts (`fonts.latin`, `fonts.arabic`, `fonts.mono`; retro today: Press Start 2P, Pixelify Sans, Handjet in `shared/brand/brand.json`).
 Every family a brand kit names must have an entry in `models.lock.json` `fonts[]` with source URL, sha256 and licence, or be bundled under `shared/brand/fonts/`.
 `doctor.py` fails on any brand-kit font that is not declared or not installed, and `tests/test_setup_selfcontained.py` fails in CI on undeclared ones.
 Arabic must render with connected glyphs: install the Arabic font from the lock (Handjet / Cairo / Noto Sans Arabic) before rendering.
@@ -77,7 +77,7 @@ Arabic must render with connected glyphs: install the Arabic font from the lock 
 ## 5. ROG / shared workstation rules
 
 Before any GPU job on a shared machine read `skills/gpu-job-on-shared-workstation`, `skills/rog-gpu-session` and `skills/rog-fan-control` (VRAM guard, thermals, stop-and-restore of resident services).
-The GPU watcher, VRAM-lease scheduler and fan/power governor live in `skills/gpu-watch` (branch `ChaosEngine/rog-gpu-watch`, pending merge): install with `bash skills/gpu-watch/scripts/install.sh`; full steps for Ubuntu/Debian/Mint, Fedora, Arch and openSUSE are in `skills/gpu-watch/INSTALL.md`. It needs only Python 3.8+, the NVIDIA driver (or nvidia-smi), lm-sensors and power-profiles-daemon; the ASUS `omg-fan` helper is optional and installed by the owner with sudo.
+The GPU watcher, VRAM-lease scheduler and fan/power governor live in `skills/gpu-watch` (branch `ChaosEngine/rog-gpu-watch`, pending merge): install with `bash skills/gpu-watch/scripts/install.sh`; full steps for Ubuntu/Debian/Mint, Fedora, Arch and openSUSE are in `skills/gpu-watch/INSTALL.md`. It needs only Python 3.8+, the NVIDIA driver (or nvidia-smi), lm-sensors and power-profiles-daemon; the ASUS `fans-during-jobs` helper is optional and installed by the owner with sudo.
 
 ## 6. Keeping pins current
 

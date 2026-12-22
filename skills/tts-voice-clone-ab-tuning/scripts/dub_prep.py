@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
-"""Course-dub prep helpers: pronunciation lexicon application and natural-speed slot fitting.
+"""Voice-env prep helpers: pronunciation lexicon application and natural-speed slot fitting.
 
-Ported from course-dub/scripts/lex.py and bon_pick.py slot-fit checks.
+Ported from voice-env/scripts/lex.py and bon_pick.py slot-fit checks.
 Usage:
   dub_prep.py lexicon LEXICON.tsv "Text to speak"
   dub_prep.py max-dur --start S --slot-end E [--prev-end P]

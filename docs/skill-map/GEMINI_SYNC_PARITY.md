@@ -1,6 +1,6 @@
 # Gemini Skills Sync & Portability Disposition (Issue #109)
 
-Baseline: `MohabMohie/chaos-cut` `main` (sync audit 2026-12-17).
+Baseline: `the upstream repository` `main` (sync audit 2026-12-17).
 
 ## 1. Root `video-producer` Uniqueness & `<= 90`-File Budget
 
@@ -12,6 +12,6 @@ Baseline: `MohabMohie/chaos-cut` `main` (sync audit 2026-12-17).
 
 | Item | Upstream / Repo Status | Disposition & Owner Gate |
 | :--- | :--- | :--- |
-| `automatest-motion-graphics` | Absent from repo checkout and local disk (`~/.gemini/skills/`, `~/.agents/skills/`). Overlapping brand/launch/logo rules already live in `skills/automatest-shorts/`, `skills/automatest-launch-video/`, and `skills/brand-kit-manifest/`. | **Owner-only external artifact gate:** pending owner export of the Gemini-local `automatest-motion-graphics` bundle into the repo for diff/promotion into `skills/automatest-motion-graphics/`. |
+| `automatest-motion-graphics` | Absent from repo checkout and local disk (`~/.gemini/skills/`, `~/.agents/skills/`). Overlapping brand/launch/logo rules already live in `skills/brand-overlay-loader/SKILL.md`, `skills/brand-overlay-loader/SKILL.md`, and `skills/brand-kit-manifest/`. | **Owner-only external artifact gate:** pending owner export of the Gemini-local `automatest-motion-graphics` bundle into the repo for diff/promotion into `skills/automatest-motion-graphics/`. |
 | `ai-video-restore-relight` | Redirect stub in `skills/ai-video-restore-relight/SKILL.md` pointing to `skills/presenter-plate-cleanup` (enforced by `tests/test_cards.py`). Full optics and digital-twin references already reside in `skills/presenter-plate-cleanup/references/` and `skills/avatar-realistic-digital-twin/`. | Keep `skills/ai-video-restore-relight/` as a redirect stub upstream; owner decides when to retire the local Gemini override after verifying no local-only optics notes remain unmerged. |
-| 4 queued standalone skills (`selfie-cam-restore`, `automatest-launch-video`, `automatest-video-from-drive`, `mohab-voiceover-from-script`) | Already exhaustively mapped inside `scripts/setup/export_gemini_skills.py`: `selfie-cam-restore` in `vp-presenter-restoration-and-matting`, `automatest-launch-video` in `vp-launch-and-rights`, and `automatest-video-from-drive` + `mohab-voiceover-from-script` as dedicated single bundles (17 total bundles vs Gemini's 100-skill cap). | Sync Gemini using the 17 consolidated bundles produced by `python3 scripts/setup/export_gemini_skills.py --out <DIR> --zip --verify` and retire superseded standalone Gemini imports to free slots under the 100-skill cap. |
+| 4 queued standalone skills (`selfie-cam-restore`, `automatest-launch-video`, `automatest-video-from-drive`, `owner-voiceover-from-script`) | Already exhaustively mapped inside `scripts/setup/export_gemini_skills.py`: `selfie-cam-restore` in `vp-presenter-restoration-and-matting`, `automatest-launch-video` in `vp-launch-and-rights`, and `automatest-video-from-drive` + `owner-voiceover-from-script` as dedicated single bundles (17 total bundles vs Gemini's 100-skill cap). | Sync Gemini using the 17 consolidated bundles produced by `python3 scripts/setup/export_gemini_skills.py --out <DIR> --zip --verify` and retire superseded standalone Gemini imports to free slots under the 100-skill cap. |

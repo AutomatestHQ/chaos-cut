@@ -44,7 +44,7 @@ Every transition is one line in decisions.jsonl with the reason (`protect-state`
 ## Governor (fans and energy mode)
 - Starts when a loading lease exists (GPU, split, or CPU with thermal cost above low): records the owner's profile once, sets `power.gpu_job_profile`, fans to the render preset (AC only; stock on battery).
 - Hottest at or above `fan.full_at_c`: full speed; back to render only below `full_at_c - hysteresis_c`.
-- No loading lease for `fan.idle_hold_s` and hottest at or below `fan.relax_below_c`: stock fans, owner's profile restored. Also on watcher stop (SIGTERM). omg-fan's root dead-man (`fan.dead_man_ttl_s`, renewed at half) restores stock if everything dies.
+- No loading lease for `fan.idle_hold_s` and hottest at or below `fan.relax_below_c`: stock fans, owner's profile restored. Also on watcher stop (SIGTERM). fans-during-jobs's root dead-man (`fan.dead_man_ttl_s`, renewed at half) restores stock if everything dies.
 - Profiles in `power.never_auto` are never chosen (balanced measured hotter than the reboot margin allows, `rog.measured`); balanced replaces `gpu_job_profile` only if `rog.fan_measured.render_peak_c` exists and is at most `power.balanced_peak_c_max` (the `rog.fan` rule). Restoring the owner's own original profile is always allowed.
 - Without a fan or power controller the governor reports `none` with the reason and skips; jobs still run.
 

@@ -1,6 +1,6 @@
 # Skill-tree proposal (phase 1: design only, nothing moved)
 
-Owner request (2026-12-12): one entry point with the map inside it; skills categorised, split and organised into files and folders that stay modular and decoupled; then a template for OMG Shorts and one for Automatest voice-generated and anime-character Shorts. Evidence: [AUDIT.md](AUDIT.md). Draft entry: [ENTRY_DRAFT.md](ENTRY_DRAFT.md). Map as data: [skills.manifest.json](skills.manifest.json). Templates: `templates/omg-short/`, `templates/automatest-anime-short/`.
+Owner request (2026-12-12): one entry point with the map inside it; skills categorised, split and organised into files and folders that stay modular and decoupled; then a template for retro Shorts and one for Automatest voice-generated and anime-character Shorts. Evidence: [AUDIT.md](AUDIT.md). Draft entry: [ENTRY_DRAFT.md](ENTRY_DRAFT.md). Map as data: [skills.manifest.json](skills.manifest.json). Templates: `templates/automatest-anime-short/plan.example.yaml`, `templates/automatest-anime-short/`.
 
 ## 1. Decisions in one screen
 
@@ -38,7 +38,7 @@ Categories are folders. Pipeline stages (plan, script, voice, A-roll, B-roll, ca
 | `avatars/` | realistic twin family and avatar acceptance | 5 |
 | `qa/` | mechanical gate, review triage, text-alignment gate | 2 (+1) |
 | `hardware/` | ROG GPU session, fans, shared-workstation rules, GPU watcher | 3 (+1) |
-| `brands/` (top-level, per brand) | OMG and Automatest playbooks and kits | 3 |
+| `brands/` (top-level, per brand) | retro and Automatest playbooks and kits | 3 |
 | `delivery/` | Drive hand-off, publish metadata preflight | 2 |
 | `governance/` | provenance and licences; box-level governance skills are linked, not copied | 2 |
 
@@ -50,7 +50,7 @@ video-producer/
 |-- SKILL.md                      # THE entry point (router, map, diagrams); skills table is a generated block
 |-- AGENTS.md                     # thin contract: guardrails + verification gate, points to SKILL.md
 |-- cards/                        # unchanged: media-types/ (Level 1), aspects/ (Level 2, rules and house keys)
-|-- templates/                    # video templates: omg-short/, automatest-anime-short/
+|-- templates/                    # video templates: retro-short/, automatest-anime-short/
 |-- shared/                       # unchanged in phase 2a: house-standards.json, scripts/, remotion*/
 |-- references/                   # house/ and three root references (deduplicated in phase 3)
 |-- docs/skill-map/               # AUDIT, PROPOSAL, ENTRY_DRAFT, skills.manifest.json, tools/
@@ -59,8 +59,8 @@ video-producer/
 |   |   |-- automatest-shorts/
 |   |   |-- automatest-training/
 |   |   |-- kit/                  # brand kit instance + brand-only assets (phase 3)
-|   |-- omg/
-|   |   |-- omg-shorts/
+|   |-- retro/
+|   |   |-- retro-shorts/
 |   |   |-- kit/                  # brand kit instance + brand-only assets (phase 3)
 |-- skills/
     |-- pipeline/
@@ -87,7 +87,7 @@ video-producer/
     |   |-- meaning-first-dub-localization/
     |   |-- tts-best-of-n-take-selection/
     |   |-- tts-blind-ab-test/
-    |   |-- tts-tontaube-english-recipe/
+    |   |-- tts-english-clone-english-recipe/
     |   |-- tts-voice-clone-ab-tuning/
     |   |-- voice-clone-lora-training/
     |   |-- english-dub-chain/            # PENDING, proposed promotion of the reference + shared/scripts/english_dub_chain (ChaosEngine/english-dub-chain)
@@ -164,9 +164,9 @@ All 59 existing skills. Moves are `git mv` of whole folders; nothing inside a sk
 | 16 | `skills/avatar-realistic-heygen-free-tier` | `skills/avatars/avatar-realistic-heygen-free-tier` | avatars |
 | 17 | `skills/avatar-realistic-musetalk-rejected` | `skills/avatars/avatar-realistic-musetalk-rejected` | avatars |
 | 18 | `skills/avatar-realistic-synthetic-still` | `skills/avatars/avatar-realistic-synthetic-still` | avatars |
-| 19 | `skills/automatest-shorts` | `brands/automatest/automatest-shorts` | brands |
-| 20 | `skills/automatest-training` | `brands/automatest/automatest-training` | brands |
-| 21 | `skills/omg-shorts` | `brands/omg/omg-shorts` | brands |
+| 19 | `skills/brand-overlay-loader/SKILL.md` | `brands/automatest/automatest-shorts` | brands |
+| 20 | `skills/brand-overlay-loader/SKILL.md` | `brands/automatest/automatest-training` | brands |
+| 21 | `skills/brand-overlay-loader/SKILL.md` | `brands/retro/retro-shorts` | brands |
 | 22 | `skills/subtitle-asr-draft` | `skills/captions/subtitle-asr-draft` | captions |
 | 23 | `skills/word-captions-arabic-english` | `skills/captions/word-captions-arabic-english` | captions |
 | 24 | `skills/publish-metadata-preflight` | `skills/delivery/publish-metadata-preflight` | delivery |
@@ -202,7 +202,7 @@ All 59 existing skills. Moves are `git mv` of whole folders; nothing inside a sk
 | 54 | `skills/meaning-first-dub-localization` | `skills/voice/meaning-first-dub-localization` | voice |
 | 55 | `skills/tts-best-of-n-take-selection` | `skills/voice/tts-best-of-n-take-selection` | voice |
 | 56 | `skills/tts-blind-ab-test` | `skills/voice/tts-blind-ab-test` | voice |
-| 57 | `skills/tts-tontaube-english-recipe` | `skills/voice/tts-tontaube-english-recipe` | voice |
+| 57 | `skills/tts-voice-clone-ab-tuning/SKILL.md` | `skills/voice/tts-english-clone-english-recipe` | voice |
 | 58 | `skills/tts-voice-clone-ab-tuning` | `skills/voice/tts-voice-clone-ab-tuning` | voice |
 | 59 | `skills/voice-clone-lora-training` | `skills/voice/voice-clone-lora-training` | voice |
 <!-- SKILLMAP:MOVES:END -->
@@ -211,9 +211,9 @@ All 59 existing skills. Moves are `git mv` of whole folders; nothing inside a sk
 
 | Item | From | To | Reason |
 | --- | --- | --- | --- |
-| OMG brand assets | `shared/brand/`, `shared/luts/omg_studio_hd_haldclut.png`, `shared/overlays/crt_presenter_window_base_1080x1920.png`, `shared/scripts/01_fetch_omg_intro_stinger.sh` | `brands/omg/kit/` | brand specifics in a brand kit |
+| retro brand assets | `shared/brand/`, `shared/luts/omg_studio_hd_haldclut.png`, `shared/overlays/crt_presenter_window_base_1080x1920.png`, `<brand-overlay>/scripts/fetch-intro-stinger.sh` | `brands/retro/kit/` | brand specifics in a brand kit |
 | Automatest compositions | `shared/remotion/AutomatestShortComposition.tsx`, `AutomatestTrainingComposition.tsx` | `brands/automatest/kit/remotion/` | same |
-| Generic omg-shorts references | `ost-adaptive-music-and-voice.md`, `remotion-ffmpeg-and-qc-rules.md`, `hd-video-restoration-and-matting.md`, `digital-twin-cinema-and-active-pill.md`, `cloud-drive-lifecycle.md`, `script-and-retention-playbook.md`, `pro-essayist-and-mit-patterns.md`, `episode-config.schema.json` | the generic skill each one describes (audio/retro-bgm-sfx, pipeline/remotion-vertical-short, presenter/presenter-plate-cleanup, delivery/video-delivery-drive-and-publish, pipeline/shorts-producer, pipeline/brand-video-pipeline) | the file names read as generic; confirm each by reading before moving |
+| Generic retro-shorts references | `ost-adaptive-music-and-voice.md`, `remotion-ffmpeg-and-qc-rules.md`, `hd-video-restoration-and-matting.md`, `digital-twin-cinema-and-active-pill.md`, `cloud-drive-lifecycle.md`, `script-and-retention-playbook.md`, `pro-essayist-and-mit-patterns.md`, `episode-config.schema.json` | the generic skill each one describes (audio/retro-bgm-sfx, pipeline/remotion-vertical-short, presenter/presenter-plate-cleanup, delivery/video-delivery-drive-and-publish, pipeline/shorts-producer, pipeline/brand-video-pipeline) | the file names read as generic; confirm each by reading before moving |
 | Drifted duplicate references | the 3 `commercial-license-matrix.md`, 2 `digital-twin-cinema-and-presets.md`, 2 `restoration-and-3pt-relighting.md` | one canonical copy under `presenter/presenter-plate-cleanup/references/` | AUDIT section 5.1; deletion needs the delete guard and the owner's code |
 | Three Remotion template homes | `shared/remotion/`, `shared/remotion-template/`, `remotion-vertical-short/templates/` | one home under `pipeline/remotion-vertical-short/templates/` plus `shared/remotion-lib/` for what several skills import | AUDIT section 5.9; caption renderers are being edited on `ChaosEngine/text-align`, so wait for it |
 | Router index | `references/house/router.md` | generated from the manifest | one source |
@@ -243,7 +243,7 @@ One script, `docs/skill-map/tools/skillmap_move.py` (written in phase 2), driven
 | Skill | Split into | Notes |
 | --- | --- | --- |
 | `video-qa-gate` (24 scripts) | `qa/video-qa-gate` (orchestrator `qa_gate.sh`, sheets, grid, luma, preview, encode test, vqmetrics), `qa/qa-presenter-gates` (alpha, shimmer, edge halo, framing stability, headroom, split headroom, face overlap, presenter track, skin hue, CFR), `qa/qa-audio-gates` (music under voice, reverb tail, SFX density, voice QA), `qa/qa-text-and-motion-gates` (caption contrast, caption crop, text alignment from `ChaosEngine/text-align`, loop seam) | `qa_gate.sh` stays the one command and calls the sibling gate folders through manifest-derived paths, so the CI smoke test and the cards do not change. Do this after `ChaosEngine/text-align` and the round-10 QA fixes merge; they edit these scripts now |
-| `omg-shorts` (15 files) | brand playbook (SKILL.md, owner preferences, field lessons and overrides, brand palette, gaming flavour) stays; generic references move out (section 4.1) | the brand skill then names generic skills, never the reverse |
+| `retro-shorts` (15 files) | brand playbook (SKILL.md, owner preferences, field lessons and overrides, brand palette, gaming flavour) stays; generic references move out (section 4.1) | the brand skill then names generic skills, never the reverse |
 | `word-captions-arabic-english` | `captions/word-captions-arabic-english` (build, style, sync, remap, spoken-vs-script) and `captions/asr-word-timing` (ASR profile, transcribe, CTC align; absorbs the draft guidance of `subtitle-asr-draft`) | removes the captions <-> dub-text cycle |
 | `anime-*` step skills | no physical split; manifest field `group: anime-rig` marks the six as one family, the character package is the deliverable route and the rig is the preview route | a group is the only place a dependency cycle is allowed |
 | `tts-voice-clone-ab-tuning` | promote the approved English chain to `voice/english-dub-chain` (SKILL.md wrapper over `shared/scripts/english_dub_chain`), leave a pointer in the old reference | Automatest voice tasks route to one named skill |
@@ -282,7 +282,7 @@ Mutation checks for the new tests: add a dead link, an undeclared sibling path, 
 1. Merge the topic branches (anime package, text alignment, English dub chain, sprite rule, GPU watch, round-10 fixes). Re-run `skillmap_audit.py` so the manifest includes them (their pending entries turn into real ones).
 2. Write `skillmap_move.py` and `tests/test_skill_map.py` (tests first, red on the current tree for the 12 dead links).
 3. Commit 1 moves, commit 2 rewrites, commit 3 installer, tests, generated entry and router.
-4. Run the full suite, the CI smoke command and the rename-history check; open the PR; Karim reviews; the owner says yes before merge.
+4. Run the full suite, the CI smoke command and the rename-history check; open the PR; Orchestrator reviews; the owner says yes before merge.
 5. Phase 3 (separate PRs): section 4.1 moves, section 6 splits, delete of drifted duplicates (delete guard code from the owner), box mirror regeneration.
 
 ## 10. Open questions for the owner

@@ -1,7 +1,7 @@
 ---
 name: motion-title-openers
 description: >-
-  Use when a Short or video needs an animated title opener instead of static text (OMG, Automatest, SHAFT or ChaosEngine launch and tutorial videos): a Handjet title (Arabic, English, or Arabic with inline Latin terms) that blurs in word by word, settles, breathes and exits, as a Remotion component with source lint, frame checks and a licence gate for any borrowed animation code.
+  Use when a Short or video needs an animated title opener instead of static text (retro, Automatest, SHAFT or ChaosEngine launch and tutorial videos): a Handjet title (Arabic, English, or Arabic with inline Latin terms) that blurs in word by word, settles, breathes and exits, as a Remotion component with source lint, frame checks and a licence gate for any borrowed animation code.
 ---
 
 # Animated title openers (Handjet, Arabic-safe, seek-safe)
@@ -9,7 +9,7 @@ description: >-
 Owner request t122u (2026-12-12): "we may use them to generate the initial title footage rather than simple written static text". Research and verdicts: [`research/motion-gen-2026-12-12/RESEARCH.md`](../../research/motion-gen-2026-12-12/RESEARCH.md).
 
 ## Use when
-- A video starts with, or changes topic through, a title that should move (OMG Short title slam, Automatest course title, a SHAFT or ChaosEngine launch or install tutorial).
+- A video starts with, or changes topic through, a title that should move (retro Short title slam, Automatest course title, a SHAFT or ChaosEngine launch or install tutorial).
 - You are about to pull an animation from a third-party library (remocn, cinetic and similar): audit it here first.
 
 ## Do not use when
@@ -20,7 +20,7 @@ Owner request t122u (2026-12-12): "we may use them to generate the initial title
 
 ## The rules this skill exists for
 1. **Arabic is animated per word, never per glyph.** Splitting a cursive word into one span per letter, or adding letter-spacing, breaks the joins. The popular entrance `BlurSweep` of cinetic splits per letter and is Latin-only; many of remocn's text effects do the same (counted in RESEARCH.md). Per-letter reveal here is Latin only (`lang === "en"`), and the lint refuses an unguarded split.
-2. **The brand's title font** (owner decision, 2026-12-12): brand-kit field `fonts.title` (`family`, `file`, `weight`); OMG = Handjet, Automatest = IBM Plex Sans Arabic. Older kits fall back to `fonts.arabic`. No fallback family: a missing font must show up. The lint checks the same field (`--brand-kit`). Arabic still animates per word, whatever the font.
+2. **The brand's title font** (owner decision, 2026-12-12): brand-kit field `fonts.title` (`family`, `file`, `weight`); retro = Handjet, Automatest = IBM Plex Sans Arabic. Older kits fall back to `fonts.arabic`. No fallback family: a missing font must show up. The lint checks the same field (`--brand-kit`). Arabic still animates per word, whatever the font.
 3. **Seek-safe**: every value is a pure function of the frame. No CSS `animation` or `transition`, no `Math.random`, no `Date`, no timers. That is what keeps a re-render byte-stable and a scrub flicker-free.
 4. **Inside the safe box.** The layout reads the safe zones from the house file (the same file `theme.ts` reads); nothing is typed into the platform UI zones.
 5. **House motion numbers** come from the house file: stagger between words (house motion.word_stagger_ms), exit shorter than entrance (house motion.exit_to_entrance_ratio), no spring on opacity or colour, floor to the frame.

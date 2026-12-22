@@ -19,13 +19,17 @@ if str(SCRIPTS_DIR) not in sys.path:
     sys.path.insert(0, str(SCRIPTS_DIR))
 
 import video_producer_ctl as ctl  # noqa: E402
+import sys as _sys
+if str(Path(__file__).resolve().parent) not in _sys.path:
+    _sys.path.insert(0, str(Path(__file__).resolve().parent))
+from overlay_support import overlay_path  # private brand overlay fallback
 
 
 class TestVideoProducerModes(unittest.TestCase):
     def test_top_level_skill_has_zero_em_dashes_and_three_modes(self) -> None:
         skill_text = (REPO_ROOT / "SKILL.md").read_text(encoding="utf-8")
         self.assertNotIn("\u2014", skill_text, "SKILL.md must contain zero em-dashes")
-        for mode_id in ("omg-shorts", "automatest-shorts", "automatest-training"):
+        for mode_id in ("retro-shorts", "automatest-shorts", "automatest-training"):
             self.assertIn(mode_id, skill_text)
 
     def test_pyproject_version_is_4_0_0(self) -> None:
@@ -37,8 +41,8 @@ class TestVideoProducerModes(unittest.TestCase):
         self.assertEqual(res["version"], "4.0.0")
         self.assertEqual(res["modeCount"], 3)
         by_id = {m["modeId"]: m for m in res["modes"]}
-        self.assertEqual(by_id["omg-shorts"]["width"], 1080)
-        self.assertEqual(by_id["automatest-shorts"]["companionSprite"], "robo-mohab")
+        self.assertEqual(by_id["retro-shorts"]["width"], 1080)
+        self.assertEqual(by_id["automatest-shorts"]["companionSprite"], "pixel-companion")
         self.assertEqual(by_id["automatest-training"]["width"], 1920)
         self.assertIsNone(by_id["automatest-training"]["companionSprite"])
 
@@ -56,7 +60,7 @@ class TestVideoProducerModes(unittest.TestCase):
         p_arch = ctl.compose_music_prompt("automatest-shorts", script_text="رحلة senior SDET mindset")
         self.assertEqual(p_arch["archetype"], "architects-horizon")
 
-        p_omg = ctl.compose_music_prompt("omg-shorts", game_title="Hollow Knight")
+        p_omg = ctl.compose_music_prompt("retro-shorts", game_title="Hollow Knight")
         self.assertIn("Hollow Knight", p_omg["prompt"])
 
         p_trn = ctl.compose_music_prompt("automatest-training")
@@ -143,16 +147,16 @@ class TestVideoProducerModes(unittest.TestCase):
         self.assertEqual(plan["segments"][4]["compareClinicColors"]["antiPatternBg"], "#F7E6E6")
         self.assertEqual(plan["segments"][4]["compareClinicColors"]["cleanPatternBg"], "#00335C")
 
-    def test_compile_sprite_spec_robo_mohab_pixel_ahmed_and_training_rejection(self) -> None:
+    def test_compile_sprite_spec_pixel_companion_pixel_companion_and_training_rejection(self) -> None:
         robo = ctl.compile_sprite_spec("automatest-shorts")
-        self.assertEqual(robo["characterId"], "robo-mohab")
+        self.assertEqual(robo["characterId"], "pixel-companion")
         self.assertEqual(robo["visorHex"], "#FFB547")
         self.assertEqual(robo["chassisPrimaryHex"], "#0060A8")
         self.assertEqual(len(robo["states"]), 6)
 
-        ahmed = ctl.compile_sprite_spec("omg-shorts")
-        self.assertEqual(ahmed["characterId"], "pixel-ahmed")
-        self.assertEqual(len(ahmed["states"]), 6)
+        presenter = ctl.compile_sprite_spec("retro-shorts")
+        self.assertEqual(presenter["characterId"], "pixel_companion")
+        self.assertEqual(len(presenter["states"]), 6)
 
         with self.assertRaises(ValueError):
             ctl.compile_sprite_spec("automatest-training")
@@ -200,7 +204,7 @@ class TestVideoProducerModes(unittest.TestCase):
         self.assertEqual(ctl.audit_logos("السيستيم شغال تمام", ["Steam"])[0], 2)
         self.assertEqual(ctl.audit_logos("لعبة على بلايستيشن", ["PS5"])[0], 0)
 
-        ep_cfg = json.loads((REPO_ROOT / "episodes/control-oldest-house/data/episode_config.json").read_text(encoding="utf-8"))
+        ep_cfg = json.loads((overlay_path("episodes/control-oldest-house/data/episode_config.json")).read_text(encoding="utf-8"))
         ok_code, ok_rep = ctl.validate_production_config(ep_cfg, repo_root=REPO_ROOT)
         self.assertEqual(ok_code, 0, msg=ok_rep)
 

@@ -1,14 +1,14 @@
-# omg-fans-during-jobs: systemd --user unit. Fans at 100% while a gpusched job runs, omg-fan stock when idle
+# retro-fans-during-jobs: systemd --user unit. Fans at 100% while a gpusched job runs, fans-during-jobs stock when idle
 # (owner decision 2026-12-12). Installed by scripts/install-fans-during-jobs.sh, which replaces @LIB@ with the
 # directory that holds fans_during_jobs.py. Rollback: see SKILL.md, section "Rollback".
 [Unit]
-Description=omg-fans-during-jobs: fans at 100% while a gpusched job runs, defaults when idle
+Description=retro-fans-during-jobs: fans at 100% while a gpusched job runs, defaults when idle
 After=gpuwatch.service
 
 [Service]
 Type=simple
 ExecStart=/usr/bin/python3 @LIB@/fans_during_jobs.py
-Environment=FANS_DURING_JOBS_DIR=%h/.local/state/omg-fans-during-jobs
+Environment=FANS_DURING_JOBS_DIR=%h/.local/state/retro-fans-during-jobs
 Nice=10
 Restart=on-failure
 RestartSec=5

@@ -16,7 +16,7 @@ items:
     pass: exit code 0
 - id: brand-kit-manifest.typography_kit
   title: Brand kit fonts, licences and palette pass
-  description: fonts.arabic, fonts.latin, fonts.mono and fonts.licences are declared with free-commercial licences; the palette keeps contrast. Brand defaults are the OMG pixel pair and the Automatest tech pair.
+  description: fonts.arabic, fonts.latin, fonts.mono and fonts.licences are declared with free-commercial licences; the palette keeps contrast. Brand defaults are the retro pixel pair and the Automatest tech pair.
   kind: mechanical
   severity: blocker
   stage: plan
@@ -34,13 +34,13 @@ items:
     pass: exit code 0
 - id: brand-kit-manifest.sprite_required_declared
   title: Brand kit says whether the presenter sprite is required
-  description: assets.character names this video's presenter sprite and assets.character.required says if it must appear (OMG requires Pixel Ahmed; other brands optional).
+  description: assets.character names this video's presenter sprite and assets.character.required says if it must appear (retro requires pixel companion; other brands optional).
   kind: manual
   severity: major
   stage: plan
   when_any:
   - sprite
-  - brand_omg
+  - brand_retro
   manual:
     how: Read assets.character in the brand kit and compare with the plan sprite block.
     evidence: brand kit excerpt and plan.sprite
@@ -57,7 +57,7 @@ items:
     pass: exit code 0
 - id: brand-kit-manifest.logo_usage_check
   title: Canonical Automatest brand kit logos, hashes and contrast verified
-  description: Every logo path in shared/brand/automatest/brand-kit.json exists with a SHA-256 matching both the kit and shared/brand-logos/registry.json, every contrast pair meets the WCAG floor, every font file and hash matches the fonts manifest and the lock, and every delivered logo asset under PROJECT_DIR/brand matches an official registry entry.
+  description: Every logo path in <brand-overlay>/brand-kit.json exists with a SHA-256 matching both the kit and shared/brand-logos/registry.json, every contrast pair meets the WCAG floor, every font file and hash matches the fonts manifest and the lock, and every delivered logo asset under PROJECT_DIR/brand matches an official registry entry.
   kind: mechanical
   severity: blocker
   stage: plan
@@ -70,5 +70,5 @@ items:
     label: palette contrast ratio
   check:
     script: skill:brand-kit-manifest/scripts/logo_usage_check.py
-    args: --kit shared/brand/automatest/brand-kit.json --pack-dir PROJECT_DIR
+    args: --kit <brand-overlay>/brand-kit.json --pack-dir PROJECT_DIR
     pass: exit code 0

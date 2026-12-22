@@ -73,7 +73,7 @@ def _pixelize_png(path: Path, P: int, pal: np.ndarray):
 
 def make_pixel(dst: Path, P: int = 3) -> Path:
     """OMG pixel-profile fixture: placeholder art quantised to the OMG palette, hard alpha, aligned to the pixel grid."""
-    mp.build(dst, W, H, 8.0, "omg")
+    mp.build(dst, W, H, 8.0, "retro")
     ms = 2 * P
     Image.new("RGBA", (ms, ms), (240, 230, 200, 255)).save(dst / "sprites/mote.png")
     m = load(dst)
@@ -94,8 +94,8 @@ def make_pixel(dst: Path, P: int = 3) -> Path:
     for sp in m["sprites"]:
         if sp["id"] == "mote":
             sp["cell_size"] = list(Image.open(dst / "sprites/mote.png").size)
-    m["style_profile"] = "omg-pixel"
-    m["pixel"] = {"pixel_size": P, "palette_source": "omg-brand", "palette": PAL, "stepped_fps": 12}
+    m["style_profile"] = "retro-pixel"
+    m["pixel"] = {"pixel_size": P, "palette_source": "retro-brand", "palette": PAL, "stepped_fps": 12}
     (dst / "masks").mkdir(exist_ok=True)
     a = np.zeros((H, W), dtype=np.uint8)
     a[int(H * 0.62):, int(W * 0.30):int(W * 0.70)] = 255
@@ -196,27 +196,27 @@ class TestScope(Base):
     def test_omg_ambient_package_is_accepted(self):
         r = vp.validate(self.pixel, allow_small=True, render_qa=True, strict=True)
         self.assertTrue(r["ok"], r["errors"])
-        self.assertEqual(r["info"]["brand"], "omg")
+        self.assertEqual(r["info"]["brand"], "retro")
 
     def test_omg_anime_character_package_is_rejected(self):
         d = anime_mp.build(self.base / "anime")
         self.assertTrue(avp.validate(d, allow_small=True, allow_fixture=True)["ok"])
-        r = avp.validate(d, allow_small=True, allow_fixture=True, for_brand="omg")
+        r = avp.validate(d, allow_small=True, allow_fixture=True, for_brand="retro")
         self.assertFalse(r["ok"])
-        self.assertTrue(any("never used in OMG" in e for e in r["errors"]), r["errors"])
+        self.assertTrue(any("never used in retro" in e for e in r["errors"]), r["errors"])
         m = json.loads((d / "character.json").read_text(encoding="utf-8")) if (d / "character.json").is_file() else None
         if m is not None:
-            m["scope"] = {"brand": "omg"}
+            m["scope"] = {"brand": "retro"}
             (d / "character.json").write_text(json.dumps(m), encoding="utf-8")
             r = avp.validate(d, allow_small=True, allow_fixture=True)
-            self.assertTrue(any("never used in OMG" in e for e in r["errors"]), r["errors"])
+            self.assertTrue(any("never used in retro" in e for e in r["errors"]), r["errors"])
             m["scope"] = {"brand": "automatest"}
             (d / "character.json").write_text(json.dumps(m), encoding="utf-8")
             self.assertTrue(avp.validate(d, allow_small=True, allow_fixture=True, for_brand="automatest")["ok"])
 
     def test_house_scope_split(self):
-        self.assertTrue(any("OMG" in x for x in house_standards.get("ambient.scope.allowed")))
-        self.assertIn("OMG", house_standards.get("anime.scope.excluded"))
+        self.assertTrue(any("retro" in x for x in house_standards.get("ambient.scope.allowed")))
+        self.assertIn("retro", house_standards.get("anime.scope.excluded"))
 
 
 class TestRealMotionDeclarations(Base):
@@ -251,7 +251,7 @@ class TestPixelProfile(Base):
         m = am.load_manifest(self.pixel)
         tl = am.build_timeline(m)
         P = m["pixel"]["pixel_size"]
-        self.assertEqual(tl["style_profile"], "omg-pixel")
+        self.assertEqual(tl["style_profile"], "retro-pixel")
         for s in tl["sprites"]:
             self.assertTrue(all(abs(v / P - round(v / P)) < 1e-6 for v in s["x"]), s["id"])
             self.assertTrue(all(abs(v / P - round(v / P)) < 1e-6 for v in s["y"]), s["id"])
@@ -261,9 +261,9 @@ class TestPixelProfile(Base):
     def test_pixel_profile_rejects_smooth_art_and_bad_pixel_size(self):
         p = self.fresh(self.painted, "pix-smooth")
         m = load(p)
-        m["scope"]["brand"] = "omg"
-        m["style_profile"] = "omg-pixel"
-        m["pixel"] = {"pixel_size": 3, "palette_source": "omg-brand", "palette": PAL}
+        m["scope"]["brand"] = "retro"
+        m["style_profile"] = "retro-pixel"
+        m["pixel"] = {"pixel_size": 3, "palette_source": "retro-brand", "palette": PAL}
         save(p, m)
         self.assertTrue(errs(p), "smooth painted art must fail the pixel profile")
         p = self.fresh(self.pixel, "pix-size")

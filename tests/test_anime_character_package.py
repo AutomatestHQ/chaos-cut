@@ -81,7 +81,7 @@ class TestSpecAndHouseKeys(unittest.TestCase):
     def test_owner_rules_are_in_spec_skill_card_and_agents(self):
         spec = (SK / "references/SPEC.md").read_text(encoding="utf-8")
         for needle in ("NO neural/AI lip-sync", "drawn_viseme_swap", "never renders subtitles or any other text", "Live2D", "pending", "Persona 4 and Persona 5",
-                       "Safe zones", "Mohab", "provenance", "AI image tools", "human artist", "## 13. Art generation brief", "## 14. Art brief, human artist route",
+                       "Safe zones", "the owner", "provenance", "AI image tools", "human artist", "## 13. Art generation brief", "## 14. Art brief, human artist route",
                        "never publish", "Never present a render as final"):
             self.assertIn(needle.lower(), spec.lower(), needle)
         for f in ("skills/anime-character-package/SKILL.md", "cards/aspects/character-animation.md", "AGENTS.md", "skills/anime-character-package/references/FFRAMES-BUILD.md"):
@@ -95,7 +95,7 @@ class TestSpecAndHouseKeys(unittest.TestCase):
     def test_scope_is_automatest_and_school_only_never_omg(self):
         for f in ("skills/anime-character-package/SKILL.md", "skills/anime-character-package/references/SPEC.md", "AGENTS.md", "references/house/router.md"):
             t = (ROOT / f).read_text(encoding="utf-8")
-            self.assertRegex(t, r"(?i)never (for )?OMG|NOT for OMG|never OMG|not used in OMG", f)
+            self.assertRegex(t, r"(?i)never (for )?retro|NOT for retro|never retro|not used in retro", f)
             self.assertIn("Automatest", t, f)
         scope = house_standards.get("anime.scope")
         self.assertIn("never", scope["excluded"])

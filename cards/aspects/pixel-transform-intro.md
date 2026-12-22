@@ -1,9 +1,9 @@
 ---
 name: pixel-transform-intro
 description: >-
-  Use when an 8-bit styled Short (OMG) opens with, or shifts topic through, the Control v4 pixel transformation intro: stepped pixel dissolve that never covers the face, typed retro title card with a sprite pop, reverse dissolve into the plate.
+  Use when an 8-bit styled Short (retro) opens with, or shifts topic through, the Control v4 pixel transformation intro: stepped pixel dissolve that never covers the face, typed retro title card with a sprite pop, reverse dissolve into the plate.
 owns: [pixel_transform]
-owner: Nova
+owner: Shorts Director
 ---
 # Aspect card: pixel-transform-intro
 
@@ -11,7 +11,7 @@ The ONLY place this aspect's rules live. Numbers are read from `shared/house-sta
 
 ## Inputs
 - The A-roll plate and its tracked face boxes per frame (frame pixels).
-- Texts (title, typed line, Arabic line, hook and brand words), brand fonts, ink and accent colours, sprite frames (required for OMG).
+- Texts (title, typed line, Arabic line, hook and brand words), brand fonts, ink and accent colours, sprite frames (required for retro).
 - For the check: the render, the dissolve start frame and the face boxes.
 
 ## Params (house keys)
@@ -29,8 +29,8 @@ The ONLY place this aspect's rules live. Numbers are read from `shared/house-sta
 - **Same effect as v4.** Stepped cells in a seeded order, ink with the diagonal accent pattern, hard edges, no blur or fade, one effect per beat. Parameters are not tuned per video; a new look is a new variant with its own params file and an A/B.
 - **Never over the face.** Every cell touching the grown face box is skipped; the face stays visible through the dissolve.
 - **Full frame, short, once.** The dissolve is full frame (a title-area-only re-cover reads as a stray box), within the allowed length, on the cold open or one topic shift, never over the payoff.
-- **Title card.** Text inside the safe zones on one centre axis; Arabic one isolated RTL run with connected letters; the sprite pops with real frames (OMG: Pixel Ahmed required).
-- **Brand.** The v4 ink and accent are the OMG defaults; other brands pass their own colours and need the owner's yes. Automatest keeps its tech transitions by default.
+- **Title card.** Text inside the safe zones on one centre axis; Arabic one isolated RTL run with connected letters; the sprite pops with real frames (retro: pixel companion required).
+- **Brand.** The v4 ink and accent are the retro defaults; other brands pass their own colours and need the owner's yes. Automatest keeps its tech transitions by default.
 - **Frame-driven.** Everything from `useCurrentFrame()`, Remotion `random` and `spring`; no CSS transition, no filter.
 
 ## Commands

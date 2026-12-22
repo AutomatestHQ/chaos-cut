@@ -8,7 +8,7 @@ description: >-
 
 # Video matting, flicker-free
 
-Owner rule (Mohab, 2026-12-12): he hates flicker or flashing from background removal. Measure flicker on a 5 s clip FIRST, before matting a whole episode.
+Owner rule (the owner, 2026-12-12): he hates flicker or flashing from background removal. Measure flicker on a 5 s clip FIRST, before matting a whole episode.
 Rules and numbers for the route itself stay in [`cards/aspects/matting-cutout.md`](../../cards/aspects/matting-cutout.md) (house keys `matte.*`);
 this skill owns the flicker gate, the candidate research and the licence log.
 
@@ -54,11 +54,11 @@ Thresholds: house keys `qa_thresholds.matte_flicker.*` (INTERIM, set a priori; t
 Static test: box-9 mean |dY| < `motion_thr` AND no 3x3-smoothed |dY| > 2x`motion_thr` within 4 px. Known blind spot: a moving edge with zero luma contrast against the room counts as static (false fail, never a false pass).
 Face box: `--face-boxes FILE.json` (one [x,y,w,h] fraction per frame from YuNet, 5-frame median) beats `--face-box`; otherwise a silhouette heuristic. Always finish with the manual eyeball pass on a light AND a dark background (qa item `flicker_eyeball`).
 
-## Wired into the final gate (Karim round 10 P1-1)
+## Wired into the final gate (Orchestrator round 10 P1-1)
 `skills/video-qa-gate/scripts/qa_gate.sh` runs `matte_flicker.py --size 540x960` whenever the render uses a matte (`ALPHA_VIDEO` set): inputs `MATTE_ALPHA` + `MATTE_SOURCE` (and optional `MATTE_FACE_BOXES`, per-frame YuNet fractions; an empty or short list exits 2).
 `render_short.sh` takes the first presenter shot's `alpha` and `src` from the storyboard unless you export them. In the short profile a missing input is a FAIL, never a skip. A render without a matte (the zero-ML fast path) has nothing to flicker and does not run it.
 
-## GPU, VRAM and the gate (Omar re-review P2)
+## GPU, VRAM and the gate (Course Producer re-review P2)
 - Matting is a GPU job: peak about 2.4 GB VRAM when run the house way (BiRefNet pass, unload, then the ViTMatte-small pass: ONE model at a time, batch 1, fp16; `stream_matte.py --dry-run` reports the estimate), far under the house `rog.vram` guard (`python3 shared/scripts/house_standards.py vram guard_mib`).
 - Size `--vram` under the guard limit and unleased available VRAM; `gpusched` and `gpu_gate.sh` fail fast with exit `2` on oversized requests (showing requested vs available MiB) instead of queueing indefinitely.
 - Start it through the gpu-watch gate (`skills/gpu-watch/scripts/gpu_gate.sh run` or `shared/scripts/rog_gpu_job.sh run --device cuda`): strict FIFO queue, VRAM and temperature checks, never beside another GPU job.

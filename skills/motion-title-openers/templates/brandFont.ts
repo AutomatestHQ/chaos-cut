@@ -1,5 +1,5 @@
 // Loads the brand's TITLE font before the first frame (delayRender), so Arabic shaping is final in every frame.
-// The font is a brand-kit field: fonts.title = { family, file } (OMG: Handjet; Automatest: IBM Plex Sans Arabic). Older kits without
+// The font is a brand-kit field: fonts.title = { family, file } (retro: Handjet; Automatest: IBM Plex Sans Arabic). Older kits without
 // fonts.title fall back to fonts.arabic and its entry in fonts.files. No generic fallback family on purpose: a missing font must show
 // up in the render, never be hidden.
 import { continueRender, delayRender, staticFile } from "remotion";

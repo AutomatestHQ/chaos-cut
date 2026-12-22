@@ -7,7 +7,7 @@ descriptive User-Agent, serial requests, at most one per second). Refuses anythi
   fetch_commons.py get "File:Wright Flyer.jpg" --id flyer --project DIR         # download one + append to DIR/photos.json
 
 Licence verdicts (policy, not legal advice; the owner decides the REVIEW rows):
-  ALLOW   public domain, CC0, CC BY and CC BY-SA (any version; SA allowed by the owner, Mohab, 2026-12-12): the credit line is
+  ALLOW   public domain, CC0, CC BY and CC BY-SA (any version; SA allowed by the owner, the owner, 2026-12-12): the credit line is
           built automatically (credit_line) and stored on the row, then printed in credits.md
   REFUSE  NC, ND, GFDL-only, fair use / non-free, unknown, or a licence string we cannot classify
 Never run as a loop over many files; one image at a time, looked at before it goes into the film.
@@ -26,7 +26,7 @@ from datetime import date
 from pathlib import Path
 
 API = "https://commons.wikimedia.org/w/api.php"
-UA = "video-producer-motiongen/1.0 (https://github.com/MohabMohie/video-producer; owner-run research tool)"
+UA = "video-producer-motiongen/1.0 (https://github.com/the upstream repository; owner-run research tool)"
 MAX_WIDTH = 2160   # request a scaled rendition, not the multi-megabyte original
 
 

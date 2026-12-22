@@ -1,4 +1,4 @@
-"""Karim round-9 re-review P1-4: the presenter alpha must line up geometrically with the presenter in the final."""
+"""Orchestrator round-9 re-review P1-4: the presenter alpha must line up geometrically with the presenter in the final."""
 from __future__ import annotations
 
 import json

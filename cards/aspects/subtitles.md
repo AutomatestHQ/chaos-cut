@@ -3,7 +3,7 @@ name: subtitles
 description: >-
   Use when a video needs sidecar subtitle files (SRT/VTT) for YouTube: Arabic and English tracks, cue timing and reading speed, RTL-correct files, multi-language upload, and no double text with burned-in captions.
 owns: [publish_gate.sidecar]
-owner: Nova
+owner: Shorts Director
 ---
 # Aspect card: subtitles
 
@@ -44,7 +44,7 @@ ffmpeg -v error -i subs.ar.srt -f srt -   # parses? repeat for subs.en.srt / .vt
 - [ ] with burned-in captions on screen, the same-language sidecar track is not set to default-on (no double text); the other language is offered
 
 ## Level 3 detail (scripts, templates, field lessons)
-- `skills/subtitle-asr-draft` (Karim)
+- `skills/subtitle-asr-draft` (Orchestrator)
 - `skills/word-captions-arabic-english`
 - `skills/meaning-first-dub-localization` (fitting lines to timing)
 - `skills/word-captions-arabic-english` (Arabic/mixed-script bidi isolation, punctuation-by-script `?` vs `؟`, and 2x zoom-crop glyph-shape QA consolidated from `arabic-rtl-copy-and-render-qa`)

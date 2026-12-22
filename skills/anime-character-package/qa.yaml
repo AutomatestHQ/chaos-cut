@@ -18,8 +18,8 @@ items:
     args: "PACKAGE --strict --for-brand BRAND"
     pass: exit code 0
 - id: anime-character-package.never_omg
-  title: Anime characters are never used in OMG channel videos
-  description: The package scope or the target brand must not be OMG. Ambient backgrounds for OMG are a separate package.
+  title: Anime characters are never used in retro channel videos
+  description: The package scope or the target brand must not be retro. Ambient backgrounds for retro are a separate package.
   kind: mechanical
   severity: blocker
   stage: plan

@@ -1,6 +1,6 @@
 {
  "schema": "chaos-engine/stage-gates-wiring/v1",
- "_doc": "Applied 2026-12-12: these entries now live in shared/stage-gates/omg-short.stage-gates.json (gates licence-log, publish-flag-off, rights-final); this file is the record of what publish-gate wired in. Edit the gates there, not here.",
+ "_doc": "Applied 2026-12-12: these entries now live in shared/stage-gates/vertical-short.stage-gates.json (gates licence-log, publish-flag-off, rights-final); this file is the record of what publish-gate wired in. Edit the gates there, not here.",
  "gates": [
   {
    "id": "licence-log",

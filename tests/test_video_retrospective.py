@@ -138,14 +138,14 @@ class RetroGate(unittest.TestCase):
 
 class Wiring(unittest.TestCase):
     def test_retro_is_the_final_stage_gate(self):
-        g = json.loads((ROOT / "shared/stage-gates/omg-short.stage-gates.json").read_text(encoding="utf-8"))
+        g = json.loads((ROOT / "shared/stage-gates/vertical-short.stage-gates.json").read_text(encoding="utf-8"))
         last = g["final_gate"]["gates"][-1]
         self.assertEqual(last["id"], "retro-filed")
         self.assertIn("video-retrospective/scripts/retro_check.py", last["check"]["command"])
         self.assertEqual(last["status"], "existing")
 
     def test_publish_gate_entries_moved_into_the_stage_gates(self):
-        g = json.loads((ROOT / "shared/stage-gates/omg-short.stage-gates.json").read_text(encoding="utf-8"))
+        g = json.loads((ROOT / "shared/stage-gates/vertical-short.stage-gates.json").read_text(encoding="utf-8"))
         ids = {x["id"]: x for s in g["stages"] for x in s["gates"]} | {x["id"]: x for x in g["final_gate"]["gates"]}
         for gid in ("licence-log", "publish-flag-off", "rights-final"):
             self.assertIn("publish-gate/scripts/publish_gate.py", ids[gid]["check"]["command"], gid)

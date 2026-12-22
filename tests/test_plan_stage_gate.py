@@ -18,7 +18,7 @@ import numpy as np
 import yaml
 
 REPO_ROOT = Path(__file__).resolve().parents[1]
-OMG_KIT = REPO_ROOT / "skills/brand-kit-manifest/templates/brand-kit.omg.example.json"
+OMG_KIT = REPO_ROOT / "skills/brand-kit-manifest/templates/brand-kit.retro.example.json"
 BRAND_TYPO_SCRIPT = REPO_ROOT / "skills/brand-kit-manifest/scripts/brand_typography_check.py"
 PREFLIGHT_SCRIPT = REPO_ROOT / "skills/video-qa-gate/scripts/preflight_render.py"
 PLAN_GATE_SCRIPT = REPO_ROOT / "skills/video-qa-gate/scripts/plan_gate.py"
@@ -57,8 +57,8 @@ def _make_passing_bundle(root: Path) -> dict[str, Path]:
     # 40s Short, 3.2s animated cold open, speech ends 37.0s, 3.0s animated end card with 4 words (req 2.518s)
     plan_yaml = {
         "episode": {"id": "ep_pass", "title": "Pass Fixture"},
-        "brand": {"name": "OMG", "style_pack": "omg-retro-8bit"},
-        "sprite": {"required": True, "style_pack": "omg-retro-8bit"},
+        "brand": {"name": "OMG", "style_pack": "retro-8bit"},
+        "sprite": {"required": True, "style_pack": "retro-8bit"},
         "timing": {
             "total_s": 40.0,
             "cold_open": {"start_s": 0.0, "duration_s": 3.2, "animated": True, "motion": "kinetic_title", "expected_mean_abs_diff": 2.4},
@@ -376,8 +376,8 @@ class TestIssue194PlanGate(unittest.TestCase):
             # SFX dead zone: 10.0..23.77s = 13.77s
             plan_yaml = {
                 "episode": {"id": "mgs_stage4b", "title": "MGS Replay"},
-                "brand": {"name": "OMG", "style_pack": "omg-retro-8bit"},
-                "sprite": {"required": True, "style_pack": "omg-retro-8bit"},
+                "brand": {"name": "OMG", "style_pack": "retro-8bit"},
+                "sprite": {"required": True, "style_pack": "retro-8bit"},
                 "timing": {
                     "total_s": 47.567,
                     "cold_open": {"start_s": 0.0, "duration_s": 3.2, "animated": False, "static": True, "mean_abs_diff": 0.0},

@@ -143,7 +143,7 @@ def _discover_raw_take(workdir: Path, pack_dir: Path, explicit_raw: Path | None 
             p for p in folder.iterdir()
             if p.is_file()
             and p.suffix.lower() in (".mp4", ".mov", ".mkv")
-            and not p.name.startswith("OMG - ")
+            and not p.name.startswith("retro - ")
             and "broll" not in p.name.lower()
         )
         if vids:

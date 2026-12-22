@@ -1,25 +1,25 @@
 #!/usr/bin/env python3
-"""Fans 100% while any gpusched job runs, default (omg-fan stock) otherwise. Owner request 2026-12-12 (pt147u).
+"""Fans 100% while any gpusched job runs, default (fans-during-jobs stock) otherwise. Owner request 2026-12-12 (pt147u).
 
 No scaling, no temperature curve. Polls the gpusched queue + leases every POLL_S seconds:
-  any job running/starting or any lease held -> sudo -n omg-fan full --ttl TTL   (renewed every RENEW_S)
-  nothing running                           -> sudo -n omg-fan stock
+  any job running/starting or any lease held -> sudo -n fans-during-jobs full --ttl TTL   (renewed every RENEW_S)
+  nothing running                           -> sudo -n fans-during-jobs stock
 Robustness: level-triggered (re-reads state every poll, so crashed jobs, cancelled jobs and gpusched restarts are handled);
 if the watcher API is down it falls back to queue.json/leases.json; if the state cannot be read it keeps the last decision;
-if the fan mode readback drifts from the wanted mode (e.g. omg-fan dead-man fired) it re-applies; omg-fan's own root dead-man
+if the fan mode readback drifts from the wanted mode (e.g. fans-during-jobs dead-man fired) it re-applies; fans-during-jobs's own root dead-man
 returns to stock within TTL if this service dies while fans are full; on SIGTERM/stop it restores stock.
-Runs as a systemd --user service (user units may use the passwordless `sudo -n /usr/local/sbin/omg-fan`)."""
+Runs as a systemd --user service (user units may use the passwordless `sudo -n /usr/local/sbin/fans-during-jobs`)."""
 import json, os, signal, subprocess, sys, time, urllib.request
 from pathlib import Path
 
 HOME = Path.home()
 # State dir (log + status). Override with FANS_DURING_JOBS_DIR; default is the XDG state dir.
-D = Path(os.environ.get("FANS_DURING_JOBS_DIR") or (Path(os.environ.get("XDG_STATE_HOME") or HOME / ".local/state") / "omg-fans-during-jobs"))
+D = Path(os.environ.get("FANS_DURING_JOBS_DIR") or (Path(os.environ.get("XDG_STATE_HOME") or HOME / ".local/state") / "retro-fans-during-jobs"))
 LOG = D / "fans-during-jobs.log"
 STATUS = D / "status.json"
 SD = Path(os.environ.get("GPUWATCH_STATE") or HOME / ".local/state/gpuwatch")
 API = "http://127.0.0.1:18790"
-OMG = ["sudo", "-n", "/usr/local/sbin/omg-fan"]
+retro = ["sudo", "-n", "/usr/local/sbin/fans-during-jobs"]
 POLL_S, TTL, RENEW_S = 2.0, 120, 45
 ACTIVE = {"running", "starting", "granted"}
 
@@ -45,7 +45,7 @@ def fans():
 
 def mode_readback():
     # full  = curve off (2,2) and asus pwm*_enable 0,0 (full-speed mode)
-    # stock = custom stock curve on (1,1, old omg-fan stock) OR asus pwm*_enable 2,2 (firmware auto, patched omg-fan stock)
+    # stock = custom stock curve on (1,1, old fans-during-jobs stock) OR asus pwm*_enable 2,2 (firmware auto, patched fans-during-jobs stock)
     c = (rd(C / "pwm1_enable"), rd(C / "pwm2_enable"))
     a = (rd(A / "pwm1_enable"), rd(A / "pwm2_enable"))
     if a == ("2", "2"):
@@ -94,7 +94,7 @@ def busy():
         return None, f"unknown (api {api_err}, files {type(e).__name__})"
 
 def apply(mode):
-    cmd = OMG + (["full", "--ttl", str(TTL)] if mode == "full" else ["stock"])
+    cmd = retro + (["full", "--ttl", str(TTL)] if mode == "full" else ["stock"])
     try:
         r = subprocess.run(cmd, capture_output=True, text=True, timeout=30)
         return r.returncode == 0, (r.stdout + r.stderr).strip().replace("\n", "; ")

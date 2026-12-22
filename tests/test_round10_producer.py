@@ -1,4 +1,4 @@
-"""Omar's re-review of e79c51c: ASR VRAM query failure -> CPU (P1), peak-aware free-VRAM requirement (P2-1), leftovers (P2-2, 5, 6)."""
+"""the course producer's re-review of e79c51c: ASR VRAM query failure -> CPU (P1), peak-aware free-VRAM requirement (P2-1), leftovers (P2-2, 5, 6)."""
 from __future__ import annotations
 
 import re
@@ -10,7 +10,7 @@ from unittest import mock
 
 ROOT = Path(__file__).resolve().parents[1]
 import os, tempfile  # noqa: E401,E402
-os.environ.setdefault("GPUWATCH_STATE", tempfile.mkdtemp(prefix="gpuwatch-omar-"))   # no real watcher snapshot in tests
+os.environ.setdefault("GPUWATCH_STATE", tempfile.mkdtemp(prefix="gpuwatch-course-producer-"))   # no real watcher snapshot in tests
 sys.path.insert(0, str(ROOT / "skills/word-captions-arabic-english/scripts"))
 sys.path.insert(0, str(ROOT / "shared/scripts"))
 import asr_profile as ap  # noqa: E402
@@ -35,7 +35,7 @@ def pick_fast(**kw):
 
 
 class AsrFallsBackToCpuWhenVramUnknown(unittest.TestCase):
-    """Unknown VRAM never keeps the GPU (Omar P1). Since t80u the pick asks the gpu-watch scheduler: transient failures are
+    """Unknown VRAM never keeps the GPU (Course Producer P1). Since t80u the pick asks the gpu-watch scheduler: transient failures are
     retried for rog.watch.unknown_wait_s, then the CPU lane is chosen with the reason; a missing nvidia-smi is not retried."""
 
     def test_query_returning_none_picks_cpu(self) -> None:

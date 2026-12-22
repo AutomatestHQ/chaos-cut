@@ -1,4 +1,4 @@
-"""Round 8 (PR #20 open review items): exported QA inputs, edge-halo wiring, new QA checks, Omar's re-review items. CPU only."""
+"""Round 8 (PR #20 open review items): exported QA inputs, edge-halo wiring, new QA checks, the course producer's re-review items. CPU only."""
 import json
 import os
 import shutil
@@ -7,6 +7,10 @@ import sys
 import tempfile
 import unittest
 from pathlib import Path
+import sys as _sys
+if str(Path(__file__).resolve().parent) not in _sys.path:
+    _sys.path.insert(0, str(Path(__file__).resolve().parent))
+from overlay_support import overlay_path  # private brand overlay fallback
 
 ROOT = Path(__file__).resolve().parents[1]
 TPL = ROOT / "skills/remotion-vertical-short/templates"
@@ -110,8 +114,8 @@ class CompositionUsesTheSameGeometry(unittest.TestCase):
         self.assertTrue(json.loads((TPL / "tsconfig.json").read_text())["compilerOptions"]["allowImportingTsExtensions"])
 
 
-class OmarReReview(unittest.TestCase):
-    """Omar's re-review of b7dd72b: #3 run-twin, #4 Turbo/MuseTalk mentions, #5 (O5) VRAM-aware ASR pick, #7 relight wording, #10, P2."""
+class ProducerReReview(unittest.TestCase):
+    """the course producer's re-review of b7dd72b: #3 run-twin, #4 Turbo/MuseTalk mentions, #5 (O5) VRAM-aware ASR pick, #7 relight wording, #10, P2."""
 
     def test_run_twin_pass_names_match_the_real_passes_and_use_house_encode(self):
         sys.path.insert(0, str(ROOT / "shared/scripts")); import rog_digital_twin_runner as tw
@@ -135,12 +139,12 @@ class OmarReReview(unittest.TestCase):
 
     def test_turbo_and_musetalk_mentions_are_owner_override_only(self):
         import re
-        import test_round10_omar as omar
-        for p in omar.repo_text_files():   # whole repo (Omar re-review 2026-12-12)
+        import test_round10_producer as producer_mod
+        for p in producer_mod.repo_text_files():   # whole repo (Course Producer re-review 2026-12-12)
             rel = str(p.relative_to(ROOT))
             for line in rd(rel).splitlines():
                 if re.search(r"Chatterbox Turbo|Nano/Turbo|/\s*`?Turbo`?\b|MuseTalk", line):
-                    self.assertRegex(line, omar.LeftoversGoneRepoWide.OVERRIDE.pattern, f"{rel}: {line[:120]}")
+                    self.assertRegex(line, producer_mod.LeftoversGoneRepoWide.OVERRIDE.pattern, f"{rel}: {line[:120]}")
 
     def test_asr_pick_checks_free_vram_and_falls_back_to_cpu(self):
         sys.path.insert(0, str(ROOT / "skills/word-captions-arabic-english/scripts")); import asr_profile as ap
@@ -158,7 +162,7 @@ class OmarReReview(unittest.TestCase):
         orig = ap.vram_mib
         try:
             ap.vram_mib = lambda: (100, 6144)
-            import test_round10_omar as om   # fake clock: the scheduler waits rog.watch.gpu_wait_s before the CPU lane
+            import test_round10_producer as om   # fake clock: the scheduler waits rog.watch.gpu_wait_s before the CPU lane
             self.assertEqual(om.pick_fast(cuda=True)[0]["device"], "cpu")
         finally:
             ap.vram_mib = orig
@@ -167,14 +171,15 @@ class OmarReReview(unittest.TestCase):
         import re
         pat = re.compile(r"(?i)\brelit\b|studio-relit|relighting|3-point relight")
         for rel in ("skills/automatest-training/SKILL.md", "README.md", "references/house/router.md"):
-            self.assertIsNone(pat.search(rd(rel)), rel)
-        # widened (Omar re-review 2026-12-12): repo-wide markdown scan, catches "relit" and "3-point relighting"
-        import test_round10_omar as omar
-        r = unittest.TestResult(); omar.LeftoversGoneRepoWide("test_relight_wording_gone").run(r)
+            text = overlay_path(rel).read_text(encoding="utf-8") if rel.startswith("skills/automatest-training/") else rd(rel)
+            self.assertIsNone(pat.search(text), rel)
+        # widened (Course Producer re-review 2026-12-12): repo-wide markdown scan, catches "relit" and "3-point relighting"
+        import test_round10_producer as producer_mod
+        r = unittest.TestResult(); producer_mod.LeftoversGoneRepoWide("test_relight_wording_gone").run(r)
         self.assertEqual(r.failures + r.errors, [])
 
     def test_automatest_shorts_points_at_the_shared_formula(self):
-        t = rd("skills/automatest-shorts/SKILL.md")
+        t = overlay_path("skills/automatest-shorts/SKILL.md").read_text(encoding="utf-8")
         for s in ("shorts-formula", "style_pack", "automatest-tech"):
             self.assertIn(s, t)
 

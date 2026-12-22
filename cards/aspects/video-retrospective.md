@@ -3,7 +3,7 @@ name: video-retrospective
 description: >-
   Use when a video has been delivered or abandoned and its learning retrospective must be filed before the video counts as done: lessons as diffs to one owner, QA misses as new checks, provisional limits promoted after two real uses, lessons log and metrics trend.
 owns: [retro, production_loop]
-owner: Nova
+owner: Shorts Director
 ---
 # Aspect card: video-retrospective
 

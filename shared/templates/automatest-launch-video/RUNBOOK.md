@@ -1,6 +1,6 @@
 # Automatest launch video — runbook
 
-Skill: `skills/automatest-launch-video`. Presenter: `shared/characters/anime-mohab-v4final2`.
+Skill: `skills/brand-overlay-loader/SKILL.md`. Presenter: `<brand-overlay>/characters/<anime-presenter>`.
 
 ## One-time setup
 1. `cp local.env.example local.env` and fill in the paths (git-ignored).
@@ -9,7 +9,7 @@ Skill: `skills/automatest-launch-video`. Presenter: `shared/characters/anime-moh
 
 **Where `words.json` comes from:** `WORDS_JSON` in `local.env` is the word-level timing of the FINAL voice WAV. Make it once per voice file with a local ASR that outputs word timestamps (for example faster-whisper with `word_timestamps=True`), in the shape `[{"words":[{"w":"...","s":<start s>,"e":<end s>}]}, ...]`. Check it by ear or against the script at every cut point, because director cues and hard cuts snap to these onsets. If the voice file changes, regenerate it.
 3. Rhubarb Lip Sync 1.14.0 (mouth timing for the presenter): download the Linux release zip from the Rhubarb GitHub releases page (MIT licence), unzip it anywhere outside the repo, and point `RHUBARB` in `local.env` at the `rhubarb` binary.
-4. Rebuild and verify the presenter package once: `bash shared/characters/anime-mohab-v4final2/rebuild.sh <unzipped assets> <AVATAR_DIR>` → `REBUILD_VERIFIED`.
+4. Rebuild and verify the presenter package once: `bash <brand-overlay>/characters/<anime-presenter> <unzipped assets> <AVATAR_DIR>` → `REBUILD_VERIFIED`.
 
 ## Per shot
 1. Write `shots/<shot>.json`:
@@ -33,7 +33,7 @@ Skill: `skills/automatest-launch-video`. Presenter: `shared/characters/anime-moh
 Moves between visible states use a 15-frame spring. Into or out of S3, S5 and S0 is a hard cut on a word onset.
 
 ## Presenter idle motion
-`build_shot.sh` renders the presenter with template-owned `render_presenter.py`, which reads the locked `anime-mohab-v4final2` layers read-only and leaves mouth selection, mouth timing and mouth layers untouched. Idle motion is strictly rigid and no-warp (no scale or mesh warp): seeded blinks every 3.0–5.0 s (`eye_half`/`eye_closed`/`eye_closed`/`eye_half`), body+head vertical breathing (`--breath-amp 4.0` package px at `--breath-period 3.9` s), head tilt about the head pivot (`--tilt-deg 1.6` deg from two slow sines plus speech envelope), head nod (`--nod-px 3.5` package px), and sideways head drift (`--drift-px 4.0` package px at `--drift-period 7.0` s). `qa_g2.py` masks out the package mouth bounding box (dilated 12 px and mapped through `layout.json`, configurable via `--avatar-pkg`) before counting changed pixels, and fails `avatar_idle_motion_outside_mouth` if any visible presenter span has a 0.5 s or longer static non-mouth run while keeping `avatar_unique_frames`.
+`build_shot.sh` renders the presenter with template-owned `render_presenter.py`, which reads the locked `anime-presenter-v4` layers read-only and leaves mouth selection, mouth timing and mouth layers untouched. Idle motion is strictly rigid and no-warp (no scale or mesh warp): seeded blinks every 3.0–5.0 s (`eye_half`/`eye_closed`/`eye_closed`/`eye_half`), body+head vertical breathing (`--breath-amp 4.0` package px at `--breath-period 3.9` s), head tilt about the head pivot (`--tilt-deg 1.6` deg from two slow sines plus speech envelope), head nod (`--nod-px 3.5` package px), and sideways head drift (`--drift-px 4.0` package px at `--drift-period 7.0` s). `qa_g2.py` masks out the package mouth bounding box (dilated 12 px and mapped through `layout.json`, configurable via `--avatar-pkg`) before counting changed pixels, and fails `avatar_idle_motion_outside_mouth` if any visible presenter span has a 0.5 s or longer static non-mouth run while keeping `avatar_unique_frames`.
 
 ## Palettes
 - Source of truth: `brand-kit.json` (scenes and QA contrast pairs read it; no colour literals in scene code).

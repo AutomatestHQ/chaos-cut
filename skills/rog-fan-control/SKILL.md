@@ -1,6 +1,6 @@
 ---
 name: rog-fan-control
-description: Use when a heavy CPU or GPU render, encode or matting job runs on the owner's ASUS ROG Zephyrus G14 GA401 under Linux and the fans, thermals or the Balanced power profile are in question; fans at 100% while a gpusched job runs, the omg-fan presets, install and update commands, restore on exit, and how to measure it.
+description: Use when a heavy CPU or GPU render, encode or matting job runs on the owner's ASUS ROG Zephyrus G14 GA401 under Linux and the fans, thermals or the Balanced power profile are in question; fans at 100% while a gpusched job runs, the fans-during-jobs presets, install and update commands, restore on exit, and how to measure it.
 ---
 
 # rog-fan-control
@@ -8,16 +8,16 @@ description: Use when a heavy CPU or GPU render, encode or matting job runs on t
 Rules, hardware facts, the older per-session render preset and the Balanced decision are on the aspect card [`cards/aspects/thermal-gpu-session.md`](../../cards/aspects/thermal-gpu-session.md), section "Fan control during renders" (REVAMP card restructure, 2026-12-11). Decision key: `rog.fan` in `shared/house-standards.json`. Where that card or `rog.fan` still describes the temperature-based governor or the `render` curve as the job fan mode, the policy below (owner, 2026-12-12) takes precedence.
 
 ## Policy: fans at 100% while a gpusched job runs (owner decision 2026-12-12)
-- Whenever any gpusched watcher job is running or holds a lease, both fans run at 100% (`omg-fan full`). When nothing runs, the fans go back to the default: `omg-fan stock`, which since the fix below leaves the asus hwmon `pwm1_enable` and `pwm2_enable` at 2 (firmware automatic).
+- Whenever any gpusched watcher job is running or holds a lease, both fans run at 100% (`fans-during-jobs full`). When nothing runs, the fans go back to the default: `fans-during-jobs stock`, which since the fix below leaves the asus hwmon `pwm1_enable` and `pwm2_enable` at 2 (firmware automatic).
 - There is no scaling system or temperature governor to manage. The gpu-watch governor is disabled on the ROG for this reason.
-- The fans are switched by the companion `scripts/fans_during_jobs.py`, run as the systemd `--user` unit `omg-fans-during-jobs.service`. It polls `http://127.0.0.1:18790/queue` and `/leases` every 2 s (falls back to the gpusched state files if the API is down, and keeps its last decision if the state cannot be read).
-  - Busy: `sudo -n /usr/local/sbin/omg-fan full --ttl 120`, renewed every 45 s.
-  - Idle: `sudo -n /usr/local/sbin/omg-fan stock`.
-  - If the fan-mode readback drifts from the wanted mode it re-applies. On stop it restores stock. The root dead-man inside `omg-fan` returns to stock within the TTL if the companion dies while the fans are full.
+- The fans are switched by the companion `scripts/fans_during_jobs.py`, run as the systemd `--user` unit `retro-fans-during-jobs.service`. It polls `http://127.0.0.1:18790/queue` and `/leases` every 2 s (falls back to the gpusched state files if the API is down, and keeps its last decision if the state cannot be read).
+  - Busy: `sudo -n /usr/local/sbin/fans-during-jobs full --ttl 120`, renewed every 45 s.
+  - Idle: `sudo -n /usr/local/sbin/fans-during-jobs stock`.
+  - If the fan-mode readback drifts from the wanted mode it re-applies. On stop it restores stock. The root dead-man inside `fans-during-jobs` returns to stock within the TTL if the companion dies while the fans are full.
   - Readback: asus `pwm*_enable` 2,2 counts as stock; custom curve off (2,2) with asus 0,0 counts as full.
 
-## omg-fan stock fix (2026-12-13)
-The previous `stock` applied the safe stock curve but left asus `pwm*_enable` at 0 after a `full`, so the CPU fan stayed at about 8200 RPM when idle. `stock` now also writes 2 to asus `pwm1_enable` and `pwm2_enable`, returning both fans to firmware automatic control. The patched script was installed by the owner on 2026-12-13 at 03:52 Cairo; `scripts/omg-fan` in this folder is byte-identical to that installed `/usr/local/sbin/omg-fan`. The companion readback treats asus 2,2 as stock so it does not fight the patched stock.
+## fans-during-jobs stock fix (2026-12-13)
+The previous `stock` applied the safe stock curve but left asus `pwm*_enable` at 0 after a `full`, so the CPU fan stayed at about 8200 RPM when idle. `stock` now also writes 2 to asus `pwm1_enable` and `pwm2_enable`, returning both fans to firmware automatic control. The patched script was installed by the owner on 2026-12-13 at 03:52 Cairo; `scripts/fans-during-jobs` in this folder is byte-identical to that installed `/usr/local/sbin/fans-during-jobs`. The companion readback treats asus 2,2 as stock so it does not fight the patched stock.
 
 ## Known gap
 The companion only sees jobs that gpusched reports as running or that hold a lease. A wrapper that is waiting before it submits its gpusched job (for example a `run_cpu.sh`-style wrapper waiting its turn), or a job started outside gpusched, does not count as busy, so the fans can briefly drop to stock between jobs and go back to full when the next job starts. Workaround: run every heavy job through `gpusched run|submit|acquire`, and keep waiting wrappers short. Not fixed in the companion yet.
@@ -25,41 +25,43 @@ The companion only sees jobs that gpusched reports as running or that hold a lea
 ## Files
 | File | Purpose |
 | --- | --- |
-| `scripts/omg-fan` | root helper, presets only: `status`, `stock`, `full`, `render` (`--ttl SEC`). Installed to `/usr/local/sbin/omg-fan`. |
-| `scripts/install-omg-fan.sh` | owner, sudo: first install of `omg-fan` plus the sudoers line. `--uninstall` rolls it back. |
-| `scripts/install-omg-fan-update.sh` | owner, sudo: update an installed `omg-fan` to the repo copy with a dated backup and a verify step. `--dry-run` shows what it would do. |
-| `templates/omg-fan.sudoers` | the sudoers line form: `<user> ALL=(root) NOPASSWD: /usr/local/sbin/omg-fan` |
-| `scripts/fans_during_jobs.py` | the companion poller (user level). State and log: `~/.local/state/omg-fans-during-jobs/` (or under `$XDG_STATE_HOME`; override with `FANS_DURING_JOBS_DIR`). |
-| `systemd/omg-fans-during-jobs.service` | the systemd `--user` unit template (`@LIB@` is filled by the installer). |
+| `scripts/fans-during-jobs` | root helper, presets only: `status`, `stock`, `full`, `render` (`--ttl SEC`). Installed to `/usr/local/sbin/fans-during-jobs`. |
+| *(not shipped)* | owner, sudo: first install of the root `fans-during-jobs` helper plus the sudoers line is machine-specific and lives in the private setup; see Install step 1 for the generic equivalent. |
+| `scripts/install-fans-during-jobs-update.sh` | owner, sudo: update an installed `fans-during-jobs` to the repo copy with a dated backup and a verify step. `--dry-run` shows what it would do. |
+| `templates/fans-during-jobs.sudoers` | the sudoers line form: `<user> ALL=(root) NOPASSWD: /usr/local/sbin/fans-during-jobs` |
+| `scripts/fans_during_jobs.py` | the companion poller (user level). State and log: `~/.local/state/retro-fans-during-jobs/` (or under `$XDG_STATE_HOME`; override with `FANS_DURING_JOBS_DIR`). |
+| `systemd/retro-fans-during-jobs.service` | the systemd `--user` unit template (`@LIB@` is filled by the installer). |
 | `scripts/install-fans-during-jobs.sh` | user level, no sudo: installs the companion and enables the unit. `--uninstall` stops and disables it. |
 | `scripts/fan_session.sh`, `scripts/fan_bench.sh`, `scripts/fanlog.sh`, `scripts/load_gpu.py` | older per-session preset wrapper, preset benchmark, fan log and GPU load (see the card). |
 
 ## Install
 All sudo steps are run by the owner in a terminal on the laptop. Agents never run sudo and never ask for or store the password.
 
-1. First install of the root helper and sudoers line (owner, sudo), from the repo root:
+1. First install of the root helper and sudoers line (owner, sudo): a machine-specific step. The root installer for a personal machine is not shipped in this repository; it lives in the owner's private setup. On a supported ASUS laptop the owner runs that private installer once with sudo. Generic equivalent, from `scripts/`, after `bash -n fans-during-jobs` passes:
    ```bash
-   sudo bash skills/rog-fan-control/scripts/install-omg-fan.sh
+   sudo install -o root -g root -m 0755 scripts/fans-during-jobs /usr/local/sbin/fans-during-jobs
+   # then write templates/fans-during-jobs.sudoers with <user> replaced, check it with visudo -cf, and install it as
+   # /etc/sudoers.d/fans-during-jobs (root:root 0440); verify with: sudo -n fans-during-jobs status
    ```
-   It installs `/usr/local/sbin/omg-fan` (root:root 0755) and `/etc/sudoers.d/omg-fan` (root:root 0440, checked with `visudo -cf`).
-2. Update an already installed `omg-fan` (owner, sudo), from the repo root. This is the line the owner ran on 2026-12-13, generalised to the repo path with a dated backup:
+   It installs `/usr/local/sbin/fans-during-jobs` (root:root 0755) and `/etc/sudoers.d/fans-during-jobs` (root:root 0440, checked with `visudo -cf`).
+2. Update an already installed `fans-during-jobs` (owner, sudo), from the repo root. This is the line the owner ran on 2026-12-13, generalised to the repo path with a dated backup:
    ```bash
-   P=skills/rog-fan-control/scripts; B=/usr/local/sbin/omg-fan.bak-$(date +%F); sudo cp -a /usr/local/sbin/omg-fan "$B" && sudo install -m 0755 -o root -g root $P/omg-fan /usr/local/sbin/omg-fan && diff -q /usr/local/sbin/omg-fan $P/omg-fan && echo INSTALLED
+   P=skills/rog-fan-control/scripts; B=/usr/local/sbin/fans-during-jobs.bak-$(date +%F); sudo cp -a /usr/local/sbin/fans-during-jobs "$B" && sudo install -m 0755 -o root -g root $P/fans-during-jobs /usr/local/sbin/fans-during-jobs && diff -q /usr/local/sbin/fans-during-jobs $P/fans-during-jobs && echo INSTALLED
    ```
-   or the same steps as a script: `sudo bash skills/rog-fan-control/scripts/install-omg-fan-update.sh`.
+   or the same steps as a script: `sudo bash skills/rog-fan-control/scripts/install-fans-during-jobs-update.sh`.
 3. Companion and user unit (user level, no sudo), from the repo root:
    ```bash
    bash skills/rog-fan-control/scripts/install-fans-during-jobs.sh
    ```
-   It copies the companion to `~/.local/share/omg-fans-during-jobs/`, writes `~/.config/systemd/user/omg-fans-during-jobs.service`, then runs `systemctl --user daemon-reload` and `systemctl --user enable --now omg-fans-during-jobs.service`. Existing copies are backed up with a dated suffix first.
+   It copies the companion to `~/.local/share/retro-fans-during-jobs/`, writes `~/.config/systemd/user/retro-fans-during-jobs.service`, then runs `systemctl --user daemon-reload` and `systemctl --user enable --now retro-fans-during-jobs.service`. Existing copies are backed up with a dated suffix first.
 4. Turn off the gpu-watch governor on the ROG so nothing scales the fans: in the installed gpu-watch house standards set `rog.watch.governor_enabled` to `false`, and in the ROG device profile set `"governor": false`; then restart `gpuwatch` only while `gpusched list` shows nothing running. (The repo copies of those two settings still say `true`; see the note at the end.)
 
 ## Verify
 ```bash
-diff -q /usr/local/sbin/omg-fan skills/rog-fan-control/scripts/omg-fan && echo omg-fan-matches-repo
-sudo -n /usr/local/sbin/omg-fan status
-systemctl --user is-enabled omg-fans-during-jobs.service; systemctl --user is-active omg-fans-during-jobs.service
-cat ~/.local/state/omg-fans-during-jobs/status.json; echo
+diff -q /usr/local/sbin/fans-during-jobs skills/rog-fan-control/scripts/fans-during-jobs && echo fans-during-jobs-matches-repo
+sudo -n /usr/local/sbin/fans-during-jobs status
+systemctl --user is-enabled retro-fans-during-jobs.service; systemctl --user is-active retro-fans-during-jobs.service
+cat ~/.local/state/retro-fans-during-jobs/status.json; echo
 gpusched list
 ```
 Expected: while `gpusched list` shows a running job or a held lease, status shows `want` `full`, `readback` `full`, and asus `pwm1_enable`/`pwm2_enable` 0,0. When idle, `want` `stock`, `readback` `stock`, and asus `pwm1_enable`/`pwm2_enable` 2,2, with the fans at their firmware-automatic speed.
@@ -67,9 +69,9 @@ Expected: while `gpusched list` shows a running job or a held lease, status show
 ## Rollback
 Nothing is deleted by these commands.
 1. Stop the companion (it restores stock when it stops): `bash skills/rog-fan-control/scripts/install-fans-during-jobs.sh --uninstall`
-2. Put the fans back on stock: `sudo -n /usr/local/sbin/omg-fan stock && sudo -n /usr/local/sbin/omg-fan status`
-3. Undo the stock fix (owner, sudo), where DATE is the backup suffix: `sudo install -o root -g root -m 0755 /usr/local/sbin/omg-fan.bak-DATE /usr/local/sbin/omg-fan && sudo /usr/local/sbin/omg-fan stock`
-4. Remove the root helper and sudoers line completely (owner, sudo): `sudo bash skills/rog-fan-control/scripts/install-omg-fan.sh --uninstall`
+2. Put the fans back on stock: `sudo -n /usr/local/sbin/fans-during-jobs stock && sudo -n /usr/local/sbin/fans-during-jobs status`
+3. Undo the stock fix (owner, sudo), where DATE is the backup suffix: `sudo install -o root -g root -m 0755 /usr/local/sbin/fans-during-jobs.bak-DATE /usr/local/sbin/fans-during-jobs && sudo /usr/local/sbin/fans-during-jobs stock`
+4. Remove the root helper and sudoers line completely (owner, sudo): `sudo bash skills/rog-fan-control/scripts/install-fans-during-jobs.sh --uninstall`
 5. Re-enable the governor only if the owner asks: restore the governor settings backed up before step 4 of Install and restart `gpuwatch` while idle.
 
 ## Repo note (2026-12-13)

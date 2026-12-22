@@ -1,12 +1,12 @@
 #!/usr/bin/env python3
 """sprite_motion_check.py PLAN.json [--overlays OVERLAYS.json --render FINAL.mp4 [--clean CLEAN.mp4]] [--brand-kit KIT.json]
 
-Pixel presenter sprite rule (owner Mohab 2026-12-12, house shorts_formula.sprite_motion), for every brand:
+Pixel presenter sprite rule (owner the owner 2026-12-12, house shorts_formula.sprite_motion), for every brand:
 the sprite of the video's own presenter either pops in, holds ONE still pose and pops out (mode "pop"), or shows real
 movement (mode "animated", >= animated.min_unique_frames distinct drawings). BANNED: alternating between 2 frames
 (A-B-A-B) while on screen, because it looks bad.
 Required or optional comes from the brand kit (plan.sprite.required, exported from assets.character.required, or
---brand-kit): OMG requires Pixel Ahmed, Automatest and other projects treat the sprite as an optional add-on.
+--brand-kit): retro requires pixel companion, Automatest and other projects treat the sprite as an optional add-on.
 
 1. Plan check (PLAN.json exported by export_overlays.ts, key "sprite"):
    - required and no sprite appearance -> FAIL; optional and none -> pass.
@@ -314,7 +314,7 @@ def check_sprite_assets(
     if not asset_paths:
         return bad, notes
     if palette_max is None:
-        palette_max = int(house_standards.get("ambient.omg_pixel.palette_max_colors"))
+        palette_max = int(house_standards.get("ambient.retro_pixel.palette_max_colors"))
     stats = [_sprite_frame_stats(p) for p in asset_paths]
     valid = [s for s in stats if not s["empty"]]
     for s in stats:

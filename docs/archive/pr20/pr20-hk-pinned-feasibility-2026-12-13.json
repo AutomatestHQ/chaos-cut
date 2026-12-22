@@ -1,5 +1,5 @@
 {
- "schema": "omg.source_feasibility.v1",
+ "schema": "retro.source_feasibility.v1",
  "source": "HollowKnig_024008_1.mp4",
  "sample_fps": 10.0,
  "frames": 528,
@@ -60,7 +60,7 @@
   "framing_stability: the head top bobs 7.0 px against the 6 px limit even in the steadiest window: prop the phone or use a tripod, and avoid nodding toward the lens.",
   "alpha_vs_render: the YuNet face box is covered by the presenter alpha on only 7% of frames at best (need 90% of frames at coverage >= 0.95): a close, tilted face leaves background in the box corners at the chin; film further back with the head upright."
  ],
- "owner_rule": "Mohab Mohie, 2026-12-13: a framing fail the source footage cannot satisfy is reported INPUT-LIMITED, not blocked; thresholds unchanged",
+ "owner_rule": "the owner, 2026-12-13: a framing fail the source footage cannot satisfy is reported INPUT-LIMITED, not blocked; thresholds unchanged",
  "scope": "pinned_window",
  "pinned_window": {
   "source": "HollowKnig_024008_1.mp4",
@@ -68,6 +68,6 @@
   "end_s": 30.15,
   "pinned_by": "owner",
   "reason": "content: the Hollow Knight take from 24.15 s is kept exactly as in v3",
-  "decided": "Mohab Mohie, 2026-12-13 03:30 (keep the Hollow Knight take from 24.15 s exactly as in v3); pinned-window scope decided 2026-12-13 05:47"
+  "decided": "the owner, 2026-12-13 03:30 (keep the Hollow Knight take from 24.15 s exactly as in v3); pinned-window scope decided 2026-12-13 05:47"
  }
 }

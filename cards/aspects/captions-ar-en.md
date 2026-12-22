@@ -3,7 +3,7 @@ name: captions-ar-en
 description: >-
   Use when burned-in word-synced captions are needed, especially mixed Arabic and English: ASR word timestamps normalised to the approved script, connected Arabic glyphs, isolated LTR terms, safe zones.
 owns: [asr, captions, text_alignment, typography]
-owner: Nova
+owner: Shorts Director
 ---
 # Aspect card: captions-ar-en
 
@@ -83,7 +83,7 @@ python3 skills/video-qa-gate/scripts/text_alignment.py check regions.json --vide
 
 ## Do not use when
 - Motion beats on stressed words: motion-graphics-beats card.
-- Subtitle files for a dub: Karim's `subtitle-asr-draft`.
+- Subtitle files for a dub: the orchestrator's `subtitle-asr-draft`.
 
 ## QA checks
 - [ ] ASR ran with the house profile (the raw JSON's `model` field shows it) and was aligned to the approved script
@@ -105,8 +105,8 @@ python3 skills/video-qa-gate/scripts/text_alignment.py check regions.json --vide
 
 ## Typography and font pairs (owner 2026-12-12)
 - Arabic is mandatory: every brand kit declares `fonts.arabic`, `fonts.latin`, `fonts.mono` and `fonts.licences` (`typography.arabic_required`, `typography.allowed_licences`). Validator: `brand_typography_check.py`.
-- Matched pair (`typography.pair`): Arabic runs in `fonts.arabic`, Latin runs in `fonts.latin`, shared baseline (`text_alignment.baseline_dev_px_max`), matched x-height (`typography.pair.latin_to_arabic_xheight_ratio_range`). OMG: Handjet + Pixelify Sans (pixel/retro). Automatest: IBM Plex Sans Arabic + IBM Plex Sans, mono IBM Plex Mono. Other brands: their kit.
-- Palette (`typography.palette`): OMG uses a per-video game palette with brand fallback; contrast or outline keeps captions legible.
+- Matched pair (`typography.pair`): Arabic runs in `fonts.arabic`, Latin runs in `fonts.latin`, shared baseline (`text_alignment.baseline_dev_px_max`), matched x-height (`typography.pair.latin_to_arabic_xheight_ratio_range`). retro: Handjet + Pixelify Sans (pixel/retro). Automatest: IBM Plex Sans Arabic + IBM Plex Sans, mono IBM Plex Mono. Other brands: their kit.
+- Palette (`typography.palette`): retro uses a per-video game palette with brand fallback; contrast or outline keeps captions legible.
 - Rendered checks: `caption_typography_check.py` (font pairing, script mixing, tofu, fallback, direction) and `text_alignment.py` mixed-line checks.
 
 ## Code extensions & stationary active-word pills (2026-12-21)

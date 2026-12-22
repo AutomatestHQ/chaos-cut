@@ -111,7 +111,7 @@ class TestQaGateBugfixes(unittest.TestCase):
 
     def test_headroom_eye_line_only_is_input_limited_even_with_source_cropped_frames(self) -> None:
         report = {
-            "schema": "omg.source_feasibility.v1",
+            "schema": "retro.source_feasibility.v1",
             "source": "aroll.mp4",
             "window_s": 23.2,
             "checks": {"headroom": {"feasible": False, "best_window": {"start_s": 0.0}}},
@@ -163,7 +163,7 @@ class TestQaGateBugfixes(unittest.TestCase):
         })
         # Source feasibility proves unzoomed hair_top_px=[0, 89] < 96 floor -> INPUT-LIMITED allowed
         rep_tight = {
-            "schema": "omg.source_feasibility.v1",
+            "schema": "retro.source_feasibility.v1",
             "source": "aroll.mp4",
             "window_s": 25.0,
             "thresholds": {"head_min": 42.4},

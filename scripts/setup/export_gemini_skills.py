@@ -47,31 +47,6 @@ BUNDLE_SPECS: list[dict[str, object]] = [
         "skills": [],
     },
     {
-        "name": "automatest-video-from-drive",
-        "kind": "single",
-        "skills": ["automatest-video-from-drive"],
-    },
-    {
-        "name": "mohab-voiceover-from-script",
-        "kind": "single",
-        "skills": ["mohab-voiceover-from-script"],
-    },
-    {
-        "name": "omg-shorts",
-        "kind": "single",
-        "skills": ["omg-shorts"],
-    },
-    {
-        "name": "automatest-shorts",
-        "kind": "single",
-        "skills": ["automatest-shorts"],
-    },
-    {
-        "name": "automatest-training",
-        "kind": "single",
-        "skills": ["automatest-training"],
-    },
-    {
         "name": "shorts-producer",
         "kind": "single",
         "skills": ["shorts-producer"],
@@ -114,17 +89,14 @@ BUNDLE_SPECS: list[dict[str, object]] = [
         "name": "vp-voice-tts-and-dubbing",
         "kind": "group",
         "description": (
-            "Use when scripting in Mohab's voice, running English Chatterbox Nano cloning, "
+            "Use when scripting in the owner's voice, running English Chatterbox Nano cloning, "
             "meaning-first dub localization, LoRA training, or blind A/B voice selection."
         ),
         "skills": [
             "expressive-voice-recording-script",
             "meaning-first-dub-localization",
-            "mohab-speaking-style",
-            "mohab-voice-narration",
             "tts-best-of-n-take-selection",
             "tts-blind-ab-test",
-            "tts-tontaube-english-recipe",
             "tts-voice-clone-ab-tuning",
             "voice-clone-lora-training",
         ],
@@ -137,7 +109,6 @@ BUNDLE_SPECS: list[dict[str, object]] = [
             "trimming speech pauses, ducking music under vocals, or mastering to the house loudness target."
         ),
         "skills": [
-            "automatest-bgm-composer",
             "bgm-vocal-pocket-mix",
             "earshot-sfx",
             "loudness-mastering",
@@ -231,8 +202,8 @@ BUNDLE_SPECS: list[dict[str, object]] = [
             "ai-generated-asset-provenance",
             "ambient-background-package",
             "asset-licences-log",
-            "automatest-launch-video",
             "brand-kit-manifest",
+            "brand-overlay-loader",
             "brand-video-pipeline",
             "environment-preparation",
             "episode-pack-contract",
@@ -453,7 +424,7 @@ def _build_group_entrypoint(bundle_dir: Path, spec: dict[str, object], copied_sk
     body = (
         f"---\n{fm}\n---\n\n"
         f"# {name}\n\n"
-        "Consolidated multi-skill bundle exported from `MohabMohie/video-producer`.\n\n"
+        "Consolidated multi-skill bundle exported from `the upstream repository`.\n\n"
         "## Included skills\n\n"
         "| Skill | Entry | Summary |\n"
         "| :--- | :--- | :--- |\n"

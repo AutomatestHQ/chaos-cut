@@ -17,8 +17,8 @@ description: >-
 
 ## Do not use when
 - You write Arabic copy or social posts rather than burned-in captions: use an Arabic RTL copy skill.
-- You caption a dub or translated track: use the dub pages owned by Karim (`skills/meaning-first-dub-localization`).
-- You need a first ASR draft of subtitles or a dub source, or an ASR model bake-off for dialect speech: use `skills/subtitle-asr-draft` (Karim). This skill starts from the approved script and syncs burned-in words.
+- You caption a dub or translated track: use the dub pages owned by Orchestrator (`skills/meaning-first-dub-localization`).
+- You need a first ASR draft of subtitles or a dub source, or an ASR model bake-off for dialect speech: use `skills/subtitle-asr-draft` (Orchestrator). This skill starts from the approved script and syncs burned-in words.
 
 
 Inputs: clean voice (`voice-cleanup-loudness`), the **approved script**, the EDL (`data/edl.json`). Outputs: `data/words.raw.json` (ASR, never edited), `data/words.source.json` (normalised, source timeline), `data/words.json` (edited timeline - the only file Remotion reads), `data/onset_snap_report.json`.
@@ -106,13 +106,13 @@ Shared invariants for every mode: [references/house/standard-way-of-working.md](
 ## Alignment and symmetry (owner rule 2026-12-12)
 Every caption (and every text card around it) follows the house `text_alignment.*` rules: one shared baseline per line, equal word slots, the block centred by its ink, the highlight changes colour only, symmetric padding, Arabic with connected glyphs and inline LTR terms as one run. Pillow renderers use `shared/scripts/text_layout.py`; Remotion keeps `alignItems: baseline` and equal margins (see the templates). Gate: `skills/video-qa-gate/scripts/text_alignment.py`. The baseline estimate ignores short Arabic punctuation glyphs whose ink ends above the letter baseline, including a trailing question mark. Evidence and root causes: `references/house/text-alignment-symmetry.md`.
 
-## Typography per brand: matched Arabic + Latin font pair (owner Mohab, 2026-12-12)
+## Typography per brand: matched Arabic + Latin font pair (owner the owner, 2026-12-12)
 
 Numbers live in `shared/house-standards.json`, key `typography` (owner card `cards/aspects/captions-ar-en.md`). Validate a kit with `python3 skills/brand-kit-manifest/scripts/brand_typography_check.py BRAND_KIT.json`.
 
 - **Arabic is mandatory.** Every brand declares `fonts.arabic` (a face that shapes and joins Arabic), `fonts.latin` and `fonts.mono`, and records each family's licence, source, file and licence text in `fonts.licences`. Only free-commercial licences are allowed (`typography.allowed_licences`). The bundled fonts, their OFL texts and sha256 values are in `shared/fonts/` (`fonts-manifest.json`); `skills/brand-kit-manifest/scripts/fetch_fonts.sh` verifies them and re-downloads a missing file from its Google Fonts source.
 - **Subtitles mix Arabic and English in one line, so each kit declares a matched PAIR.** Arabic runs render in `fonts.arabic`, Latin runs (inline LTR terms, numbers) in `fonts.latin`, on one shared baseline, with matched x-height (Latin px = Arabic px x `typography.pair.latin_size_ratio`) and consistent weight. `PhraseCaption.tsx` picks the script from each word's letters and keeps RTL order with inline LTR runs (`bidiRuns.ts`).
-- **OMG** (`omg-retro-8bit`): pixel/retro pair **Handjet** (Arabic, pixel) + **Pixelify Sans** (Latin). Press Start 2P stays for Latin-only display text, never for Arabic. Text colours (captions, highlight, cards) come from a **per-video game palette** matching the featured game (`palette.source = per-video-game`, `palette.game` names it), falling back to the OMG brand colours (`palette.fallback = brand`). Example: `templates/brand-kit.omg.example.json`.
+- **retro** (`retro-8bit`): pixel/retro pair **Handjet** (Arabic, pixel) + **Pixelify Sans** (Latin). Press Start 2P stays for Latin-only display text, never for Arabic. Text colours (captions, highlight, cards) come from a **per-video game palette** matching the featured game (`palette.source = per-video-game`, `palette.game` names it), falling back to the retro brand colours (`palette.fallback = brand`). Example: `templates/brand-kit.retro.example.json`.
 - **Automatest** (`automatest-tech`): tech pair **IBM Plex Sans Arabic** + **IBM Plex Sans**, with **IBM Plex Mono** for code and technical terms. Example: `templates/brand-kit.automatest.example.json`.
 - **Other brands:** declare their own pair and palette in their kit.
 - **Contrast:** text, highlight and card colours against their plate reach `typography.palette.min_contrast_ratio`, or an outline carries legibility (`typography.palette.outline_min_contrast_ratio`).

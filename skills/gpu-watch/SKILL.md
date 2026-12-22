@@ -1,6 +1,6 @@
 ---
 name: gpu-watch
-description: Use when any agent must decide whether a GPU or heavy CPU job may run now, or must queue one, on a workstation (the owner's ROG or any other Linux machine); live GPU, CPU, RAM, fan and temperature telemetry every couple of seconds, protection rules that hold new jobs and pause or abort running ones (RAM, CPU, GPU load, temperatures, fan failure), strict FIFO job queues per device with isolated workers, VRAM and RAM leases, and a fan/power governor with hysteresis. Also when installing that watcher on a new device.
+description: Use when any agent must decide whether a GPU or heavy CPU job may run now, or must queue one, on a workstation (the GPU workstation or any other Linux machine); live GPU, CPU, RAM, fan and temperature telemetry every couple of seconds, protection rules that hold new jobs and pause or abort running ones (RAM, CPU, GPU load, temperatures, fan failure), strict FIFO job queues per device with isolated workers, VRAM and RAM leases, and a fan/power governor with hysteresis. Also when installing that watcher on a new device.
 ---
 # gpu-watch: watcher, scheduler and fan/power governor
 
@@ -40,7 +40,7 @@ Every device-specific value (VRAM limit, thermal thresholds, sensors, fan and po
 - ASR pick (`skills/word-captions-arabic-english/scripts/asr_profile.py`) asks the scheduler (see the interface doc).
 
 ## Related
-`skills/rog-gpu-session` (per-job checklist), `skills/rog-fan-control` (omg-fan presets the governor calls), `skills/gpu-job-on-shared-workstation` (background), card `cards/aspects/thermal-gpu-session.md`.
+`skills/rog-gpu-session` (per-job checklist), `skills/rog-fan-control` (fans-during-jobs presets the governor calls), `skills/gpu-job-on-shared-workstation` (background), card `cards/aspects/thermal-gpu-session.md`.
 
 ## Standard way of working
 

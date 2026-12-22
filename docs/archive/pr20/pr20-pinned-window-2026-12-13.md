@@ -1,8 +1,8 @@
 # Pinned source window: INPUT-LIMITED re-gate of the real PR 20 take (2026-12-13)
 
-Decision 2026-12-13 05:47 (Option B), following Mohab's instruction of 2026-12-13: do the best with what we have, never reject on input quality. Mohab pinned the Hollow Knight window at 24.15 s for content (03:30). When the owner or editor has fixed which source window is used, that window is the input.
+Decision 2026-12-13 05:47 (Option B), following the owner's instruction of 2026-12-13: do the best with what we have, never reject on input quality. the owner pinned the Hollow Knight window at 24.15 s for content (03:30). When the owner or editor has fixed which source window is used, that window is the input.
 
-Pin record (schema omg.source_window_pin.v1): source HollowKnig_024008_1.mp4, 24.15-30.15 s, pinned_by owner, reason content. The pinned scan reuses the whole-take 10 fps real-matte series (528 frames) and keeps only the windows inside the pin (2 windows, starting at 24.1 and 24.2 s; one sample of slack because the pin does not fall on a sampled frame).
+Pin record (schema retro.source_window_pin.v1): source HollowKnig_024008_1.mp4, 24.15-30.15 s, pinned_by owner, reason content. The pinned scan reuses the whole-take 10 fps real-matte series (528 frames) and keeps only the windows inside the pin (2 windows, starting at 24.1 and 24.2 s; one sample of slack because the pin does not fall on a sampled frame).
 
 | Gate | Pinned window | Whole take (previous report) | v3 gate |
 |---|---|---|---|

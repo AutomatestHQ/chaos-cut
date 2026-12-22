@@ -1,7 +1,7 @@
 # Automatest voice-generated anime-character Short plan (template automatest-anime-short/v1). Copy this folder to the episode workspace.
 # Every value that starts with FILL must be replaced. Limits come from shared/house-standards.json (cold open, end card, B-roll cap, SFX caps,
 # loudness, safe zones, headroom band, encode, anime fps, thermal). Validate: python3 templates/check_plan.py <this file>
-# Scope: Automatest and school or course projects only. Never OMG videos (no OMG assets, no anime characters in OMG).
+# Scope: Automatest and school or course projects only. Never retro videos (no retro assets, no anime characters in retro).
 template: automatest-anime-short/v1
 
 # Skills this video uses. Names resolve against the skill tree (docs/skill-map/skills.manifest.json). The QA checklist is
@@ -14,7 +14,7 @@ skills_used:
   - shorts-retention-editing
   - subtitle-asr-draft
   - tts-voice-clone-ab-tuning
-  - tts-tontaube-english-recipe
+  - tts-english-clone-english-recipe
   - tts-best-of-n-take-selection
   - meaning-first-dub-localization
   - avatar-likeness-voice-acceptance
@@ -103,7 +103,7 @@ background:
   source_still: FILL path of the still the background is built from
   provenance_record: FILL path
 
-sprite:                                  # optional: a pixel sprite of THIS video's presenter, never Pixel Ahmed
+sprite:                                  # optional: a pixel sprite of THIS video's presenter, never pixel companion
   use: false
   character: null
   mode: null                             # movement | pop_in_out when use is true; never a two-frame loop
@@ -125,7 +125,7 @@ captions:
   words_json: FILL path
 
 broll:
-  clips: []                              # required: anime Shorts follow the full B-roll formula (owner Mohab, 2026-12-12); every clip: source, licence, muted, duration within the B-roll cap
+  clips: []                              # required: anime Shorts follow the full B-roll formula (owner the owner, 2026-12-12); every clip: source, licence, muted, duration within the B-roll cap
 
 audio:
   music: {source: FILL self-synth | royalty-free, name: FILL, licence: FILL, under_voice_lu: null}

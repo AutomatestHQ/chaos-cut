@@ -134,7 +134,7 @@ class TestRefClipSelector(unittest.TestCase):
         self.assertEqual(res8["selected"]["end_s"], 8.0)
 
     def test_engine_ref_metadata_and_unknown_validation(self) -> None:
-        for eng in ("chatterbox-nano", "qwen3-tts-1.7b", "tontaube"):
+        for eng in ("chatterbox-nano", "qwen3-tts-1.7b", "english-clone"):
             meta = self.mod.get_engine_ref_metadata(eng)
             self.assertEqual(set(meta.keys()), {"engine_id", "max_ref_seconds", "ref_strategy"})
             self.assertEqual(meta["engine_id"], eng)
@@ -145,7 +145,7 @@ class TestRefClipSelector(unittest.TestCase):
 
         self.assertEqual(self.mod.get_engine_ref_metadata("  ChatterBox-Nano ")["engine_id"], "chatterbox-nano")
         self.assertGreater(
-            self.mod.get_engine_ref_metadata("tontaube")["max_ref_seconds"],
+            self.mod.get_engine_ref_metadata("english-clone")["max_ref_seconds"],
             self.mod.get_engine_ref_metadata("chatterbox-nano")["max_ref_seconds"],
         )
 

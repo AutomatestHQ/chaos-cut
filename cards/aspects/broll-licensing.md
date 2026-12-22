@@ -3,7 +3,7 @@ name: broll-licensing
 description: >-
   Use when sourcing B-roll from games or existing videos and logging the licence, source and span of every clip, font, music track and tool.
 owns: [broll]
-owner: Nova
+owner: Shorts Director
 ---
 # Aspect card: broll-licensing
 

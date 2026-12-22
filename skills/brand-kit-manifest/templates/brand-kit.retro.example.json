@@ -1,8 +1,8 @@
 {
   "_comment": "Copy to <project>/brand/brand-kit.json and fill in. Every path is relative to the project root (and to remotion/public/ once copied). Never put tokens or passwords in this file.",
   "brand": {
-    "name": "One More Game",
-    "shortName": "OMG",
+    "name": "the retro gaming channel",
+    "shortName": "retro",
     "channelHandle": "<@handle>",
     "creatorCredit": "<- Presenter Name ->",
     "tagline": "<one-line tagline, in the video language>",
@@ -10,7 +10,7 @@
     "language": "ar-EG",
     "scriptDirection": "rtl"
   },
-  "style_pack": "omg-retro-8bit",
+  "style_pack": "retro-8bit",
   "_style_pack_note": "Key of style_packs in shared/house-standards.json (see that file for the list). The Shorts formula is shared; only this key sets the style layer.",
   "video": {
     "width": 1080,
@@ -123,7 +123,7 @@
       "hud": "assets/overlays/<hud>.png"
     },
     "character": {
-      "_note": "Pixel presenter sprite of THIS video's own presenter (OMG: Pixel Ahmed; Automatest and other projects: that video's presenter, who may be Mohab or someone else): transparent RGBA, same canvas size, one file per state.",
+      "_note": "Pixel presenter sprite of THIS video's own presenter (retro: pixel companion; Automatest and other projects: that video's presenter, who may be the owner or someone else): transparent RGBA, same canvas size, one file per state.",
       "dir": "assets/sprites/<character>/frames",
       "states": {
         "idle": "frame_01_idle.png",
@@ -132,10 +132,10 @@
         "shocked": "frame_04_shocked.png",
         "point": "frame_06_point.png"
       },
-      "name": "Pixel Ahmed",
+      "name": "pixel companion",
       "presenter": "<the presenter this sprite depicts>",
       "required": true,
-      "_required_note": "true = the sprite must appear (OMG kit: true, Pixel Ahmed is required). false or absent on a non-OMG kit = optional add-on. Motion rule for every brand: house shorts_formula.sprite_motion (mode pop or animated, never a 2-frame alternation).",
+      "_required_note": "true = the sprite must appear (retro kit: true, pixel companion is required). false or absent on a non-retro kit = optional add-on. Motion rule for every brand: house shorts_formula.sprite_motion (mode pop or animated, never a 2-frame alternation).",
       "cycles": {
         "_note": "optional: mode 'animated' drawings, drawing name -> frame file (a cycle lists >= shorts_formula.sprite_motion.animated.min_unique_frames distinct drawing names in the storyboard pixelMotion.frames)",
         "walk_01": "walk_01.png"
@@ -159,17 +159,17 @@
     "source": "brand",
     "game": null,
     "fallback": "brand",
-    "_note": "OMG default: brand colours. For a video, set source = per-video-game, game = the featured game and the text/highlight/card colours from that game's palette; keep fallback = brand.",
+    "_note": "retro default: brand colours. For a video, set source = per-video-game, game = the featured game and the text/highlight/card colours from that game's palette; keep fallback = brand.",
     "text": "#FFFFFF",
     "highlight": "#FACC15",
     "card": "#FFFFFF",
     "plate": "#111111",
     "outline": "#111111"
   },
-  "_typography_note": "OMG: gaming pixel-art pair Handjet (Arabic) + Pixelify Sans (Latin inline terms); Press Start 2P for Latin-only display.",
+  "_typography_note": "retro: gaming pixel-art pair Handjet (Arabic) + Pixelify Sans (Latin inline terms); Press Start 2P for Latin-only display.",
   "sources": {
-    "drive_folder_id": "11wV66tpX7u2BvO_KUjUms8Lxx-1KyIBF",
-    "drive_folder_name": "OMG",
+    "drive_folder_id": "EXAMPLE_DRIVE_FOLDER_ID_000000000",
+    "drive_folder_name": "retro",
     "default_source": "drive-job-folder",
     "convention": "skills/source-ingest/references/drive-folder-source.md",
     "_note": "Shared Drive folder where the presenter drops one subfolder per episode (raw take + script Doc). Read only; every Drive change waits for the owner's explicit yes; never delete from Drive."
