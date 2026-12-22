@@ -1,0 +1,48 @@
+#!/usr/bin/env python
+# SPDX-License-Identifier: Apache-2.0
+"""Whole-file ASR of the delivered wav against the script: lists every difference so the owner knows what to listen for.
+
+usage: final_asr.py --wav final.wav --jobs jobs.json --set full --model PATH_OR_NAME [--device cpu] [--compute-type float32] [--lexicon FILE]
+Differences that are only ASR spelling ("clawed" for Claude, "RMRF" for rm -rf) are folded by the lexicon asr_aliases; what remains is a
+short list to check by ear. Ending-drop slips ("approved"/"approve", "leaked"/"leak") are a typical remaining pair: report them, do not hide them."""
+import argparse
+import difflib
+import json
+import sys
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import narr_common as nc  # noqa: E402
+
+
+def main() -> int:
+    ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    ap.add_argument("--wav", required=True)
+    ap.add_argument("--jobs", required=True)
+    ap.add_argument("--set", dest="set_name", required=True)
+    ap.add_argument("--model", required=True)
+    ap.add_argument("--device", default="cpu", choices=["cpu", "cuda"])
+    ap.add_argument("--compute-type", default="float32")
+    ap.add_argument("--threads", type=int, default=4)
+    ap.add_argument("--lexicon", default=str(nc.DEFAULT_LEXICON))
+    ap.add_argument("--out", default=None, help="write the report JSON here (default: next to the wav)")
+    a = ap.parse_args()
+    from faster_whisper import WhisperModel
+    lex = nc.load_lexicon(a.lexicon)
+    jobs = json.loads(Path(a.jobs).read_text(encoding="utf-8"))[a.set_name]
+    m = WhisperModel(a.model, device=a.device, compute_type=a.compute_type, cpu_threads=a.threads)
+    segs, _ = m.transcribe(nc.load16(a.wav), language="en", temperature=0.0, beam_size=5, condition_on_previous_text=False)
+    hyp = " ".join(s.text.strip() for s in segs)
+    ref_t, hyp_t = nc.norm_tokens(" ".join(j["text"] for j in jobs), lex), nc.norm_tokens(hyp, lex)
+    diffs = [(" ".join(ref_t[i1:i2]), " ".join(hyp_t[j1:j2]))
+             for tag, i1, i2, j1, j2 in difflib.SequenceMatcher(None, ref_t, hyp_t).get_opcodes() if tag != "equal"]
+    rep = {"wav": a.wav, "ref_words": len(ref_t), "diffs": diffs, "hyp": hyp}
+    Path(a.out or Path(a.wav).with_suffix(".asr.json")).write_text(json.dumps(rep, indent=1, ensure_ascii=False) + "\n", encoding="utf-8")
+    print(f"FINAL_ASR words={len(ref_t)} diffs={len(diffs)}")
+    for ref, got in diffs:
+        print(f"  script: {ref!r:40} heard: {got!r}")
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

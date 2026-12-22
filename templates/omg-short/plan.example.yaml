@@ -1,0 +1,125 @@
+# EXAMPLE plan (synthetic, passes check_plan.py). Not a real episode.
+template: omg-short/v1
+
+# Skills this video uses. Names resolve against the skill tree (docs/skill-map/skills.manifest.json). The QA checklist is
+# BUILT from them: python3 shared/scripts/build_qa_checklist.py --plan THIS_FILE --out-md QA.md --out-json QA.json
+# video-qa-gate is always added. Skills whose items are gated by a feature only add them when the feature holds.
+skills_used:
+  - brand-video-pipeline
+  - omg-shorts
+  - brand-kit-manifest
+  - shorts-retention-editing
+  - subtitle-asr-draft
+  - aroll-edit-conform
+  - voice-cleanup-loudness
+  - presenter-matting
+  - matte-temporal-smoothing
+  - temporal-denoise
+  - colour-grade-node-chain
+  - short-cold-open
+  - short-ending-freeze
+  - end-card-stinger
+  - presenter-framing-vertical
+  - avatar-pixel-companion
+  - word-captions-arabic-english
+  - motion-graphics-beats
+  - broll-fair-use-sourcing
+  - retro-bgm-sfx
+  - retro-sfx-synth
+  - bgm-vocal-pocket-mix
+  - loudness-mastering
+  - remotion-vertical-short
+  - asset-licences-log
+  - ai-generated-asset-provenance
+  - publish-metadata-preflight
+  - video-delivery-drive-and-publish
+  - external-review-triage
+  - video-qa-gate
+
+# Extra feature tags the plan cannot derive by itself (matte, denoise, colour_grade, outside_review). Known tags: build_qa_checklist.py --list-features
+features: [matte]
+
+episode:
+  id: ex00
+  working_title: EXAMPLE one-minute game story
+  topic: Synthetic example used by the template tests
+  language: ar-eg with inline English terms
+  presenter: Ahmed
+  raw_take: episodes/ex00/raw/take01.mp4
+
+brand:
+  name: OMG
+  kit: shared/brand/brand.json
+  style_pack: omg-retro-8bit
+
+timing:
+  total_s: 40.2
+  cold_open: {start_s: 0.0, duration_s: 3.2, voice: false, title_ar: "ليه سونيك لونه أزرق؟", title_en: "OMG // GAME STORY"}
+  speech: {first_s: 3.4, last_s: 37.7}
+  beats:
+    - {id: b01, kind: hook,    start_s: 3.2,  end_s: 8.0,  layout: full,  text: "hook line", clip: null}
+    - {id: b02, kind: speaker, start_s: 8.0,  end_s: 12.0, layout: full,  text: "setup", clip: null}
+    - {id: b03, kind: broll,   start_s: 12.0, end_s: 14.5, layout: split, text: "clip one", clip: c1}
+    - {id: b04, kind: speaker, start_s: 14.5, end_s: 18.0, layout: full,  text: "turn", clip: null}
+    - {id: b05, kind: broll,   start_s: 18.0, end_s: 20.5, layout: split, text: "clip two", clip: c2}
+    - {id: b06, kind: speaker, start_s: 20.5, end_s: 23.0, layout: full,  text: "detail", clip: null}
+    - {id: b07, kind: broll,   start_s: 23.0, end_s: 25.5, layout: split, text: "clip three", clip: c3}
+    - {id: b08, kind: speaker, start_s: 25.5, end_s: 29.0, layout: full,  text: "twist", clip: null}
+    - {id: b09, kind: broll,   start_s: 29.0, end_s: 31.5, layout: split, text: "clip four", clip: c4}
+    - {id: b10, kind: speaker, start_s: 31.5, end_s: 33.5, layout: full,  text: "build", clip: null}
+    - {id: b11, kind: broll,   start_s: 33.5, end_s: 36.0, layout: split, text: "clip five", clip: c5}
+    - {id: b12, kind: payoff,  start_s: 36.0, end_s: 37.8, layout: full,  text: "payoff and sign-off", clip: null}
+  end_card: {start_s: 37.8, duration_s: 2.4}
+
+sprite:
+  required: true
+  character: Pixel Ahmed
+  mode: movement
+  distinct_frames: 8
+  appears: [{start_s: 12.0, end_s: 14.5, state: explain}, {start_s: 29.0, end_s: 31.5, state: point}]
+
+captions:
+  renderer: remotion
+  text_source: asr_verbatim
+  alignment_gate: true
+  language_mode: ar-primary-en-inline
+  words_json: episodes/ex00/data/words.json
+
+broll:
+  clips:
+    - {id: c1, source: "Example Game A trailer", url: "https://example.invalid/a", start_s: 10.0, end_s: 12.5, duration_s: 2.5, muted: true, licence: fair-use-commentary}
+    - {id: c2, source: "Example Game B gameplay", url: "https://example.invalid/b", start_s: 5.0, end_s: 7.5, duration_s: 2.5, muted: true, licence: fair-use-commentary}
+    - {id: c3, source: "Example Game C gameplay", url: "https://example.invalid/c", start_s: 8.0, end_s: 10.5, duration_s: 2.5, muted: true, licence: fair-use-commentary}
+    - {id: c4, source: "Example Game D gameplay", url: "https://example.invalid/d", start_s: 1.0, end_s: 3.5, duration_s: 2.5, muted: true, licence: fair-use-commentary}
+    - {id: c5, source: "Example Game E trailer", url: "https://example.invalid/e", start_s: 20.0, end_s: 22.5, duration_s: 2.5, muted: true, licence: fair-use-commentary}
+
+audio:
+  voice: {chain: voice-cleanup-loudness, take: episodes/ex00/audio/voice_clean.wav}
+  music: {source: self-synth, name: ex00_loop, licence: "self-synthesised (retro-bgm-sfx), no third-party material", under_voice_lu: null}
+  sfx:
+    - {t_s: 0.2,  role: whoosh, name: whoosh}
+    - {t_s: 3.2,  role: ui,     name: blip}
+    - {t_s: 12.0, role: whoosh, name: whoosh}
+    - {t_s: 18.0, role: whoosh, name: whoosh}
+    - {t_s: 23.0, role: whoosh, name: whoosh}
+    - {t_s: 37.8, role: impact, name: stinger}
+  loudness: {}
+
+render:
+  gpu_session: false
+  command: skills/remotion-vertical-short/scripts/render_short.sh
+  final: episodes/ex00/renders/ex00_final.mp4
+
+qa:
+  gate: skills/video-qa-gate/scripts/qa_gate.sh
+  report: episodes/ex00/renders/qa_final/report.txt
+  contact_sheet: episodes/ex00/renders/qa_final/sheet.png
+
+publish:
+  status: draft
+  owner_approval_quote: null
+  title: "EXAMPLE title"
+  description: "EXAMPLE description"
+  hashtags: ["#OMG"]
+  pinned_comment: "EXAMPLE"
+  visibility: unlisted

@@ -1,0 +1,12 @@
+# Untracked local host profile for provider-neutral launch-video builds (#56, #57).
+# Copy to profile.local.yaml (git-ignored) and fill in host-local values. Never commit secrets, Drive IDs or home paths.
+host_class: linux-x86_64
+run_wrapper: ""               # e.g. gpusched run --lane cpu --
+work_root: ./shot-work        # scratch outside git (never system temp)
+deliver_root: ./shot-delivery
+drive_folder_id: ""           # optional; set only in untracked local profile or VP_DRIVE_FOLDER_ID env
+tools:
+  chrome_bin: ""              # optional path to headless Chrome/Chromium
+  rhubarb_bin: ""             # optional path to Rhubarb Lip Sync binary
+  prov_python: ""             # optional path to provenance venv python (PROV_PYTHON)
+  provenance_keys: ""         # private local folder with signing cert chain (never in git)

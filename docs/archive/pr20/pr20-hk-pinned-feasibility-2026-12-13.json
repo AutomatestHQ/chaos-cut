@@ -1,0 +1,73 @@
+{
+ "schema": "omg.source_feasibility.v1",
+ "source": "HollowKnig_024008_1.mp4",
+ "sample_fps": 10.0,
+ "frames": 528,
+ "window_s": 6.0,
+ "panel_h": 1060.0,
+ "allowed_reframing": "a constant upward shift of the panel crop (never a scale-down: house rule); none is built into the composition, all are evaluated",
+ "thresholds": {
+  "eye_min": 349.8,
+  "eye_max": 445.2,
+  "eye_target_frac": 0.382,
+  "head_min": 42.4,
+  "head_max": 243.8,
+  "jitter_max": 6.0,
+  "cov_min": 0.95,
+  "fail_pct_max": 10.0
+ },
+ "checks": {
+  "headroom": {
+   "feasible": false,
+   "windows_checked": 2,
+   "best_window": {
+    "start_s": 24.1,
+    "eye_px": [
+     353.4,
+     470.9
+    ],
+    "hair_top_px": [
+     57.0,
+     98.0
+    ],
+    "frames_outside_band": 16,
+    "shift_range_px": [
+     25.7,
+     3.6
+    ]
+   }
+  },
+  "framing_stability": {
+   "feasible": false,
+   "windows_checked": 2,
+   "best_window": {
+    "start_s": 24.1,
+    "max_vertical_jitter_px": 7.0
+   }
+  },
+  "alpha_vs_render": {
+   "feasible": false,
+   "windows_checked": 2,
+   "best_window": {
+    "start_s": 24.1,
+    "misaligned_pct": 93.3,
+    "face_box_coverage_median": 0.933
+   }
+  }
+ },
+ "feedback": [
+  "headroom/eye line: in the best window the eye line spans 353-471 px and the hair top reaches 57 px; the split panel needs the eye line in 350-445 px with the hair top at least 42 px from the panel top, so the head must stay within about 95 px. Median eye-to-hair is 0.19 of the frame height (house reference 0.19): film with the camera a little further back and the head steadier, or seat the presenter lower in frame.",
+  "framing_stability: the head top bobs 7.0 px against the 6 px limit even in the steadiest window: prop the phone or use a tripod, and avoid nodding toward the lens.",
+  "alpha_vs_render: the YuNet face box is covered by the presenter alpha on only 7% of frames at best (need 90% of frames at coverage >= 0.95): a close, tilted face leaves background in the box corners at the chin; film further back with the head upright."
+ ],
+ "owner_rule": "Mohab Mohie, 2026-12-13: a framing fail the source footage cannot satisfy is reported INPUT-LIMITED, not blocked; thresholds unchanged",
+ "scope": "pinned_window",
+ "pinned_window": {
+  "source": "HollowKnig_024008_1.mp4",
+  "start_s": 24.15,
+  "end_s": 30.15,
+  "pinned_by": "owner",
+  "reason": "content: the Hollow Knight take from 24.15 s is kept exactly as in v3",
+  "decided": "Mohab Mohie, 2026-12-13 03:30 (keep the Hollow Knight take from 24.15 s exactly as in v3); pinned-window scope decided 2026-12-13 05:47"
+ }
+}

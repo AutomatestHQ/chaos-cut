@@ -1,0 +1,76 @@
+# Skill QA declaration. Schema: docs/skill-map/QA_SCHEMA.md. Thresholds name house keys only (shared/house-standards.json).
+schema: video-producer/skill-qa/v1
+skill: selfie-cam-restore
+status: active
+items:
+- id: selfie-cam-restore.spdx_and_raw_lock
+  title: Commercial-safe SPDX stack and camera-original lock verified
+  description: Only permissive SPDX tools loaded and camera original is non-rendered; output passes selfie_restore_qa.
+  kind: mechanical
+  severity: blocker
+  stage: aroll
+  layer: metric
+  when_any:
+  - denoise
+  source: skills/selfie-cam-restore/SKILL.md
+  check:
+    script: skill:selfie-cam-restore/scripts/selfie_restore_qa.py
+    args: --raw 00_cfr_bt709.mkv --restored OUTPUT_MASTER.mp4 --json selfie_restore_qa.json --crops selfie_restore_crops_2x.jpg
+    pass: exit code 0
+- id: selfie-cam-restore.speckle_and_boil
+  title: Face speckle reduced without waxy smoothing
+  description: Face cheek/forehead speckle and static background boil stay under house limits while preserving eye, brow, lip, and beard detail.
+  kind: mechanical
+  severity: blocker
+  stage: aroll
+  layer: metric
+  thresholds:
+  - key: qa_thresholds.face_speckle_pct_max
+    op: <=
+    label: face speckle %
+  - key: qa_thresholds.static_boil_tdiff_hp_max
+    op: <=
+    label: static boil
+  - key: qa_thresholds.character_detail_retention_min
+    op: ">="
+    label: character detail retention
+  when_any:
+  - denoise
+  source: skills/selfie-cam-restore/SKILL.md
+  check:
+    script: skill:selfie-cam-restore/scripts/selfie_restore_qa.py
+    args: --raw 00_cfr_bt709.mkv --restored OUTPUT_MASTER.mp4 --json selfie_restore_qa.json --crops selfie_restore_crops_2x.jpg
+    pass: exit code 0
+- id: selfie-cam-restore.skin_luma_and_hue
+  title: Skin luma and hue sit inside broadcast targets
+  description: Delighted and 4-node graded face sits inside house face luma and vectorscope skin hue ranges.
+  kind: mechanical
+  severity: blocker
+  stage: aroll
+  layer: metric
+  thresholds:
+  - key: picture.face_luma_target_8bit
+    op: between
+    label: face mean Y (8-bit)
+  - key: picture.skin_hue_target_deg
+    op: between
+    label: skin hue (deg)
+  when_any:
+  - colour_grade
+  source: skills/selfie-cam-restore/SKILL.md
+  check:
+    script: skill:selfie-cam-restore/scripts/selfie_restore_qa.py
+    args: --raw 00_cfr_bt709.mkv --restored OUTPUT_MASTER.mp4 --json selfie_restore_qa.json --crops selfie_restore_crops_2x.jpg
+    pass: exit code 0
+- id: selfie-cam-restore.two_x_visual_crops
+  title: Two-times face, beard, and shoulder inspection shows zero plastic skin or ghosting
+  description: Side-by-side 2x crops of raw CFR vs restored master (and YouTube VP9 sim) show crisp hair/beard pores and clean edges.
+  kind: manual
+  severity: major
+  stage: qa
+  layer: review
+  when_any:
+  - denoise
+  manual:
+    how: Inspect the generated 2x side-by-side diagnostic crop sheet alongside the raw CFR plate.
+    evidence: side-by-side 2x diagnostic crops and selfie_restore_qa.json

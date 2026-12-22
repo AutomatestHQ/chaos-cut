@@ -1,0 +1,160 @@
+# Skill QA declaration. Schema: docs/skill-map/QA_SCHEMA.md. Thresholds name house keys only (shared/house-standards.json); no number is written here.
+schema: video-producer/skill-qa/v1
+skill: no-source-documentary-broll
+status: active
+features:
+  no_source_broll:
+    description: The video (or its B-roll) is built from licensed stills, generated cards and code-drawn graphics because no real source footage exists
+    derive_any:
+    - path: broll.no_source_documentary
+      truthy: true
+items:
+- id: no-source-documentary-broll.beat_table_lint
+  title: Script and beat table lint clean
+  description: "beat_table_lint.py on script.json: words per second, words per scene, on-screen words, no digits in spoken text, one existing hero per line, forward chronology after the opening, no moving clip over the B-roll cap. A text file only: the cheapest gate, before any image or voice exists."
+  kind: mechanical
+  severity: blocker
+  stage: script
+  when_any:
+  - no_source_broll
+  dedupe_key: nsb.beat_table_lint
+  thresholds:
+  - key: explainer.words_per_s
+    op: <=
+    label: spoken words per second
+  - key: explainer.words_per_scene_max
+    op: <=
+    label: words per scene
+  - key: explainer.onscreen_words_max
+    op: <=
+    label: on-screen words
+  - key: broll.max_clip_s
+    op: <=
+    label: moving clip seconds
+  check:
+    script: skill:no-source-documentary-broll/scripts/beat_table_lint.py
+    args: script.json --photos photos.json --target-s DURATION_S --out beats.md
+    pass: exit code 0 and the last line says PASS
+- id: no-source-documentary-broll.beats_approved
+  title: Owner approved the beat table, facts included
+  description: The owner read beats.md (facts and order) and said yes before any image, voice or render work started.
+  kind: manual
+  severity: blocker
+  stage: plan
+  when_any:
+  - no_source_broll
+  manual:
+    how: Show beats.md and the fact notes in the owner chat; wait for the yes.
+    evidence: the owner message id that approves it
+- id: no-source-documentary-broll.licence_log
+  title: Every image has an allowed licence row and a credit line
+  description: "licence_log_check.py: file present, sha256 matches, https source, author, licence public domain, CC0, CC BY or CC BY-SA with its credit line (never NC or ND), retrieved date; owner-supplied and AI stills carry their own required fields. Run after each image is added, not at the end."
+  kind: mechanical
+  severity: blocker
+  stage: broll
+  when_any:
+  - no_source_broll
+  dedupe_key: rights.licence_log
+  check:
+    script: skill:no-source-documentary-broll/scripts/licence_log_check.py
+    args: PROJECT_DIR --write-credits
+    pass: exit code 0 and the last line says PASS
+- id: no-source-documentary-broll.image_looked_at
+  title: Each image was looked at and fits the story
+  description: One style across images; the picture shows what the line says; no real person or logo used in a way that needs permission; AI stills are not evidence of a real event.
+  kind: manual
+  severity: major
+  stage: broll
+  when_any:
+  - no_source_broll
+  manual:
+    how: Open every image next to its line in the beat table.
+    evidence: a contact sheet of all images with their ids
+- id: no-source-documentary-broll.ai_stills
+  title: AI stills are logged and labelled as illustration
+  description: Every AI-generated still has generator and provenance in the log and is never shown as evidence of a real event or person; the platform AI-content setting stays a publish-time decision for the owner.
+  kind: manual
+  severity: major
+  stage: rights
+  when_any:
+  - no_source_broll
+  when_all:
+  - ai_asset
+  dedupe_key: rights.ai_asset
+  manual:
+    how: Walk photos.json for ai_generated rows against the render.
+    evidence: the rows and the render timestamps where each appears
+- id: no-source-documentary-broll.hits_on_words
+  title: Hits land on the spoken word of the final voice
+  description: Stamp, number and highlight frames are derived from the final voice's words.json, and re-derived after any voice swap.
+  kind: manual
+  severity: major
+  stage: voice
+  when_any:
+  - no_source_broll
+  manual:
+    how: List each hit frame next to its word's start frame from words.json.
+    evidence: the hit and word frame table
+- id: no-source-documentary-broll.camera_continuity
+  title: The camera move is continuous
+  description: "camera_move_check.py on the 5-second probe and again on the final: no dead hold, no jerk, no cut-sized jump."
+  kind: mechanical
+  severity: major
+  stage: render
+  when_any:
+  - no_source_broll
+  dedupe_key: nsb.camera_continuity
+  check:
+    script: skill:no-source-documentary-broll/scripts/camera_move_check.py
+    args: PROBE.mp4 --allow-cuts 0 --report camera_move.json
+    pass: exit code 0 and the last line says PASS
+- id: no-source-documentary-broll.safe_zones_text
+  title: Typed text on the board stays inside the safe box
+  description: Stamps and numbers sit inside the safe box on the contact sheet with the red guide.
+  kind: manual
+  severity: blocker
+  stage: compose
+  when_any:
+  - no_source_broll
+  dedupe_key: layout.safe_zones
+  manual:
+    how: Build the contact sheet with the safe-zone guide (video-qa-gate qa_sheets.sh) and look at every hit frame.
+    evidence: the contact sheet path
+- id: no-source-documentary-broll.arabic_hits
+  title: Arabic stamps and captions are joined and in order
+  description: Any Arabic text on a hit or caption is cropped at 2x and checked for joins and reading order.
+  kind: manual
+  severity: blocker
+  stage: compose
+  when_any:
+  - no_source_broll
+  when_all:
+  - captions_arabic
+  dedupe_key: text.arabic_joins
+  manual:
+    how: Crop the Arabic hit at 2x on its first full frame.
+    evidence: the 2x crop PNG path
+- id: no-source-documentary-broll.music_sfx_licence
+  title: Music and SFX are royalty-free or self-synthesised and logged
+  description: Each track and effect has its source, licence and span in the episode licence log.
+  kind: manual
+  severity: blocker
+  stage: rights
+  when_any:
+  - no_source_broll
+  dedupe_key: rights.music_licence
+  manual:
+    how: Compare the audio stems with the licence log rows.
+    evidence: the licence log rows
+- id: no-source-documentary-broll.gpu_queue
+  title: Test renders went through the watcher queue
+  description: Probe and draft renders ran as gpusched jobs on the ROG, one at a time, gpuwatch active, llama-coder off.
+  kind: manual
+  severity: major
+  stage: render
+  when_any:
+  - no_source_broll
+  dedupe_key: gpu.guards
+  manual:
+    how: Read the gpusched job list and the motiongen logs.
+    evidence: the log path and job names

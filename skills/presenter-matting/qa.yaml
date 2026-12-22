@@ -1,0 +1,37 @@
+# Skill QA declaration. Schema: docs/skill-map/QA_SCHEMA.md. Thresholds name house keys only (shared/house-standards.json).
+schema: video-producer/skill-qa/v1
+skill: presenter-matting
+status: active
+items:
+- id: presenter-matting.alpha_frames
+  title: Alpha covers the presenter on every frame
+  description: Alpha frame count equals the render's and the presenter share of the frame stays above the minimum.
+  kind: mechanical
+  severity: major
+  stage: compose
+  thresholds:
+  - key: qa_thresholds.alpha_presenter_min_pct
+    op: '>='
+    label: presenter alpha %
+  when_any:
+  - matte
+  check:
+    script: skill:video-qa-gate/scripts/alpha_check.py
+    args: ALPHA.mkv {final}
+    pass: exit code 0
+- id: presenter-matting.edge_halo
+  title: No halo around the cut-out
+  description: Edge halo metric under the limit on the sampled frames.
+  kind: mechanical
+  severity: major
+  stage: compose
+  thresholds:
+  - key: qa_thresholds.edge_halo.max
+    op: <=
+    label: halo metric
+  when_any:
+  - matte
+  check:
+    script: skill:video-qa-gate/scripts/edge_halo.py
+    args: ALPHA.mkv {final}
+    pass: exit code 0

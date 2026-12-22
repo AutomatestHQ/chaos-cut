@@ -1,0 +1,54 @@
+# gpu-watch QA checklist (run before every change to skills/gpu-watch and before installing on a device)
+# Evidence: the test named in "test" (tests/test_gpu_watch.py, tests/test_gpu_watch_protect.py) and, for live items, the command in "live".
+skill: gpu-watch
+version: 2
+items:
+  - id: sensors-read-only
+    check: every sample reads CPU util (overall, per core, averaged over the window), RAM and swap, GPU util and VRAM, fan RPM, CPU Tctl/Tdie, GPU and NVMe temperature from sysfs, /proc and NVML only; overhead stays under rog.watch.cpu_overhead_max_pct of one core
+    test: test_gpu_watch.ProbeStates, WatcherLoop
+    live: gpuwatch protect; gpuwatch doctor (watcher CPU row)
+  - id: unknown-never-silent
+    check: an unreadable required sensor is reported unknown with a reason, holds new jobs, and an unknown temperature pauses running jobs after rog.watch.protect.pause.unknown_temp_pause_s
+    test: test_gpu_watch_protect.Admission.test_unknown_required_sensor_holds_and_names_it, EnforcerCase.test_unknown_temperature_sensor_pauses_after_the_fail_safe_delay
+  - id: admission-ram-cpu-gpu-temp
+    check: new job held for free RAM below reserve plus declared need, RAM budget of leases, averaged CPU / no free core, foreign GPU load above the limit, any temperature at its pause level; parallel jobs admitted while every budget fits
+    test: test_gpu_watch_protect.Admission
+    live: a fake second job with --mem above the free budget is held with the RAM reason (gpusched submit, gpusched list)
+  - id: pause-resume-hysteresis
+    check: SIGSTOP at the pause levels (CPU, GPU, NVMe temperature; free RAM), SIGCONT only below the resume levels, never twice; paused jobs are resumed when the watcher stops
+    test: test_gpu_watch_protect.EnforcerCase.test_temperature_pause_and_resume_with_hysteresis, test_ram_pause_sits_above_earlyoom_and_resumes_with_hysteresis, test_resume_all_on_shutdown_never_leaves_a_job_frozen, WatcherProtection
+  - id: pause-before-earlyoom
+    check: the effective RAM pause line is above earlyoom's SIGTERM line (read from its config) plus the margin
+    test: test_gpu_watch_protect.Floors
+    live: gpuwatch now --field limits.protect.pause_ram_avail_mib versus the earlyoom config
+  - id: abort-and-fan-failure
+    check: SIGTERM then SIGKILL after the grace at the abort levels; a fan at 0 RPM with a hot sensor it cools aborts after the debounce; an idle fan that cools a cool sensor does not
+    test: test_gpu_watch_protect.EnforcerCase.test_abort_levels_term_then_kill_after_grace, test_fan_zero_with_a_hot_sensor_aborts_after_the_debounce_but_an_idle_gpu_fan_does_not, test_fan_zero_without_a_fan_map_uses_the_literal_rule
+  - id: signals-scoped
+    check: signals go to the lease's own process group or its tree, never pid 1, the watcher, earlyoom or systemd, never the caller's group
+    test: test_gpu_watch_protect.EnforcerCase.test_signals_never_target_protected_processes
+  - id: every-decision-logged
+    check: every hold, pause, resume, abort, job start, result and cancel is one line with its reason in decisions.jsonl
+    test: test_gpu_watch_protect.EnforcerCase.test_state_changes_are_logged_with_reasons, QueueCase
+  - id: queue-fifo-two-queues
+    check: strict FIFO inside the gpu queue and inside the cpu queue; a held head blocks only its own queue
+    test: test_gpu_watch_protect.QueueCase.test_strict_fifo_inside_a_queue, test_head_held_by_protection_blocks_only_its_own_queue
+  - id: failure-isolation
+    check: a job that exits non-zero, is SIGKILLed or cannot start is recorded (exit code, reason) and no other job is cancelled, paused or delayed; a vanished worker is recorded as lost
+    test: test_gpu_watch_protect.QueueCase.test_one_failure_never_touches_the_siblings, test_a_job_that_cannot_start_is_recorded_and_the_queue_moves_on, test_vanished_worker_is_recorded_as_lost_and_the_queue_continues
+  - id: queue-persistence
+    check: queued jobs and a running job survive a watcher restart; the order is kept
+    test: test_gpu_watch_protect.QueueCase.test_queue_survives_a_restart_and_a_running_job_is_not_lost
+    live: gpusched submit twice, systemctl --user restart gpuwatch, gpusched list (order unchanged; a running job keeps running)
+  - id: queue-cli-api
+    check: gpusched submit, run, list, cancel work; /queue and /protect on the read-only API never expose argv or environment
+    test: test_gpu_watch_protect.QueueCase.test_submit_list_cancel_cli_and_api, test_attached_run_through_the_cli_keeps_stdout_and_exit_code, test_cancel_queued_and_running
+  - id: gate-contract
+    check: gate.py keeps the contract (0 run, 75 hold, 3 no GPU, error = hold, VP_GPU_WATCH_CMD discovery); an unknown VP_GPU_* variable is a stderr error and a hold; the gate holds behind queued jobs
+    test: test_gpu_watch.ContractGate, test_gpu_watch_protect.QueueCase.test_gate_holds_behind_the_queue_and_holds_on_unknown_env
+  - id: never-performance
+    check: the governor never selects the performance profile; VRAM guard unchanged
+    test: test_gpu_watch.GovernorPolicy
+  - id: install-safe
+    check: installing never stops a running job (check gpusched list and leases before restarting the service), never touches llama-coder, port 8080, agy, Grok Bot launch or the rog-guard units; ROLLBACK.md lists every change
+    live: gpusched list; systemctl --user status gpuwatch; ~/ai/rog-watch/ROLLBACK.md

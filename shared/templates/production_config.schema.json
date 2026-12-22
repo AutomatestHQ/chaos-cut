@@ -1,0 +1,119 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "ChaosCut (by Automatest) v4.0.0 3-Mode Production Config Schema",
+  "type": "object",
+  "required": [
+    "mode",
+    "slug",
+    "fps",
+    "relightConfig",
+    "audioBus"
+  ],
+  "properties": {
+    "mode": {
+      "type": "string",
+      "enum": [
+        "omg-shorts",
+        "automatest-shorts",
+        "automatest-training"
+      ]
+    },
+    "slug": {
+      "type": "string",
+      "pattern": "^[a-z][a-z0-9-]*$",
+      "description": "Topic slug with zero #NN episode numbers."
+    },
+    "seriesBadge": {
+      "type": "string",
+      "not": {
+        "pattern": "#[0-9]+"
+      }
+    },
+    "fps": {
+      "type": "integer",
+      "const": 30
+    },
+    "peakVramCeilingGb": {
+      "type": "number",
+      "maximum": 4.8,
+      "default": 4.8
+    },
+    "musicArchetype": {
+      "type": "string",
+      "enum": [
+        "ost-adaptive-game-score",
+        "crystalline-pipeline",
+        "neural-breath",
+        "zero-flake-sanctuary",
+        "architects-horizon",
+        "chapter-transition-zen-stinger"
+      ]
+    },
+    "relightConfig": {
+      "type": "object",
+      "required": [
+        "keyKelvin",
+        "rimColorHex",
+        "glassesSpecularKneeLuma"
+      ],
+      "properties": {
+        "keyKelvin": {
+          "type": "integer",
+          "default": 5200
+        },
+        "rimColorHex": {
+          "type": "string",
+          "pattern": "^#[0-9A-Fa-f]{6}$"
+        },
+        "glassesSpecularKneeLuma": {
+          "type": "number",
+          "maximum": 0.78,
+          "default": 0.78
+        },
+        "rgbDecontaminationPx": {
+          "type": "integer",
+          "minimum": 7,
+          "default": 7
+        }
+      }
+    },
+    "audioBus": {
+      "type": "object",
+      "required": [
+        "speechLufs",
+        "truePeakMaxDbtp",
+        "bgmLufs",
+        "vocalPocketNotchHz"
+      ],
+      "properties": {
+        "speechLufs": {
+          "type": "number",
+          "default": -14.0
+        },
+        "truePeakMaxDbtp": {
+          "type": "number",
+          "maximum": -1.5,
+          "default": -1.5
+        },
+        "bgmLufs": {
+          "type": "number",
+          "default": -25.0
+        },
+        "vocalPocketNotchHz": {
+          "type": "integer",
+          "const": 2400
+        },
+        "vocalPocketGainDb": {
+          "type": "number",
+          "default": -4.5
+        }
+      }
+    },
+    "beats": {
+      "type": "array"
+    },
+    "segments": {
+      "type": "array"
+    }
+  }
+}

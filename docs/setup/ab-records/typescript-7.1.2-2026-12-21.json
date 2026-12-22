@@ -1,0 +1,39 @@
+{
+ "id": "typescript-7.1.2-2026-12-21",
+ "candidate": {
+  "id": "remotion",
+  "pin": {
+   "version": "4.0.550 (@remotion/cli 4.0.550, react 19.3.1, react-dom 19.3.1, typescript 7.1.2, @types/react 19.3.4)"
+  }
+ },
+ "incumbent": {
+  "id": "remotion",
+  "pin": {
+   "version": "4.0.550 (@remotion/cli 4.0.550, react 19.3.1, react-dom 19.3.1, typescript 7.0.2, @types/react 19.3.4)"
+  }
+ },
+ "date": "2026-12-21",
+ "method": "benchmark_regression",
+ "blind": false,
+ "metrics": {
+  "candidate": {
+   "typescript": "7.1.2",
+   "tsc_template": "0 errors (npx tsc --noEmit -p .)",
+   "lint_remotion_templates": "PASS"
+  },
+  "incumbent": {
+   "typescript": "7.0.2",
+   "tsc_template": "0 errors (npx tsc --noEmit -p .)"
+  },
+  "diff": "TypeScript patch bump keeps the Remotion Short template type-check clean"
+ },
+ "result": "pass",
+ "approver": {
+  "name": "ChaosEngine Mega-PR (Dependabot #244 reconciliation)",
+  "role": "agent"
+ },
+ "evidence_files": [
+  "skills/remotion-vertical-short/templates/package.json",
+  "skills/remotion-vertical-short/scripts/lint_remotion_templates.py"
+ ]
+}

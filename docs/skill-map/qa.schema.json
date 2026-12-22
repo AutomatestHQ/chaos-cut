@@ -1,0 +1,328 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "video-producer/docs/skill-map/qa.schema.json",
+  "title": "Skill QA declaration (video-producer/skill-qa/v1)",
+  "$comment": "Editor schema. The builder (shared/scripts/build_qa_checklist.py) enforces the same rules plus the cross-file ones: ids unique, house keys exist, scripts exist, features registered. Prose: docs/skill-map/QA_SCHEMA.md.",
+  "type": "object",
+  "required": [
+    "schema",
+    "skill"
+  ],
+  "additionalProperties": false,
+  "oneOf": [
+    {
+      "required": [
+        "items"
+      ],
+      "not": {
+        "required": [
+          "none"
+        ]
+      }
+    },
+    {
+      "required": [
+        "none"
+      ],
+      "not": {
+        "required": [
+          "items"
+        ]
+      }
+    }
+  ],
+  "properties": {
+    "schema": {
+      "const": "video-producer/skill-qa/v1"
+    },
+    "skill": {
+      "type": "string"
+    },
+    "status": {
+      "enum": [
+        "active",
+        "pending"
+      ]
+    },
+    "note": {
+      "type": "string"
+    },
+    "none": {
+      "type": "string",
+      "minLength": 20,
+      "description": "Why this skill has no QA items"
+    },
+    "features": {
+      "type": "object",
+      "additionalProperties": {
+        "type": "object",
+        "required": [
+          "description"
+        ],
+        "additionalProperties": false,
+        "properties": {
+          "description": {
+            "type": "string"
+          },
+          "derive_any": {
+            "type": "array",
+            "items": {
+              "$ref": "#/$defs/rule"
+            }
+          },
+          "derive_all": {
+            "type": "array",
+            "items": {
+              "$ref": "#/$defs/rule"
+            }
+          }
+        }
+      }
+    },
+    "items": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "$ref": "#/$defs/item"
+      }
+    }
+  },
+  "$defs": {
+    "rule": {
+      "type": "object",
+      "oneOf": [
+        {
+          "required": [
+            "template_prefix"
+          ]
+        },
+        {
+          "required": [
+            "path"
+          ]
+        }
+      ],
+      "properties": {
+        "template_prefix": {
+          "type": "string"
+        },
+        "path": {
+          "type": "string"
+        },
+        "truthy": {
+          "type": "boolean"
+        },
+        "nonempty": {
+          "type": "boolean"
+        },
+        "equals": {},
+        "token": {
+          "type": "string"
+        }
+      },
+      "additionalProperties": false
+    },
+    "threshold": {
+      "type": "object",
+      "required": [
+        "key",
+        "op"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "key": {
+          "type": "string"
+        },
+        "op": {
+          "enum": [
+            "==",
+            "<=",
+            ">=",
+            "<",
+            ">",
+            "between"
+          ]
+        },
+        "label": {
+          "type": "string"
+        }
+      }
+    },
+    "item": {
+      "type": "object",
+      "required": [
+        "id",
+        "title",
+        "description",
+        "kind",
+        "severity"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "id": {
+          "type": "string",
+          "pattern": "^[a-z0-9][a-z0-9-]*\\.[a-z0-9][a-z0-9_.-]*$"
+        },
+        "title": {
+          "type": "string"
+        },
+        "description": {
+          "type": "string"
+        },
+        "kind": {
+          "enum": [
+            "mechanical",
+            "manual"
+          ]
+        },
+        "severity": {
+          "enum": [
+            "blocker",
+            "major",
+            "minor"
+          ]
+        },
+        "stage": {
+          "enum": [
+            "plan",
+            "script",
+            "voice",
+            "aroll",
+            "broll",
+            "captions",
+            "compose",
+            "render",
+            "qa",
+            "deliver",
+            "rights"
+          ]
+        },
+        "status": {
+          "enum": [
+            "active",
+            "pending"
+          ]
+        },
+        "layer": {
+          "type": "string",
+          "enum": [
+            "input",
+            "static",
+            "unit",
+            "smoke",
+            "metric",
+            "review",
+            "final"
+          ]
+        },
+        "check": {
+          "type": "object",
+          "required": [
+            "script",
+            "pass"
+          ],
+          "additionalProperties": false,
+          "properties": {
+            "script": {
+              "type": "string",
+              "pattern": "^(skill|repo):"
+            },
+            "args": {
+              "type": "string"
+            },
+            "pass": {
+              "type": "string"
+            }
+          }
+        },
+        "manual": {
+          "type": "object",
+          "required": [
+            "how",
+            "evidence"
+          ],
+          "additionalProperties": false,
+          "properties": {
+            "how": {
+              "type": "string"
+            },
+            "evidence": {
+              "type": "string"
+            }
+          }
+        },
+        "thresholds": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/threshold"
+          }
+        },
+        "when_any": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "when_all": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "unless": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "dedupe_key": {
+          "type": "string",
+          "pattern": "^[a-z0-9][a-z0-9_.-]*$"
+        },
+        "source": {
+          "type": "string"
+        }
+      },
+      "allOf": [
+        {
+          "if": {
+            "properties": {
+              "kind": {
+                "const": "mechanical"
+              }
+            }
+          },
+          "then": {
+            "required": [
+              "check"
+            ],
+            "not": {
+              "required": [
+                "manual"
+              ]
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "kind": {
+                "const": "manual"
+              }
+            }
+          },
+          "then": {
+            "required": [
+              "manual"
+            ],
+            "not": {
+              "required": [
+                "check"
+              ]
+            }
+          }
+        }
+      ]
+    }
+  }
+}

@@ -1,0 +1,18 @@
+# Skill QA declaration. Schema: docs/skill-map/QA_SCHEMA.md. Thresholds name house keys only (shared/house-standards.json).
+schema: video-producer/skill-qa/v1
+skill: tts-best-of-n-take-selection
+status: active
+items:
+- id: tts-best-of-n-take-selection.take_log
+  title: Best take chosen from a logged set
+  description: N seeds rendered, hard filters applied, ranked by WER, speaker match and F0 correlation; the log
+    is kept.
+  kind: manual
+  severity: minor
+  stage: voice
+  when_any:
+  - english_dub_chain
+  - tts_voice
+  manual:
+    how: Open the take log.
+    evidence: take log

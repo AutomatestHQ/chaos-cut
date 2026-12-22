@@ -1,0 +1,23 @@
+# gpuwatch user unit (rendered by install.sh; @PREFIX@ and @PY@ replaced). Read-only telemetry plus the fan/power governor.
+# Queued jobs run in their own transient units (gpujob-<id>), so a restart of this service never stops a running job (KillMode=process covers the no-systemd-run fallback).
+# It never starts, stops or relaunches any other app or service.
+[Unit]
+Description=gpuwatch: GPU/thermal watcher and fan/power governor (skills/gpu-watch)
+After=default.target
+StartLimitIntervalSec=300
+StartLimitBurst=5
+
+[Service]
+Type=simple
+ExecStart=@PY@ @PREFIX@/bin/gpuwatch serve
+Environment=GPUWATCH_HOUSE=@PREFIX@/lib/house-standards.json
+Environment=GPUWATCH_PROFILES=@PREFIX@/profiles
+Nice=10
+CPUQuota=10%
+MemoryMax=96M
+KillMode=process
+Restart=on-failure
+RestartSec=5
+
+[Install]
+WantedBy=default.target

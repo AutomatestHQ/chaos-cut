@@ -1,0 +1,625 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/MohabMohie/video-producer/skills/ambient-background-package/schemas/ambient-manifest.schema.json",
+  "title": "Ambient background package manifest (ambient.json)",
+  "type": "object",
+  "required": [
+    "schema_version",
+    "id",
+    "name",
+    "status",
+    "scope",
+    "canvas",
+    "loop",
+    "camera",
+    "plates",
+    "sprites",
+    "elements",
+    "reserved_zones",
+    "provenance"
+  ],
+  "additionalProperties": false,
+  "properties": {
+    "_note": {
+      "type": "string"
+    },
+    "schema_version": {
+      "type": "string",
+      "enum": [
+        "1.0",
+        "1.1"
+      ]
+    },
+    "id": {
+      "type": "string",
+      "pattern": "^[a-z0-9][a-z0-9-]*$"
+    },
+    "name": {
+      "type": "string"
+    },
+    "status": {
+      "type": "string",
+      "enum": [
+        "draft",
+        "review",
+        "approved"
+      ]
+    },
+    "scope": {
+      "type": "object",
+      "required": [
+        "brand",
+        "projects"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "brand": {
+          "type": "string",
+          "enum": [
+            "omg",
+            "automatest",
+            "school"
+          ]
+        },
+        "projects": {
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "type": "string"
+          }
+        },
+        "omg_videos_allowed": {
+          "type": "boolean",
+          "description": "legacy v1.0 field, ignored; use brand"
+        }
+      },
+      "description": "brand is the video's brand. Ambient backgrounds are allowed for omg, automatest and school (house key ambient.scope)."
+    },
+    "canvas": {
+      "type": "object",
+      "required": [
+        "delivery_width",
+        "delivery_height",
+        "fps"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "delivery_width": {
+          "type": "integer",
+          "minimum": 16
+        },
+        "delivery_height": {
+          "type": "integer",
+          "minimum": 16
+        },
+        "fps": {
+          "type": "integer",
+          "enum": [
+            60
+          ]
+        },
+        "scene": {
+          "type": "string"
+        }
+      }
+    },
+    "loop": {
+      "type": "object",
+      "required": [
+        "length_s",
+        "seamless"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "length_s": {
+          "type": "number",
+          "minimum": 1
+        },
+        "seamless": {
+          "type": "boolean",
+          "enum": [
+            true
+          ]
+        }
+      }
+    },
+    "camera": {
+      "type": "object",
+      "required": [
+        "amplitude_px",
+        "seed"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "amplitude_px": {
+          "type": "array",
+          "items": {
+            "type": "number"
+          },
+          "minItems": 2,
+          "maxItems": 2
+        },
+        "seed": {
+          "type": "integer"
+        }
+      }
+    },
+    "plates": {
+      "type": "array",
+      "minItems": 2,
+      "items": {
+        "type": "object",
+        "required": [
+          "id",
+          "kind",
+          "file",
+          "offset",
+          "full_bleed",
+          "provenance"
+        ],
+        "additionalProperties": false,
+        "properties": {
+          "id": {
+            "type": "string",
+            "pattern": "^[a-z0-9][a-z0-9-]*$"
+          },
+          "kind": {
+            "type": "string",
+            "enum": [
+              "sky",
+              "far",
+              "mid",
+              "near"
+            ]
+          },
+          "file": {
+            "type": "string"
+          },
+          "offset": {
+            "type": "array",
+            "items": {
+              "type": "integer"
+            },
+            "minItems": 2,
+            "maxItems": 2
+          },
+          "full_bleed": {
+            "type": "boolean"
+          },
+          "provenance": {
+            "type": "string",
+            "pattern": "^[a-z0-9][a-z0-9-]*$"
+          },
+          "motion": {
+            "type": "string",
+            "enum": [
+              "translate",
+              "static"
+            ],
+            "description": "plates only translate as whole layers (parallax, camera drift) or stay static; any distortion or warp is rejected"
+          }
+        }
+      }
+    },
+    "sprites": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": [
+          "id",
+          "file",
+          "cells",
+          "cell_size",
+          "provenance"
+        ],
+        "additionalProperties": false,
+        "properties": {
+          "id": {
+            "type": "string",
+            "pattern": "^[a-z0-9][a-z0-9-]*$"
+          },
+          "file": {
+            "type": "string"
+          },
+          "cells": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "cell_size": {
+            "type": "array",
+            "items": {
+              "type": "integer",
+              "minimum": 1
+            },
+            "minItems": 2,
+            "maxItems": 2
+          },
+          "anchor": {
+            "type": "array",
+            "items": {
+              "type": "number"
+            },
+            "minItems": 2,
+            "maxItems": 2
+          },
+          "provenance": {
+            "type": "string",
+            "pattern": "^[a-z0-9][a-z0-9-]*$"
+          }
+        }
+      }
+    },
+    "elements": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "type": "object",
+        "required": [
+          "id",
+          "kind",
+          "layer",
+          "sprite",
+          "seed",
+          "salience",
+          "region",
+          "params",
+          "motion"
+        ],
+        "additionalProperties": false,
+        "properties": {
+          "id": {
+            "type": "string",
+            "pattern": "^[a-z0-9][a-z0-9-]*$"
+          },
+          "kind": {
+            "type": "string",
+            "enum": [
+              "birds",
+              "flicker",
+              "smoke",
+              "clouds",
+              "dust",
+              "sway",
+              "water"
+            ]
+          },
+          "layer": {
+            "type": "string",
+            "enum": [
+              "sky",
+              "far",
+              "mid",
+              "near",
+              "fx"
+            ]
+          },
+          "sprite": {
+            "type": "string",
+            "pattern": "^[a-z0-9][a-z0-9-]*$"
+          },
+          "seed": {
+            "type": "integer"
+          },
+          "salience": {
+            "type": "string",
+            "enum": [
+              "low",
+              "high"
+            ]
+          },
+          "region": {
+            "type": "array",
+            "items": {
+              "type": "number"
+            },
+            "minItems": 4,
+            "maxItems": 4
+          },
+          "params": {
+            "type": "object"
+          },
+          "motion": {
+            "type": "object",
+            "required": [
+              "source"
+            ],
+            "additionalProperties": false,
+            "properties": {
+              "source": {
+                "type": "string",
+                "enum": [
+                  "sprite_frames",
+                  "procedural"
+                ]
+              },
+              "generator": {
+                "type": "string",
+                "enum": [
+                  "birds",
+                  "flicker",
+                  "smoke",
+                  "clouds",
+                  "dust",
+                  "sway",
+                  "water"
+                ]
+              },
+              "frames": {
+                "type": "integer",
+                "minimum": 1
+              },
+              "stepped_fps": {
+                "type": "integer",
+                "minimum": 1
+              }
+            },
+            "description": "Every moving element declares where its motion comes from: sprite_frames (a drawn frame sequence) or procedural (one of the house generators). Distortion and warp types are not allowed."
+          }
+        }
+      }
+    },
+    "reserved_zones": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": [
+          "name",
+          "rect",
+          "max_energy_ratio"
+        ],
+        "additionalProperties": false,
+        "properties": {
+          "name": {
+            "type": "string"
+          },
+          "rect": {
+            "type": "array",
+            "items": {
+              "type": "number"
+            },
+            "minItems": 4,
+            "maxItems": 4
+          },
+          "max_energy_ratio": {
+            "type": "number"
+          }
+        }
+      }
+    },
+    "provenance": {
+      "type": "object",
+      "required": [
+        "records"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "records": {
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "$ref": "#/$defs/record"
+          }
+        }
+      }
+    },
+    "owner_decisions": {
+      "type": "object",
+      "additionalProperties": true
+    },
+    "style_profile": {
+      "type": "string",
+      "enum": [
+        "painted",
+        "omg-pixel"
+      ],
+      "description": "painted (default) or omg-pixel (8-bit retro pixel art of the OMG brand kit)"
+    },
+    "pixel": {
+      "type": "object",
+      "required": [
+        "pixel_size",
+        "palette_source",
+        "palette"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "pixel_size": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "palette_source": {
+          "type": "string",
+          "enum": [
+            "omg-brand",
+            "game"
+          ]
+        },
+        "game": {
+          "type": "string"
+        },
+        "palette": {
+          "type": "array",
+          "minItems": 2,
+          "items": {
+            "type": "string",
+            "pattern": "^#[0-9A-Fa-f]{6}$"
+          }
+        },
+        "stepped_fps": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "text_palette_note": {
+          "type": "string"
+        }
+      },
+      "description": "Required when style_profile is omg-pixel. palette_source game needs game (the featured game) and the palette is that game's palette, the same one the text colours come from."
+    },
+    "presenter_composite": {
+      "type": "object",
+      "required": [
+        "silhouette_mask",
+        "face_zone"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "silhouette_mask": {
+          "type": "string",
+          "description": "PNG of the matted presenter alpha (or union over the shot), delivery size, in masks/"
+        },
+        "face_zone": {
+          "type": "array",
+          "items": {
+            "type": "number"
+          },
+          "minItems": 4,
+          "maxItems": 4
+        },
+        "eye_line_frac": {
+          "type": "number"
+        },
+        "margin_px": {
+          "type": "number"
+        }
+      },
+      "description": "Present when a matted presenter is composited on top (OMG Mode A). Adds the silhouette, face and headroom keep-out zones."
+    },
+    "dof_blur": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": [
+          "id",
+          "foreground",
+          "start_s",
+          "end_s",
+          "radius_px",
+          "ramp_s"
+        ],
+        "additionalProperties": false,
+        "properties": {
+          "id": {
+            "type": "string",
+            "pattern": "^[a-z0-9][a-z0-9-]*$"
+          },
+          "foreground": {
+            "type": "string",
+            "enum": [
+              "presenter",
+              "character",
+              "text_card",
+              "broll_overlay"
+            ]
+          },
+          "start_s": {
+            "type": "number",
+            "minimum": 0
+          },
+          "end_s": {
+            "type": "number",
+            "minimum": 0
+          },
+          "radius_px": {
+            "type": "number",
+            "minimum": 0
+          },
+          "ramp_s": {
+            "type": "number",
+            "minimum": 0
+          }
+        }
+      },
+      "description": "Optional light depth-of-field blur of the background layers while a foreground element is on screen. Uniform, eased ramps, radius capped."
+    }
+  },
+  "$defs": {
+    "record": {
+      "type": "object",
+      "required": [
+        "id",
+        "source",
+        "applies_to",
+        "licence",
+        "approved_by_owner"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "id": {
+          "type": "string",
+          "pattern": "^[a-z0-9][a-z0-9-]*$"
+        },
+        "source": {
+          "type": "string",
+          "enum": [
+            "ai_generated",
+            "human_drawn",
+            "hybrid",
+            "third_party_licensed",
+            "derived_from_still",
+            "synthetic_test_fixture"
+          ]
+        },
+        "applies_to": {
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "type": "string"
+          },
+          "description": "plate or sprite ids (globs allowed)"
+        },
+        "tool": {
+          "type": "string"
+        },
+        "tool_version": {
+          "type": "string"
+        },
+        "artist": {
+          "type": "string"
+        },
+        "date": {
+          "type": "string",
+          "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$"
+        },
+        "prompt_file": {
+          "type": "string"
+        },
+        "original_files": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "derived_from": {
+          "type": "string",
+          "description": "for derived_from_still: the source still and where its own licence record lives"
+        },
+        "licence": {
+          "type": "string",
+          "minLength": 3
+        },
+        "terms_url": {
+          "type": "string"
+        },
+        "terms_checked": {
+          "type": "string",
+          "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$"
+        },
+        "credit_required": {
+          "type": "boolean"
+        },
+        "credit_text": {
+          "type": "string"
+        },
+        "c2pa_checked": {
+          "type": "boolean"
+        },
+        "approved_by_owner": {
+          "type": "boolean"
+        },
+        "approved_note": {
+          "type": "string"
+        }
+      }
+    }
+  }
+}

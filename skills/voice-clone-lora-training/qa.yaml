@@ -1,0 +1,17 @@
+# Skill QA declaration. Schema: docs/skill-map/QA_SCHEMA.md. Thresholds name house keys only (shared/house-standards.json).
+schema: video-producer/skill-qa/v1
+skill: voice-clone-lora-training
+status: active
+items:
+- id: voice-clone-lora-training.real_voice_only
+  title: Trained on the real voice only
+  description: Training data is the speaker's own recordings; the file list is logged.
+  kind: manual
+  severity: blocker
+  stage: voice
+  when_any:
+  - voice_training
+  dedupe_key: rights.training_data
+  manual:
+    how: Read the data manifest.
+    evidence: data manifest

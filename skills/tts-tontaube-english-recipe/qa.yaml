@@ -1,0 +1,6 @@
+# Skill QA declaration. Schema: docs/skill-map/QA_SCHEMA.md. Thresholds name house keys only (shared/house-standards.json).
+schema: video-producer/skill-qa/v1
+skill: tts-tontaube-english-recipe
+status: active
+none: Recipe for one local voice engine; the voice chain items live in tts-voice-clone-ab-tuning and the English
+  chain skill.

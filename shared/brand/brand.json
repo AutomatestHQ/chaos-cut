@@ -1,0 +1,47 @@
+{
+  "brandName": "Example Studio",
+  "shortName": "DEMO",
+  "handle": "@example-studio",
+  "creatorCredit": "- Example Creator -",
+  "seriesBadgeEn": "DEMO // STUDIO",
+  "includeEpisodeNumbers": false,
+  "videoSpec": {
+    "width": 1080,
+    "height": 1920,
+    "fps": 30,
+    "aspectRatio": "9:16",
+    "_house": "encode, loudness and safe zones come from shared/house-standards.json"
+  },
+  "colors": {
+    "bgCanvas": "#1E2022",
+    "bgSurface": "#2B2F30",
+    "bgGridBorder": "#3A3F40",
+    "primary": "#0060A8",
+    "textPrimary": "#FFFFFF",
+    "textShadow": "#111111",
+    "accentGold": "#FFD54F",
+    "accentCyan": "#26C6DA"
+  },
+  "fonts": {
+    "latinPrimary": "IBM Plex Sans",
+    "arabicPrimary": "IBM Plex Sans Arabic",
+    "mono": "IBM Plex Mono"
+  },
+  "zonesPx": {
+    "topDangerMaxY": 180,
+    "faceExclusionY": [
+      210,
+      890
+    ],
+    "calloutDockY": [
+      915,
+      1120
+    ],
+    "gameplaySplitDividerY": 1152,
+    "karaokeCaptionY": [
+      1210,
+      1495
+    ]
+  },
+  "_overlay_note": "Neutral open-source placeholder. Point CHAOSCUT_BRAND_OVERLAY, AUTOMATEST_BRAIN_DIR, or OMG_BRAIN_DIR to a private brand brain for production brand kits."
+}

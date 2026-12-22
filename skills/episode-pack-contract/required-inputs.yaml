@@ -1,0 +1,111 @@
+schema: chaoscut/episode-pack-contract/v1
+stages:
+  pre-render:
+    - id: plan_yaml
+      path: plan/plan.yaml
+      required_fields: [episode, brand, timing, skills_used, features]
+      producer: episode-planner
+      generator: skills/episode-pack-contract/scripts/pack_check.py --generate
+      rules:
+        - No FILL placeholders left in required fields
+        - Timings (total_s, end_card.start_s) must match measured media and must not equal template defaults when media differs
+    - id: brand_kit_json
+      path: remotion/public/brand/brand-kit.json
+      required_fields: [brand, palette, fonts]
+      producer: brand-kit-manifest
+      generator: skills/episode-pack-contract/scripts/pack_check.py --generate
+      rules:
+        - Generated from pack brand/brand-kit.* or brand-kit-manifest template when brand is declared; fails closed if unresolvable
+    - id: words_json
+      path: words.json
+      alt_paths: [captions/words.json, plan/words.json, remotion/public/words.json, data/words.json, remotion/public/data/words.json]
+      producer: transcription
+      generator: skills/transcription/scripts/transcribe.py
+      rules:
+        - Word-level timestamps used to verify measured speech duration against plan.yaml
+    - id: official_game_logo
+      path: brand/game-logo
+      producer: brand-kit-manifest
+      generator: shared/scripts/sync_official_logos.py
+      rules:
+        - Every game named in plan.yaml must have a verified registry entry in shared/brand-logos/registry.json (games) or a run-local --registry override
+        - Shared registry games map contains only repo-pinned verified assets; the pinned file SHA-256 must match; run-local logos must not mutate the shared registry
+        - Pack must provide the game's own title logo asset plus provenance (source_url, author, licence, sha256); the pack file SHA-256 must match; publisher/platform logos banned
+        - When no official title logo file can be verified, plan may set no_official_logo true with no_official_logo_reason; a stand-in logo file then fails
+    - id: sprite_frames
+      path: remotion/public/sprites
+      alt_paths: [sprites, assets/sprites]
+      producer: avatar-pixel-companion
+      generator: skills/avatar-pixel-companion/SKILL.md
+      rules:
+        - Shared palette <= house shorts_formula.sprite_motion colour cap, binary alpha, no holes, single island (props joined to body), baseline drift <= house cap
+        - Animated cycles may use only related poses
+    - id: bgm_and_licences
+      path: licences.md
+      alt_paths: [plan/licences.md, docs/licences.md, notes/licences.md, pack/notes/licences.md, output/licences.md, output/delivery_staging/licences.md]
+      producer: asset-licences-log
+      generator: skills/asset-licences-log/SKILL.md
+      rules:
+        - Every BGM track and every B-roll clip (including reuse) must have an entry in licences.md with licence and source
+    - id: inherited_open_items
+      path: inherited_open_items.json
+      alt_paths: [loop_state.json, notes/inherited_open_items.json, plan/inherited_open_items.json, work/loop_state.json, notes/loop_state.json]
+      producer: iterative-production-loop
+      generator: shared/scripts/production_loop.py inherit-open-items
+      rules:
+        - Consumes the previous episode's retrospective, latest checkpoint open items, and licences open items at episode start
+        - Every inherited item must carry status resolved, carried, open, or na (never skipped silently; fails closed if omitted at pre-render)
+  qa:
+    - id: preflight_report
+      path: preflight.json
+      alt_paths: [qa/preflight.json, remotion/.preflight/preflight.json, "*.preflight", "output/*.preflight", "renders/*.preflight", "work/logs/preflight*.json", "pack/work/logs/preflight*.json"]
+      producer: video-qa-gate
+      generator: skills/video-qa-gate/scripts/preflight_render.py
+      rules:
+        - Must exist with ok=true and no preflight-skip taint
+    - id: qa_sheets
+      path: qa/contact_sheet.png
+      alt_paths: [contact_sheet.png, qa/sheet_full.png, "qa_sheets/contact_sheet_*.jpg", "output/qa_sheets/contact_sheet_*.jpg", "renders/qa_sheets/contact_sheet_*.jpg"]
+      producer: video-qa-gate
+      generator: skills/video-qa-gate/scripts/qa_sheets.sh
+      rules:
+        - Contact sheets with safe-zone and face-zone guides must exist before delivery
+  pre-delivery:
+    - id: publish_metadata
+      path: publish_metadata.json
+      alt_paths: [metadata/publish_metadata.json, delivery/publish_metadata.json, data/publish_metadata.json, output/publish_metadata.json, output/delivery_staging/publish_metadata.json]
+      producer: publish-metadata-preflight
+      generator: skills/publish-metadata-preflight/SKILL.md
+      rules:
+        - Validated by publish_metadata_check.py
+    - id: sidecar_ar_srt
+      path: "*.ar.srt"
+      alt_paths: ["output/*.ar.srt", "output/sidecars/*.ar.srt", "output/delivery_staging/*.ar.srt", "renders/*.ar.srt"]
+      producer: publish-gate
+      generator: skills/publish-gate/scripts/export_sidecar_srt.py
+      rules:
+        - Arabic RTL sidecar captions required for Arabic/mixed Shorts
+        - Phrase cues, not word-level cues: build from phrase timings (export_sidecar_srt.py --cues), not raw --words
+        - Shift cues by the cold-open offset onto the final timeline (export_sidecar_srt.py --offset-s <cold_open_s>)
+    - id: sidecar_en_srt
+      path: "*.en.srt"
+      alt_paths: ["output/*.en.srt", "output/sidecars/*.en.srt", "output/delivery_staging/*.en.srt", "renders/*.en.srt"]
+      producer: publish-gate
+      generator: skills/publish-gate/scripts/export_sidecar_srt.py
+      rules:
+        - English sidecar captions required (meaning-first translation, generated early rather than at publish time)
+        - Phrase cues shifted by the cold-open offset (--offset-s); each cue must pass the reading-speed limit (shorten dense cues)
+    - id: publish_manifest
+      path: data/publish_manifest.json
+      alt_paths: [publish_manifest.json]
+      producer: publish-gate
+      generator: skills/publish-gate/templates/publish_manifest.example.json
+      rules:
+        - Must exist before pre-delivery with publisher_policy row for the game publisher (including official source_url)
+    - id: gate_reports
+      path: publish_gate_report.json
+      alt_paths: [qa/publish_gate_report.json, delivery/publish_gate_report.json, qa/publish_gate/publish_gate_report.json, output/publish_gate_report.json, output/delivery_staging/publish_gate_report.json, work/triage/publish_gate/publish_gate_report.json]
+      producer: publish-gate
+      generator: skills/publish-gate/scripts/publish_gate.py
+      rules:
+        - All required gate reports present and passing; zero preflight-skip taint markers

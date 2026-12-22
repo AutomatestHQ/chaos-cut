@@ -1,0 +1,213 @@
+{
+ "_doc": "Sample region spec for text_alignment.py: a 1920x1080 broadcast layout with a caption plate, a name plate, a HUD strip and a title card. Times are in seconds on the final file. Colours are the layout's text colours; copy and adapt the boxes to your layout.",
+ "regions": [
+  {
+   "id": "caption_a",
+   "kind": "caption",
+   "t": 72,
+   "box": {
+    "x": 64,
+    "y": 940,
+    "w": 1368,
+    "h": 92
+   },
+   "inset": 4,
+   "text_colors": [
+    [
+     248,
+     250,
+     252
+    ],
+    [
+     203,
+     213,
+     225
+    ]
+   ],
+   "highlight_colors": [
+    [
+     255,
+     213,
+     79
+    ]
+   ],
+   "container": {
+    "x": 64,
+    "y": 940,
+    "w": 1368,
+    "h": 92
+   },
+   "group": "chunk_1"
+  },
+  {
+   "id": "caption_a_next_word",
+   "kind": "caption",
+   "t": 72.4,
+   "box": {
+    "x": 64,
+    "y": 940,
+    "w": 1368,
+    "h": 92
+   },
+   "inset": 4,
+   "text_colors": [
+    [
+     248,
+     250,
+     252
+    ],
+    [
+     203,
+     213,
+     225
+    ]
+   ],
+   "highlight_colors": [
+    [
+     255,
+     213,
+     79
+    ]
+   ],
+   "container": {
+    "x": 64,
+    "y": 940,
+    "w": 1368,
+    "h": 92
+   },
+   "group": "chunk_1"
+  },
+  {
+   "id": "name_plate",
+   "kind": "card",
+   "t": 72,
+   "box": {
+    "x": 1456,
+    "y": 940,
+    "w": 400,
+    "h": 92
+   },
+   "inset": 5,
+   "align": "left",
+   "container": {
+    "x": 1456,
+    "y": 940,
+    "w": 400,
+    "h": 92
+   },
+   "checks": [
+    "baseline",
+    "edges",
+    "pad_tb",
+    "safe"
+   ]
+  },
+  {
+   "id": "hud_chapter",
+   "kind": "hud",
+   "t": 72,
+   "box": {
+    "x": 240,
+    "y": 8,
+    "w": 640,
+    "h": 56
+   },
+   "text_colors": [
+    [
+     248,
+     250,
+     252
+    ]
+   ],
+   "row": "hud",
+   "checks": [
+    "baseline"
+   ]
+  },
+  {
+   "id": "hud_clock",
+   "kind": "hud",
+   "t": 72,
+   "box": {
+    "x": 1600,
+    "y": 8,
+    "w": 316,
+    "h": 56
+   },
+   "text_colors": [
+    [
+     226,
+     232,
+     240
+    ]
+   ],
+   "row": "hud",
+   "checks": [
+    "baseline"
+   ]
+  },
+  {
+   "id": "hud_margins",
+   "kind": "hud",
+   "t": 72,
+   "box": {
+    "x": 0,
+    "y": 0,
+    "w": 1920,
+    "h": 70
+   },
+   "container": {
+    "x": 0,
+    "y": 0,
+    "w": 1920,
+    "h": 70
+   },
+   "checks": [
+    "pad_lr"
+   ]
+  },
+  {
+   "id": "title_card",
+   "kind": "card",
+   "t": 1.5,
+   "box": {
+    "x": 340,
+    "y": 245,
+    "w": 1240,
+    "h": 590
+   },
+   "inset": 8,
+   "text_colors": [
+    [
+     248,
+     250,
+     252
+    ],
+    [
+     203,
+     213,
+     225
+    ],
+    [
+     255,
+     213,
+     79
+    ]
+   ],
+   "highlight_colors": [
+    [
+     245,
+     158,
+     11
+    ]
+   ],
+   "container": {
+    "x": 340,
+    "y": 245,
+    "w": 1240,
+    "h": 590
+   },
+   "reserved_above_px": 72
+  }
+ ]
+}

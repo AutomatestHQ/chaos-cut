@@ -1,0 +1,34 @@
+# Skill QA declaration. Schema: docs/skill-map/QA_SCHEMA.md. Thresholds name house keys only (shared/house-standards.json, retro.*).
+# Shift-left: these items are the final stage gate "retro-filed" (shared/stage-gates/omg-short.stage-gates.json).
+schema: video-producer/skill-qa/v1
+skill: video-retrospective
+status: active
+items:
+- id: video-retrospective.retro_filed
+  title: File the learning retrospective before the video counts as done
+  description: retro.yaml for the video passes retro_check.py (every section present, lessons routed to one owner as diffs, QA misses turned into checks, stage times, provisional limits, metrics) and is appended to the lessons log and the metrics log.
+  kind: mechanical
+  severity: major
+  stage: deliver
+  thresholds:
+  - key: retro.promote_after_real_uses
+    op: '>='
+    label: real uses before a provisional limit is promoted
+  - key: retro.ab_options_per_round
+    op: '=='
+    label: options per owner A/B round
+  check:
+    script: skill:video-retrospective/scripts/retro_check.py
+    args: "RETRO --append"
+    pass: exit code 0
+  source: skills/video-retrospective/SKILL.md
+- id: video-retrospective.diffs_applied
+  title: Apply the retro diffs in a PR
+  description: Every lesson and new check in the retro is applied on a ChaosEngine/ branch with green tests; shared portable lessons are pushed to AutomatestHQ/chaos-engine (recorded in upstream_pr).
+  kind: manual
+  severity: major
+  stage: deliver
+  manual:
+    how: Open the PR that applies the retro diffs and check every lesson and new check is in it, with green CI.
+    evidence: PR link and the AutomatestHQ/chaos-engine branch/PR (upstream_pr) for shared lessons, noted in the retro.
+  source: skills/video-retrospective/SKILL.md

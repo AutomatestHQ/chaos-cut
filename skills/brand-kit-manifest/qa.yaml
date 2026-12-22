@@ -1,0 +1,74 @@
+# Skill QA declaration. Schema: docs/skill-map/QA_SCHEMA.md. Thresholds name house keys only (shared/house-standards.json).
+schema: video-producer/skill-qa/v1
+skill: brand-kit-manifest
+status: active
+items:
+- id: brand-kit-manifest.isolation
+  title: No other brand's assets
+  description: Brand isolation check finds no cross-brand asset or name.
+  kind: mechanical
+  severity: blocker
+  stage: plan
+  dedupe_key: brand.isolation
+  check:
+    script: skill:brand-kit-manifest/scripts/brand_isolation_check.py
+    args: --allow BRAND PROJECT_DIR
+    pass: exit code 0
+- id: brand-kit-manifest.typography_kit
+  title: Brand kit fonts, licences and palette pass
+  description: fonts.arabic, fonts.latin, fonts.mono and fonts.licences are declared with free-commercial licences; the palette keeps contrast. Brand defaults are the OMG pixel pair and the Automatest tech pair.
+  kind: mechanical
+  severity: blocker
+  stage: plan
+  when_any:
+  - text_cards
+  - mixed_script_captions
+  dedupe_key: text.typography
+  thresholds:
+  - key: typography.palette.min_contrast_ratio
+    op: '>='
+    label: palette contrast ratio
+  check:
+    script: skill:brand-kit-manifest/scripts/brand_typography_check.py
+    args: BRAND_KIT.json
+    pass: exit code 0
+- id: brand-kit-manifest.sprite_required_declared
+  title: Brand kit says whether the presenter sprite is required
+  description: assets.character names this video's presenter sprite and assets.character.required says if it must appear (OMG requires Pixel Ahmed; other brands optional).
+  kind: manual
+  severity: major
+  stage: plan
+  when_any:
+  - sprite
+  - brand_omg
+  manual:
+    how: Read assets.character in the brand kit and compare with the plan sprite block.
+    evidence: brand kit excerpt and plan.sprite
+- id: brand-kit-manifest.logo_authenticity
+  title: Official brand and mentioned-tool logos verified
+  description: Every first-party brand mark and spoken/mentioned tool resolves to a SHA-256-verified official vector/PNG in shared/brand-logos/registry.json with no stand-ins or typography placeholders.
+  kind: mechanical
+  severity: blocker
+  stage: plan
+  dedupe_key: brand.logo_authenticity
+  check:
+    script: skill:brand-kit-manifest/scripts/brand_logo_authenticity_check.py
+    args: --registry shared/brand-logos/registry.json --pack-dir PROJECT_DIR --plan PLAN.yaml
+    pass: exit code 0
+- id: brand-kit-manifest.logo_usage_check
+  title: Canonical Automatest brand kit logos, hashes and contrast verified
+  description: Every logo path in shared/brand/automatest/brand-kit.json exists with a SHA-256 matching both the kit and shared/brand-logos/registry.json, every contrast pair meets the WCAG floor, every font file and hash matches the fonts manifest and the lock, and every delivered logo asset under PROJECT_DIR/brand matches an official registry entry.
+  kind: mechanical
+  severity: blocker
+  stage: plan
+  when_any:
+  - brand_automatest
+  dedupe_key: brand.logo_usage
+  thresholds:
+  - key: typography.palette.min_contrast_ratio
+    op: '>='
+    label: palette contrast ratio
+  check:
+    script: skill:brand-kit-manifest/scripts/logo_usage_check.py
+    args: --kit shared/brand/automatest/brand-kit.json --pack-dir PROJECT_DIR
+    pass: exit code 0

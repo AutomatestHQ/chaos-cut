@@ -1,0 +1,25 @@
+# Skill QA declaration. Schema: docs/skill-map/QA_SCHEMA.md. Thresholds name house keys only (shared/house-standards.json).
+schema: video-producer/skill-qa/v1
+skill: retro-sfx-synth
+status: active
+items:
+- id: retro-sfx-synth.sfx_density
+  title: SFX density inside the caps
+  description: Hits per window and per minute stay under the caps; the same sample is not repeated too soon.
+  kind: mechanical
+  severity: major
+  stage: render
+  thresholds:
+  - key: sfx_mix.hits_per_10s_max
+    op: <=
+    label: hits per 10 s
+  - key: sfx_mix.same_sample_min_gap_s
+    op: '>='
+    label: same-sample gap s
+  when_any:
+  - sfx
+  dedupe_key: audio.sfx_density
+  check:
+    script: skill:video-qa-gate/scripts/sfx_density.py
+    args: EXPORTED_PLAN.json (duration_s and sfx list)
+    pass: exit code 0

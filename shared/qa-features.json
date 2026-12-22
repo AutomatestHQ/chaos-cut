@@ -1,0 +1,198 @@
+{
+  "schema": "video-producer/qa-features/v1",
+  "_doc": "Feature tags used by qa.yaml when_any/when_all/unless. A feature is true for a plan when its derive rules match (data only), or when the plan lists it under features. Add a tag here (with a description) before a qa.yaml may use it; see docs/skill-map/QA_SCHEMA.md. Rules: template_prefix; or path plus one of truthy, nonempty, equals, token (a lowercase token of a string, split on non-alphanumerics).",
+  "features": {
+    "short_vertical": {
+      "description": "A 1080x1920 Short (every plan from the two Short templates)",
+      "derive_any": [
+        {
+          "template_prefix": "omg"
+        },
+        {
+          "template_prefix": "automatest"
+        }
+      ]
+    },
+    "text_cards": {
+      "description": "Any on-screen text card or title (cold-open title, chapter or name cards)",
+      "derive_any": [
+        {
+          "template_prefix": "omg"
+        },
+        {
+          "template_prefix": "automatest"
+        }
+      ]
+    },
+    "brand_omg": {
+      "description": "Brand is OMG (One More Game)",
+      "derive_any": [
+        {
+          "path": "brand.name",
+          "equals": "OMG"
+        }
+      ]
+    },
+    "brand_automatest": {
+      "description": "Brand is Automatest",
+      "derive_any": [
+        {
+          "path": "brand.name",
+          "equals": "Automatest"
+        }
+      ]
+    },
+    "presenter_footage": {
+      "description": "A real filmed presenter take is in the video",
+      "derive_any": [
+        {
+          "path": "episode.raw_take",
+          "nonempty": true
+        }
+      ]
+    },
+    "sprite": {
+      "description": "A pixel-art presenter sprite appears (required for OMG, optional elsewhere)",
+      "derive_any": [
+        {
+          "path": "sprite.required",
+          "truthy": true
+        },
+        {
+          "path": "sprite.use",
+          "truthy": true
+        }
+      ]
+    },
+    "captions_arabic": {
+      "description": "Captions contain Arabic",
+      "derive_any": [
+        {
+          "path": "captions.language_mode",
+          "token": "ar"
+        }
+      ]
+    },
+    "mixed_script_captions": {
+      "description": "Captions mix Arabic and English (RTL line with inline LTR terms)",
+      "derive_all": [
+        {
+          "path": "captions.language_mode",
+          "token": "ar"
+        },
+        {
+          "path": "captions.language_mode",
+          "token": "en"
+        }
+      ]
+    },
+    "broll": {
+      "description": "The video has B-roll clips",
+      "derive_any": [
+        {
+          "path": "broll.clips",
+          "nonempty": true
+        }
+      ]
+    },
+    "music": {
+      "description": "A music bed is mixed under the voice",
+      "derive_any": [
+        {
+          "path": "audio.music.source",
+          "nonempty": true
+        }
+      ]
+    },
+    "sfx": {
+      "description": "Sound effects are placed",
+      "derive_any": [
+        {
+          "path": "audio.sfx",
+          "nonempty": true
+        }
+      ]
+    },
+    "anime": {
+      "description": "One or more anime characters are rendered",
+      "derive_any": [
+        {
+          "path": "characters",
+          "nonempty": true
+        }
+      ]
+    },
+    "ambient_background": {
+      "description": "A living ambient background is rendered",
+      "derive_any": [
+        {
+          "path": "background.kind",
+          "nonempty": true
+        }
+      ]
+    },
+    "tts_voice": {
+      "description": "The voice is generated (TTS or cloned) rather than only recorded",
+      "derive_any": [
+        {
+          "path": "voice.route",
+          "nonempty": true
+        }
+      ]
+    },
+    "english_dub_chain": {
+      "description": "The English voice chain (Chatterbox Nano, c09 reference, room tone, DeepFilterNet) is used",
+      "derive_any": [
+        {
+          "path": "voice.route",
+          "equals": "english-dub-chain"
+        }
+      ]
+    },
+    "gpu": {
+      "description": "A GPU job runs on the shared ROG workstation",
+      "derive_any": [
+        {
+          "path": "gpu.session",
+          "nonempty": true
+        },
+        {
+          "path": "render.gpu_session",
+          "truthy": true
+        }
+      ]
+    },
+    "ai_asset": {
+      "description": "Any AI-generated asset (art, voice, background) is in the video",
+      "derive_any": [
+        {
+          "path": "characters",
+          "nonempty": true
+        },
+        {
+          "path": "background.kind",
+          "nonempty": true
+        },
+        {
+          "path": "voice.route",
+          "nonempty": true
+        }
+      ]
+    },
+    "matte": {
+      "description": "Explicit: the presenter is matted (cut out) over a new background"
+    },
+    "denoise": {
+      "description": "Explicit: the presenter plate was temporally denoised"
+    },
+    "outside_review": {
+      "description": "Explicit: outside feedback (reviewer, AI review tool) is being applied"
+    },
+    "colour_grade": {
+      "description": "Explicit: a colour grade node chain is applied"
+    },
+    "voice_training": {
+      "description": "Explicit: a voice clone is being trained or compared (not just used)"
+    }
+  }
+}

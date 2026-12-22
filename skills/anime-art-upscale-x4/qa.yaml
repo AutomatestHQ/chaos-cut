@@ -1,0 +1,16 @@
+# Skill QA declaration. Schema: docs/skill-map/QA_SCHEMA.md. Thresholds name house keys only (shared/house-standards.json).
+schema: video-producer/skill-qa/v1
+skill: anime-art-upscale-x4
+status: active
+items:
+- id: anime-art-upscale-x4.upscale_clean
+  title: Upscale kept the line art
+  description: No ringing, smearing or invented detail; original kept.
+  kind: manual
+  severity: minor
+  stage: compose
+  when_any:
+  - anime
+  manual:
+    how: Compare at 200 percent.
+    evidence: side-by-side crop

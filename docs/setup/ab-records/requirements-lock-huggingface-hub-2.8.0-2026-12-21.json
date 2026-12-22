@@ -1,0 +1,34 @@
+{
+ "id": "requirements-lock-huggingface-hub-2.8.0-2026-12-21",
+ "candidate": {
+  "id": "requirements-lock.txt",
+  "pin": {
+   "packages": {
+    "huggingface-hub": "2.8.0"
+   }
+  }
+ },
+ "incumbent": {
+  "id": "requirements-lock.txt",
+  "pin": {
+   "packages": {
+    "huggingface-hub": "2.7.0"
+   }
+  }
+ },
+ "date": "2026-12-21",
+ "method": "blind_perceptual",
+ "blind": true,
+ "metrics": {
+  "notes": "Same blind listen as nano-huggingface-hub-2.8.0-2026-12-21. Owner could not hear a difference and asked to use the newer model. Only the huggingface-hub line in requirements-lock.txt changes."
+ },
+ "result": "pass",
+ "approver": {
+  "name": "Mohab",
+  "role": "owner"
+ },
+ "evidence_files": [
+  "docs/setup/ab-evidence/nano-huggingface-hub-2.8.0-blind-2026-12-21.md",
+  "docs/setup/ab-records/nano-huggingface-hub-2.8.0-2026-12-21.json"
+ ]
+}

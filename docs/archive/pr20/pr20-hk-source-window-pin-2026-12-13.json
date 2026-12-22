@@ -1,0 +1,9 @@
+{
+ "schema": "omg.source_window_pin.v1",
+ "source": "HollowKnig_024008_1.mp4",
+ "start_s": 24.15,
+ "end_s": 30.15,
+ "pinned_by": "owner",
+ "reason": "content: the Hollow Knight take from 24.15 s is kept exactly as in v3",
+ "decided": "Mohab Mohie, 2026-12-13 03:30 (keep the Hollow Knight take from 24.15 s exactly as in v3); pinned-window scope decided 2026-12-13 05:47"
+}

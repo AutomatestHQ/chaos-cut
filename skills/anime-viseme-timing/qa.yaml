@@ -1,0 +1,20 @@
+# Skill QA declaration. Schema: docs/skill-map/QA_SCHEMA.md. Thresholds name house keys only (shared/house-standards.json).
+schema: video-producer/skill-qa/v1
+skill: anime-viseme-timing
+status: active
+items:
+- id: anime-viseme-timing.onset_sync
+  title: Mouth opens with the word
+  description: Mouth shape changes land within a frame or two of the word onset.
+  kind: manual
+  severity: major
+  stage: compose
+  thresholds:
+  - key: anime.fps
+    op: ==
+    label: anime fps
+  when_any:
+  - anime
+  manual:
+    how: Step three words at the anime frame rate.
+    evidence: frame strip

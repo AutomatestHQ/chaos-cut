@@ -1,0 +1,169 @@
+{
+ "id": "nano-torch-2.15.0-2026-12-14",
+ "candidate": {
+  "id": "torch",
+  "pin": {
+   "version": "2.15.0 (media-gpu and nano venvs: PyPI CUDA 13.2 wheels on GPU, +cpu elsewhere) — dfn3 venv: 2.2.2+cpu"
+  }
+ },
+ "incumbent": {
+  "id": "torch",
+  "pin": {
+   "version": "2.15.0 (media-gpu .venv: PyPI CUDA 13.2 wheels on GPU, +cpu elsewhere) — nano venv: 2.6.0+cu124 (chatterbox-tts 0.1.7 pins it); dfn3 venv: 2.2.2+cpu"
+  }
+ },
+ "date": "2026-12-14",
+ "method": "blind_perceptual",
+ "blind": true,
+ "metrics": {
+  "candidate": {
+   "stack": "torch 2.15.0+cu132, torchaudio 2.11.1+cu132, transformers 5.27.1, huggingface-hub 2.7.0, safetensors 0.8.0, tokenizers 0.23.3 (chatterbox ab55923c, --no-deps)",
+   "asr_word_errors_L1_L4": [
+    0,
+    0,
+    0,
+    0
+   ],
+   "ecapa_vs_c09_L1_L4": [
+    0.3487,
+    0.2833,
+    0.4067,
+    0.3876
+   ],
+   "integrated_lufs_L1_L4": [
+    -14.0,
+    -14.0,
+    -14.0,
+    -14.0
+   ],
+   "true_peak_dbtp_blind_files_L1_L4": [
+    -1.8,
+    -1.4,
+    -1.4,
+    -1.5
+   ],
+   "true_peak_dbtp_after_chain_fix_L1_L4": [
+    -1.8,
+    -1.6,
+    -1.7,
+    -1.7
+   ],
+   "duration_s_L1_L4": [
+    8.58,
+    8.65,
+    9.66,
+    9.77
+   ],
+   "clipped_samples": 0,
+   "gen_s_per_line": "1.8-2.1 (nano-b venv, blind run); 2.9-3.4 (final driver run in the production venv, GPU shared with the thermal sampler)",
+   "peak_vram_alloc_mib": "2240-2265",
+   "peak_vram_nvidia_smi_mib": "2570-2596"
+  },
+  "incumbent": {
+   "stack": "torch 2.6.0+cu124, torchaudio 2.6.0, transformers 5.2.0, huggingface-hub 1.33.0, safetensors 0.5.3, tokenizers 0.22.2",
+   "asr_word_errors_L1_L4": [
+    0,
+    0,
+    0,
+    0
+   ],
+   "ecapa_vs_c09_L1_L4": [
+    0.3497,
+    0.2862,
+    0.4071,
+    0.3875
+   ],
+   "integrated_lufs_L1_L4": [
+    -14.0,
+    -14.0,
+    -14.0,
+    -14.0
+   ],
+   "true_peak_dbtp_blind_files_L1_L4": [
+    -1.7,
+    -1.4,
+    -1.4,
+    -1.5
+   ],
+   "true_peak_dbtp_after_chain_fix_L1_L4": [
+    -1.7,
+    -1.6,
+    -1.7,
+    -1.7
+   ],
+   "duration_s_L1_L4": [
+    8.58,
+    8.65,
+    9.66,
+    9.77
+   ],
+   "clipped_samples": 0,
+   "gen_s_per_line": "1.7-2.0",
+   "peak_vram_alloc_mib": "2250-2274",
+   "peak_vram_nvidia_smi_mib": "2570-2596"
+  },
+  "diff": {
+   "raw_24k_waveform_correlation_L1_L4": [
+    0.9993,
+    0.9988,
+    0.9996,
+    0.9994
+   ],
+   "bit_exact": false,
+   "same_length_samples": true,
+   "audio_qa_clicks": "same 4 spots, same times and levels (within 0.3 dB) on both sides",
+   "asr_wer_difference": 0,
+   "ecapa_max_abs_difference": 0.003,
+   "f0_median_difference_hz_max": 0.8
+  },
+  "notes": "4 English lines (8.6-9.8 s) rendered with Mohab's reference clip c09.wav, seed 9999, Nano settings and weights revision 71ccd1d0 identical on both sides, same mix / DeepFilterNet3 (24 dB) / levelling chain; the only variable is the Nano venv stack. WER = Whisper large-v3 (faster-whisper, temperature 0) against the script; ECAPA = speechbrain spkrec-ecapa-voxceleb cosine to c09.wav (low absolute scores are the approved Nano clone's baseline, identical on both sides). Metrics screen; the owner's ear decides."
+ },
+ "blind_listening": {
+  "pairs": 4,
+  "listener": "Mohab (owner)",
+  "format": "two 48 kHz WAVs per pair, labelled only A and B, loudness-matched (-14 LUFS), new side randomised per pair",
+  "owner_words": "My human ears are unable to find the differences",
+  "owner_result": "no audible difference (non-inferior)",
+  "answer_key_private_file": "~/ai/deps-update-2026-12-14/ab/voice-blind/KEY.md (ROG, mode 600)",
+  "answer_key_revealed_after_judging": {
+   "pair1": {
+    "A": "new (torch 2.15.0)",
+    "B": "old (torch 2.6.0)"
+   },
+   "pair2": {
+    "A": "new",
+    "B": "old"
+   },
+   "pair3": {
+    "A": "old",
+    "B": "new"
+   },
+   "pair4": {
+    "A": "new",
+    "B": "old"
+   }
+  },
+  "lines": [
+   "In this lesson we will write our first WebDriver test from scratch. We will start the browser, open the page, and check the result.",
+   "Before we click anything, we wait for the element to be visible. Explicit waits keep the test stable, even on a slow network.",
+   "If the test fails, do not panic. Read the error message first, then open the screenshot, and compare what you expected with what happened.",
+   "Great work. You now have a test that runs on every commit. In the next lesson, we will add a report, so the whole team can see the results."
+  ],
+  "drive_folder_id": "1icJr1f698tImOUCGUp5dILiuqo7kn-B1"
+ },
+ "result": "pass",
+ "non_inferior": true,
+ "approver": {
+  "name": "Mohab",
+  "role": "owner",
+  "authorized_by": "Mohab, pt180u: 'My human ears are unable to find the differences' (owner-judged blind result of no audible difference on 4 pairs; ask: move the Nano venv to the new stack)"
+ },
+ "evidence_files": [
+  "docs/setup/ab-evidence/nano-torch-2.15-blind-2026-12-14.md",
+  "docs/setup/ab-evidence/deps-update-2026-12-14.md",
+  "~/ai/deps-update-2026-12-14/ab/voice-blind/ (renders, metrics, pairs, KEY.md on the ROG)",
+  "Drive folder 'Voice torch A-B blind test (2026-12-14)' 1icJr1f698tImOUCGUp5dILiuqo7kn-B1"
+ ],
+ "primary_record": "nano-venv-torch-2.15-blind-2026-12-14",
+ "note": "Same blind listening test and metrics as nano-venv-torch-2.15-blind-2026-12-14; one record per changed lock entry because the policy checks pins per entry."
+}

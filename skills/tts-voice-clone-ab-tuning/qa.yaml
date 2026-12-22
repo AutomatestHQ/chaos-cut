@@ -1,0 +1,18 @@
+# Skill QA declaration. Schema: docs/skill-map/QA_SCHEMA.md. Thresholds name house keys only (shared/house-standards.json).
+schema: video-producer/skill-qa/v1
+skill: tts-voice-clone-ab-tuning
+status: active
+items:
+- id: tts-voice-clone-ab-tuning.owner_ear
+  title: The owner heard the final voice
+  description: The owner listened to the voice on the final render and approved it; if not yet, the hand-off says
+    so.
+  kind: manual
+  severity: blocker
+  stage: voice
+  when_any:
+  - tts_voice
+  dedupe_key: voice.owner_ear
+  manual:
+    how: Ask for a listen; record the answer.
+    evidence: owner's reply

@@ -1,0 +1,68 @@
+{
+ "id": "requirements-lock-ctranslate2-4.9.4-tqdm-4.70.2-2026-12-21",
+ "candidate": {
+  "id": "requirements-lock.txt",
+  "pin": {
+   "packages": {
+    "ctranslate2": "4.9.4",
+    "tqdm": "4.70.2"
+   }
+  }
+ },
+ "incumbent": {
+  "id": "requirements-lock.txt",
+  "pin": {
+   "packages": {
+    "ctranslate2": "4.9.3",
+    "tqdm": "4.70.1"
+   }
+  }
+ },
+ "date": "2026-12-21",
+ "method": "benchmark_regression",
+ "blind": false,
+ "metrics": {
+  "ctranslate2": {
+   "candidate": {
+    "en_words": 125,
+    "ar_words": 72,
+    "wer_vs_incumbent": 0.0,
+    "max_word_onset_drift_ms": 0.0,
+    "max_word_offset_drift_ms": 0.0,
+    "peak_vram_mib_en": 2119,
+    "peak_vram_mib_ar": 2279
+   },
+   "incumbent": {
+    "en_words": 125,
+    "ar_words": 72,
+    "peak_vram_mib_en": 2119,
+    "peak_vram_mib_ar": 2247
+   },
+   "notes": "Same ASR run as ctranslate2-4.9.4-2026-12-21. Word text and every timestamp identical."
+  },
+  "tqdm": {
+   "candidate": {
+    "version": "4.70.2",
+    "bar": "0/5 through 5/5"
+   },
+   "incumbent": {
+    "version": "4.70.1",
+    "bar": "0/5 through 5/5"
+   },
+   "diff": "import and a fixed 5-step progress bar matched. Nano freeze stays tqdm 4.70.1."
+  }
+ },
+ "result": "pass",
+ "approver": {
+  "name": "Sage (measured on the ROG)",
+  "role": "agent",
+  "authorized_by": "Mohab: Update shift left version locks to accept the new updates, pull request 258"
+ },
+ "evidence_files": [
+  "docs/setup/ab-evidence/pr258-ctranslate2-tqdm-2026-12-21.md",
+  "docs/setup/ab-records/ctranslate2-4.9.4-2026-12-21.json",
+  "~/ai/pr258-ab/logs/asr_ab.log",
+  "~/ai/pr258-ab/logs/tqdm_ab.log"
+ ],
+ "notes": "two lines changed: ctranslate2 4.9.3 -> 4.9.4, tqdm 4.70.1 -> 4.70.2"
+}

@@ -1,0 +1,142 @@
+# Skill QA declaration. Schema: docs/skill-map/QA_SCHEMA.md (ChaosEngine/skill-tree). Thresholds name house keys only (shared/house-standards.json); no number is written here.
+schema: video-producer/skill-qa/v1
+skill: pixel-transform-intro
+status: active
+features:
+  pixel_intro:
+    description: The video uses the pixel transformation intro (stepped 8-bit dissolve into a typed title card) or its dissolve
+    derive_any:
+    - path: intro.pixel_transform
+      truthy: true
+items:
+- id: pixel-transform-intro.fidelity_to_v4
+  title: Dissolve matches the v4 model cell for cell
+  kind: mechanical
+  severity: blocker
+  stage: render
+  description: 'pixel_transform.py check on the render: the dissolve length is in range, the cells the model draws (12 x 22
+    grid, seeded order, ink with the diagonal accent pattern, hard-edged blocks) are found in the render, accent cells are
+    accent coloured, no flat accent cells appear that the model did not draw, and coverage only grows (or only shrinks for
+    the reverse dissolve).'
+  when_any:
+  - pixel_intro
+  dedupe_key: pixel.fidelity
+  thresholds:
+  - key: pixel_transform.dissolve_len_frames
+    op: between
+    label: dissolve length in frames
+  - key: pixel_transform.cell_recall_min
+    op: '>='
+    label: predicted cells found
+  - key: pixel_transform.accent_match_min
+    op: '>='
+    label: accent cells matching
+  - key: pixel_transform.stray_cells_max
+    op: <=
+    label: stray accent cells
+  check:
+    script: skill:pixel-transform-intro/scripts/pixel_transform.py
+    args: check {final} --start DISSOLVE_START_FRAME --keepout-json FACE_BOXES.json --keepout-offset PLATE_FRAME_AT_0
+    pass: exit code 0; run it again with --reverse for the dissolve into the main plate
+- id: pixel-transform-intro.face_clear
+  title: The dissolve never covers the face
+  kind: mechanical
+  severity: blocker
+  stage: render
+  description: No dissolve cell touches the tracked face box (grown by the keep-out padding); the face stays visible through
+    the whole dissolve.
+  when_any:
+  - pixel_intro
+  when_all:
+  - presenter_footage
+  dedupe_key: pixel.face_clear
+  thresholds:
+  - key: framing.face_keepout.overlap_px_max
+    op: ==
+    label: face keep-out overlap px
+  check:
+    script: skill:pixel-transform-intro/scripts/pixel_transform.py
+    args: check {final} --start DISSOLVE_START_FRAME --keepout-json FACE_BOXES.json
+    pass: 'face_clear PASS (WARN means no face boxes were given: give them)'
+- id: pixel-transform-intro.title_card_inside_safe_zones
+  title: Title card text and sprite sit inside the safe zones
+  kind: manual
+  severity: blocker
+  stage: compose
+  description: The typed line, title, Arabic line and sprite on the title card are inside the top, bottom and right keep-out
+    limits and centred on the same axis; the dissolve itself is full frame on purpose and is exempt.
+  when_any:
+  - pixel_intro
+  dedupe_key: pixel.card_safe_zones
+  thresholds:
+  - key: safe_zones_1080x1920.top
+    op: ==
+    label: top safe zone px
+  - key: safe_zones_1080x1920.bottom
+    op: ==
+    label: bottom safe zone px
+  - key: safe_zones_1080x1920.right
+    op: ==
+    label: right safe zone px
+  manual:
+    how: Grab the title card at its last frame and at the typed-line midpoint, overlay the safe-zone guides and the centre
+      axis.
+    evidence: two grabs with guides
+- id: pixel-transform-intro.card_text_alignment_and_arabic
+  title: Title card text is aligned, symmetric and Arabic is joined
+  kind: manual
+  severity: major
+  stage: compose
+  description: Title, typed line and Arabic line share one centre axis; the Arabic line is one isolated RTL run with connected
+    letters and any Latin term inline in the right place.
+  when_any:
+  - pixel_intro
+  dedupe_key: text.alignment_symmetry
+  manual:
+    how: 2x crop of each text line on the last card frame; check axis, spacing and joined glyphs.
+    evidence: the 2x crops
+- id: pixel-transform-intro.timing_and_placement
+  title: Intro used once, on a hook, never over the payoff
+  kind: manual
+  severity: major
+  stage: compose
+  description: The intro opens the Short (no voice from frame 0, at least the minimum cold-open length) or marks one topic
+    shift; it never sits over the payoff line, and only one effect plays per beat.
+  when_any:
+  - pixel_intro
+  dedupe_key: compose.cold_open
+  thresholds:
+  - key: cold_open.min_s
+    op: '>='
+    label: cold open length s
+  manual:
+    how: 'Read the plan''s timeline against the word timings: where the dissolve starts and ends, and which words play under
+      the title card.'
+    evidence: timeline excerpt with the words
+- id: pixel-transform-intro.sprite_on_title_card
+  title: OMG title card carries Pixel Ahmed with real frames
+  kind: manual
+  severity: major
+  stage: compose
+  description: For OMG the title card pops the pixel sprite with real frame animation (no two-frame loop); other brands may
+    omit it.
+  when_all:
+  - pixel_intro
+  - brand_omg
+  dedupe_key: sprite.presence
+  manual:
+    how: Step through the card frames and confirm the sprite pops in and changes frames.
+    evidence: four consecutive frame grabs
+- id: pixel-transform-intro.palette_from_brand
+  title: Dissolve colours come from the brand kit
+  kind: manual
+  severity: minor
+  stage: compose
+  description: Ink and accent are the brand kit's own colours (the v4 colours are the OMG defaults); an Automatest video does
+    not use the retro dissolve unless the owner asked for it.
+  when_any:
+  - pixel_intro
+  dedupe_key: pixel.palette
+  manual:
+    how: Compare the ink and accent hex values in the composition props with the brand kit.
+    evidence: the two hex values and the kit path

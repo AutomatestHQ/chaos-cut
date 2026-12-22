@@ -1,0 +1,161 @@
+{
+  "_comment": "Copy to <project>/brand/brand-kit.json and fill in. Every path is relative to the project root (and to remotion/public/ once copied). Never put tokens or passwords in this file.",
+  "brand": {
+    "name": "<Brand Name>",
+    "shortName": "<BRAND>",
+    "channelHandle": "<@handle>",
+    "creatorCredit": "<- Presenter Name ->",
+    "tagline": "<one-line tagline, in the video language>",
+    "episodeBadge": "<e.g. STORY #01>",
+    "language": "ar-EG",
+    "scriptDirection": "rtl"
+  },
+  "style_pack": "neutral",
+  "_style_pack_note": "Key of style_packs in shared/house-standards.json (see that file for the list). The Shorts formula is shared; only this key sets the style layer.",
+  "video": {
+    "width": 1080,
+    "height": 1920,
+    "fps": 30,
+    "loudnessLufs": -14,
+    "truePeakDb": -1.5,
+    "maxSeconds": 60
+  },
+  "colors": {
+    "_note": "PLACEHOLDER palette - replace with the brand's real colours (from its logo/style guide). Keep text vs bg contrast >= 4.5:1.",
+    "bg": "#101418",
+    "surface": "#1A2026",
+    "line": "#2C353D",
+    "primary": "#3B82F6",
+    "text": "#FFFFFF",
+    "shadow": "#111111",
+    "gold": "#FACC15",
+    "emphasis": {
+      "hot": "#F97316",
+      "bad": "#EF4444",
+      "good": "#22C55E",
+      "info": "#06B6D4"
+    }
+  },
+  "fonts": {
+    "_note": "Arabic face MUST join glyphs (proof it on a rendered frame). Files are OFL/own-licence, stored in remotion/public/fonts/.",
+    "arabic": "<ArabicCapableFont>",
+    "title": {
+      "family": "<TitleFont of the brand>",
+      "file": "fonts/<file>.ttf",
+      "weight": "100 900"
+    },
+    "latinDisplay": "<DisplayFont>",
+    "latinUi": "<UiFont>",
+    "files": [
+      [
+        "<ArabicCapableFont>",
+        "fonts/<file>.ttf",
+        "100 900"
+      ],
+      [
+        "<DisplayFont>",
+        "fonts/<file>.ttf",
+        "400"
+      ]
+    ],
+    "latin": "<LatinFont of the pair>",
+    "mono": "<MonoFont for code and technical terms>",
+    "licences": [
+      {
+        "family": "<ArabicCapableFont>",
+        "licence": "OFL-1.1",
+        "source": "https://github.com/google/fonts/tree/main/ofl/<family>",
+        "file": "shared/fonts/<file>.ttf",
+        "licence_file": "shared/fonts/OFL-<Family>.txt"
+      },
+      {
+        "family": "<LatinFont of the pair>",
+        "licence": "OFL-1.1",
+        "source": "https://github.com/google/fonts/tree/main/ofl/<family>",
+        "file": "shared/fonts/<file>.ttf",
+        "licence_file": "shared/fonts/OFL-<Family>.txt"
+      },
+      {
+        "family": "<MonoFont for code and technical terms>",
+        "licence": "OFL-1.1",
+        "source": "https://github.com/google/fonts/tree/main/ofl/<family>",
+        "file": "shared/fonts/<file>.ttf",
+        "licence_file": "shared/fonts/OFL-<Family>.txt"
+      }
+    ],
+    "_pair_note": "Arabic is mandatory: fonts.arabic must shape and join Arabic. Arabic runs use fonts.arabic, Latin runs (inline LTR terms, numbers) use fonts.latin, on one shared baseline with matched x-height (house typography.pair). Validate with scripts/brand_typography_check.py."
+  },
+  "layoutPx": {
+    "_note": "MEASURE faceZone per take and per layout (210-860 is only a chest-up-selfie default). Nothing may enter the measured eyes/glasses/mouth band. Callouts live in calloutDock below the face, or in the headroom above the hair when the chin reaches the captions (no lower dock).",
+    "faceZone": {
+      "top": 210,
+      "bottom": 860
+    },
+    "faceKeepout": {
+      "_note": "face box plus a margin that includes the hair; no overlay may overlap it (framing.face_keepout)",
+      "x": 0,
+      "y": 0,
+      "w": 0,
+      "h": 0
+    },
+    "calloutDock": {
+      "top": 930,
+      "bottom": 1170
+    },
+    "spriteSidePad": 22,
+    "sidePad": 64
+  },
+  "assets": {
+    "logo": "brand/<logo>.png",
+    "introStinger": "brand/<stinger>_9x16.mp4",
+    "introStingerKeyed": "brand/<stinger>_keyed_9x16.mp4",
+    "outroBackdrop": "assets/backgrounds/<outro>_1080x1920.png",
+    "studioBackground": "assets/backgrounds/<studio>_1080x1920.png",
+    "overlays": {
+      "frame": "assets/overlays/<frame>.png",
+      "hud": "assets/overlays/<hud>.png"
+    },
+    "character": {
+      "_note": "Pixel presenter sprite of THIS video's own presenter: transparent RGBA, same canvas size, one file per state.",
+      "dir": "assets/sprites/<character>/frames",
+      "states": {
+        "idle": "frame_01_idle.png",
+        "talking": "frame_02_talking.png",
+        "curious": "frame_03_curious.png",
+        "shocked": "frame_04_shocked.png",
+        "point": "frame_06_point.png"
+      },
+      "name": "<sprite name>",
+      "presenter": "<the presenter this sprite depicts>",
+      "required": false,
+      "_required_note": "true = the sprite must appear (a kit that requires it). false = optional add-on. Without the key, required only for the style packs in house shorts_formula.sprite_motion.required_style_packs. Motion rule for every brand: house shorts_formula.sprite_motion (mode pop or animated, never a 2-frame alternation).",
+      "cycles": {
+        "_note": "optional: mode 'animated' drawings, drawing name -> frame file (a cycle lists >= shorts_formula.sprite_motion.animated.min_unique_frames distinct drawing names in the storyboard pixelMotion.frames)",
+        "walk_01": "walk_01.png"
+      }
+    },
+    "sfxDir": "audio/sfx",
+    "bgm": "audio/bgm_<name>.wav"
+  },
+  "rights": {
+    "remotionLicenceConfirmed": false,
+    "bgmSource": "self-synth | royalty-free:<url+licence>",
+    "brollLog": "notes/licences.md"
+  },
+  "publish": {
+    "channelName": "<channel>",
+    "defaultVisibility": "unlisted",
+    "metadataFile": "data/publish_metadata.json"
+  },
+  "palette": {
+    "source": "brand",
+    "game": null,
+    "fallback": "brand",
+    "_note": "source: brand | per-video-game. A gaming channel may use a per-video-game palette matching the featured game (name it in game), falling back to the brand colours. text/highlight/card colours must keep caption legibility (house typography.palette).",
+    "text": "#FFFFFF",
+    "highlight": "#FACC15",
+    "card": "#FFFFFF",
+    "plate": "#111111",
+    "outline": "#111111"
+  }
+}

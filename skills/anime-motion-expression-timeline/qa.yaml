@@ -1,0 +1,24 @@
+# Skill QA declaration. Schema: docs/skill-map/QA_SCHEMA.md. Thresholds name house keys only (shared/house-standards.json).
+schema: video-producer/skill-qa/v1
+skill: anime-motion-expression-timeline
+status: active
+items:
+- id: anime-motion-expression-timeline.cue_coverage
+  title: Expression cues cover the speech
+  description: Every spoken stretch has an expression cue; pause glances are spaced.
+  kind: mechanical
+  severity: major
+  stage: compose
+  thresholds:
+  - key: anime.cue_coverage_pct_min
+    op: '>='
+    label: cue coverage %
+  - key: anime.pause_glance_min_gap_s
+    op: '>='
+    label: glance gap s
+  when_any:
+  - anime
+  check:
+    script: skill:anime-motion-expression-timeline/scripts/cue_check.py
+    args: EXPR.json {words_json} {duration_s}
+    pass: exit code 0

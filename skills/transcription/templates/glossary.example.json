@@ -1,0 +1,8 @@
+{
+  "_doc": "normalize_words.py --glossary: folded Latin token -> canonical spelling. Only words tagged lang=en are touched. Keep game, brand and tool names here; one file per brand kit or episode.",
+  "mario": "Mario",
+  "zelda": "Zelda",
+  "playstation": "PlayStation",
+  "nintendo": "Nintendo",
+  "pixel": "Pixel"
+}

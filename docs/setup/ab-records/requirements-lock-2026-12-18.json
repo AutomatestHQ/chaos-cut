@@ -1,0 +1,61 @@
+{
+ "id": "requirements-lock-2026-12-18",
+ "candidate": {
+  "id": "requirements-lock.txt",
+  "pin": {
+   "packages": {
+    "flatbuffers": "26.12.11",
+    "pyyaml": "6.0.5"
+   }
+  }
+ },
+ "incumbent": {
+  "id": "requirements-lock.txt",
+  "pin": {
+   "packages": {
+    "flatbuffers": "25.12.19",
+    "pyyaml": "6.0.4"
+   }
+  }
+ },
+ "date": "2026-12-18",
+ "method": "benchmark_regression",
+ "blind": false,
+ "metrics": {
+  "pyyaml": {
+   "candidate": {
+    "version": "6.0.5",
+    "unittest_cards_router_retro_round9_setup": "71 OK in 12.138s"
+   },
+   "incumbent": {
+    "version": "6.0.4",
+    "unittest_cards_router_retro_round9_setup": "71 OK"
+   },
+   "diff": "Zero YAML parsing or frontmatter regressions across all skill/retro/card suites"
+  },
+  "flatbuffers": {
+   "candidate": {
+    "version": "26.12.11",
+    "import_check": "ok",
+    "setup_selfcontained": "ok"
+   },
+   "incumbent": {
+    "version": "25.12.19",
+    "import_check": "ok",
+    "setup_selfcontained": "ok"
+   },
+   "diff": "Transitive onnxruntime dependency bump verified with zero test regressions"
+  }
+ },
+ "result": "pass",
+ "approver": {
+  "name": "ChaosEngine Mega-PR (Dependabot #119 reconciliation)",
+  "role": "agent"
+ },
+ "evidence_files": [
+  "requirements-lock.txt",
+  "tests/test_video_retrospective.py",
+  "tests/test_repo_hygiene.py"
+ ],
+ "notes": "Reconciles Dependabot PR #119 (pyyaml 6.0.4 -> 6.0.5, flatbuffers 25.12.19 -> 26.12.11) under check_ab_policy.py."
+}

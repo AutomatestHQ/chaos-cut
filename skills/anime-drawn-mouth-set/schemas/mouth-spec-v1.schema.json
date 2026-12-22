@@ -1,0 +1,38 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Procedural Anime Mouth Set Spec (mouth-spec/v1)",
+  "type": "object",
+  "required": ["canvas", "mouth_anchor", "lip_half_width", "mouth_box"],
+  "properties": {
+    "schema": { "const": "mouth-spec/v1" },
+    "canvas": {
+      "type": "array",
+      "items": { "type": "integer", "minimum": 64 },
+      "minItems": 2,
+      "maxItems": 2
+    },
+    "mouth_anchor": {
+      "type": "array",
+      "items": { "type": "number" },
+      "minItems": 2,
+      "maxItems": 2
+    },
+    "lip_half_width": { "type": "number", "minimum": 8 },
+    "mouth_box": {
+      "type": "array",
+      "items": { "type": "integer" },
+      "minItems": 4,
+      "maxItems": 4
+    },
+    "ink_width_px": { "type": "number", "minimum": 1.0 },
+    "smile_asymmetry_px": { "type": "number" },
+    "facial_hair": {
+      "type": "object",
+      "properties": {
+        "moustache_y_offset": { "type": "number" },
+        "soul_patch_y_offset": { "type": "number" },
+        "soul_patch_radius": { "type": "array", "items": { "type": "number" }, "minItems": 2, "maxItems": 2 }
+      }
+    }
+  }
+}

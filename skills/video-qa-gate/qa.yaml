@@ -1,0 +1,264 @@
+# Skill QA declaration. Schema: docs/skill-map/QA_SCHEMA.md. Thresholds name house keys only (shared/house-standards.json).
+schema: video-producer/skill-qa/v1
+skill: video-qa-gate
+status: active
+features:
+  launch_video_16x9:
+    description: 16:9 1080p60 launch or announcement video using automatest-launch-video
+    derive_any:
+    - path: format
+      equals: launch_16x9
+items:
+- id: video-qa-gate.exit_zero
+  title: Mechanical gate passes
+  description: 'qa_gate.sh on the final file: size, fps, duration, loudness, true peak, black, freeze and silence
+    checks all pass.'
+  kind: mechanical
+  severity: blocker
+  stage: qa
+  thresholds:
+  - key: delivery.short_width
+    op: ==
+    label: width px
+  - key: delivery.short_height
+    op: ==
+    label: height px
+  - key: delivery.short_fps
+    op: ==
+    label: fps
+  - key: delivery.short_max_s
+    op: <=
+    label: duration s
+  when_any:
+  - short_vertical
+  dedupe_key: qa.mechanical_gate
+  check:
+    script: skill:video-qa-gate/scripts/qa_gate.sh
+    args: '{final}'
+    pass: exit code 0
+- id: video-qa-gate.contact_sheets
+  title: Contact sheets and frame grabs inspected
+  description: 'Build the QA pack and look at it: contact sheets with safe-zone and face-zone guides, frames at
+    0 s and 0.5 s, at every cut and the last frame, 2x crops of captions.'
+  kind: manual
+  severity: blocker
+  stage: qa
+  dedupe_key: qa.visual_inspection
+  manual:
+    how: Run qa_sheets.sh and caption_crop.sh, open every sheet and crop, and write what was seen next to each frame.
+    evidence: sheet and crop image paths in the report
+- id: video-qa-gate.loudness_report
+  title: Loudness and true peak measured
+  description: Integrated loudness and true peak of the final file inside the house limits, per section too.
+  kind: mechanical
+  severity: blocker
+  stage: render
+  thresholds:
+  - key: loudness.integrated_lufs
+    op: ==
+    label: integrated loudness
+  - key: loudness.true_peak_max_dbtp
+    op: <=
+    label: true peak
+  - key: qa_thresholds.loudness_tol_lu
+    op: <=
+    label: tolerance LU
+  dedupe_key: audio.loudness_master
+  check:
+    script: skill:loudness-mastering/scripts/measure_loudness.sh
+    args: '{final} {report}'
+    pass: report shows both values inside the limits
+- id: video-qa-gate.black_freeze_silence
+  title: No black, frozen or silent stretch
+  description: luma_scan.sh finds no black frames, frozen picture or dead silence beyond the limits (except the
+    intended ending freeze).
+  kind: mechanical
+  severity: major
+  stage: qa
+  thresholds:
+  - key: qa_thresholds.black_max_s
+    op: <=
+    label: black s
+  - key: qa_thresholds.freeze_max_s
+    op: <=
+    label: freeze s
+  - key: qa_thresholds.silence_max_s
+    op: <=
+    label: silence s
+  check:
+    script: skill:video-qa-gate/scripts/luma_scan.sh
+    args: '{final}'
+    pass: exit code 0
+- id: video-qa-gate.safe_zones
+  title: Nothing that matters in the safe-zone margins
+  description: Captions, cards, callouts and the sprite sit inside the platform safe zones.
+  kind: manual
+  severity: major
+  stage: compose
+  thresholds:
+  - key: safe_zones_1080x1920.top
+    op: '>='
+    label: top inset px
+  - key: safe_zones_1080x1920.bottom
+    op: '>='
+    label: bottom inset px
+  - key: safe_zones_1080x1920.right
+    op: '>='
+    label: right inset px
+  - key: safe_zones_1080x1920.left
+    op: '>='
+    label: left inset px
+  when_any:
+  - short_vertical
+  dedupe_key: layout.safe_zones
+  manual:
+    how: Check the contact sheet guides at the beat with the most overlays and at the caption line.
+    evidence: guide-overlay frame
+- id: video-qa-gate.face_keepout
+  title: No overlay touches the face
+  description: No graphic, callout, sprite or caption overlaps the presenter's face keep-out on any frame.
+  kind: mechanical
+  severity: blocker
+  stage: compose
+  thresholds:
+  - key: framing.face_keepout.overlap_px_max
+    op: <=
+    label: overlap px
+  when_any:
+  - presenter_footage
+  dedupe_key: layout.face_keepout
+  check:
+    script: skill:video-qa-gate/scripts/overlay_face_overlap.py
+    args: OVERLAYS.json --alpha ALPHA.mkv --render {final} --clean CLEAN.mp4
+    pass: exit code 0
+- id: video-qa-gate.headroom
+  title: Golden-ratio headroom band
+  description: Eye line inside the headroom band, hair never cut.
+  kind: mechanical
+  severity: major
+  stage: compose
+  thresholds:
+  - key: framing.eye_line.min_frac
+    op: '>='
+    label: eye line fraction low
+  - key: framing.eye_line.max_frac
+    op: <=
+    label: eye line fraction high
+  when_any:
+  - presenter_footage
+  dedupe_key: layout.headroom
+  check:
+    script: skill:video-qa-gate/scripts/headroom.py
+    args: ALPHA.mkv --size 1080x1920 --video {final} --require-eye-line
+    pass: exit code 0
+- id: video-qa-gate.encode_settings
+  title: Encode settings as house
+  description: Final encode uses the house codec settings, the audio sample rate and the rate cap; no extra lossy
+    generation.
+  kind: manual
+  severity: major
+  stage: render
+  thresholds:
+  - key: encode.final.crf
+    op: ==
+    label: CRF
+  - key: qa_thresholds.audio_sample_rate_hz
+    op: ==
+    label: audio sample rate Hz
+  dedupe_key: render.encode
+  manual:
+    how: ffprobe the file and read the encode log.
+    evidence: ffprobe output in the report
+- id: video-qa-gate.handoff_honesty
+  title: Hand-off says what is unproven
+  description: The hand-off message states plainly what was not checked (listening, licence confirmation, owner
+    approval).
+  kind: manual
+  severity: blocker
+  stage: deliver
+  dedupe_key: deliver.honesty
+  manual:
+    how: Read the draft hand-off against this checklist; every unticked or unverified box is named.
+    evidence: hand-off text
+- id: video-qa-gate.no_publish
+  title: Nothing posted without an explicit yes
+  description: Nothing is uploaded, posted or scheduled; the owner's explicit yes is quoted before any publish step.
+  kind: manual
+  severity: blocker
+  stage: deliver
+  dedupe_key: deliver.no_publish_without_yes
+  manual:
+    how: Check publish.status and publish.owner_approval_quote; check that no upload tool ran.
+    evidence: plan fields and shell history
+- id: video-qa-gate.outside_review_verified
+  title: Outside findings verified before changing anything
+  description: Reviewer or AI-review claims are checked against frames and measurements; the accept/reject log exists.
+  kind: manual
+  severity: major
+  stage: qa
+  when_any:
+  - outside_review
+  dedupe_key: qa.outside_review
+  manual:
+    how: See skills/external-review-triage; each finding has evidence.
+    evidence: triage log
+- id: video-qa-gate.text_alignment_symmetry
+  title: Text aligned and symmetric on the rendered frames
+  description: text_alignment.py measures baselines, centring, padding, word gaps and highlight shift on the final frames.
+  kind: mechanical
+  severity: blocker
+  stage: qa
+  when_any:
+  - text_cards
+  dedupe_key: text.alignment_symmetry
+  check:
+    script: skill:video-qa-gate/scripts/text_alignment.py
+    args: check REGIONS.json --video {final}
+    pass: exit code 0
+- id: video-qa-gate.launch_not_a_presentation
+  title: 16:9 launch video passes not-a-presentation and technical gates
+  description: 'launch_video_qa.py verifies graphics-only freezedetect (-v info), storyboard pacing and state shares,
+    60/1 CFR, A/V drift, chunk-seam SSIM, text contrast/size/duration, WAV+MP4 loudness, end-screen keep-out and brand deltaE2000.'
+  kind: mechanical
+  severity: blocker
+  stage: qa
+  thresholds:
+  - key: launch_video.static_gate.max_frozen_span_s
+    op: <=
+    label: max frozen span s
+  - key: launch_video.static_gate.max_frozen_total_pct
+    op: <=
+    label: max frozen total pct
+  - key: launch_video.pacing.layout_event_max_gap_s
+    op: <=
+    label: max layout event gap s
+  - key: launch_video.pacing.max_single_state_s
+    op: <=
+    label: max single state s
+  - key: launch_video.video.av_drift_max_ms
+    op: <=
+    label: max A/V drift ms
+  when_any:
+  - launch_video_16x9
+  dedupe_key: qa.launch_video_gates
+  check:
+    script: skill:video-qa-gate/scripts/launch_video_qa.py
+    args: --gfx GFX.mp4 --storyboard STORYBOARD.yaml --video {final} --voice VOICE.wav --mix MIX.wav
+    pass: exit code 0
+- id: video-qa-gate.selfie_restore_lock
+  title: Pre-composite presenter restoration preserves beard/eye detail and identity
+  description: selfie_restore_qa.py verifies character_detail_retention, face_identity_ssim_vs_lanczos, speckle/boil, skin hue and cheek_chroma_sigma on the pre-composite presenter plate.
+  kind: mechanical
+  severity: blocker
+  stage: qa
+  thresholds:
+  - key: qa_thresholds.character_detail_retention_min
+    op: '>='
+    label: character detail retention
+  when_any:
+  - presenter_footage
+  dedupe_key: aroll.selfie_restore_lock
+  check:
+    script: skill:selfie-cam-restore/scripts/selfie_restore_qa.py
+    args: --raw RAW_AROLL.mkv --restored PRECOMPOSITE_PLATE.mp4 --json selfie_restore_qa.json
+    pass: exit code 0

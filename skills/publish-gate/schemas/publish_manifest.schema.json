@@ -1,0 +1,908 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "video-producer/publish-manifest/v1",
+  "title": "OMG and Automatest per-video publish manifest",
+  "description": "Read by skills/publish-gate/scripts/publish_gate.py. The gate treats null and missing owner fields as unset and fails them; there is no default for declarations.made_for_kids. No numbers live here: thresholds are house keys publish_gate.*.",
+  "type": "object",
+  "required": [
+    "schema",
+    "video_id",
+    "brand",
+    "format",
+    "platform",
+    "publish",
+    "visibility",
+    "metadata_file",
+    "games",
+    "rights",
+    "ai",
+    "declarations",
+    "dubbing",
+    "captions",
+    "delivery"
+  ],
+  "properties": {
+    "schema": {
+      "const": "video-producer/publish-manifest/v1"
+    },
+    "video_id": {
+      "type": "string",
+      "minLength": 1
+    },
+    "brand": {
+      "enum": [
+        "OMG",
+        "Automatest"
+      ],
+      "description": "OMG is Shorts-only; Automatest does Shorts and long-form (house key publish_gate.brand_formats)"
+    },
+    "format": {
+      "enum": [
+        "short",
+        "long"
+      ]
+    },
+    "platform": {
+      "const": "youtube"
+    },
+    "final_file": {
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "final_sha256": {
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "duration_s": {
+      "type": [
+        "number",
+        "null"
+      ]
+    },
+    "publish": {
+      "const": false,
+      "description": "stays false until the owner says yes in words; true is accepted only with owner_yes"
+    },
+    "visibility": {
+      "enum": [
+        "private",
+        "unlisted",
+        "public"
+      ]
+    },
+    "owner_yes": {
+      "oneOf": [
+        {
+          "type": "null"
+        },
+        {
+          "type": "object",
+          "required": [
+            "by",
+            "on",
+            "channel",
+            "final_text_ref"
+          ],
+          "properties": {
+            "by": {
+              "type": "string"
+            },
+            "on": {
+              "type": "string",
+              "pattern": "^\\d{4}-\\d{2}-\\d{2}$"
+            },
+            "channel": {
+              "type": "string"
+            },
+            "final_text_ref": {
+              "type": "string"
+            }
+          }
+        }
+      ]
+    },
+    "metadata_file": {
+      "type": "string"
+    },
+    "games": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": [
+          "title",
+          "publisher"
+        ],
+        "properties": {
+          "title": {
+            "type": "string"
+          },
+          "publisher": {
+            "type": "string",
+            "description": "id of a row in references/publisher-policies.json"
+          }
+        }
+      }
+    },
+    "rights": {
+      "type": "object",
+      "required": [
+        "monetised",
+        "commentary_present",
+        "game_audio_in_final",
+        "assets_complete",
+        "third_party_audio_present",
+        "broll_clips",
+        "audio_assets",
+        "private_upload_check"
+      ],
+      "properties": {
+        "monetised": {
+          "type": "boolean"
+        },
+        "owner_is_individual_creator": {
+          "type": [
+            "boolean",
+            "null"
+          ]
+        },
+        "commentary_present": {
+          "type": "boolean"
+        },
+        "owner_policy_acceptance": {
+          "type": "object",
+          "additionalProperties": {
+            "type": "object",
+            "required": [
+              "decided_by",
+              "decided_on",
+              "statement"
+            ],
+            "properties": {
+              "decided_by": {
+                "const": "owner"
+              },
+              "decided_on": {
+                "type": "string",
+                "pattern": "^\\d{4}-\\d{2}-\\d{2}$"
+              },
+              "statement": {
+                "type": "string"
+              }
+            }
+          }
+        },
+        "notices": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": [
+              "publisher",
+              "where",
+              "text"
+            ],
+            "properties": {
+              "publisher": {
+                "type": "string"
+              },
+              "where": {
+                "enum": [
+                  "description",
+                  "on_screen"
+                ]
+              },
+              "text": {
+                "type": "string"
+              }
+            }
+          }
+        },
+        "game_audio_in_final": {
+          "const": false
+        },
+        "assets_complete": {
+          "type": "boolean"
+        },
+        "third_party_audio_present": {
+          "type": "boolean"
+        },
+        "broll_clips": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": [
+              "source_url",
+              "source_span",
+              "used_duration_s",
+              "audio_stripped"
+            ],
+            "properties": {
+              "file": {
+                "type": "string"
+              },
+              "source_url": {
+                "type": "string"
+              },
+              "source_span": {
+                "type": "string"
+              },
+              "used_duration_s": {
+                "type": "number",
+                "exclusiveMinimum": 0
+              },
+              "audio_stripped": {
+                "const": true
+              },
+              "publisher": {
+                "type": "string"
+              }
+            }
+          }
+        },
+        "audio_assets": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": [
+              "kind",
+              "provenance"
+            ],
+            "properties": {
+              "kind": {
+                "enum": [
+                  "music",
+                  "sfx",
+                  "voice",
+                  "image"
+                ]
+              },
+              "file": {
+                "type": "string"
+              },
+              "provenance": {
+                "enum": [
+                  "self-synthesised",
+                  "self-made",
+                  "own-recording",
+                  "royalty-free",
+                  "public-domain",
+                  "cc-by",
+                  "cc-by-sa"
+                ]
+              },
+              "sha256": {
+                "type": "string"
+              },
+              "generator_script": {
+                "type": "string"
+              },
+              "generator_sha256": {
+                "type": "string"
+              },
+              "seed": {
+                "type": "string"
+              },
+              "performer": {
+                "type": "string"
+              },
+              "recorded_on": {
+                "type": "string",
+                "pattern": "^\\d{4}-\\d{2}-\\d{2}$"
+              },
+              "licence_url": {
+                "type": "string"
+              },
+              "licence_file": {
+                "type": "string"
+              },
+              "retrieved_on": {
+                "type": "string",
+                "pattern": "^\\d{4}-\\d{2}-\\d{2}$"
+              },
+              "author": {
+                "type": "string"
+              },
+              "attribution_text": {
+                "type": "string"
+              },
+              "credit_shown_in": {
+                "enum": [
+                  "description",
+                  "on_screen",
+                  "end_card"
+                ]
+              },
+              "modified": {
+                "type": "boolean"
+              },
+              "source_note": {
+                "type": "string"
+              }
+            }
+          }
+        },
+        "private_upload_check": {
+          "type": "object",
+          "properties": {
+            "status": {
+              "enum": [
+                "not_done",
+                "pending",
+                "clean",
+                "claim_found",
+                "claim_released",
+                "claim_disputed",
+                "claim_accepted"
+              ]
+            },
+            "performed_by": {
+              "const": "owner"
+            },
+            "checked_on": {
+              "oneOf": [
+                {
+                  "type": "string",
+                  "pattern": "^\\d{4}-\\d{2}-\\d{2}$"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "evidence_file": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "claim_text": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "owner_decision": {
+              "oneOf": [
+                {
+                  "type": "null"
+                },
+                {
+                  "type": "object",
+                  "required": [
+                    "decision",
+                    "decided_by",
+                    "decided_on"
+                  ],
+                  "properties": {
+                    "decision": {
+                      "enum": [
+                        "publish",
+                        "fix",
+                        "hold"
+                      ]
+                    },
+                    "decided_by": {
+                      "const": "owner"
+                    },
+                    "decided_on": {
+                      "type": "string",
+                      "pattern": "^\\d{4}-\\d{2}-\\d{2}$"
+                    }
+                  }
+                }
+              ]
+            }
+          }
+        }
+      }
+    },
+    "declarations": {
+      "type": "object",
+      "required": [
+        "made_for_kids",
+        "ad_suitability",
+        "originality"
+      ],
+      "properties": {
+        "made_for_kids": {
+          "type": "object",
+          "description": "NO DEFAULT for unknown channels. Owner Directive #1 sets 'no' for OMG and Automatest channels, but value must still be explicitly recorded with decided_by: 'owner' and decided_on (template stays null).",
+          "required": [
+            "value",
+            "decided_by",
+            "decided_on"
+          ],
+          "properties": {
+            "value": {
+              "oneOf": [
+                {
+                  "enum": [
+                    "yes",
+                    "no"
+                  ]
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "decided_by": {
+              "const": "owner"
+            },
+            "decided_on": {
+              "oneOf": [
+                {
+                  "type": "string",
+                  "pattern": "^\\d{4}-\\d{2}-\\d{2}$"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            }
+          }
+        },
+        "ad_suitability": {
+          "type": "object",
+          "required": [
+            "graphic_violence_in_first_s",
+            "graphic_violence_in_thumbnail",
+            "profanity_in_title_or_thumbnail",
+            "sexual_content_in_game_story_or_title",
+            "shocking_gameplay_focus",
+            "first_seconds_checked_s",
+            "self_rating",
+            "reviewed_by",
+            "reviewed_on"
+          ],
+          "properties": {
+            "self_rating": {
+              "enum": [
+                "all_ads",
+                "limited",
+                "none"
+              ]
+            },
+            "first_seconds_checked_s": {
+              "type": "number"
+            },
+            "reviewed_by": {
+              "type": "string"
+            },
+            "reviewed_on": {
+              "type": "string",
+              "pattern": "^\\d{4}-\\d{2}-\\d{2}$"
+            }
+          }
+        },
+        "originality": {
+          "type": "object",
+          "required": [
+            "note",
+            "human_inputs",
+            "template_only",
+            "foreign_watermark_free",
+            "repetition_check"
+          ],
+          "properties": {
+            "note": {
+              "type": "string"
+            },
+            "human_inputs": {
+              "type": "array",
+              "items": {
+                "enum": [
+                  "commentary",
+                  "original_script",
+                  "presenter",
+                  "original_edit",
+                  "research",
+                  "original_music"
+                ]
+              }
+            },
+            "template_only": {
+              "const": false
+            },
+            "foreign_watermark_free": {
+              "const": true
+            },
+            "repetition_check": {
+              "type": "object",
+              "required": [
+                "compared_last_n",
+                "verdict"
+              ],
+              "properties": {
+                "compared_last_n": {
+                  "type": "integer",
+                  "minimum": 5
+                },
+                "verdict": {
+                  "enum": [
+                    "distinct",
+                    "similar"
+                  ]
+                },
+                "owner_override": {
+                  "type": "boolean"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "ai": {
+      "type": "object",
+      "description": "AI disclosure is invisible: embedded provenance only (owner rule 2026-12-12). The YouTube altered-or-synthetic box defaults to OFF; the owner's choice is recorded in studio_checkbox.",
+      "required": [
+        "voice_clone",
+        "ai_dub",
+        "realistic_ai_media",
+        "ai_music_main_focus"
+      ],
+      "properties": {
+        "voice_clone": {
+          "type": "boolean"
+        },
+        "ai_dub": {
+          "type": "boolean"
+        },
+        "realistic_ai_media": {
+          "type": "boolean"
+        },
+        "ai_music_main_focus": {
+          "type": "boolean"
+        },
+        "ai_presenter": {
+          "type": "boolean",
+          "description": "True when the presenter is AI-generated (for example the anime presenter). The gate then adds an informational provenance_stamp note (never a failure)."
+        },
+        "voice_clone_consent": {
+          "type": "object",
+          "required": [
+            "by",
+            "on",
+            "ref"
+          ],
+          "properties": {
+            "by": {
+              "type": "string"
+            },
+            "on": {
+              "type": "string",
+              "pattern": "^\\d{4}-\\d{2}-\\d{2}$"
+            },
+            "ref": {
+              "type": "string"
+            }
+          }
+        },
+        "embedded_provenance": {
+          "type": "object",
+          "properties": {
+            "methods": {
+              "type": "array",
+              "items": {
+                "enum": [
+                  "xmp-iptc",
+                  "mdta",
+                  "c2pa"
+                ]
+              }
+            },
+            "digital_source_type": {
+              "type": "string"
+            }
+          }
+        },
+        "audio_watermark": {
+          "type": "object",
+          "properties": {
+            "used": {
+              "type": "boolean"
+            },
+            "method": {
+              "type": "string"
+            },
+            "licence": {
+              "type": "string"
+            },
+            "detected_in_final": {
+              "type": [
+                "boolean",
+                "null"
+              ]
+            }
+          }
+        },
+        "on_screen_ai_text": {
+          "const": false
+        },
+        "spoken_ai_disclosure": {
+          "const": false
+        },
+        "studio_checkbox": {
+          "type": "object",
+          "required": [
+            "value"
+          ],
+          "properties": {
+            "value": {
+              "enum": [
+                "off",
+                "on"
+              ]
+            },
+            "decided_by": {
+              "const": "owner"
+            },
+            "decided_on": {
+              "oneOf": [
+                {
+                  "type": "string",
+                  "pattern": "^\\d{4}-\\d{2}-\\d{2}$"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "reminder_shown": {
+              "type": "boolean"
+            }
+          }
+        }
+      }
+    },
+    "dubbing": {
+      "type": "object",
+      "required": [
+        "auto_dub",
+        "languages",
+        "own_dubs"
+      ],
+      "properties": {
+        "auto_dub": {
+          "type": "object",
+          "required": [
+            "state",
+            "read_on",
+            "read_from"
+          ],
+          "properties": {
+            "state": {
+              "enum": [
+                "off",
+                "review_first",
+                "on"
+              ]
+            },
+            "read_on": {
+              "type": "string",
+              "pattern": "^\\d{4}-\\d{2}-\\d{2}$"
+            },
+            "read_from": {
+              "type": "string"
+            },
+            "owner_override": {
+              "type": "object"
+            }
+          }
+        },
+        "languages": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "own_dubs": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": [
+              "language",
+              "voice_source",
+              "reviewed",
+              "translated_title",
+              "translated_description",
+              "upload_method"
+            ],
+            "properties": {
+              "language": {
+                "type": "string"
+              },
+              "audio_file": {
+                "type": "string"
+              },
+              "voice_source": {
+                "enum": [
+                  "human",
+                  "ahmed_clone",
+                  "tts_stock"
+                ]
+              },
+              "reviewed": {
+                "type": "object",
+                "required": [
+                  "by",
+                  "on",
+                  "method"
+                ]
+              },
+              "translated_title": {
+                "type": "string",
+                "maxLength": 100
+              },
+              "translated_description": {
+                "type": "string"
+              },
+              "upload_method": {
+                "enum": [
+                  "extra_audio_track",
+                  "separate_video"
+                ]
+              },
+              "multi_audio_access": {
+                "type": [
+                  "boolean",
+                  "null"
+                ]
+              },
+              "auto_dub_exists": {
+                "type": "boolean"
+              },
+              "auto_dub_deleted": {
+                "type": "boolean"
+              }
+            }
+          }
+        }
+      }
+    },
+    "captions": {
+      "type": "object",
+      "required": [
+        "burned_in",
+        "sidecars"
+      ],
+      "properties": {
+        "burned_in": {
+          "type": "boolean"
+        },
+        "burned_in_language": {
+          "enum": [
+            "ar",
+            "en"
+          ]
+        },
+        "sidecars": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": [
+              "lang",
+              "file",
+              "default_on"
+            ],
+            "properties": {
+              "lang": {
+                "enum": [
+                  "ar",
+                  "en"
+                ]
+              },
+              "file": {
+                "type": "string"
+              },
+              "default_on": {
+                "type": "boolean"
+              }
+            }
+          }
+        }
+      }
+    },
+    "delivery": {
+      "type": "object",
+      "required": [
+        "target",
+        "done_prefix_rename"
+      ],
+      "properties": {
+        "target": {
+          "const": "drive-job-folder"
+        },
+        "job_folder": {
+          "type": "string"
+        },
+        "done_prefix_rename": {
+          "type": "object",
+          "required": [
+            "status"
+          ],
+          "properties": {
+            "status": {
+              "enum": [
+                "not_renamed",
+                "renamed"
+              ]
+            },
+            "standing_directive": {
+              "const": "owner-directive-2"
+            },
+            "renamed_on": {
+              "oneOf": [
+                {
+                  "type": "string",
+                  "pattern": "^\\d{4}-\\d{2}-\\d{2}$"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "owner_yes": {
+              "oneOf": [
+                {
+                  "type": "null"
+                },
+                {
+                  "type": "object",
+                  "required": [
+                    "by",
+                    "on",
+                    "text"
+                  ],
+                  "properties": {
+                    "by": {
+                      "type": "string",
+                      "const": "owner"
+                    },
+                    "on": {
+                      "type": "string",
+                      "pattern": "^\\d{4}-\\d{2}-\\d{2}$"
+                    },
+                    "text": {
+                      "type": "string",
+                      "minLength": 1
+                    }
+                  }
+                }
+              ]
+            }
+          }
+        }
+      }
+    },
+    "flash_waiver": {
+      "description": "Optional. The owner may waive a flash-screen FAIL after looking at the named window; it becomes a WARN.",
+      "type": [
+        "object",
+        "null"
+      ],
+      "required": [
+        "decided_by",
+        "decided_on",
+        "reason"
+      ],
+      "properties": {
+        "decided_by": {
+          "const": "owner"
+        },
+        "decided_on": {
+          "type": "string",
+          "pattern": "^\\d{4}-\\d{2}-\\d{2}$"
+        },
+        "reason": {
+          "type": "string",
+          "minLength": 20
+        }
+      }
+    }
+  }
+}

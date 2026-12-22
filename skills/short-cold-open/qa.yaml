@@ -1,0 +1,43 @@
+# Skill QA declaration. Schema: docs/skill-map/QA_SCHEMA.md. Thresholds name house keys only (shared/house-standards.json).
+schema: video-producer/skill-qa/v1
+skill: short-cold-open
+status: active
+items:
+- id: short-cold-open.cold_open
+  title: Cold open long enough, silent, moving
+  description: The cold open is at least the house length, carries no voice, and something moves within the visual-hook
+    time; frame 0 is not flat.
+  kind: manual
+  severity: major
+  stage: compose
+  thresholds:
+  - key: cold_open.min_s
+    op: '>='
+    label: cold open s
+  - key: retention.visual_hook_by_s
+    op: <=
+    label: first movement by s
+  when_any:
+  - short_vertical
+  dedupe_key: compose.cold_open
+  manual:
+    how: Grab frames at 0.0 s and the hook time; check the voice stem is silent until the cold open ends.
+    evidence: two frame grabs and a waveform crop
+- id: short-cold-open.frameless_animated_plate
+  title: Frameless cold open over an animated background (no frozen static still)
+  description: Cold open typography uses a frameless radial contrast vignette (no rigid dark card box) over an animated background exceeding the minimum mean frame-to-frame pixel motion threshold.
+  kind: mechanical
+  severity: blocker
+  stage: compose
+  layer: smoke
+  thresholds:
+  - key: qa_thresholds.background_motion_min_mean_abs_diff
+    op: '>='
+    label: min mean abs pixel diff
+  when_any:
+  - short_vertical
+  source: skills/short-cold-open/SKILL.md
+  check:
+    script: skill:video-qa-gate/scripts/qa_gate.sh
+    args: '{final}'
+    pass: no_static_plate PASS (exit code 0)

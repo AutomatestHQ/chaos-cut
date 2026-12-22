@@ -1,0 +1,16 @@
+# Skill QA declaration. Schema: docs/skill-map/QA_SCHEMA.md. Thresholds name house keys only (shared/house-standards.json).
+schema: video-producer/skill-qa/v1
+skill: gpu-watch
+status: active
+items:
+- id: gpu-watch.watch_log_clean
+  title: GPU watcher log shows no hold, thermal abort or lost lease
+  description: For GPU jobs, the watcher and scheduler logs show the job was granted a lane and finished without a thermal abort.
+  kind: manual
+  severity: major
+  stage: render
+  when_any: [gpu]
+  dedupe_key: gpu.guards
+  manual:
+    how: Read gpu_session.log and the watcher log for the job.
+    evidence: gpu_session.log lines for the job

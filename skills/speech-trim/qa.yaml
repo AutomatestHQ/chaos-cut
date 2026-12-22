@@ -1,0 +1,133 @@
+# Skill QA declaration. Schema: docs/skill-map/QA_SCHEMA.md. Thresholds name house keys only (shared/house-standards.json).
+schema: video-producer/skill-qa/v1
+skill: speech-trim
+status: active
+features:
+  speech_trim:
+    description: Pauses, fillers or retakes were trimmed from recorded speech with skills/speech-trim
+    derive_any:
+      - {path: speech_trim.use, truthy: true}
+items:
+  - id: speech-trim.no_cut_in_word
+    title: No cut inside a word
+    description: Every cut boundary lies in a pause, outside the energy-refined edges of every word.
+    kind: mechanical
+    severity: blocker
+    stage: aroll
+    when_any: [speech_trim]
+    thresholds:
+      - {key: speech_trim.qa.word_edge_tolerance_s, op: "<=", label: edge tolerance s}
+    check:
+      script: skill:speech-trim/scripts/trim_qa.py
+      args: "--edl EDL --out-audio TRIMMED_WAV --only no_cut_in_word"
+      pass: exit code 0
+  - id: speech-trim.no_click
+    title: No click at any joint
+    description: The sample-to-sample transient at each joint stays within the house ratio of the surrounding 50 ms.
+    kind: mechanical
+    severity: blocker
+    stage: aroll
+    when_any: [speech_trim]
+    dedupe_key: audio.joint_clicks
+    thresholds:
+      - {key: speech_trim.qa.click_ratio_max, op: "<=", label: transient ratio}
+    check:
+      script: skill:speech-trim/scripts/trim_qa.py
+      args: "--edl EDL --out-audio TRIMMED_WAV --only no_click"
+      pass: exit code 0
+  - id: speech-trim.noise_floor
+    title: No noise-floor jump or digital-silence hole
+    description: Room tone on both sides of each joint matches and no stretch falls below the source floor (room tone fill worked).
+    kind: mechanical
+    severity: major
+    stage: aroll
+    when_any: [speech_trim]
+    thresholds:
+      - {key: speech_trim.qa.floor_jump_db_max, op: "<=", label: floor jump dB}
+      - {key: speech_trim.qa.hole_s_max, op: "<=", label: hole seconds}
+    check:
+      script: skill:speech-trim/scripts/trim_qa.py
+      args: "--edl EDL --out-audio TRIMMED_WAV --only noise_floor"
+      pass: exit code 0
+  - id: speech-trim.pause_range
+    title: Kept pauses inside the profile range
+    description: No kept hesitation pause is longer than the profile cap and no join is tighter than the house minimum gap (breathless edit).
+    kind: mechanical
+    severity: major
+    stage: aroll
+    when_any: [speech_trim]
+    thresholds:
+      - {key: speech_trim.qa.min_gap_s, op: ">=", label: tightest gap s}
+    check:
+      script: skill:speech-trim/scripts/trim_qa.py
+      args: "--edl EDL --out-audio TRIMMED_WAV --only pause_range"
+      pass: exit code 0
+  - id: speech-trim.intentional_pauses
+    title: Intentional pauses preserved
+    description: No cut overlaps a pause the EDL marked as intentional (question, punchline, reveal, list rhythm).
+    kind: mechanical
+    severity: blocker
+    stage: aroll
+    when_any: [speech_trim]
+    check:
+      script: skill:speech-trim/scripts/trim_qa.py
+      args: "--edl EDL --out-audio TRIMMED_WAV --only intentional_pauses"
+      pass: exit code 0
+  - id: speech-trim.residual_fillers
+    title: No hard filler left unless a reviewer kept it
+    description: Hard fillers (um, uh, آآ, امم) still in the output are counted; only ones a human rejected in the review pass are allowed.
+    kind: mechanical
+    severity: major
+    stage: aroll
+    when_any: [speech_trim]
+    thresholds:
+      - {key: speech_trim.qa.residual_hard_fillers_max, op: "<=", label: hard fillers left}
+    check:
+      script: skill:speech-trim/scripts/trim_qa.py
+      args: "--edl EDL --out-audio TRIMMED_WAV --only residual_fillers"
+      pass: exit code 0
+  - id: speech-trim.av_sync
+    title: Picture and sound stay in sync after cuts
+    description: Every segment sits on the frame grid and the trimmed video and audio differ by less than one frame.
+    kind: mechanical
+    severity: blocker
+    stage: aroll
+    when_all: [speech_trim, presenter_footage]
+    dedupe_key: av.sync
+    thresholds:
+      - {key: speech_trim.qa.av_sync_max_frames, op: "<", label: offset frames}
+    check:
+      script: skill:speech-trim/scripts/trim_qa.py
+      args: "--edl EDL --out-audio TRIMMED_WAV --video TRIMMED_MP4 --only av_sync"
+      pass: exit code 0
+  - id: speech-trim.captions_remapped
+    title: Captions remapped to the trimmed timeline
+    description: words.json is on the edited timeline, monotonic, ends inside the audio and holds exactly the kept words.
+    kind: mechanical
+    severity: blocker
+    stage: captions
+    when_any: [speech_trim]
+    check:
+      script: skill:speech-trim/scripts/trim_qa.py
+      args: "--edl EDL --out-audio TRIMMED_WAV --words-edited {words_json} --only captions_remapped"
+      pass: exit code 0
+  - id: speech-trim.edl_reviewed
+    title: EDL reviewed before render
+    description: A person (or the owner's delegate) read the decision table, ruled on every suggested cut and approved it; the render log shows no --allow-unreviewed.
+    kind: manual
+    severity: major
+    stage: aroll
+    when_any: [speech_trim]
+    manual:
+      how: Run review_edl.py show --md, read every row (reasons, removed seconds, text), accept or reject suggested rows, then approve.
+      evidence: data/edl_review.md and the review block (reviewed_by, reviewed_at, approved_hash) in the EDL
+  - id: speech-trim.listen_joints
+    title: Listen to every joint and watch every video cut
+    description: Headphones at normal level on each joint (2 s either side); video cuts not on a blink or mid-gesture; covered per the joints plan.
+    kind: manual
+    severity: major
+    stage: aroll
+    when_any: [speech_trim]
+    manual:
+      how: Play 2 s around each joints[].t_out; look for a clipped consonant, a swallowed breath, a rushed rhythm, a blink or half gesture at the cut.
+      evidence: List of joints checked with any fix (moved cut0/cut1 via review_edl.py set) in the hand-off notes

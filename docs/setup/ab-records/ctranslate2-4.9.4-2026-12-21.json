@@ -1,0 +1,50 @@
+{
+ "id": "ctranslate2-4.9.4-2026-12-21",
+ "candidate": {
+  "id": "ctranslate2",
+  "pin": {
+   "version": "4.9.4"
+  }
+ },
+ "incumbent": {
+  "id": "ctranslate2",
+  "pin": {
+   "version": "4.9.3"
+  }
+ },
+ "date": "2026-12-21",
+ "method": "benchmark_regression",
+ "blind": false,
+ "metrics": {
+  "candidate": {
+   "en_words": 125,
+   "ar_words": 72,
+   "wer_vs_incumbent": 0.0,
+   "max_word_onset_drift_ms": 0.0,
+   "max_word_offset_drift_ms": 0.0,
+   "wall_s_en_run2": 24.72,
+   "wall_s_ar_run2": 11.31,
+   "peak_vram_mib_en": 2119,
+   "peak_vram_mib_ar": 2279
+  },
+  "incumbent": {
+   "en_words": 125,
+   "ar_words": 72,
+   "wall_s_en_run2": 24.48,
+   "wall_s_ar_run2": 30.86,
+   "peak_vram_mib_en": 2119,
+   "peak_vram_mib_ar": 2247
+  },
+  "notes": "transcribe.py, faster-whisper 1.2.1 large-v3 int8_float16 on cuda, locked model, 40 s English plus 35 s Arabic, 2 runs each. Word text and every timestamp identical. Each side matched its own second run. tqdm stayed 4.70.1 on both sides. Wall times varied because the laptop CPU was busy; the pass is the identical transcript, not the clock."
+ },
+ "result": "pass",
+ "approver": {
+  "name": "Sage (measured on the ROG)",
+  "role": "agent",
+  "authorized_by": "Mohab: Update shift left version locks to accept the new updates, pull request 258"
+ },
+ "evidence_files": [
+  "docs/setup/ab-evidence/pr258-ctranslate2-tqdm-2026-12-21.md",
+  "~/ai/pr258-ab/logs/asr_ab.log"
+ ]
+}

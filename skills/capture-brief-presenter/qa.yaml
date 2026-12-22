@@ -1,0 +1,5 @@
+# Skill QA declaration. Schema: docs/skill-map/QA_SCHEMA.md. Thresholds name house keys only (shared/house-standards.json).
+schema: video-producer/skill-qa/v1
+skill: capture-brief-presenter
+status: active
+none: A shooting brief for the presenter; its result is checked downstream by the framing, matte and A-roll items.

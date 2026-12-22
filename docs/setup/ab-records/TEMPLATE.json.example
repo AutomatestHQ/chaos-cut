@@ -1,0 +1,26 @@
+{
+ "id": "<same as the file name>",
+ "candidate": {
+  "id": "<entry id>",
+  "pin": {
+   "revision": "<new pin>"
+  }
+ },
+ "incumbent": {
+  "id": "<entry id>",
+  "pin": {
+   "revision": "<current pin>"
+  }
+ },
+ "date": "YYYY-MM-DD",
+ "method": "blind_perceptual | benchmark_regression | security_exemption | retirement",
+ "blind": true,
+ "metrics": {},
+ "result": "pass | fail | exempt",
+ "approver": {
+  "name": "Mohab",
+  "role": "owner"
+ },
+ "cve": "only for security_exemption",
+ "ab_due": "only for security_exemption"
+}

@@ -1,0 +1,11 @@
+[extend]
+useDefault = true
+
+# qa.yaml threshold lines name house keys (shared/house-standards.json), not secrets.
+# Single [allowlist] table: read the same by gitleaks 8.24.3 and the CI pin 8.30.1 (A/B 2026-12-14); kept instead of the newer [[allowlists]] array.
+[allowlist]
+description = "qa.yaml threshold house-key names"
+regexTarget = "line"
+condition = "AND"
+paths = ['''.*qa\.yaml$''']
+regexes = ['''^\s*-?\s*key:\s*[a-z0-9_.]+\s*$''']

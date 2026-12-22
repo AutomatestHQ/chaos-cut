@@ -1,0 +1,171 @@
+{
+  "schema": "pixel-transform-intro/1",
+  "variant": "v4-control",
+  "source": {
+    "project": "omg-studio/remotion/src/revamp-proto/RerenderV4.tsx",
+    "symbols": [
+      "PixelWipe",
+      "ColdOpen",
+      "KWord",
+      "Punch",
+      "SplitPanel (pixel-block panel reveal)"
+    ],
+    "render": "control_v4_revamp.mp4: frames 0-101 cold open, 90-101 reverse wipe into the plate, 1158 frames at 30 fps",
+    "port": "constants copied verbatim from the v4 file; only text, colours, fonts, plate and sprite became props"
+  },
+  "fps": 30,
+  "frame": {
+    "w": 1080,
+    "h": 1920
+  },
+  "grid": {
+    "cols": 12,
+    "rows": 22,
+    "pitch_x": 90,
+    "pitch_y": 87.3,
+    "cell_w": 91,
+    "cell_h": 88.3
+  },
+  "dissolve": {
+    "len_frames": 12,
+    "seed": "w{r}-{c}",
+    "visible": "forward: threshold < frame/len; reverse: threshold > frame/len; threshold = remotion random(seed)",
+    "ink": "#0B0F1A",
+    "accent": "#E11D48",
+    "accent_every": 7,
+    "accent_rule": "(r+c) % 7 == 0 uses accent, every other cell uses ink",
+    "keepout": {
+      "pad_px": 12,
+      "fallback_box": [
+        300,
+        0,
+        800,
+        900
+      ],
+      "rule": "a cell whose rectangle intersects the face box (grown by pad_px) is not drawn, so the face is never covered"
+    }
+  },
+  "cold_open": {
+    "frames": 96,
+    "sequence_frames": 102,
+    "plate_zoom": {
+      "amount": 0.06,
+      "start": 6,
+      "spring": {
+        "damping": 14,
+        "stiffness": 180,
+        "mass": 0.6
+      },
+      "origin_frac": {
+        "x": 0.5,
+        "y": 0.22
+      },
+      "origin_px": [
+        540,
+        422
+      ]
+    },
+    "shake": {
+      "start": 22,
+      "frames": 10,
+      "amp": 18,
+      "tau": 3,
+      "seed_x": "cx",
+      "seed_y": "cy"
+    },
+    "hook_word": {
+      "at": 6,
+      "end": 22,
+      "size": 104,
+      "y": 1388,
+      "dir": "rtl",
+      "spring": {
+        "damping": 9,
+        "stiffness": 220,
+        "mass": 0.5
+      }
+    },
+    "brand_word": {
+      "at": 22,
+      "size": 60,
+      "y": 1404,
+      "dir": "ltr",
+      "spring": {
+        "damping": 9,
+        "stiffness": 220,
+        "mass": 0.5
+      }
+    },
+    "dissolve_at": 40,
+    "plate_until": 52,
+    "title_card_at": 52,
+    "title_card": {
+      "bg_opacity": 0.35,
+      "scanlines": "repeating-linear-gradient(0deg, rgba(255,255,255,0.05) 0 2px, transparent 2px 6px)",
+      "title": {
+        "y": 600,
+        "size": 104,
+        "glitch": {
+          "period": 23,
+          "on_frames": 2,
+          "offset_px": -8
+        }
+      },
+      "typed": {
+        "y": 760,
+        "size": 38,
+        "chars_per_frame": 1.1,
+        "start": 52,
+        "cursor_period": 10
+      },
+      "arabic": {
+        "y": 880,
+        "size": 104,
+        "spring_at": 62,
+        "spring": {
+          "damping": 12,
+          "stiffness": 180,
+          "mass": 0.6
+        }
+      },
+      "sprite": {
+        "left": 440,
+        "top": 1090,
+        "width": 200,
+        "cycle_frames": 5,
+        "pop_at": 56,
+        "pop": {
+          "damping": 9,
+          "stiffness": 180,
+          "mass": 0.6
+        }
+      }
+    },
+    "reverse_dissolve": {
+      "at": 90,
+      "len_frames": 12,
+      "keepout": {
+        "origin_px": [
+          540,
+          0
+        ],
+        "pad_px": 70,
+        "box_index": "max(0, global_frame - cold_frames)",
+        "scale": "1 (no punch-in is active there)",
+        "note": "the reverse wipe keeps the face of the main plate clear, using the plate's own keep-out box from its first frame"
+      }
+    }
+  },
+  "panel_reveal": {
+    "note": "the v4 B-roll split panel opens with a 10-frame block reveal of its own area",
+    "cols": 12,
+    "rows": 10,
+    "pitch_y": 86,
+    "cell_w": 91,
+    "cell_h": 87,
+    "len_frames": 10,
+    "seed": "pr{k}",
+    "visible": "threshold > frame/len, k = r*12 + c",
+    "accent_rule": "(r+c) % 5 == 0 uses accent"
+  }
+}

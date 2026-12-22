@@ -1,0 +1,415 @@
+{
+  "schema": "video-producer.official-logo-registry.v1",
+  "policy": {
+    "standins_or_placeholders_allowed": false,
+    "typography_only_fallback_when_official_logo_exists": false,
+    "mentioned_only_firewall_enforced": true,
+    "automatest_white_plate_mandatory": true,
+    "automatest_plate_bg": "#FFFFFF",
+    "board_bg": "#06080D",
+    "badge_label_color": "#F2F7FF"
+  },
+  "first_party_brands": {
+    "automatest": {
+      "display_name": "Automatest",
+      "dimensions": [
+        1537,
+        210
+      ],
+      "plate_background": "#FFFFFF",
+      "clear_space_units": "1h",
+      "logo_height_px": 40,
+      "raw_on_dark_forbidden": true,
+      "surface_rule": "40px height on #FFFFFF rounded white plate with 1h clear space; raw-on-dark strictly forbidden",
+      "wordmark_clean": {
+        "file": "first-party/automatest/wordmark-clean.png",
+        "pptx_media_id": "image3.png",
+        "sha256": "f9b46114745f57f35a772ec4b80ca163a7d24ffcf3179cbf0e09f4d09b01e720"
+      },
+      "gear_motif_a": {
+        "file": "first-party/automatest/gear-motif-a.png",
+        "pptx_media_id": "image1.png",
+        "sha256": "677501383fd7d209035c87b53dce406ce5a7813db75a6a07e2a77868723e687e"
+      },
+      "gear_motif_b": {
+        "file": "first-party/automatest/gear-motif-b.png",
+        "pptx_media_id": "image9.png",
+        "sha256": "8b8ff87dcdc988a8e3358ce950f2c735edb5b5ea0aea2e7c913ca7225376834f"
+      },
+      "_overlay_note": "Official first-party Automatest logo assets live in private AutomatestHQ/automatest-brain (brand/automatest/logos/)."
+    },
+    "chaosengine": {
+      "display_name": "ChaosEngine",
+      "geometry_id": "quantum-mandate-v4",
+      "symbol_primary": {
+        "file": "first-party/chaosengine/symbol-primary.svg",
+        "source_url": "https://raw.githubusercontent.com/AutomatestHQ/chaos-engine/main/docs/brand/symbol-primary.svg",
+        "sha256": "13081f84f23c4138227802de457419677c41c48293820c1acd5004bdd964030e",
+        "drive_pack_file": "official-chaosengine-symbol-primary.svg"
+      },
+      "symbol_dark": {
+        "file": "first-party/chaosengine/symbol-dark.svg",
+        "source_url": "https://raw.githubusercontent.com/AutomatestHQ/chaos-engine/main/docs/brand/symbol-dark.svg",
+        "sha256": "78b78756507eba0e91c56a0f62fb58240bd8ed97c915b3cb627424861492cb9e",
+        "drive_pack_file": "official-chaosengine-symbol-dark.svg"
+      },
+      "symbol_light": {
+        "file": "first-party/chaosengine/symbol-light.svg",
+        "source_url": "https://raw.githubusercontent.com/AutomatestHQ/chaos-engine/main/docs/brand/symbol-light.svg",
+        "sha256": "0d8dc294bf59cb315c7f7a9eb2443ca25268bbc79c9a580364fe86993b011fe9"
+      },
+      "lockup_dark": {
+        "file": "first-party/chaosengine/lockup-dark.svg",
+        "source_url": "https://raw.githubusercontent.com/AutomatestHQ/chaos-engine/main/docs/brand/lockup-dark.svg",
+        "sha256": "fe1f4702986f9536354e05c13f7db47ed01ccc0655483a6d4636a75d9c5f141e",
+        "drive_pack_file": "official-chaosengine-lockup-dark.svg"
+      },
+      "lockup_light": {
+        "file": "first-party/chaosengine/lockup-light.svg",
+        "source_url": "https://raw.githubusercontent.com/AutomatestHQ/chaos-engine/main/docs/brand/lockup-light.svg",
+        "sha256": "de42caa72466101d024dae7a7efae240fbff096e36f97d99b848f779ce427a05"
+      },
+      "favicon_dark": {
+        "file": "first-party/chaosengine/favicon-dark.svg",
+        "source_url": "https://raw.githubusercontent.com/AutomatestHQ/chaos-engine/main/docs/brand/favicon-dark.svg",
+        "sha256": "69789204630ff9dae339da1355f8ce54e0e0d363ad480475a783c10da26002b2"
+      }
+    },
+    "shaft-engine": {
+      "display_name": "SHAFT Engine",
+      "geometry_id": "shaft-monochrome-v1",
+      "shaft_standard_png": {
+        "file": "first-party/shaft-engine/shaft_standard.png",
+        "source_url": "https://raw.githubusercontent.com/AutomatestHQ/shaft/main/shaft-engine/src/main/resources/images/shaft_standard.png",
+        "sha256": "a6c7e3d504674183acfd4cc13f513ded403dd2cf95baf3d9c5859514db61ad70"
+      },
+      "shaft_white_png": {
+        "file": "first-party/shaft-engine/shaft_white.png",
+        "source_url": "https://raw.githubusercontent.com/AutomatestHQ/shaft/main/shaft-engine/src/main/resources/images/shaft_white.png",
+        "sha256": "591c9c535ac6e021198a4986204365513d7db1ec37126d0c924a84f735788fd7"
+      },
+      "symbol_dark": {
+        "file": "first-party/shaft-engine/shaft-symbol-dark.svg",
+        "source_url": "https://raw.githubusercontent.com/ShaftHQ/shafthq.github.io/master/static/img/brand/shaft-symbol-dark.svg",
+        "sha256": "35fdc2989d5bd42aaa2305c0da17b66e572d15e13fc23cb69f08fef0826dcec2"
+      },
+      "symbol_light": {
+        "file": "first-party/shaft-engine/shaft-symbol-light.svg",
+        "source_url": "https://raw.githubusercontent.com/ShaftHQ/shafthq.github.io/master/static/img/brand/shaft-symbol-light.svg",
+        "sha256": "fa34cbcb858b6855c076d869407a6a6ca72afa5fa5ab6cbe735440ac5fe0f9c6"
+      },
+      "lockup_dark": {
+        "file": "first-party/shaft-engine/shaft-lockup-dark.svg",
+        "source_url": "https://raw.githubusercontent.com/ShaftHQ/shafthq.github.io/master/static/img/brand/shaft-lockup-dark.svg",
+        "sha256": "b450cdc68a284940284f415a27cc397ee03572a08c5b1876e8002df1b2a74dc8"
+      },
+      "lockup_light": {
+        "file": "first-party/shaft-engine/shaft-lockup-light.svg",
+        "source_url": "https://raw.githubusercontent.com/ShaftHQ/shafthq.github.io/master/static/img/brand/shaft-lockup-light.svg",
+        "sha256": "970dd63d7291e2eb661e992cef2d207f858e56698640ea71eb1a8a0386d4a437"
+      },
+      "mark_adaptive": {
+        "file": "first-party/shaft-engine/shaft-mark-adaptive.svg",
+        "source_url": "https://raw.githubusercontent.com/ShaftHQ/shafthq.github.io/master/static/img/brand/shaft-mark-adaptive.svg",
+        "sha256": "401c808d215b28f3a25297084024fddc2f6f86c2761d898a02d03fe03251e7a8"
+      }
+    },
+    "omg": {
+      "display_name": "One More Game (OMG)",
+      "isolated": true,
+      "brand_isolation_required": true,
+      "allowed_only_for_brand": "omg",
+      "canonical_brand_kit": "shared/brand/brand.json"
+    },
+    "chaosterminal": {
+      "display_name": "ChaosTerminal",
+      "geometry_id": "quantum-mandate-v4",
+      "symbol_primary": {
+        "file": "first-party/chaosterminal/symbol-primary.svg",
+        "source_url": "https://raw.githubusercontent.com/AutomatestHQ/chaos-terminal/main/docs/brand/symbol-primary.svg",
+        "sha256": "13081f84f23c4138227802de457419677c41c48293820c1acd5004bdd964030e"
+      },
+      "symbol_dark": {
+        "file": "first-party/chaosterminal/symbol-dark.svg",
+        "source_url": "https://raw.githubusercontent.com/AutomatestHQ/chaos-terminal/main/docs/brand/symbol-dark.svg",
+        "sha256": "78b78756507eba0e91c56a0f62fb58240bd8ed97c915b3cb627424861492cb9e"
+      },
+      "symbol_light": {
+        "file": "first-party/chaosterminal/symbol-light.svg",
+        "source_url": "https://raw.githubusercontent.com/AutomatestHQ/chaos-terminal/main/docs/brand/symbol-light.svg",
+        "sha256": "0d8dc294bf59cb315c7f7a9eb2443ca25268bbc79c9a580364fe86993b011fe9"
+      },
+      "lockup_dark": {
+        "file": "first-party/chaosterminal/lockup-dark.svg",
+        "source_url": "https://raw.githubusercontent.com/AutomatestHQ/chaos-terminal/main/docs/brand/lockup-dark.svg",
+        "sha256": "e786eeb7727e1285a855b77c300767cc1dcaab381261adf2d3c903d9df06df7f"
+      },
+      "lockup_light": {
+        "file": "first-party/chaosterminal/lockup-light.svg",
+        "source_url": "https://raw.githubusercontent.com/AutomatestHQ/chaos-terminal/main/docs/brand/lockup-light.svg",
+        "sha256": "8dfd7856d8595af324368f284b6e2b187c4889d1b7e012d5f0d8ef4ddc2726e2"
+      }
+    }
+  },
+  "mentioned_tools": {
+    "claude-code": {
+      "display_name": "Claude Code",
+      "aliases": [
+        "Claude",
+        "Claude Code",
+        "Anthropic Claude"
+      ],
+      "brand_hex": "#D97757",
+      "plate_bg": "#181412",
+      "file": "mentioned-tools/claude-code.svg",
+      "source_url": "https://raw.githubusercontent.com/simple-icons/simple-icons/develop/icons/claude.svg",
+      "upstream_sha256": "2d6fda79eb18ddccca35b799eeb3cece0dfabc22520ce3b10abd25668df9fa93",
+      "sha256": "7c232fc80d0a7e861e49c2bafefa9a644f7758b5c5e9cac0278a86bbf308b7ae",
+      "recoloured_derivative": true,
+      "nominal_use_provenance": "Official third-party mark used nominatively to identify spoken tool/platform only. Recoloured derivative: monochrome path fill set to official brand orange (#D97757) for dark-plate legibility on #181412.",
+      "svg": "<svg role=\"img\" viewBox=\"0 0 24 24\" xmlns=\"http://www.w3.org/2000/svg\"><title>Claude</title><path fill=\"#D97757\" d=\"m4.7144 15.9555 4.7174-2.6471.079-.2307-.079-.1275h-.2307l-.7893-.0486-2.6956-.0729-2.3375-.0971-2.2646-.1214-.5707-.1215-.5343-.7042.0546-.3522.4797-.3218.686.0608 1.5179.1032 2.2767.1578 1.6514.0972 2.4468.255h.3886l.0546-.1579-.1336-.0971-.1032-.0972L6.973 9.8356l-2.55-1.6879-1.3356-.9714-.7225-.4918-.3643-.4614-.1578-1.0078.6557-.7225.8803.0607.2246.0607.8925.686 1.9064 1.4754 2.4893 1.8336.3643.3035.1457-.1032.0182-.0728-.164-.2733-1.3539-2.4467-1.445-2.4893-.6435-1.032-.17-.6194c-.0607-.255-.1032-.4674-.1032-.7285L6.287.1335 6.6997 0l.9957.1336.419.3642.6192 1.4147 1.0018 2.2282 1.5543 3.0296.4553.8985.2429.8318.091.255h.1579v-.1457l.1275-1.706.2368-2.0947.2307-2.6957.0789-.7589.3764-.9107.7468-.4918.5828.2793.4797.686-.0668.4433-.2853 1.8517-.5586 2.9021-.3643 1.9429h.2125l.2429-.2429.9835-1.3053 1.6514-2.0643.7286-.8196.85-.9046.5464-.4311h1.0321l.759 1.1293-.34 1.1657-1.0625 1.3478-.8804 1.1414-1.2628 1.7-.7893 1.36.0729.1093.1882-.0183 2.8535-.607 1.5421-.2794 1.8396-.3157.8318.3886.091.3946-.3278.8075-1.967.4857-2.3072.4614-3.4364.8136-.0425.0304.0486.0607 1.5482.1457.6618.0364h1.621l3.0175.2247.7892.522.4736.6376-.079.4857-1.2142.6193-1.6393-.3886-3.825-.9107-1.3113-.3279h-.1822v.1093l1.0929 1.0686 2.0035 1.8092 2.5075 2.3314.1275.5768-.3218.4554-.34-.0486-2.2039-1.6575-.85-.7468-1.9246-1.621h-.1275v.17l.4432.6496 2.3436 3.5214.1214 1.0807-.17.3521-.6071.2125-.6679-.1214-1.3721-1.9246L14.38 17.959l-1.1414-1.9428-.1397.079-.674 7.2552-.3156.3703-.7286.2793-.6071-.4614-.3218-.7468.3218-1.4753.3886-1.9246.3157-1.53.2853-1.9004.17-.6314-.0121-.0425-.1397.0182-1.4328 1.9672-2.1796 2.9446-1.7243 1.8456-.4128.164-.7164-.3704.0667-.6618.4008-.5889 2.386-3.0357 1.4389-1.882.929-1.0868-.0062-.1579h-.0546l-6.3385 4.1164-1.1293.1457-.4857-.4554.0608-.7467.2307-.2429 1.9064-1.3114Z\"/></svg>"
+    },
+    "codex": {
+      "display_name": "Codex",
+      "aliases": [
+        "OpenAI",
+        "Codex",
+        "OpenAI Codex"
+      ],
+      "brand_hex": "#10A37F",
+      "plate_bg": "#10181C",
+      "file": "mentioned-tools/codex.svg",
+      "source_url": "https://raw.githubusercontent.com/ShaftHQ/shafthq.github.io/master/static/img/mcp-clients/openai.svg",
+      "upstream_sha256": "be9375dd04fd15d91f06804dee9fb02bb90dab14d7a6be97c3f7a4b9b7c6263c",
+      "sha256": "0d7ea98578a750a0862cda0f54d07bdb7b4830e37b5f0ed83ea108e85732b0bb",
+      "recoloured_derivative": true,
+      "nominal_use_provenance": "Official third-party mark used nominatively to identify spoken tool/platform only. Recoloured derivative: path fill recoloured to #F2F7FF and title set to OpenAI Codex for dark-plate legibility on #10181C.",
+      "svg": "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 16 16\"><title>OpenAI Codex</title><path fill=\"#F2F7FF\" d=\"M14.949 6.547a3.94 3.94 0 0 0-.348-3.273 4.11 4.11 0 0 0-4.4-1.934A4.1 4.1 0 0 0 8.423.2 4.15 4.15 0 0 0 6.305.086a4.1 4.1 0 0 0-1.891.948 4.04 4.04 0 0 0-1.158 1.753 4.1 4.1 0 0 0-1.563.679A4 4 0 0 0 .554 4.72a3.99 3.99 0 0 0 .502 4.731 3.94 3.94 0 0 0 .346 3.274 4.11 4.11 0 0 0 4.402 1.933c.382.425.852.764 1.377.995.526.231 1.095.35 1.67.346 1.78.002 3.358-1.132 3.901-2.804a4.1 4.1 0 0 0 1.563-.68 4 4 0 0 0 1.14-1.253 3.99 3.99 0 0 0-.506-4.716m-6.097 8.406a3.05 3.05 0 0 1-1.945-.694l.096-.054 3.23-1.838a.53.53 0 0 0 .265-.455v-4.49l1.366.778q.02.011.025.035v3.722c-.003 1.653-1.361 2.992-3.037 2.996m-6.53-2.75a2.95 2.95 0 0 1-.36-2.01l.095.057L5.29 12.09a.53.53 0 0 0 .527 0l3.949-2.246v1.555a.05.05 0 0 1-.022.041L6.473 13.3c-1.454.826-3.311.335-4.15-1.098m-.85-6.94A3.02 3.02 0 0 1 3.07 3.949v3.785a.51.51 0 0 0 .262.451l3.93 2.237-1.366.779a.05.05 0 0 1-.048 0L2.585 9.342a2.98 2.98 0 0 1-1.113-4.094zm11.216 2.571L8.747 5.576l1.362-.776a.05.05 0 0 1 .048 0l3.265 1.86a3 3 0 0 1 1.173 1.207 2.96 2.96 0 0 1-.27 3.2 3.05 3.05 0 0 1-1.36.997V8.279a.52.52 0 0 0-.276-.445m1.36-2.015-.097-.057-3.226-1.855a.53.53 0 0 0-.53 0L6.249 6.153V4.598a.04.04 0 0 1 .019-.04L9.533 2.7a3.07 3.07 0 0 1 3.257.139c.474.325.843.778 1.066 1.303.223.526.289 1.103.191 1.664zM5.503 8.575 4.139 7.8a.05.05 0 0 1-.026-.037V4.049c0-.57.166-1.127.476-1.607s.752-.864 1.275-1.105a3.08 3.08 0 0 1 3.234.41l-.096.054-3.23 1.838a.53.53 0 0 0-.265.455zm.742-1.577 1.758-1 1.762 1v2l-1.755 1-1.762-1z\"/></svg>"
+    },
+    "grok": {
+      "display_name": "Grok",
+      "aliases": [
+        "Grok",
+        "xAI",
+        "xAI Grok"
+      ],
+      "brand_hex": "#F2F7FF",
+      "plate_bg": "#0B0E14",
+      "no_official_mark_exists": true,
+      "typography_badge_allowed": true,
+      "source_note": "Official xAI Grok mark is not bundled in this repository; the X logo must not be substituted. Typography badge only until an official Grok mark is pinned.",
+      "nominal_use_provenance": "No bundled official mark; nominative text badge only when spoken."
+    },
+    "copilot-cli": {
+      "display_name": "Copilot CLI",
+      "aliases": [
+        "Copilot",
+        "Copilot CLI",
+        "GitHub Copilot",
+        "GitHub Copilot CLI"
+      ],
+      "brand_hex": "#8534F3",
+      "plate_bg": "#121020",
+      "file": "mentioned-tools/copilot-cli.svg",
+      "source_url": "https://raw.githubusercontent.com/simple-icons/simple-icons/develop/icons/githubcopilot.svg",
+      "upstream_sha256": "c72c1e0018e84b3128c5a1ac43ec2be135ac6ec4eb9c0ea18ed76416d23f2af3",
+      "sha256": "db05f14778e25040927c06b91ee4f160c7a9bbb0dc4cc20a4a07db910613e6dc",
+      "recoloured_derivative": true,
+      "nominal_use_provenance": "Official third-party mark used nominatively to identify spoken tool/platform only. Recoloured derivative: monochrome path fill set to light violet (#C9B3FF) for dark-plate legibility on #121020.",
+      "svg": "<svg role=\"img\" viewBox=\"0 0 24 24\" xmlns=\"http://www.w3.org/2000/svg\"><title>GitHub Copilot</title><path fill=\"#C9B3FF\" d=\"M23.922 16.997C23.061 18.492 18.063 22.02 12 22.02 5.937 22.02.939 18.492.078 16.997A.641.641 0 0 1 0 16.741v-2.869a.883.883 0 0 1 .053-.22c.372-.935 1.347-2.292 2.605-2.656.167-.429.414-1.055.644-1.517a10.098 10.098 0 0 1-.052-1.086c0-1.331.282-2.499 1.132-3.368.397-.406.89-.717 1.474-.952C7.255 2.937 9.248 1.98 11.978 1.98c2.731 0 4.767.957 6.166 2.093.584.235 1.077.546 1.474.952.85.869 1.132 2.037 1.132 3.368 0 .368-.014.733-.052 1.086.23.462.477 1.088.644 1.517 1.258.364 2.233 1.721 2.605 2.656a.841.841 0 0 1 .053.22v2.869a.641.641 0 0 1-.078.256Zm-11.75-5.992h-.344a4.359 4.359 0 0 1-.355.508c-.77.947-1.918 1.492-3.508 1.492-1.725 0-2.989-.359-3.782-1.259a2.137 2.137 0 0 1-.085-.104L4 11.746v6.585c1.435.779 4.514 2.179 8 2.179 3.486 0 6.565-1.4 8-2.179v-6.585l-.098-.104s-.033.045-.085.104c-.793.9-2.057 1.259-3.782 1.259-1.59 0-2.738-.545-3.508-1.492a4.359 4.359 0 0 1-.355-.508Zm2.328 3.25c.549 0 1 .451 1 1v2c0 .549-.451 1-1 1-.549 0-1-.451-1-1v-2c0-.549.451-1 1-1Zm-5 0c.549 0 1 .451 1 1v2c0 .549-.451 1-1 1-.549 0-1-.451-1-1v-2c0-.549.451-1 1-1Zm3.313-6.185c.136 1.057.403 1.913.878 2.497.442.544 1.134.938 2.344.938 1.573 0 2.292-.337 2.657-.751.384-.435.558-1.15.558-2.361 0-1.14-.243-1.847-.705-2.319-.477-.488-1.319-.862-2.824-1.025-1.487-.161-2.192.138-2.533.529-.269.307-.437.808-.438 1.578v.021c0 .265.021.562.063.893Zm-1.626 0c.042-.331.063-.628.063-.894v-.02c-.001-.77-.169-1.271-.438-1.578-.341-.391-1.046-.69-2.533-.529-1.505.163-2.347.537-2.824 1.025-.462.472-.705 1.179-.705 2.319 0 1.211.175 1.926.558 2.361.365.414 1.084.751 2.657.751 1.21 0 1.902-.394 2.344-.938.475-.584.742-1.44.878-2.497Z\"/></svg>"
+    },
+    "opencode": {
+      "display_name": "OpenCode",
+      "aliases": [
+        "OpenCode"
+      ],
+      "brand_hex": "#EEEEEE",
+      "plate_bg": "#131010",
+      "file": "mentioned-tools/opencode.svg",
+      "source_url": "https://raw.githubusercontent.com/anomalyco/opencode/dev/services/site/public/brand/files/opencode-logo-transparent-dark.svg",
+      "upstream_sha256": "502ff18efbef0432d8a702481669767c0738d744d18c45d6c3bd3b776d2d6a8e",
+      "sha256": "fa218789c8f2facbc5df2fb797e8d80dd4ffdd8dbe477d2db4a2865d4f3e8b7f",
+      "recoloured_derivative": true,
+      "nominal_use_provenance": "Official third-party mark used nominatively to identify spoken tool/platform only. Recoloured derivative: path fills recoloured to #EEEEEE (inner square fill-opacity 0.28) for dark-plate legibility on #131010.",
+      "svg": "<svg width=\"240\" height=\"300\" viewBox=\"0 0 240 300\" fill=\"none\" xmlns=\"http://www.w3.org/2000/svg\"><path d=\"M180 240H60V120H180V240Z\" fill=\"#EEEEEE\" fill-opacity=\"0.28\"/><path d=\"M180 60H60V240H180V60ZM240 300H0V0H240V300Z\" fill=\"#EEEEEE\"/></svg>"
+    },
+    "antigravity": {
+      "display_name": "Antigravity",
+      "aliases": [
+        "Antigravity",
+        "Google Antigravity"
+      ],
+      "brand_hex": "#4285F4",
+      "plate_bg": "#0F1726",
+      "no_official_mark_exists": true,
+      "typography_badge_allowed": true,
+      "source_note": "Official Google Antigravity mark is not bundled in this repository; the Google G logo must not be substituted. Typography badge only until an official Antigravity mark is pinned.",
+      "nominal_use_provenance": "No bundled official mark; nominative text badge only when spoken."
+    },
+    "cursor": {
+      "display_name": "Cursor",
+      "aliases": [
+        "Cursor"
+      ],
+      "brand_hex": "#F2F7FF",
+      "plate_bg": "#111318",
+      "file": "mentioned-tools/cursor.svg",
+      "source_url": "https://raw.githubusercontent.com/simple-icons/simple-icons/develop/icons/cursor.svg",
+      "upstream_sha256": "71572a9be192cc069ec22b48d785e61d754eeed7edb7d082d615f6d5620f70ec",
+      "sha256": "bf9bbfbc53d4ed00f87ae613521f39ebfbff5fc7bd61c21bd502bdea2b893874",
+      "recoloured_derivative": true,
+      "nominal_use_provenance": "Official third-party mark used nominatively to identify spoken tool/platform only. Recoloured derivative: monochrome path fill set to #F2F7FF for dark-plate legibility on #111318.",
+      "svg": "<svg role=\"img\" viewBox=\"0 0 24 24\" xmlns=\"http://www.w3.org/2000/svg\"><title>Cursor</title><path fill=\"#F2F7FF\" d=\"M11.503.131 1.891 5.678a.84.84 0 0 0-.42.726v11.188c0 .3.162.575.42.724l9.609 5.55a1 1 0 0 0 .998 0l9.61-5.55a.84.84 0 0 0 .42-.724V6.404a.84.84 0 0 0-.42-.726L12.497.131a1.01 1.01 0 0 0-.996 0M2.657 6.338h18.55c.263 0 .43.287.297.515L12.23 22.918c-.062.107-.229.064-.229-.06V12.335a.59.59 0 0 0-.295-.51l-9.11-5.257c-.109-.063-.064-.23.061-.23\"/></svg>"
+    },
+    "gemini-cli": {
+      "display_name": "Gemini CLI",
+      "aliases": [
+        "Gemini",
+        "Gemini CLI",
+        "Google Gemini"
+      ],
+      "brand_hex": "#8E75B2",
+      "plate_bg": "#101524",
+      "file": "mentioned-tools/gemini-cli.svg",
+      "source_url": "https://raw.githubusercontent.com/simple-icons/simple-icons/develop/icons/googlegemini.svg",
+      "upstream_sha256": "a6228d8846040401e941a39ed17459785e8324dbb7b870ce84233c9b3e9863a0",
+      "sha256": "791712d8c9dead79c5f340fe8f72c98102982fa074b9d2d3b7118233e876e8dc",
+      "recoloured_derivative": true,
+      "nominal_use_provenance": "Official third-party mark used nominatively to identify spoken tool/platform only. Recoloured derivative: monochrome path fill set to #8CC8FF for dark-plate legibility on #101524.",
+      "svg": "<svg role=\"img\" viewBox=\"0 0 24 24\" xmlns=\"http://www.w3.org/2000/svg\"><title>Google Gemini</title><path fill=\"#8CC8FF\" d=\"M11.04 19.32Q12 21.51 12 24q0-2.49.93-4.68.96-2.19 2.58-3.81t3.81-2.55Q21.51 12 24 12q-2.49 0-4.68-.93a12.3 12.3 0 0 1-3.81-2.58 12.3 12.3 0 0 1-2.58-3.81Q12 2.49 12 0q0 2.49-.96 4.68-.93 2.19-2.55 3.81a12.3 12.3 0 0 1-3.81 2.58Q2.49 12 0 12q2.49 0 4.68.96 2.19.93 3.81 2.55t2.55 3.81\"/></svg>"
+    },
+    "github": {
+      "display_name": "GitHub",
+      "aliases": [
+        "GitHub"
+      ],
+      "brand_hex": "#F2F7FF",
+      "plate_bg": "#0D1117",
+      "file": "mentioned-tools/github.svg",
+      "source_url": "https://raw.githubusercontent.com/simple-icons/simple-icons/develop/icons/github.svg",
+      "upstream_sha256": "3bf8cceead820aec50d4ee825a3fd02c5a1cd6665cc9cf4cbf3d9c8861a204bb",
+      "sha256": "4f29c19e2c9c0160f392564d190a09dd0acf8aecd5e7953fcf8947b4c807c80f",
+      "recoloured_derivative": true,
+      "nominal_use_provenance": "Official third-party mark used nominatively to identify spoken tool/platform only. Recoloured derivative: monochrome path fill set to #F2F7FF for dark-plate legibility on #0D1117.",
+      "svg": "<svg role=\"img\" viewBox=\"0 0 24 24\" xmlns=\"http://www.w3.org/2000/svg\"><title>GitHub</title><path fill=\"#F2F7FF\" d=\"M12 .297c-6.63 0-12 5.373-12 12 0 5.303 3.438 9.8 8.205 11.385.6.113.82-.258.82-.577 0-.285-.01-1.04-.015-2.04-3.338.724-4.042-1.61-4.042-1.61C4.422 18.07 3.633 17.7 3.633 17.7c-1.087-.744.084-.729.084-.729 1.205.084 1.838 1.236 1.838 1.236 1.07 1.835 2.809 1.305 3.495.998.108-.776.417-1.305.76-1.605-2.665-.3-5.466-1.332-5.466-5.93 0-1.31.465-2.38 1.235-3.22-.135-.303-.54-1.523.105-3.176 0 0 1.005-.322 3.3 1.23.96-.267 1.98-.399 3-.405 1.02.006 2.04.138 3 .405 2.28-1.552 3.285-1.23 3.285-1.23.645 1.653.24 2.873.12 3.176.765.84 1.23 1.91 1.23 3.22 0 4.61-2.805 5.625-5.475 5.92.42.36.81 1.096.81 2.22 0 1.606-.015 2.896-.015 3.286 0 .315.21.69.825.57C20.565 22.092 24 17.592 24 12.297c0-6.627-5.373-12-12-12\"/></svg>"
+    },
+    "mit-open-source": {
+      "display_name": "Open Source (MIT)",
+      "aliases": [
+        "MIT",
+        "OSI",
+        "Open Source",
+        "Open Source (MIT)",
+        "MIT / OSI"
+      ],
+      "brand_hex": "#3DA639",
+      "plate_bg": "#0F1E14",
+      "file": "mentioned-tools/mit-open-source.svg",
+      "source_url": "https://raw.githubusercontent.com/simple-icons/simple-icons/develop/icons/opensourceinitiative.svg",
+      "upstream_sha256": "f88c0f3c305c4f6a17825d102f9e374ea7d76c8f2691eca6a4eadb2825491804",
+      "sha256": "b0d9dc7f3063f711060130f71113712a369cd7bb60d54756e3536257fa0c68fd",
+      "recoloured_derivative": true,
+      "nominal_use_provenance": "Official third-party mark used nominatively to identify spoken tool/platform only. Recoloured derivative: monochrome path fill set to #7FD8C4 for dark-plate legibility on #0F1E14.",
+      "svg": "<svg role=\"img\" viewBox=\"0 0 24 24\" xmlns=\"http://www.w3.org/2000/svg\"><title>Open Source Initiative</title><path fill=\"#7FD8C4\" d=\"M11.959.447A11.938 11.938 0 000 12.407c0 5.576 3.874 10.097 7.783 11.114.193.05.392-.05.467-.234l2.771-6.822a.396.396 0 00-.246-.528C9.365 15.47 8.53 14.32 8.48 12.4c-.024-1.828 1.5-3.45 3.561-3.447 1.931.003 3.479 1.632 3.479 3.453 0 .966-.203 1.687-.575 2.238-.371.552-.922.951-1.695 1.239a.396.396 0 00-.23.515l2.685 6.903a.396.396 0 00.465.24C20.163 22.534 24 18.062 24 12.406 24 5.804 18.603.447 11.959.447z\"/></svg>"
+    },
+    "selenium": {
+      "display_name": "Selenium",
+      "aliases": [
+        "Selenium",
+        "Selenium WebDriver"
+      ],
+      "brand_hex": "#43B02A",
+      "plate_bg": "#0F1B12",
+      "file": "mentioned-tools/selenium.svg",
+      "source_url": "https://raw.githubusercontent.com/simple-icons/simple-icons/develop/icons/selenium.svg",
+      "upstream_sha256": "6d90c907424762e335d06b878087e8db84cbd8a4dbd48c627f877cae63f605a0",
+      "sha256": "6d90c907424762e335d06b878087e8db84cbd8a4dbd48c627f877cae63f605a0",
+      "nominal_use_provenance": "Official third-party mark used nominatively to identify spoken tool/platform only.",
+      "svg": "<svg role=\"img\" viewBox=\"0 0 24 24\" xmlns=\"http://www.w3.org/2000/svg\"><title>Selenium</title><path d=\"M23.174 3.468l-7.416 8.322a.228.228 0 0 1-.33 0l-3.786-3.9a.228.228 0 0 1 0-.282L12.872 6a.228.228 0 0 1 .366 0l2.106 2.346a.228.228 0 0 0 .342 0l5.94-8.094A.162.162 0 0 0 21.5 0H.716a.174.174 0 0 0-.174.174v23.652A.174.174 0 0 0 .716 24h22.566a.174.174 0 0 0 .174-.174V3.6a.162.162 0 0 0-.282-.132zM6.932 21.366a5.706 5.706 0 0 1-4.05-1.44.222.222 0 0 1 0-.288l.882-1.236a.222.222 0 0 1 .33-.036 4.338 4.338 0 0 0 2.964 1.158c1.158 0 1.722-.534 1.722-1.098 0-1.752-5.7-.552-5.7-4.278 0-1.65 1.428-3 3.756-3a5.568 5.568 0 0 1 3.708 1.242.222.222 0 0 1 0 .3l-.906 1.2a.222.222 0 0 1-.318.036 4.29 4.29 0 0 0-2.706-.936c-.906 0-1.41.402-1.41.996 0 1.572 5.688.522 5.688 4.2.006 1.812-1.284 3.18-3.96 3.18zm12.438-3.432a.192.192 0 0 1-.192.192h-5.202a.06.06 0 0 0-.06.066 1.986 1.986 0 0 0 2.106 1.638 3.264 3.264 0 0 0 1.8-.6.192.192 0 0 1 .276.042l.636.93a.198.198 0 0 1-.042.264 4.71 4.71 0 0 1-2.892.9 3.726 3.726 0 0 1-3.93-3.87 3.744 3.744 0 0 1 3.81-3.852c2.196 0 3.684 1.644 3.684 4.05zm-3.684-2.748a1.758 1.758 0 0 0-1.8 1.56.06.06 0 0 0 .06.066h3.492a.06.06 0 0 0 .06-.066 1.698 1.698 0 0 0-1.812-1.56Z\"/></svg>"
+    },
+    "playwright": {
+      "display_name": "Playwright",
+      "aliases": [
+        "Playwright",
+        "Microsoft Playwright"
+      ],
+      "brand_hex": "#2EAD33",
+      "plate_bg": "#111A16",
+      "file": "mentioned-tools/playwright.svg",
+      "source_url": "https://raw.githubusercontent.com/microsoft/playwright.dev/main/static/img/playwright-logo.svg",
+      "upstream_sha256": "6b0a4367bdeab10995bc239278f04c68c10e48adbec15e799e01909a0d66dcb9",
+      "sha256": "6b0a4367bdeab10995bc239278f04c68c10e48adbec15e799e01909a0d66dcb9",
+      "nominal_use_provenance": "Official third-party mark used nominatively to identify spoken tool/platform only.",
+      "svg": "<svg width=\"400\" height=\"400\" viewBox=\"0 0 400 400\" fill=\"none\" xmlns=\"http://www.w3.org/2000/svg\">\n<path d=\"M136.444 221.556C123.558 225.213 115.104 231.625 109.535 238.032C114.869 233.364 122.014 229.08 131.652 226.348C141.51 223.554 149.92 223.574 156.869 224.915V219.481C150.941 218.939 144.145 219.371 136.444 221.556ZM108.946 175.876L61.0895 188.484C61.0895 188.484 61.9617 189.716 63.5767 191.36L104.153 180.668C104.153 180.668 103.578 188.077 98.5847 194.705C108.03 187.559 108.946 175.876 108.946 175.876ZM149.005 288.347C81.6582 306.486 46.0272 228.438 35.2396 187.928C30.2556 169.229 28.0799 155.067 27.5 145.928C27.4377 144.979 27.4665 144.179 27.5336 143.446C24.04 143.657 22.3674 145.473 22.7077 150.721C23.2876 159.855 25.4633 174.016 30.4473 192.721C41.2301 233.225 76.8659 311.273 144.213 293.134C158.872 289.185 169.885 281.992 178.152 272.81C170.532 279.692 160.995 285.112 149.005 288.347ZM161.661 128.11V132.903H188.077C187.535 131.206 186.989 129.677 186.447 128.11H161.661Z\" fill=\"#2D4552\"/>\n<path d=\"M193.981 167.584C205.861 170.958 212.144 179.287 215.465 186.658L228.711 190.42C228.711 190.42 226.904 164.623 203.57 157.995C181.741 151.793 168.308 170.124 166.674 172.496C173.024 167.972 182.297 164.268 193.981 167.584ZM299.422 186.777C277.573 180.547 264.145 198.916 262.535 201.255C268.89 196.736 278.158 193.031 289.837 196.362C301.698 199.741 307.976 208.06 311.307 215.436L324.572 219.212C324.572 219.212 322.736 193.41 299.422 186.777ZM286.262 254.795L176.072 223.99C176.072 223.99 177.265 230.038 181.842 237.869L274.617 263.805C282.255 259.386 286.262 254.795 286.262 254.795ZM209.867 321.102C122.618 297.71 133.166 186.543 147.284 133.865C153.097 112.156 159.073 96.0203 164.029 85.204C161.072 84.5953 158.623 86.1529 156.203 91.0746C150.941 101.747 144.212 119.124 137.7 143.45C123.586 196.127 113.038 307.29 200.283 330.682C241.406 341.699 273.442 324.955 297.323 298.659C274.655 319.19 245.714 330.701 209.867 321.102Z\" fill=\"#2D4552\"/>\n<path d=\"M161.661 262.296V239.863L99.3324 257.537C99.3324 257.537 103.938 230.777 136.444 221.556C146.302 218.762 154.713 218.781 161.661 220.123V128.11H192.869C189.471 117.61 186.184 109.526 183.423 103.909C178.856 94.612 174.174 100.775 163.545 109.665C156.059 115.919 137.139 129.261 108.668 136.933C80.1966 144.61 57.179 142.574 47.5752 140.911C33.9601 138.562 26.8387 135.572 27.5049 145.928C28.0847 155.062 30.2605 169.224 35.2445 187.928C46.0272 228.433 81.663 306.481 149.01 288.342C166.602 283.602 179.019 274.233 187.626 262.291H161.661V262.296ZM61.0848 188.484L108.946 175.876C108.946 175.876 107.551 194.288 89.6087 199.018C71.6614 203.743 61.0848 188.484 61.0848 188.484Z\" fill=\"#E2574C\"/>\n<path d=\"M341.786 129.174C329.345 131.355 299.498 134.072 262.612 124.185C225.716 114.304 201.236 97.0224 191.537 88.8994C177.788 77.3834 171.74 69.3802 165.788 81.4857C160.526 92.163 153.797 109.54 147.284 133.866C133.171 186.543 122.623 297.706 209.867 321.098C297.093 344.47 343.53 242.92 357.644 190.238C364.157 165.917 367.013 147.5 367.799 135.625C368.695 122.173 359.455 126.078 341.786 129.174ZM166.497 172.756C166.497 172.756 180.246 151.372 203.565 158C226.899 164.628 228.706 190.425 228.706 190.425L166.497 172.756ZM223.42 268.713C182.403 256.698 176.077 223.99 176.077 223.99L286.262 254.796C286.262 254.791 264.021 280.578 223.42 268.713ZM262.377 201.495C262.377 201.495 276.107 180.126 299.422 186.773C322.736 193.411 324.572 219.208 324.572 219.208L262.377 201.495Z\" fill=\"#2EAD33\"/>\n<path d=\"M139.88 246.04L99.3324 257.532C99.3324 257.532 103.737 232.44 133.607 222.496L110.647 136.33L108.663 136.933C80.1918 144.611 57.1742 142.574 47.5704 140.911C33.9554 138.563 26.834 135.572 27.5001 145.929C28.08 155.063 30.2557 169.224 35.2397 187.929C46.0225 228.433 81.6583 306.481 149.005 288.342L150.989 287.719L139.88 246.04ZM61.0848 188.485L108.946 175.876C108.946 175.876 107.551 194.288 89.6087 199.018C71.6615 203.743 61.0848 188.485 61.0848 188.485Z\" fill=\"#D65348\"/>\n<path d=\"M225.27 269.163L223.415 268.712C182.398 256.698 176.072 223.99 176.072 223.99L232.89 239.872L262.971 124.281L262.607 124.185C225.711 114.304 201.232 97.0224 191.532 88.8994C177.783 77.3834 171.735 69.3802 165.783 81.4857C160.526 92.163 153.797 109.54 147.284 133.866C133.171 186.543 122.623 297.706 209.867 321.097L211.655 321.5L225.27 269.163ZM166.497 172.756C166.497 172.756 180.246 151.372 203.565 158C226.899 164.628 228.706 190.425 228.706 190.425L166.497 172.756Z\" fill=\"#1D8D22\"/>\n<path d=\"M141.946 245.451L131.072 248.537C133.641 263.019 138.169 276.917 145.276 289.195C146.513 288.922 147.74 288.687 149 288.342C152.302 287.451 155.364 286.348 158.312 285.145C150.371 273.361 145.118 259.789 141.946 245.451ZM137.7 143.451C132.112 164.307 127.113 194.326 128.489 224.436C130.952 223.367 133.554 222.371 136.444 221.551L138.457 221.101C136.003 188.939 141.308 156.165 147.284 133.866C148.799 128.225 150.318 122.978 151.832 118.085C149.393 119.637 146.767 121.228 143.776 122.867C141.759 129.093 139.722 135.898 137.7 143.451Z\" fill=\"#C04B41\"/>\n</svg>\n"
+    },
+    "docker": {
+      "display_name": "Docker",
+      "aliases": [
+        "Docker"
+      ],
+      "brand_hex": "#2496ED",
+      "plate_bg": "#0D1724",
+      "file": "mentioned-tools/docker.svg",
+      "source_url": "https://raw.githubusercontent.com/simple-icons/simple-icons/develop/icons/docker.svg",
+      "upstream_sha256": "e91474e8e2ee0af54cb42104a0616625f678479a91c4a2bcbd2284352d78b57d",
+      "sha256": "e91474e8e2ee0af54cb42104a0616625f678479a91c4a2bcbd2284352d78b57d",
+      "nominal_use_provenance": "Official third-party mark used nominatively to identify spoken tool/platform only.",
+      "svg": "<svg role=\"img\" viewBox=\"0 0 24 24\" xmlns=\"http://www.w3.org/2000/svg\"><title>Docker</title><path d=\"M20.5 5A2.5 2.5 0 0 0 18 7.5 2.5 2.5 0 0 0 15.5 5H12v2a3 3 0 0 0 3 3h1.5v1.5H15A4.5 4.5 0 0 1 10.5 7V5H4a4 4 0 0 0-4 4v6a4 4 0 0 0 4 4h11a4 4 0 0 0 4-4v-5h2a3 3 0 0 0 3-3V5Z\"/></svg>"
+    }
+  },
+  "games_schema": {
+    "description": "Map of normalized game slug to official game title logo entry (never publisher/platform logos). Populate only with verified assets pinned in-repo; for run-local episode logos use pack_check.py --registry <run-local-registry.json>.",
+    "entry_fields": {
+      "display_name": "string (required)",
+      "aliases": "string[] (optional)",
+      "file": "string (required, repo-relative or run-local path to official title logo file)",
+      "source_url": "string (required, official press kit or verified Wikimedia/source URL)",
+      "author": "string (required, rights holder or creator)",
+      "licence": "string (required, SPDX or documented terms such as PD-textlogo or fair-use-commentary)",
+      "sha256": "string (required, lowercase hex SHA-256 digest of file)",
+      "verified": "boolean (required, true only after source and SHA-256 verification)"
+    }
+  },
+  "games": {
+    "metal-gear-solid": {
+      "display_name": "Metal Gear Solid",
+      "aliases": [
+        "MGS",
+        "Metal Gear Solid"
+      ],
+      "file": "games/metal-gear-solid.png",
+      "source_url": "https://commons.wikimedia.org/wiki/File:Metal_Gear_Solid_logo.png",
+      "author": "Konami",
+      "licence": "PD-textlogo",
+      "sha256": "07ee914910390a23f05c1c34324570f62d3019acddb1366f68f6b441fe26cd12",
+      "verified": true,
+      "source_note": "Wikimedia Commons file credited to Konami, source http://www.konami.jp/gs/game/mgs/, PD-textlogo and trademark. Same bytes as the Metal Gear Solid episode title logo."
+    },
+    "control": {
+      "display_name": "Control",
+      "aliases": [
+        "Control"
+      ],
+      "file": "games/control.svg",
+      "source_url": "https://commons.wikimedia.org/wiki/File:Control_video_game_logo.svg",
+      "author": "Remedy Entertainment",
+      "licence": "PD-textlogo",
+      "sha256": "45805268514ffb637501089ef73b7950a931c7d74b4c503ca4127b08ffe2d26d",
+      "verified": true,
+      "source_note": "Wikimedia Commons file credited to Remedy Entertainment, source https://controlgame.com, PD-textlogo and trademark. The Commons SVG is a trace of the base CONTROL wordmark. The current official-site PNG is the Ultimate Edition lockup and is not this file."
+    },
+    "dark-souls": {
+      "display_name": "Dark Souls",
+      "aliases": [
+        "Dark Souls"
+      ],
+      "file": "games/dark-souls.png",
+      "source_url": "https://en.bandainamcoent.eu/dark-souls/dark-souls",
+      "author": "FromSoftware / Bandai Namco Entertainment",
+      "licence": "fair-use-commentary",
+      "sha256": "2ac45dcb49afcd16b9fba5f76fd509b6cfac542ee82306d752a80e96a04a8b78",
+      "verified": true,
+      "source_note": "Official title logo PNG from the Bandai Namco Dark Souls page asset https://p325k7wa.twic.pics/high/dark-souls/dark-souls-1/00-page-setup/ds1_logo.png. Not a press-kit vector. Trademark stays with the rights holder. Used only to identify the game in commentary. Fangamer merch files were not used."
+    }
+  }
+}

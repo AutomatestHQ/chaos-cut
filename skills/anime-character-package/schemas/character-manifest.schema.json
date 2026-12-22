@@ -1,0 +1,673 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "character-manifest.schema.json",
+  "title": "Anime character resource package manifest (character.json)",
+  "type": "object",
+  "required": [
+    "schema_version",
+    "status",
+    "character",
+    "voice",
+    "canvas",
+    "palette",
+    "line_art",
+    "anchors",
+    "animation",
+    "viseme_map",
+    "emotions",
+    "layers",
+    "provenance"
+  ],
+  "additionalProperties": false,
+  "properties": {
+    "_note": {
+      "type": "string"
+    },
+    "schema_version": {
+      "type": "string",
+      "enum": [
+        "1.0"
+      ]
+    },
+    "status": {
+      "type": "string",
+      "enum": [
+        "draft",
+        "approved"
+      ],
+      "description": "approved only after the owner approved the sheet; every provenance record must then carry approved_by_owner true"
+    },
+    "character": {
+      "type": "object",
+      "required": [
+        "id",
+        "name",
+        "role",
+        "description",
+        "style_refs",
+        "likeness"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "id": {
+          "type": "string",
+          "pattern": "^[a-z0-9][a-z0-9-]{1,40}$"
+        },
+        "name": {
+          "type": "string",
+          "minLength": 1
+        },
+        "display_name": {
+          "type": "string"
+        },
+        "role": {
+          "type": "string",
+          "enum": [
+            "presenter",
+            "co-host",
+            "guest",
+            "mascot",
+            "narrator",
+            "other"
+          ]
+        },
+        "description": {
+          "type": "string",
+          "minLength": 10
+        },
+        "style_refs": {
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "type": "object",
+            "required": [
+              "label",
+              "note"
+            ],
+            "additionalProperties": false,
+            "properties": {
+              "label": {
+                "type": "string"
+              },
+              "note": {
+                "type": "string"
+              },
+              "url": {
+                "type": "string"
+              }
+            }
+          }
+        },
+        "likeness": {
+          "type": "object",
+          "required": [
+            "real_person"
+          ],
+          "additionalProperties": false,
+          "properties": {
+            "real_person": {
+              "type": "boolean"
+            },
+            "consent_note": {
+              "type": "string"
+            },
+            "reference_files": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            }
+          }
+        }
+      }
+    },
+    "voice": {
+      "type": "object",
+      "required": [
+        "language"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "language": {
+          "type": "string",
+          "enum": [
+            "ar",
+            "ar-EG",
+            "en",
+            "en-US",
+            "en-GB",
+            "mixed-ar-en"
+          ]
+        },
+        "speaker_note": {
+          "type": "string"
+        },
+        "phoneme_route": {
+          "type": "string",
+          "enum": [
+            "rhubarb-english",
+            "rhubarb-phonetic",
+            "text-driven-arabic"
+          ]
+        }
+      }
+    },
+    "canvas": {
+      "type": "object",
+      "required": [
+        "width",
+        "height",
+        "delivery_width",
+        "delivery_height",
+        "supersample"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "width": {
+          "type": "integer",
+          "minimum": 64
+        },
+        "height": {
+          "type": "integer",
+          "minimum": 64
+        },
+        "delivery_width": {
+          "type": "integer",
+          "minimum": 64
+        },
+        "delivery_height": {
+          "type": "integer",
+          "minimum": 64
+        },
+        "supersample": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 4
+        }
+      }
+    },
+    "palette": {
+      "type": "object",
+      "required": [
+        "ink",
+        "skin",
+        "skin_shadow",
+        "hair",
+        "accent"
+      ],
+      "additionalProperties": {
+        "type": "string",
+        "pattern": "^#[0-9a-fA-F]{6}$"
+      },
+      "properties": {
+        "ink": {
+          "type": "string",
+          "pattern": "^#[0-9a-fA-F]{6}$"
+        },
+        "skin": {
+          "type": "string",
+          "pattern": "^#[0-9a-fA-F]{6}$"
+        },
+        "skin_shadow": {
+          "type": "string",
+          "pattern": "^#[0-9a-fA-F]{6}$"
+        },
+        "hair": {
+          "type": "string",
+          "pattern": "^#[0-9a-fA-F]{6}$"
+        },
+        "accent": {
+          "type": "string",
+          "pattern": "^#[0-9a-fA-F]{6}$"
+        }
+      }
+    },
+    "line_art": {
+      "type": "object",
+      "required": [
+        "ink_width_px"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "ink_width_px": {
+          "type": "number",
+          "minimum": 1
+        },
+        "note": {
+          "type": "string"
+        }
+      }
+    },
+    "anchors": {
+      "type": "object",
+      "required": [
+        "head_pivot",
+        "body_pivot",
+        "mouth_center",
+        "eyes_center",
+        "brows_center"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "head_pivot": {
+          "$ref": "#/$defs/point"
+        },
+        "body_pivot": {
+          "$ref": "#/$defs/point"
+        },
+        "mouth_center": {
+          "$ref": "#/$defs/point"
+        },
+        "eyes_center": {
+          "$ref": "#/$defs/point"
+        },
+        "brows_center": {
+          "$ref": "#/$defs/point"
+        }
+      }
+    },
+    "animation": {
+      "type": "object",
+      "required": [
+        "mouth_method",
+        "fps"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "mouth_method": {
+          "type": "string",
+          "enum": [
+            "drawn_viseme_swap"
+          ],
+          "description": "the only allowed method; neural or AI lip-sync, warped stills and Live2D motion-sync are not accepted (Live2D is an open owner decision)"
+        },
+        "fps": {
+          "type": "integer",
+          "enum": [
+            60
+          ]
+        },
+        "no_secondary_hair": {
+          "type": "boolean",
+          "description": "set true only for a character with no loose hair pieces; the validator then does not require hair.piece_*"
+        },
+        "renderer": {
+          "type": "string",
+          "enum": [
+            "fframes"
+          ]
+        }
+      }
+    },
+    "viseme_map": {
+      "type": "object",
+      "required": [
+        "X",
+        "A",
+        "B",
+        "C",
+        "D",
+        "E",
+        "F",
+        "G",
+        "H"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "X": {
+          "type": "string",
+          "enum": [
+            "rest"
+          ]
+        },
+        "A": {
+          "type": "string",
+          "enum": [
+            "m"
+          ]
+        },
+        "B": {
+          "type": "string",
+          "enum": [
+            "i"
+          ]
+        },
+        "C": {
+          "type": "string",
+          "enum": [
+            "e"
+          ]
+        },
+        "D": {
+          "type": "string",
+          "enum": [
+            "a"
+          ]
+        },
+        "E": {
+          "type": "string",
+          "enum": [
+            "o"
+          ]
+        },
+        "F": {
+          "type": "string",
+          "enum": [
+            "u"
+          ]
+        },
+        "G": {
+          "type": "string",
+          "enum": [
+            "fv"
+          ]
+        },
+        "H": {
+          "type": "string",
+          "enum": [
+            "l",
+            "e"
+          ]
+        }
+      }
+    },
+    "emotions": {
+      "type": "object",
+      "required": [
+        "neutral",
+        "smile",
+        "shout"
+      ],
+      "additionalProperties": {
+        "$ref": "#/$defs/emotion"
+      }
+    },
+    "layers": {
+      "type": "array",
+      "minItems": 10,
+      "items": {
+        "$ref": "#/$defs/layer"
+      }
+    },
+    "provenance": {
+      "type": "object",
+      "required": [
+        "records"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "records": {
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "$ref": "#/$defs/record"
+          }
+        }
+      }
+    },
+    "owner_decisions": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "live2d_crilipsync_allowed": {
+          "type": "string",
+          "enum": [
+            "pending",
+            "yes",
+            "no"
+          ],
+          "description": "open owner decision; keep pending"
+        }
+      }
+    },
+    "scope": {
+      "type": "object",
+      "required": [
+        "brand"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "brand": {
+          "type": "string",
+          "enum": [
+            "automatest",
+            "school",
+            "omg"
+          ]
+        },
+        "projects": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        }
+      },
+      "description": "Optional. Which brand or project the character is for. Anime characters are never for OMG, 'omg' is listed only so the validator can reject it with a clear message (house key anime.scope)."
+    },
+    "placeholder": {
+      "type": "boolean",
+      "description": "true marks a placeholder or shape-only package; validate refuses it for deliverables unless owner_exemption is complete"
+    },
+    "owner_exemption": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "by",
+        "date",
+        "note"
+      ],
+      "properties": {
+        "by": {
+          "type": "string"
+        },
+        "date": {
+          "type": "string"
+        },
+        "note": {
+          "type": "string"
+        }
+      }
+    }
+  },
+  "$defs": {
+    "point": {
+      "type": "array",
+      "minItems": 2,
+      "maxItems": 2,
+      "items": {
+        "type": "number"
+      }
+    },
+    "emotion": {
+      "type": "object",
+      "required": [
+        "mouths",
+        "eyes",
+        "brows"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "mouths": {
+          "type": "string"
+        },
+        "eyes": {
+          "type": "string"
+        },
+        "brows": {
+          "type": "string"
+        }
+      }
+    },
+    "layer": {
+      "type": "object",
+      "required": [
+        "id",
+        "group",
+        "file",
+        "offset",
+        "provenance"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "id": {
+          "type": "string",
+          "pattern": "^[a-z0-9_]+(\\.[a-z0-9_]+){1,2}$"
+        },
+        "group": {
+          "type": "string",
+          "enum": [
+            "body",
+            "head",
+            "hair",
+            "mouth",
+            "eyes",
+            "brows",
+            "arms",
+            "extras"
+          ]
+        },
+        "file": {
+          "type": "string",
+          "pattern": "^layers/[A-Za-z0-9_./-]+\\.png$"
+        },
+        "offset": {
+          "$ref": "#/$defs/point"
+        },
+        "pivot": {
+          "$ref": "#/$defs/point"
+        },
+        "plane": {
+          "type": "string",
+          "enum": [
+            "back",
+            "front"
+          ]
+        },
+        "z": {
+          "type": "integer"
+        },
+        "sway": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "gain": {
+              "type": "number"
+            },
+            "w": {
+              "type": "number"
+            },
+            "z": {
+              "type": "number"
+            }
+          }
+        },
+        "provenance": {
+          "type": "string"
+        },
+        "placeholder": {
+          "type": "boolean"
+        }
+      }
+    },
+    "record": {
+      "type": "object",
+      "required": [
+        "id",
+        "source",
+        "applies_to",
+        "licence",
+        "approved_by_owner"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "id": {
+          "type": "string",
+          "pattern": "^[a-z0-9][a-z0-9-]*$"
+        },
+        "source": {
+          "type": "string",
+          "enum": [
+            "ai_generated",
+            "human_drawn",
+            "hybrid",
+            "third_party_licensed",
+            "synthetic_test_fixture",
+            "placeholder",
+            "shape-only"
+          ]
+        },
+        "applies_to": {
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "type": "string"
+          },
+          "description": "layer ids or glob patterns such as mouth.* "
+        },
+        "tool": {
+          "type": "string"
+        },
+        "tool_version": {
+          "type": "string"
+        },
+        "artist": {
+          "type": "string"
+        },
+        "date": {
+          "type": "string",
+          "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$"
+        },
+        "prompt_file": {
+          "type": "string"
+        },
+        "original_files": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "licence": {
+          "type": "string",
+          "minLength": 3
+        },
+        "terms_url": {
+          "type": "string"
+        },
+        "terms_checked": {
+          "type": "string",
+          "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$"
+        },
+        "credit_required": {
+          "type": "boolean"
+        },
+        "hidden_markers_required": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "enum": [
+              "c2pa_manifest",
+              "container_metadata",
+              "invisible_watermark"
+            ]
+          },
+          "uniqueItems": true
+        },
+        "credit_text": {
+          "type": "string"
+        },
+        "c2pa_checked": {
+          "type": "boolean"
+        },
+        "approved_by_owner": {
+          "type": "boolean"
+        },
+        "approved_note": {
+          "type": "string"
+        },
+        "kind": {
+          "type": "string"
+        }
+      }
+    }
+  }
+}

@@ -1,0 +1,6 @@
+# Skill QA declaration. Schema: docs/skill-map/QA_SCHEMA.md. Thresholds name house keys only (shared/house-standards.json).
+schema: video-producer/skill-qa/v1
+skill: iterative-production-loop
+status: active
+none: Orchestrator that defines the staged checkpoint, vN triage and retro loop; every gate it loops over is
+  declared by the stage skill that owns it (video-qa-gate, publish-gate, video-retrospective).

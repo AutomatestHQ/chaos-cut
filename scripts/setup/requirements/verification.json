@@ -1,0 +1,46 @@
+{
+ "schema": "vp-requirements-verification/v1",
+ "_doc": "Verification metadata for pin files that cannot carry JSON fields. Key = path relative to the repo root. Same fields as the locks; changing a pin in these files needs a passing A/B record (docs/setup/DEPENDENCY-POLICY.md).",
+ "files": {
+  "scripts/setup/requirements/nano.txt": {
+   "verification": "verified",
+   "verified_at": "2026-12-21",
+   "verified_by": "Mohab (blind listening 2026-12-21)",
+   "verified_on": "rog-g14-ga401qm (RTX 3060 Laptop 6 GB, Linux Mint 22.3)",
+   "evidence": "docs/setup/ab-records/nano-txt-huggingface-hub-2.8.0-2026-12-21.json; docs/setup/ab-evidence/nano-huggingface-hub-2.8.0-blind-2026-12-21.md; docs/setup/ab-records/nano-venv-torch-2.15-blind-2026-12-14.json",
+   "note": "CUDA 13.2 torch 2.15.0 freeze of the owner-approved Nano venv. huggingface-hub moved from 2.7.0 to 2.8.0 after the 2026-12-21 blind listen. tqdm stays 4.70.1.",
+   "ab_record": "nano-txt-huggingface-hub-2.8.0-2026-12-21"
+  },
+  "scripts/setup/requirements/dfn3.txt": {
+   "verification": "verified",
+   "verified_at": "2026-12-12",
+   "verified_by": "Mohab (blind ear picks) + Omar (ROG acceptance)",
+   "verified_on": "rog-g14-ga401qm (RTX 3060 Laptop 6 GB, Linux Mint 22.3)",
+   "evidence": "skills/tts-voice-clone-ab-tuning/references/chatterbox-nano-default-voice.md; owner blind ear picks 2026-12-11 and ROG acceptance run 2026-12-12 (-14.0 LUFS, -1.7 dBTP, parity corr 0.99999999) recorded in the ROG install README (~/ai/voice/english-dub-chain/README.md, not in this repo)",
+   "note": "Python 3.11, torch 2.2.2+cpu"
+  },
+  "requirements-lock.txt": {
+   "verification": "verified",
+   "verified_at": "2026-12-21",
+   "verified_by": "Sage (measured A/B on the ROG through gpusched)",
+   "verified_on": "rog-g14-ga401qm (CPython 3.12.3)",
+   "evidence": "docs/setup/ab-records/requirements-lock-ctranslate2-4.9.4-tqdm-4.70.2-2026-12-21.json; docs/setup/ab-evidence/pr258-ctranslate2-tqdm-2026-12-21.md; docs/setup/ab-records/requirements-lock-huggingface-hub-2.8.0-2026-12-21.json",
+   "ab_record": "requirements-lock-ctranslate2-4.9.4-tqdm-4.70.2-2026-12-21"
+  },
+  "skills/remotion-vertical-short/templates/package.json": {
+   "verification": "verified",
+   "verified_at": "2026-12-21",
+   "verified_by": "ChaosEngine Mega-PR (benchmark regression)",
+   "verified_on": "rog-g14-ga401qm",
+   "evidence": "docs/setup/ab-records/typescript-7.1.2-package-2026-12-21.json; skills/remotion-vertical-short/templates/package.json",
+   "ab_record": "typescript-7.1.2-package-2026-12-21"
+  },
+  "shared/templates/automatest-launch-video/mc-launch/package.json": {
+   "verification": "verified",
+   "verified_at": "2026-12-18",
+   "verified_by": "ChaosEngine (render contract)",
+   "verified_on": "box",
+   "evidence": "tests/test_render_contract.py; shared/templates/automatest-launch-video/mc-launch/package.json"
+  }
+ }
+}

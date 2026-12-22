@@ -1,0 +1,43 @@
+{
+ "id": "nvidia-ml-py-13.620.70-2026-12-14",
+ "candidate": {
+  "id": "nvidia-ml-py",
+  "pin": {
+   "version": "13.620.70"
+  }
+ },
+ "incumbent": {
+  "id": "nvidia-ml-py",
+  "pin": {
+   "version": "12.575.51"
+  }
+ },
+ "date": "2026-12-14",
+ "method": "benchmark_regression",
+ "blind": false,
+ "metrics": {
+  "candidate": {
+   "pynvml_name": "NVIDIA GeForce RTX 3060 Laptop GPU",
+   "driver": "595.112.07",
+   "mem_total_mib": 6144,
+   "gpuwatch_device_detect_gpu": "present, nvml, nvidia_smi, pynvml all true"
+  },
+  "incumbent": {
+   "pynvml_name": "NVIDIA GeForce RTX 3060 Laptop GPU",
+   "driver": "595.112.07",
+   "mem_total_mib": 6144,
+   "gpuwatch_device_detect_gpu": "present, nvml, nvidia_smi, pynvml all true"
+  },
+  "notes": "same calls (nvmlInit, name, driver, memory, temperature, utilisation, power) and skills/gpu-watch gpuwatch.device.detect() on both; identical answers. gpuwatch itself uses ctypes; pynvml is optional"
+ },
+ "result": "pass",
+ "approver": {
+  "name": "Nova (measured on the ROG)",
+  "role": "agent",
+  "authorized_by": "Mohab, pt176u: update all and synchronize with the repo"
+ },
+ "evidence_files": [
+  "docs/setup/ab-evidence/deps-update-2026-12-14.md",
+  "~/ai/deps-update-2026-12-14/logs/nvml_ab.log"
+ ]
+}

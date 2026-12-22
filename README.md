@@ -1,0 +1,274 @@
+![ChaosCut by Automatest](docs/brand/chaoscut-hero.svg)
+
+# ChaosCut `v4.0.0` - Commercial-Safe AI Video & Studio Engine
+
+[![By Automatest](https://img.shields.io/badge/By-Automatest-0060A8?labelColor=00263F&style=flat-square)](https://www.automatest.org/)
+
+**ChaosCut** by **[Automatest](https://www.automatest.org/)** (formerly *Video Producer*) is a commercial-safe, modular AI video production engine built for **6 GB VRAM Linux Mint workstations** (`<= 4.8 GB` hard stage ceiling on RTX 3060), combining **ffmpeg**, **100% permissive open-source AI** (`MIT`, `Apache-2.0`, `BSD-3-Clause`, `LGPL-2.1+`), **fframes**, **Motion Canvas**, and **Remotion** broadcast compositions.
+
+Part of the **[Automatest](https://www.automatest.org/)** engineering & creator suite alongside **[ChaosEngine](https://github.com/ShaftHQ/chaosengine-harness)**, **[ChaosTerminal](https://github.com/ShaftHQ/chaos-terminal)**, and **[SHAFT Engine](https://github.com/ShaftHQ/SHAFT_ENGINE)**.
+
+## Setup on a new machine
+
+The repo is self-contained: [docs/setup/INSTALL.md](docs/setup/INSTALL.md) (step by step, Ubuntu/Debian first, notes for Fedora, Arch, macOS, WSL2), [docs/setup/PREREQUISITES.md](docs/setup/PREREQUISITES.md) (every tool, library, model and font with pin, licence, size, source), [docs/setup/ACCOUNTS.md](docs/setup/ACCOUNTS.md) (accounts and secrets by name only).
+
+- One entry point: `scripts/setup/bootstrap.sh --profile minimal|gpu|extras|all [--dry-run] [--allow-sudo]`
+- Models, binaries, fonts (sha256-verified): `python3 scripts/setup/fetch_models.py --profile <p>`
+- Check everything: `python3 scripts/setup/doctor.py --profile <p>` (PASS/FAIL with a one-line fix)
+
+## 3-Mode Modular Architecture
+
+| Mode | Resolution / FPS | Skill Modules | Music & Audio Bus | Framing & Companion Signature |
+| :--- | :--- | :--- | :--- | :--- |
+| **`omg-shorts`** | `1080x1920` (`9:16`, `30 fps`) | `skills/shorts-producer` + `skills/omg-shorts` | OST-adaptive 8-bit/16-bit instrumental score (-25 LUFS (house key bgm.under_voice_lufs), `-4.5 dB @ 2.4 kHz`) + -14 LUFS (house key loudness.integrated_lufs) voice | 4-mode CRT/split/gameplay/era-montage framing, human **`Pixel Ahmed`** 16-bit sprite, `Handjet` + `Press Start 2P`, `OMG // GAME STORY` (zero `#NN`), `- Ahmed ZoOoM -` teal pixel-ring outro |
+| **`automatest-shorts`** | `1080x1920` (`9:16`, `30 fps`) | `skills/shorts-producer` + `skills/automatest-shorts` | Futuristic Zen-Automation Meditation (`crystalline-pipeline`, `neural-breath`, `zero-flake-sanctuary`, `architects-horizon`) | Dynamic **`100%` Full-Speaker** on stress/hook/myth words vs. **`50/50` Half-and-Half `y=960` split** on technical keywords, **`Robo-Mohab`** 16-bit robotic pixel twin, white-plate `40px` wordmark bug, Night Navy `#00263F` single-`<span>` `<bdi>` captions |
+| **`automatest-training`** | `1920x1080` (`16:9`, `30 fps`) | `skills/automatest-training` | -14 LUFS (house key loudness.integrated_lufs) studio voice + subtle Zen harmonic chapter stingers (`-60 dBFS` clean silence during live code) | Light Wash `#E6F0F8->#FFFFFF` & Deep Blue `#00335C` stages (zero pixel sprites), persistent **Top Live Topic & 5-Step Scope HUD**, bottom-right `396x248px` **Mini-Presenter PiP Dock**, 4-state director (`studio_keynote`, `guided_scope_stage`, `fullscreen_live_code_run`, `split_compare_clinic`), left-center `#00263F` subtitles (`x: 64..1432`, `#FFD08A` terms + `#8CC8FF` `JetBrains Mono` code tokens, `0%` PiP overlap) |
+
+## Repository Layout
+
+```text
+video-producer/
+├── SKILL.md                                           # Top-level 3-mode router (zero em-dashes)
+├── AGENTS.md                                          # Agent orchestration & verification contract
+├── README.md                                          # Architecture & CLI reference
+├── LICENSE                                            # Apache-2.0
+├── pyproject.toml                                     # Package v4.0.0
+├── references/                                        # Shared SPDX, presenter clean-up & Digital Twin specs
+├── cards/                                             # Level 1 media cards (cards/media-types) and Level 2 aspect cards (cards/aspects)
+│   ├── aspects/
+│   └── media-types/
+├── skills/
+│   ├── shorts-producer/                               # Shared 9:16 5-phase 42-46s viral engine & 17-pt QC
+│   ├── omg-shorts/                                    # Mode 1: @OMG-OneMoreGame 8-bit gaming Shorts
+│   ├── automatest-shorts/                             # Mode 2: Automatest Brand v1.1 Zen-Automation Shorts
+│   ├── automatest-training/                           # Mode 3: Automatest 16:9 Studio Broadcast courses
+│   ├── anime-portrait-talking-rig/                    # Shared: CPU anime talking avatar (approved v4)
+│   ├── anime-character-package/                       # Shared: anime character resource package spec, validator, timeline, fframes render (no text)
+│   ├── ambient-background-package/                    # Shared: ambient animated background spec, validator, loop timeline, fframes render (no text), render QA
+│   ├── tts-voice-clone-ab-tuning/                     # Shared: voice clone blind A/B, default Chatterbox Nano, fallback "V"
+│   ├── meaning-first-dub-localization/                # Shared: meaning-first dub text, atempo 1.0
+│   ├── expressive-voice-recording-script/             # Shared: expressive training-speech scripts
+│   ├── gpu-job-on-shared-workstation/                 # Shared: ROG VRAM gate, pause/restore, rollback
+│   ├── ai-generated-asset-provenance/                 # Shared: C2PA, terms, hidden provenance markers
+│   ├── avatar-likeness-voice-acceptance/              # Shared: blind likeness and voice acceptance
+│   ├── avatar-realistic-digital-twin/                 # Avatar family (a): photoreal twin, owner's choice only
+│   ├── avatar-pixel-companion/                        # Avatar family (c): Robo-Mohab / Pixel Ahmed sprites
+│   ├── camera-moves/                                  # Shared: zoom, punch-in, angle cuts; rigid, capped, checked on the render
+│   ├── pixel-transform-intro/                         # OMG: Control v4 pixel dissolve + typed title card, face-safe
+│   ├── motion-title-openers/                          # Handjet animated title opener, Arabic-safe, lint + frame checks
+│   ├── no-source-documentary-broll/                   # B-roll or film with no real source: licensed stills, beat-table gate, one camera move
+│   ├── motion-sfx-transitions/                        # SFX on the exact transition/reveal frame; Openverse licence gate, alignment + loudness checks
+│   ├── earshot-sfx/                                   # Realistic foley, UI, whoosh and impact sounds rendered by code (earshot, MIT, pinned); install, render, check, licence row
+│   ├── anime-art-upscale-x4/ anime-portrait-layer-split/ anime-viseme-timing/
+│   ├── anime-drawn-mouth-set/ anime-motion-expression-timeline/   # Granular steps of family (b)
+│   ├── voice-clone-lora-training/ tts-best-of-n-take-selection/ tts-blind-ab-test/  # Granular voice steps
+│   ├── gpu-watch/                                     # GPU/thermal watcher, VRAM-lease scheduler, fan/power governor (any device)
+│   └── rog-gpu-session/                               # One GPU job on the ROG next to llama-coder
+├── shared/
+│   ├── luts/identity_hald_8.png                       # 512x512 Level-8 identity HaldCLUT base
+│   ├── remotion/
+│   │   ├── ActivePillCaption.tsx
+│   │   ├── AutomatestShortComposition.tsx
+│   │   └── AutomatestTrainingComposition.tsx
+│   ├── scripts/
+│   │   ├── 00_bootstrap_rog_linux_mint.sh
+│   │   ├── build_continuous_audio_bus.py
+│   │   ├── enhance_and_matte_presenter.py
+│   │   ├── episode_dag_runner.py
+│   │   ├── gdrive_episode_lifecycle.py
+│   │   ├── mediapipe_insightface_swap.py
+│   │   ├── patch_ditto_liveportrait_mediapipe.sh
+│   │   ├── podcast_voice_isolator.py
+│   │   ├── prepare_episode_media.py
+│   │   ├── prepare_presenter_matte_v3.py
+│   │   ├── produce_unified_episode.py
+│   │   ├── restore_and_relight_presenter.py
+│   │   ├── rog_digital_twin_runner.py
+│   │   ├── trim_clean_broll_no_logos.py
+│   │   └── video_producer_ctl.py
+│   └── templates/
+│       └── production_config.schema.json
+├── tests/
+│   ├── test_agy_lessons.py
+│   ├── test_ambient_background_package.py
+│   ├── test_ambient_real_motion_and_scope.py
+│   ├── test_anime_character_package.py
+│   ├── test_blind_ab_pack.py
+│   ├── test_audio_bus_pan_50.py
+│   ├── test_audio_overprocess_and_dereverb_qa.py
+│   ├── test_audio_scripts_run.py
+│   ├── test_automatest_brand_kit.py
+│   ├── test_automatest_video_from_drive.py
+│   ├── test_avatar_voice_dub_skills.py
+│   ├── test_backlog_mega_2026_12_14.py
+│   ├── test_bgm_zen_48.py
+│   ├── test_brand_logo_authenticity.py
+│   ├── test_camera_fx.py
+│   ├── test_captions_hyphen_51.py
+│   ├── test_cards.py
+│   ├── test_content_tracks.py
+│   ├── test_karim_voice_avatar_skills.py
+│   ├── test_mediapipe_swap.py
+│   ├── test_models_lock_spdx.py
+│   ├── test_tile_planner.py
+│   ├── test_tile_drift_correction.py
+│   ├── test_still_ingest_resample.py
+│   ├── test_stage0_preconform_and_timeline_view.py
+│   ├── test_beat_cache_closed_gop_splicer.py
+│   ├── test_nle_otio_fcproj_roundtrip.py
+│   ├── test_motion_bidi_determinism_lint_and_pixelfx_act.py
+│   ├── test_beat_stutter_gate_and_pack_spdx_firewall.py
+│   ├── test_render_scratch.py
+│   ├── test_mgs_retro_followups.py
+│   ├── test_motion_gen_skills.py
+│   ├── test_no_duplicate_assets.py
+│   ├── test_omg_field_skills.py
+│   ├── test_qwen4_course_dub_lessons.py
+│   ├── test_repo_hygiene.py
+│   ├── test_qa_checklist.py
+│   ├── test_revamp_quality_tools.py
+│   ├── test_review_round6.py
+│   ├── test_rog_bootstrap.py
+│   ├── test_rog_digital_twin.py
+│   ├── test_round8.py
+│   ├── test_round9.py
+│   ├── test_round9_karim.py
+│   ├── test_round10.py
+│   ├── test_gpu_watch.py
+│   ├── test_gpu_watch_protect.py
+│   ├── test_gpu_strict_aux_134.py
+│   ├── test_input_limited.py
+│   ├── test_presenter_shake_gate.py
+│   ├── test_matting_flicker.py
+│   ├── test_matting_flicker_e2e.py
+│   ├── test_mega_open_issues_108_109.py
+│   ├── test_studio_av_denoise_speed_telemetry.py
+│   ├── test_round10_omar.py
+│   ├── test_round11.py   # round 11: matte flicker wired into qa_gate, RVM blocked in the lock, stream_matte device and revision pins, CI timeouts
+│   ├── test_selfie_cam_restore.py
+│   ├── test_character_video_denoise.py
+│   ├── test_model_autofetch.py
+│   ├── test_ffmpeg_guards_and_qa_fixes.py
+│   ├── test_shift_left_preflight.py
+│   ├── test_shift_left_mega.py
+│   ├── test_shorts_screen_center_and_ep2_ep3_gates.py
+│   ├── test_drift_fixes_65.py
+│   ├── test_drive_lifecycle_54.py
+│   ├── test_english_dub_chain.py
+│   ├── test_narration_render.py   # narration render recipe: chunk plan, lexicon, picks, long-file fallback, docs
+│   ├── test_environment_preparation.py   # setup skill names bootstrap, fetch_models, doctor, FastDVDnet
+│   ├── test_layout_face_boxes.py   # layout auto-fit uses head boxes, not inset matte boxes
+│   ├── test_setup_selfcontained.py   # every import/tool declared; fetch_models + doctor + bootstrap
+│   ├── test_setup_verification.py    # verified dates, update check, A/B replacement rule
+│   ├── test_skill_export.py
+│   ├── test_skill_router.py
+│   ├── test_sprite_motion.py
+│   ├── test_text_alignment.py
+│   ├── test_transcription.py
+│   ├── test_transcription_smoke.py
+│   ├── test_typography.py
+│   ├── test_speech_trim.py
+│   ├── test_source_ingest.py
+│   ├── test_sonic_v2_lessons.py
+│   ├── test_sonic_v3_prevention.py
+│   ├── test_harden_r3_edge_cases.py
+│   ├── test_matte_edge_and_vram_sizing.py
+│   ├── test_plan_stage_gate.py
+│   ├── test_production_loop_inherited.py
+│   ├── test_qa_plumbing_196.py
+│   ├── test_split_headroom_coldopen.py
+│   ├── test_audio_joint_and_caption_silence.py
+│   ├── test_bitstream_color_and_oklab.py
+│   ├── test_broll_neural_cc0.py
+│   ├── test_broll_sourcing_precheck.py
+│   ├── test_camera_c1_bidi.py
+│   ├── test_cpu_fx_ops.py
+│   ├── test_listening_room_and_chunks.py
+│   ├── test_pace_and_join_audit.py
+│   ├── test_critic_hsv_compare.py
+│   ├── test_dub_cue_manifest.py
+│   ├── test_kinetic_sat.py
+│   ├── test_loop_seam_gl.py
+│   ├── test_ref_clip_selector.py
+│   ├── test_rhythm_ranker.py
+│   ├── test_silero_vad_fcpxml.py
+│   ├── test_spectral_lut_skinhue.py
+│   ├── test_sprite_breath_dhash.py
+│   ├── test_sprite_ycbcr_dsp.py
+│   ├── test_tts_knob_gate.py
+│   ├── test_tts_licence_gate.py
+│   ├── test_voicestudio_cache_split.py
+│   ├── test_stage_gates_declaration.py
+│   ├── test_training_walkthrough_29.py
+│   ├── test_hidden_markers.py
+│   ├── test_launch_video_qa.py
+│   ├── test_stage_contract.py
+│   ├── test_broll_fetch.py
+│   ├── test_broll_retro_upscale.py
+│   ├── test_render_contract.py
+│   ├── test_anime_mouth_standard.py
+│   ├── test_publish_gate.py
+│   ├── test_episode_pack_contract.py
+│   ├── test_ep1_distilled_gates.py      # Episode 1 stationary co-planar subtitle, SVG recall, stinger & TTS lexicon gates
+│   ├── test_workstation_guards.py                   # Workstation hygiene & fail-closed preflight (E8, E9, S11, S12)
+│   ├── test_fail_closed_subchecks.py
+│   ├── test_production_loop.py
+│   ├── test_earshot_sfx.py
+│   ├── test_qa_gate_bugfixes.py
+│   ├── test_video_retrospective.py
+│   ├── test_v2_2_git_first_workflow.py
+│   ├── test_v3_0_unified_v2_enhancements.py
+│   ├── test_video_producer_modes.py
+│   ├── test_no_qissat_liba.py
+│   ├── test_subtitles_and_voice_opt.py
+│   ├── test_mega_perf_layers_studio_voice.py
+│   ├── test_unified_wave_v4_2.py
+│   ├── test_full_gpu_and_arch_mega.py
+│   ├── test_motion_density.py
+│   └── test_retrospective_2026_12_18.py
+```
+
+## Which Skill To Load
+
+Script and audio in Mohab's own voice ("draft a script in my voice and speaking style, then generate the audio with my approved voice clone"): `skills/mohab-speaking-style` then `skills/mohab-voice-narration`; the render scripts and the exact ROG command sequence are in `shared/scripts/narration_render/README.md`.
+
+The Task Router table in the top-level `SKILL.md` maps every task type to the skill(s) to load and covers every `skills/*/SKILL.md` (checked by `tests/test_skill_router.py`).
+
+## Quickstart CLI Commands
+
+```bash
+# 1. Inspect registered production modes
+python3 shared/scripts/video_producer_ctl.py list-modes
+
+# 2. Compose script-synced Zen-Automation meditation music prompt
+python3 shared/scripts/video_producer_ctl.py compose-music-prompt --mode automatest-shorts --script "ازاي تمنع flaky tests في CI/CD pipeline"
+
+# 3. Route 9:16 stress words (100%) vs. technical keywords (50/50 y=960 split)
+python3 shared/scripts/video_producer_ctl.py plan-beats --mode automatest-shorts --beats-json '[{"text":"أكبر غلطة في الإختبارات","durationSec":3.2},{"text":"بناء clean locator architecture في CI/CD pipeline","durationSec":4.0,"logos":[]}]'
+
+# 4. Direct 16:9 4-state studio training broadcast with Live Scope HUD & 0% PiP subtitle overlap
+python3 shared/scripts/video_producer_ctl.py plan-training --chapter 2 --topic "ThreadLocal WebDriver Parallel Execution" --segments-json '[{"kind":"intro","text":"ليه بنحتاج ThreadLocal مع WebDriver؟"},{"kind":"live_code","text":"تشغيل mvn test جوه JUnit 6 @Test","bottomRightBusy":true}]'
+
+# 5. Enforce mentioned-only third-party tool/console logo firewall
+python3 shared/scripts/video_producer_ctl.py audit-logos --transcript "النهارده هنتكلم عن Selenium WebDriver" --logos Selenium
+
+# 6. Validate Brand v1.1 single-span <bdi> mixed-script Arabic/Latin captions
+python3 shared/scripts/video_producer_ctl.py validate-bidi --html '<span>أهم خطوة في الـ <bdi dir="ltr">test automation</bdi> السليم</span>'
+
+# 7. Run SPDX commercial license audit & unit test suite
+python3 shared/scripts/rog_digital_twin_runner.py audit-licenses
+python3 -m unittest discover -s tests -v
+```
+
+<!-- BEGIN nova-field-skills (added by Nova; additive) -->
+## Field-tested stage skills (OMG)
+
+`skills/` also contains 21 brand-agnostic, single-purpose stage skills proven on rendered, reviewed OMG episodes (voice-led 1080x1920 Shorts):
+`brand-video-pipeline`, `brand-kit-manifest`, `voice-cleanup-loudness`, `loudness-mastering`, `aroll-edit-conform`, `presenter-matting`, `presenter-framing-vertical`, `word-captions-arabic-english`, `broll-fair-use-sourcing`, `asset-licences-log`, `retro-bgm-sfx`, `retro-sfx-synth`, `bgm-vocal-pocket-mix`, `remotion-vertical-short`, `short-cold-open`, `short-ending-freeze`, `end-card-stinger`, `video-qa-gate`, `external-review-triage`, `video-delivery-drive-and-publish`, `publish-metadata-preflight`. OMG index, overrides and lessons:
+`skills/omg-shorts/references/field-tested-stage-skills.md`, `skills/omg-shorts/references/field-tested-overrides.md`,
+`skills/omg-shorts/references/field-lessons-ep01-ep02.md`, `skills/omg-shorts/references/owner-preferences-and-gates.md`.
+<!-- END nova-field-skills -->
+
+## Standard way of working
+
+Shared invariants for every mode: [references/house/standard-way-of-working.md](references/house/standard-way-of-working.md). House numbers: [shared/house-standards.json](shared/house-standards.json).

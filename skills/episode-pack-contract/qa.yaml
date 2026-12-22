@@ -1,0 +1,16 @@
+# Skill QA declaration. Schema: docs/skill-map/QA_SCHEMA.md. Thresholds name house keys only (shared/house-standards.json).
+schema: video-producer/skill-qa/v1
+skill: episode-pack-contract
+status: active
+items:
+- id: episode-pack-contract.pack_complete
+  title: Episode pack supplies or generates every required input before render, QA, and delivery
+  description: pack_check.py verifies required files, non-template measured timings, game title logo registry and provenance coverage, sprite frame asset hygiene, and delivery sidecars; missing inputs fail closed unless explicitly waived with a reason.
+  kind: mechanical
+  severity: blocker
+  stage: plan
+  check:
+    script: skill:episode-pack-contract/scripts/pack_check.py
+    args: "--pack-dir PACK_DIR --stage pre-render --json"
+    pass: exit code 0
+  source: skills/episode-pack-contract/SKILL.md

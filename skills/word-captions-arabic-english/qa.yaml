@@ -1,0 +1,173 @@
+# Skill QA declaration. Schema: docs/skill-map/QA_SCHEMA.md. Thresholds name house keys only (shared/house-standards.json).
+schema: video-producer/skill-qa/v1
+skill: word-captions-arabic-english
+status: active
+items:
+- id: word-captions-arabic-english.onset_sync
+  title: Captions land on the spoken word
+  description: Median and worst onset error on pauses inside the limits.
+  kind: mechanical
+  severity: major
+  stage: captions
+  thresholds:
+  - key: captions.sync.pause_initial_median_abs_ms_max
+    op: <=
+    label: median onset error ms
+  - key: captions.sync.pause_initial_max_abs_ms
+    op: <=
+    label: worst onset error ms
+  check:
+    script: skill:word-captions-arabic-english/scripts/caption_sync.py
+    args: check (see SKILL.md for the words and audio arguments)
+    pass: exit code 0
+- id: word-captions-arabic-english.verbatim
+  title: Text equals what was spoken
+  description: Spoken-versus-script diff reviewed; every difference is explained.
+  kind: mechanical
+  severity: major
+  stage: captions
+  check:
+    script: skill:word-captions-arabic-english/scripts/spoken_vs_script.py
+    args: SCRIPT.txt {words_json} --out report.json
+    pass: report reviewed
+- id: word-captions-arabic-english.legibility
+  title: Captions are large enough and contrast enough
+  description: Size and WCAG contrast on the final frames.
+  kind: mechanical
+  severity: major
+  stage: captions
+  thresholds:
+  - key: captions.min_contrast_ratio
+    op: '>='
+    label: contrast ratio
+  - key: captions.min_px_1080
+    op: '>='
+    label: caption px at 1080
+  dedupe_key: captions.legibility
+  check:
+    script: skill:video-qa-gate/scripts/caption_contrast.py
+    args: '{final} CAPTIONS.json'
+    pass: exit code 0
+- id: word-captions-arabic-english.arabic_connected_glyphs
+  title: Arabic letters connected and in order
+  description: 'Zoom 2x: letters join, no isolated forms, right-to-left order is correct, no missing diacritics
+    that change a word.'
+  kind: manual
+  severity: blocker
+  stage: captions
+  when_any:
+  - captions_arabic
+  dedupe_key: captions.arabic_shaping
+  manual:
+    how: Crop the caption line at 2x on the most Arabic-heavy beat.
+    evidence: 2x crop image
+- id: word-captions-arabic-english.inline_ltr_terms
+  title: English terms stay one left-to-right run
+  description: LTR terms (game names, numbers) are isolated inside the Arabic line and not reordered; punctuation
+    is right for each script.
+  kind: manual
+  severity: major
+  stage: captions
+  when_any:
+  - mixed_script_captions
+  dedupe_key: captions.mixed_script
+  manual:
+    how: Crop a beat with a game title or number inside Arabic text.
+    evidence: 2x crop image
+- id: word-captions-arabic-english.alignment_symmetry
+  title: Text aligned and symmetric
+  description: One baseline per line, even word slots, block centred by ink, equal side padding, the highlight never
+    moves or resizes the line; same for every card.
+  kind: manual
+  severity: major
+  stage: captions
+  when_any:
+  - text_cards
+  dedupe_key: text.alignment_symmetry
+  manual:
+    how: Overlay a centre guide on three caption frames and one card.
+    evidence: guide-overlay crops
+
+- id: word-captions-arabic-english.typography
+  title: Brand kit typography is declared and licensed
+  description: The kit declares fonts.arabic, fonts.latin and fonts.mono with free-commercial licences and sources, the Arabic face joins, and the palette keeps caption contrast.
+  kind: mechanical
+  severity: blocker
+  stage: captions
+  when_any:
+  - text_cards
+  - mixed_script_captions
+  dedupe_key: text.typography
+  thresholds:
+  - key: typography.palette.min_contrast_ratio
+    op: '>='
+    label: palette contrast ratio
+  check:
+    script: skill:brand-kit-manifest/scripts/brand_typography_check.py
+    args: BRAND_KIT.json
+    pass: exit code 0
+  source: cards/aspects/captions-ar-en.md
+- id: word-captions-arabic-english.font_pairing
+  title: Each run uses the kit font for its script
+  description: Arabic runs render in fonts.arabic and Latin runs (inline LTR terms, numbers) in fonts.latin, matched in size on one shared baseline.
+  kind: mechanical
+  severity: blocker
+  stage: captions
+  when_any:
+  - mixed_script_captions
+  dedupe_key: text.font_pairing
+  thresholds:
+  - key: typography.checks.font_match_iou_min
+    op: '>='
+    label: font match IoU
+  - key: typography.pair.latin_to_arabic_xheight_ratio_range
+    op: between
+    label: Latin to Arabic size ratio
+  check:
+    script: skill:video-qa-gate/scripts/caption_typography_check.py
+    args: SPEC.json
+    pass: exit code 0
+- id: word-captions-arabic-english.script_mixing
+  title: No script mixing, tofu or silent fallback
+  description: Arabic glyphs are never drawn in the Latin font or vice versa; no tofu or missing glyphs; no silent system-font fallback.
+  kind: mechanical
+  severity: blocker
+  stage: captions
+  when_any:
+  - mixed_script_captions
+  - captions_arabic
+  dedupe_key: text.script_mixing
+  check:
+    script: skill:video-qa-gate/scripts/caption_typography_check.py
+    args: SPEC.json
+    pass: exit code 0
+- id: word-captions-arabic-english.text_direction
+  title: RTL order and inline LTR terms are right
+  description: Arabic lines read right to left, inline LTR terms and numbers keep left-to-right order and sit in the right place, and joins are connected.
+  kind: mechanical
+  severity: blocker
+  stage: captions
+  when_any:
+  - mixed_script_captions
+  - captions_arabic
+  dedupe_key: captions.mixed_script
+  check:
+    script: skill:video-qa-gate/scripts/caption_typography_check.py
+    args: SPEC.json
+    pass: exit code 0
+- id: word-captions-arabic-english.mixed_line_alignment
+  title: Mixed-font lines share one baseline
+  description: A line mixing Arabic and Latin runs passes the alignment thresholds, including the shared baseline and the pair size match.
+  kind: mechanical
+  severity: major
+  stage: captions
+  when_any:
+  - mixed_script_captions
+  thresholds:
+  - key: text_alignment.baseline_dev_px_max
+    op: <=
+    label: baseline deviation px
+  check:
+    script: skill:video-qa-gate/scripts/text_alignment.py
+    args: check REGIONS.json --video {final}
+    pass: exit code 0

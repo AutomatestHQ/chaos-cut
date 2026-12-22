@@ -1,0 +1,49 @@
+{
+ "schema": "chaos-engine/stage-gates-wiring/v1",
+ "_doc": "Applied 2026-12-12: these entries now live in shared/stage-gates/omg-short.stage-gates.json (gates licence-log, publish-flag-off, rights-final); this file is the record of what publish-gate wired in. Edit the gates there, not here.",
+ "gates": [
+  {
+   "id": "licence-log",
+   "stage": "ingest",
+   "layer": "static",
+   "cost_s": 5,
+   "check": {
+    "command": "python3 skill:publish-gate/scripts/publish_gate.py MANIFEST --phase ingest --only rights.policy,rights.broll,rights.audio"
+   },
+   "covers": [
+    "rights"
+   ],
+   "fix_hint": "Add the source, licence and span of every clip, track and image to the manifest; add a publisher policy row for any new game.",
+   "status": "existing"
+  },
+  {
+   "id": "publish-flag-off",
+   "stage": "ingest",
+   "layer": "static",
+   "cost_s": 2,
+   "check": {
+    "command": "python3 skill:publish-gate/scripts/publish_gate.py MANIFEST --phase ingest --only publish.flag --plan PLAN"
+   },
+   "covers": [
+    "publish-without-yes"
+   ],
+   "fix_hint": "Set publish to false in the manifest and the plan; publishing needs the owner yes.",
+   "status": "existing"
+  },
+  {
+   "id": "rights-final",
+   "stage": "final",
+   "layer": "final",
+   "cost_s": 60,
+   "check": {
+    "command": "python3 skill:publish-gate/scripts/publish_gate.py MANIFEST --final FINAL --phase pre-delivery"
+   },
+   "covers": [
+    "rights",
+    "publish-without-yes"
+   ],
+   "fix_hint": "Fix the FAIL line the gate prints, then re-run; delivery to Drive and the (Done) rename wait for the owner yes.",
+   "status": "existing"
+  }
+ ]
+}

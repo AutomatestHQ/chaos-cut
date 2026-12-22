@@ -1,0 +1,40 @@
+# Skill QA declaration. Schema: docs/skill-map/QA_SCHEMA.md. Thresholds name house keys only (shared/house-standards.json).
+schema: video-producer/skill-qa/v1
+skill: loudness-mastering
+status: active
+items:
+- id: loudness-mastering.master_loudness
+  title: Master loudness
+  description: Two-pass or linear master hits the house loudness and true-peak limits.
+  kind: mechanical
+  severity: blocker
+  stage: render
+  thresholds:
+  - key: loudness.integrated_lufs
+    op: ==
+    label: integrated loudness
+  - key: loudness.true_peak_max_dbtp
+    op: <=
+    label: true peak
+  - key: qa_thresholds.loudness_tol_lu
+    op: <=
+    label: tolerance LU
+  dedupe_key: audio.loudness_master
+  check:
+    script: skill:loudness-mastering/scripts/measure_loudness.sh
+    args: '{final} {report}'
+    pass: report shows both values inside the limits
+- id: loudness-mastering.section_spread
+  title: Sections are balanced
+  description: Cold open, speech and outro loudness stay close to each other.
+  kind: mechanical
+  severity: major
+  stage: render
+  thresholds:
+  - key: qa_thresholds.section_spread_lu
+    op: <=
+    label: section spread LU
+  check:
+    script: skill:loudness-mastering/scripts/segment_loudness.sh
+    args: '{final} "cold:0:COLD_S" "speech:COLD_S:SPEECH_END_S" "outro:SPEECH_END_S:END_S"'
+    pass: spread inside the limit

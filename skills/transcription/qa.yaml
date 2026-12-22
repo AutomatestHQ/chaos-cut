@@ -1,0 +1,155 @@
+# Skill QA declaration. Schema: docs/skill-map/QA_SCHEMA.md (ChaosEngine/skill-tree). Thresholds name house keys only (shared/house-standards.json, asr.*).
+# Every asr.qa threshold is an unmeasured first guess (asr.qa.unmeasured); change a number in the house file, never here.
+schema: video-producer/skill-qa/v1
+skill: transcription
+status: active
+items:
+- id: transcription.pinned_model_verified
+  title: ASR ran on the checksum-locked model and pinned engine
+  description: The raw file's run block shows a local-locked, hash-verified model (size every run, SHA256 on first use), no unpinned override, and faster-whisper and ctranslate2 equal to the house pins. A trial run with an allow-unpinned override fails here and must not be delivered.
+  kind: mechanical
+  severity: blocker
+  stage: captions
+  thresholds:
+  - key: asr.pins.faster_whisper
+    op: ==
+    label: faster-whisper version
+  - key: asr.pins.ctranslate2
+    op: ==
+    label: ctranslate2 version
+  dedupe_key: transcription.pinned_model
+  check:
+    script: skill:transcription/scripts/asr_qa.py
+    args: RAW_WORDS.json (the provenance check; models on disk are re-checked with fetch_asr_models.py --verify)
+    pass: exit code 0 and provenance passes
+  source: skills/transcription/SKILL.md
+- id: transcription.models_on_disk_verified
+  title: Locked model files on this device match the lock
+  description: Every file of the production models matches its locked size and SHA256 (re-hash on demand, not the cached marker).
+  kind: mechanical
+  severity: major
+  stage: captions
+  check:
+    script: skill:transcription/scripts/fetch_asr_models.py
+    args: --verify
+    pass: exit code 0
+  source: skills/transcription/INSTALL.md
+- id: transcription.words_json_valid
+  title: Word file has a valid contract and sane timing
+  description: Every word has text and finite start and end (NaN, Infinity and strings fail); starts do not go backwards; no zero-length or smeared word; no word on silence; speech rate plausible; language tags present after normalisation.
+  kind: mechanical
+  severity: major
+  stage: captions
+  thresholds:
+  - key: asr.qa.min_word_dur_s
+    op: '>='
+    label: shortest word seconds
+  - key: asr.qa.max_word_dur_s
+    op: <=
+    label: longest word seconds
+  - key: asr.qa.speech_rate_words_per_s
+    op: between
+    label: words per second
+  - key: asr.qa.silent_word_fraction_fail
+    op: <=
+    label: share of words on silence
+  check:
+    script: skill:transcription/scripts/asr_qa.py
+    args: '{words_json} --stage source --audio VOICE.wav'
+    pass: exit code 0, no fail line
+  source: skills/transcription/references/code-switching-and-qa.md
+- id: transcription.loop_detection
+  title: No repeated-token or repeated-phrase hallucination
+  description: A token repeated back to back, or a short phrase repeated back to back, is compared on folded forms (punctuation, diacritics and case ignored) and fails.
+  kind: mechanical
+  severity: major
+  stage: captions
+  thresholds:
+  - key: asr.qa.repeat_loop_max
+    op: <=
+    label: same token in a row
+  - key: asr.qa.repeat_ngram_max
+    op: <=
+    label: same phrase in a row
+  - key: asr.qa.repeat_ngram_n_max
+    op: <=
+    label: longest phrase checked, words
+  check:
+    script: skill:transcription/scripts/asr_qa.py
+    args: RAW_WORDS.json
+    pass: repeat_loop check passes
+- id: transcription.wer_cer_gate
+  title: ASR error against the approved script is within the limits
+  description: WER and CER of the raw ASR words against the approved script (folded forms; ad-libs count as errors, so a high value means look, not necessarily wrong).
+  kind: mechanical
+  severity: major
+  stage: captions
+  thresholds:
+  - key: asr.qa.wer_warn
+    op: <=
+    label: WER warn
+  - key: asr.qa.wer_fail
+    op: <=
+    label: WER fail
+  - key: asr.qa.cer_warn
+    op: <=
+    label: CER warn
+  - key: asr.qa.cer_fail
+    op: <=
+    label: CER fail
+  check:
+    script: skill:transcription/scripts/asr_qa.py
+    args: RAW_WORDS.json --script SCRIPT.txt
+    pass: no fail line (warn is listed in the hand-off)
+- id: transcription.deviation_rate_gate
+  title: Spoken-versus-script deviation rate is within the limits
+  description: The share of script words involved in deviations (replace, extra spoken, missing spoken) stays under the fail limit; a warn is listed in the hand-off.
+  kind: mechanical
+  severity: major
+  stage: captions
+  thresholds:
+  - key: asr.qa.deviation_rate_warn
+    op: <=
+    label: deviation rate warn
+  - key: asr.qa.deviation_rate_fail
+    op: <=
+    label: deviation rate fail
+  check:
+    script: skill:transcription/scripts/asr_qa.py
+    args: RAW_WORDS.json --deviations DEVIATIONS.json
+    pass: no fail line
+- id: transcription.decisions_required
+  title: Every deviation has an explicit human decision
+  description: A person listened to each deviation and recorded spoken, script or drop in the decisions file; the default (spoken) does not count as a decision. Captions must show what was actually said.
+  kind: mechanical
+  severity: blocker
+  stage: captions
+  dedupe_key: captions.verbatim_decisions
+  check:
+    script: skill:transcription/scripts/asr_qa.py
+    args: SOURCE_WORDS.json --stage source --deviations DEVIATIONS.json --require-decisions
+    pass: exit code 0
+  source: cards/aspects/captions-ar-en.md
+- id: transcription.low_confidence_listened
+  title: Low-confidence words were listened to
+  description: The words that asr_qa.py lists as low confidence (with times) were played back and are right or corrected; none was left as an unchecked guess.
+  kind: manual
+  severity: major
+  stage: captions
+  thresholds:
+  - key: asr.qa.low_prob
+    op: '>='
+    label: word probability under which a word is listed
+  manual:
+    how: Open the confidence check output of asr_qa.py, play the audio at each listed time, and fix or confirm the word.
+    evidence: The review list from the report with a confirmed or fixed mark per word
+- id: transcription.gpu_gate_answer
+  title: The run was authorised by the GPU gate, or the CPU was chosen on purpose
+  description: run.gate in the raw file shows a run answer from the watcher or the built-in check, or an explicit CPU choice. A hold or no-GPU answer was not turned into a CPU run.
+  kind: manual
+  severity: major
+  stage: captions
+  dedupe_key: transcription.gpu_gate
+  manual:
+    how: Read the gate block in the run record of the raw file and the log of the job.
+    evidence: The gate block (decision, source, reason) in the hand-off

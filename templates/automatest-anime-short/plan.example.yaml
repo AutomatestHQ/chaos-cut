@@ -1,0 +1,175 @@
+# EXAMPLE plan (synthetic, passes check_plan.py). Not a real episode.
+template: automatest-anime-short/v1
+
+# Skills this video uses. Names resolve against the skill tree (docs/skill-map/skills.manifest.json). The QA checklist is
+# BUILT from them: python3 shared/scripts/build_qa_checklist.py --plan THIS_FILE --out-md QA.md --out-json QA.json
+# video-qa-gate is always added. Skills whose items are gated by a feature only add them when the feature holds.
+skills_used:
+  - brand-video-pipeline
+  - automatest-shorts
+  - brand-kit-manifest
+  - shorts-retention-editing
+  - subtitle-asr-draft
+  - tts-voice-clone-ab-tuning
+  - tts-tontaube-english-recipe
+  - tts-best-of-n-take-selection
+  - meaning-first-dub-localization
+  - avatar-likeness-voice-acceptance
+  - voice-cleanup-loudness
+  - anime-portrait-talking-rig
+  - anime-viseme-timing
+  - anime-drawn-mouth-set
+  - anime-motion-expression-timeline
+  - anime-portrait-layer-split
+  - anime-art-upscale-x4
+  - anime-character-package
+  - ambient-background-package
+  - english-dub-chain
+  - text-alignment-gate
+  - pixel-sprite-motion-rule
+  - avatar-pixel-companion
+  - short-cold-open
+  - end-card-stinger
+  - motion-graphics-beats
+  - word-captions-arabic-english
+  - broll-fair-use-sourcing
+  - retro-bgm-sfx
+  - retro-sfx-synth
+  - bgm-vocal-pocket-mix
+  - loudness-mastering
+  - remotion-vertical-short
+  - asset-licences-log
+  - ai-generated-asset-provenance
+  - rog-gpu-session
+  - rog-gpu-watch
+  - gpu-job-on-shared-workstation
+  - rog-fan-control
+  - publish-metadata-preflight
+  - video-delivery-drive-and-publish
+  - external-review-triage
+  - video-qa-gate
+
+# Extra feature tags the plan cannot derive by itself (outside_review, voice_training). Known tags: build_qa_checklist.py --list-features
+features: []
+
+episode:
+  id: at-ex00
+  working_title: EXAMPLE podcast revival Short
+  language: en
+  source_kind: podcast_segment
+  source_ref: "podcast ex00, segment 3"
+  source_start_s: 612.0
+  source_end_s: 655.0
+
+brand:
+  name: Automatest
+  kit: TODO-link brands/automatest/kit/brand-kit.json
+  style_pack: automatest-tech
+
+voice:
+  route: english-dub-chain
+  script_file: episodes/at-ex00/script/lines.txt
+  english_chain:
+    engine: chatterbox-nano
+    reference: c09.wav
+    room_tone: true
+    denoise: deepfilternet3
+    device: auto
+    seed: 9999
+    best_of_n: 6
+  arabic: {option: owner-real-recording, note: "not used in this example"}
+  ai_disclosure: {enabled: true, where: description, text: "Voice generated with AI from the owner's own recorded voice."}
+  watermark: {perth: true}
+
+characters:
+  - id: character-a
+    name: Character A
+    package: episodes/at-ex00/characters/character-a
+    renderer: fframes
+    fps: 60
+    lipsync: drawn_viseme_swap
+    text_in_fframes: false
+    approved_by_owner: true
+    provenance_record: episodes/at-ex00/characters/character-a/provenance.json
+  - id: character-b
+    name: Character B
+    package: episodes/at-ex00/characters/character-b
+    renderer: fframes
+    fps: 60
+    lipsync: drawn_viseme_swap
+    text_in_fframes: false
+    approved_by_owner: true
+    provenance_record: episodes/at-ex00/characters/character-b/provenance.json
+
+background:
+  kind: ambient_living
+  package: episodes/at-ex00/background
+  fps: 60
+  elements: [birds, fire flicker, smoke]
+  source_still: episodes/at-ex00/background/still.png
+  provenance_record: episodes/at-ex00/background/provenance.json
+
+sprite:
+  use: false
+  character: null
+  mode: null
+  distinct_frames: null
+
+timing:
+  total_s: 38.4
+  cold_open: {start_s: 0.0, duration_s: 3.2, voice: false, title_en: "EXAMPLE title", title_ar: "عنوان تجريبي"}
+  speech: {first_s: 3.4, last_s: 35.7}
+  beats:
+    - {id: b01, kind: hook,    start_s: 3.2,  end_s: 7.0,  layout: full,  character: character-a, text: "hook", expression: smile, clip: null}
+    - {id: b02, kind: speaker, start_s: 7.0,  end_s: 10.0, layout: full,  character: character-b, text: "reply", expression: focus, clip: null}
+    - {id: b03, kind: broll,   start_s: 10.0, end_s: 12.5, layout: split, character: character-b, text: "clip one", expression: see, clip: c1}
+    - {id: b04, kind: speaker, start_s: 12.5, end_s: 15.5, layout: full,  character: character-a, text: "point", expression: see, clip: null}
+    - {id: b05, kind: broll,   start_s: 15.5, end_s: 18.0, layout: split, character: character-a, text: "clip two", expression: see, clip: c2}
+    - {id: b06, kind: speaker, start_s: 18.0, end_s: 21.0, layout: full,  character: character-b, text: "objection", expression: shout, clip: null}
+    - {id: b07, kind: broll,   start_s: 21.0, end_s: 23.5, layout: split, character: character-b, text: "clip three", expression: see, clip: c3}
+    - {id: b08, kind: speaker, start_s: 23.5, end_s: 26.5, layout: full,  character: character-a, text: "answer", expression: smile, clip: null}
+    - {id: b09, kind: broll,   start_s: 26.5, end_s: 29.0, layout: split, character: character-a, text: "clip four", expression: see, clip: c4}
+    - {id: b10, kind: speaker, start_s: 29.0, end_s: 31.5, layout: full,  character: character-b, text: "build", expression: focus, clip: null}
+    - {id: b11, kind: broll,   start_s: 31.5, end_s: 34.0, layout: split, character: character-b, text: "clip five", expression: see, clip: c5}
+    - {id: b12, kind: payoff,  start_s: 34.0, end_s: 36.0, layout: full,  character: character-b, text: "sign-off", expression: smile, clip: null}
+  end_card: {start_s: 36.0, duration_s: 2.4}
+
+captions:
+  renderer: remotion
+  text_source: asr_verbatim
+  alignment_gate: true
+  language_mode: en
+  words_json: episodes/at-ex00/data/words.json
+
+broll:
+  clips:
+    - {id: c1, source: "EXAMPLE source clip one", url: "https://example.invalid/1", start_s: 0.0, end_s: 2.5, duration_s: 2.5, muted: true, licence: fair-use-commentary}
+    - {id: c2, source: "EXAMPLE source clip two", url: "https://example.invalid/2", start_s: 0.0, end_s: 2.5, duration_s: 2.5, muted: true, licence: fair-use-commentary}
+    - {id: c3, source: "EXAMPLE source clip three", url: "https://example.invalid/3", start_s: 0.0, end_s: 2.5, duration_s: 2.5, muted: true, licence: fair-use-commentary}
+    - {id: c4, source: "EXAMPLE source clip four", url: "https://example.invalid/4", start_s: 0.0, end_s: 2.5, duration_s: 2.5, muted: true, licence: fair-use-commentary}
+    - {id: c5, source: "EXAMPLE source clip five", url: "https://example.invalid/5", start_s: 0.0, end_s: 2.5, duration_s: 2.5, muted: true, licence: fair-use-commentary}
+
+audio:
+  music: {source: self-synth, name: at_ex00_bed, licence: "self-synthesised, no third-party material", under_voice_lu: null}
+  sfx: []
+  loudness: {}
+
+gpu:
+  session: rog-gpu-session
+  fan: render
+  watcher: none
+  llama_coder: "off"
+
+qa:
+  gate: skills/video-qa-gate/scripts/qa_gate.sh
+  anime_gate: episodes/at-ex00/qa/anime_package_check.txt
+  report: episodes/at-ex00/renders/qa_final/report.txt
+
+publish:
+  status: draft
+  owner_approval_quote: null
+  title: "EXAMPLE title"
+  description: "EXAMPLE description"
+  hashtags: ["#Automatest"]
+  pinned_comment: "EXAMPLE"
+  visibility: unlisted

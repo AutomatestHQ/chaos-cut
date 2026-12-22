@@ -1,0 +1,5 @@
+# Skill QA declaration. Schema: docs/skill-map/QA_SCHEMA.md. Thresholds name house keys only (shared/house-standards.json).
+schema: video-producer/skill-qa/v1
+skill: brand-video-pipeline
+status: active
+none: Orchestrator that defines stage order and gates; every gate is declared by the stage skill that owns it.

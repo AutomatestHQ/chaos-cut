@@ -1,0 +1,379 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "video-producer/templates/automatest-anime-short/plan.schema.json",
+  "title": "Automatest anime Short plan (automatest-anime-short/v1)",
+  "type": "object",
+  "required": [
+    "template",
+    "skills_used",
+    "features",
+    "episode",
+    "brand",
+    "voice",
+    "characters",
+    "background",
+    "sprite",
+    "timing",
+    "captions",
+    "broll",
+    "audio",
+    "gpu",
+    "qa",
+    "publish"
+  ],
+  "properties": {
+    "template": {
+      "const": "automatest-anime-short/v1"
+    },
+    "episode": {
+      "type": "object",
+      "required": [
+        "id",
+        "working_title",
+        "language",
+        "source_kind",
+        "source_ref",
+        "source_start_s",
+        "source_end_s"
+      ]
+    },
+    "brand": {
+      "type": "object",
+      "required": [
+        "name",
+        "kit",
+        "style_pack"
+      ],
+      "properties": {
+        "name": {
+          "const": "Automatest"
+        },
+        "style_pack": {
+          "const": "automatest-tech"
+        }
+      }
+    },
+    "timing": {
+      "type": "object",
+      "required": [
+        "total_s",
+        "cold_open",
+        "speech",
+        "beats",
+        "end_card"
+      ],
+      "properties": {
+        "cold_open": {
+          "type": "object",
+          "required": [
+            "start_s",
+            "duration_s",
+            "voice"
+          ],
+          "properties": {
+            "voice": {
+              "const": false
+            }
+          }
+        },
+        "speech": {
+          "type": "object",
+          "required": [
+            "first_s",
+            "last_s"
+          ]
+        },
+        "beats": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": [
+              "id",
+              "kind",
+              "start_s",
+              "end_s",
+              "layout"
+            ],
+            "properties": {
+              "kind": {
+                "enum": [
+                  "hook",
+                  "speaker",
+                  "broll",
+                  "payoff"
+                ]
+              },
+              "layout": {
+                "enum": [
+                  "full",
+                  "split"
+                ]
+              }
+            }
+          }
+        },
+        "end_card": {
+          "type": "object",
+          "required": [
+            "start_s",
+            "duration_s"
+          ]
+        }
+      }
+    },
+    "sprite": {
+      "type": "object",
+      "required": [
+        "use"
+      ],
+      "properties": {
+        "use": {
+          "type": "boolean"
+        },
+        "character": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "not": {
+            "const": "Pixel Ahmed"
+          }
+        },
+        "mode": {
+          "enum": [
+            "movement",
+            "pop_in_out",
+            null
+          ]
+        },
+        "distinct_frames": {
+          "type": [
+            "integer",
+            "null"
+          ],
+          "not": {
+            "const": 2
+          }
+        }
+      }
+    },
+    "captions": {
+      "type": "object",
+      "required": [
+        "renderer",
+        "text_source",
+        "alignment_gate"
+      ],
+      "properties": {
+        "renderer": {
+          "enum": [
+            "remotion",
+            "cairo",
+            "libass"
+          ]
+        },
+        "text_source": {
+          "const": "asr_verbatim"
+        },
+        "alignment_gate": {
+          "const": true
+        }
+      }
+    },
+    "broll": {
+      "type": "object",
+      "required": [
+        "clips"
+      ],
+      "properties": {
+        "clips": {
+          "type": "array"
+        }
+      }
+    },
+    "audio": {
+      "type": "object",
+      "required": [
+        "music",
+        "sfx"
+      ],
+      "properties": {
+        "music": {
+          "type": "object",
+          "required": [
+            "source",
+            "licence"
+          ],
+          "properties": {
+            "source": {
+              "enum": [
+                "self-synth",
+                "royalty-free"
+              ]
+            }
+          }
+        }
+      }
+    },
+    "qa": {
+      "type": "object",
+      "required": [
+        "gate",
+        "report"
+      ]
+    },
+    "publish": {
+      "type": "object",
+      "required": [
+        "status",
+        "title",
+        "description"
+      ],
+      "properties": {
+        "status": {
+          "enum": [
+            "draft",
+            "hold",
+            "approved_by_owner"
+          ]
+        }
+      }
+    },
+    "skills_used": {
+      "type": "array",
+      "minItems": 1,
+      "uniqueItems": true,
+      "items": {
+        "type": "string"
+      },
+      "description": "Skill names this video uses; the QA checklist is built from them (shared/scripts/build_qa_checklist.py)."
+    },
+    "features": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      },
+      "description": "Extra QA feature tags (matte, denoise, colour_grade, outside_review); the rest are derived. Registry: shared/qa-features.json."
+    },
+    "voice": {
+      "type": "object",
+      "required": [
+        "route",
+        "script_file",
+        "ai_disclosure",
+        "watermark"
+      ],
+      "properties": {
+        "route": {
+          "enum": [
+            "english-dub-chain",
+            "arabic-option"
+          ]
+        },
+        "ai_disclosure": {
+          "type": "object",
+          "required": [
+            "enabled"
+          ],
+          "properties": {
+            "enabled": {
+              "const": true
+            }
+          }
+        },
+        "watermark": {
+          "type": "object",
+          "required": [
+            "perth"
+          ],
+          "properties": {
+            "perth": {
+              "const": true
+            }
+          }
+        },
+        "english_chain": {
+          "type": "object",
+          "properties": {
+            "engine": {
+              "const": "chatterbox-nano"
+            },
+            "reference": {
+              "const": "c09.wav"
+            },
+            "room_tone": {
+              "const": true
+            },
+            "denoise": {
+              "const": "deepfilternet3"
+            }
+          }
+        }
+      }
+    },
+    "characters": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "type": "object",
+        "required": [
+          "id",
+          "name",
+          "package",
+          "renderer",
+          "fps",
+          "lipsync",
+          "text_in_fframes",
+          "approved_by_owner",
+          "provenance_record"
+        ],
+        "properties": {
+          "renderer": {
+            "const": "fframes"
+          },
+          "lipsync": {
+            "const": "drawn_viseme_swap"
+          },
+          "text_in_fframes": {
+            "const": false
+          }
+        }
+      }
+    },
+    "background": {
+      "type": "object",
+      "required": [
+        "kind",
+        "package",
+        "fps"
+      ],
+      "properties": {
+        "kind": {
+          "enum": [
+            "ambient_living"
+          ]
+        }
+      }
+    },
+    "gpu": {
+      "type": "object",
+      "required": [
+        "session",
+        "fan",
+        "llama_coder"
+      ],
+      "properties": {
+        "session": {
+          "const": "rog-gpu-session"
+        },
+        "llama_coder": {
+          "enum": [
+            "off",
+            false
+          ]
+        }
+      }
+    }
+  },
+  "$comment": "Numeric limits (cold open, end card, clip cap, SFX caps, music gap, loudness) are NOT in this schema; templates/check_plan.py reads them from shared/house-standards.json."
+}

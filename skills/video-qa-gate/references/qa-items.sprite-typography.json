@@ -1,0 +1,116 @@
+{
+ "schema": "qa-items/v0 (draft list; to be merged by the dynamic QA checklist builder)",
+ "skill": "skills/video-qa-gate",
+ "items": [
+  {
+   "id": "sprite.present_when_required",
+   "description": "The pixel presenter sprite of the video's own presenter appears when the brand kit requires it (OMG: Pixel Ahmed required; Automatest and other brands: optional add-on).",
+   "command": "PLAN_JSON=plan.json [BRAND_KIT=brand-kit.json] bash skills/video-qa-gate/scripts/qa_gate.sh FINAL.mp4  (check 'mascot')",
+   "manual": false,
+   "house_keys": [
+    "shorts_formula.sprite_motion.required_style_packs",
+    "shorts_formula.sprite_motion.required_rule"
+   ],
+   "severity": "blocker"
+  },
+  {
+   "id": "sprite.motion_mode",
+   "description": "Every sprite appearance uses mode pop (pop in, one still pose, pop out) or animated (real cycle with at least the minimum distinct drawings).",
+   "command": "python3 skills/video-qa-gate/scripts/sprite_motion_check.py PLAN.json",
+   "manual": false,
+   "house_keys": [
+    "shorts_formula.sprite_motion.modes",
+    "shorts_formula.sprite_motion.animated.min_unique_frames",
+    "shorts_formula.sprite_motion.pop.max_pose_frames"
+   ],
+   "severity": "blocker"
+  },
+  {
+   "id": "sprite.no_two_frame_alternation",
+   "description": "The sprite never alternates between 2 frames (A-B-A-B) while on screen; checked from the plan sequence and from the rendered sprite pixels.",
+   "command": "python3 skills/video-qa-gate/scripts/sprite_motion_check.py PLAN.json --overlays OVERLAYS.json --render FINAL.mp4 [--clean CLEAN.mp4]",
+   "manual": false,
+   "house_keys": [
+    "shorts_formula.sprite_motion.banned_two_frame_alternation.unique_frames",
+    "shorts_formula.sprite_motion.banned_two_frame_alternation.returns_min"
+   ],
+   "severity": "blocker"
+  },
+  {
+   "id": "sprite.placement",
+   "description": "The sprite stays inside the safe zones and clear of the face keep-out and captions.",
+   "command": "OVERLAYS_JSON=... ALPHA_VIDEO=... CLEAN_RENDER=... bash skills/video-qa-gate/scripts/qa_gate.sh FINAL.mp4  (check 'face_keepout')",
+   "manual": true,
+   "house_keys": [
+    "safe_zones_1080x1920.top",
+    "safe_zones_1080x1920.bottom",
+    "safe_zones_1080x1920.right"
+   ],
+   "severity": "blocker"
+  },
+  {
+   "id": "typography.kit_fonts_and_licences",
+   "description": "The brand kit declares fonts.arabic, fonts.latin and fonts.mono; Arabic shapes joined; every font has a free-commercial licence and source recorded and the files exist.",
+   "command": "python3 skills/brand-kit-manifest/scripts/brand_typography_check.py BRAND_KIT.json",
+   "manual": false,
+   "house_keys": [
+    "typography.arabic_required",
+    "typography.allowed_licences"
+   ],
+   "severity": "blocker"
+  },
+  {
+   "id": "typography.palette_contrast",
+   "description": "Caption, highlight and card colours (OMG: per-video game palette, falling back to brand colours) keep legibility by WCAG contrast or an outline.",
+   "command": "python3 skills/brand-kit-manifest/scripts/brand_typography_check.py BRAND_KIT.json",
+   "manual": false,
+   "house_keys": [
+    "typography.palette.min_contrast_ratio",
+    "typography.palette.outline_min_contrast_ratio"
+   ],
+   "severity": "major"
+  },
+  {
+   "id": "typography.font_pairing",
+   "description": "Each run renders in the brand kit's declared font for its script: Arabic runs in fonts.arabic, Latin runs (inline LTR terms, numbers) in fonts.latin.",
+   "command": "python3 skills/video-qa-gate/scripts/caption_typography_check.py SPEC.json  (check 'font_pairing')",
+   "manual": false,
+   "house_keys": [
+    "typography.checks.font_match_iou_min",
+    "typography.checks.font_match_margin_min"
+   ],
+   "severity": "blocker"
+  },
+  {
+   "id": "typography.mixed_line_alignment",
+   "description": "A mixed Arabic+Latin line shares one baseline and the pair sizes match (Latin x-height vs Arabic body).",
+   "command": "python3 skills/video-qa-gate/scripts/text_alignment.py check REGIONS.json --video FINAL.mp4  (regions carry 'runs'; checks 'mixed_baseline', 'mixed_size')",
+   "manual": false,
+   "house_keys": [
+    "text_alignment.baseline_dev_px_max",
+    "typography.pair.latin_to_arabic_xheight_ratio_range"
+   ],
+   "severity": "major"
+  },
+  {
+   "id": "typography.no_script_mixing",
+   "description": "Arabic glyphs are never drawn in the Latin font or vice versa; no tofu or missing glyphs; no silent system-font fallback.",
+   "command": "python3 skills/video-qa-gate/scripts/caption_typography_check.py SPEC.json  (checks 'script_mixing', 'missing_glyph')",
+   "manual": false,
+   "house_keys": [
+    "typography.checks.tofu_rule"
+   ],
+   "severity": "blocker"
+  },
+  {
+   "id": "typography.direction",
+   "description": "Arabic lines keep RTL order, inline LTR terms and numbers keep LTR order and sit in the right place, and Arabic joins are connected.",
+   "command": "python3 skills/video-qa-gate/scripts/caption_typography_check.py SPEC.json  (check 'direction')",
+   "manual": true,
+   "house_keys": [
+    "typography.checks.direction_rule"
+   ],
+   "severity": "blocker"
+  }
+ ]
+}

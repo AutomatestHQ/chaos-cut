@@ -1,0 +1,31 @@
+# Skill QA declaration. Schema: docs/skill-map/QA_SCHEMA.md. Thresholds name house keys only (shared/house-standards.json).
+schema: video-producer/skill-qa/v1
+skill: rog-fan-control
+status: active
+items:
+- id: rog-fan-control.fan_restored
+  title: Fans back on the default after the jobs finish
+  description: When no gpusched job runs or holds a lease, the companion has set omg-fan stock and asus pwm1_enable and pwm2_enable read 2,2 (firmware automatic).
+  kind: manual
+  severity: major
+  stage: render
+  thresholds:
+  - key: rog.thermal.pause_c
+    op: <=
+    label: pause temp C
+  when_any:
+  - gpu
+  manual:
+    how: Read omg-fan status, the companion status.json and gpusched list after the queue drains.
+    evidence: omg-fan status output and companion status.json
+- id: rog-fan-control.fans_full_during_jobs
+  title: Fans at 100% while a gpusched job runs
+  description: While gpusched reports a running job or a held lease, the companion has set omg-fan full (asus pwm1_enable and pwm2_enable 0,0). A brief drop to stock between jobs caused by a wrapper that is not holding a lease is a known gap, recorded as a note.
+  kind: manual
+  severity: major
+  stage: render
+  when_any:
+  - gpu
+  manual:
+    how: During a running gpusched job, read omg-fan status and the companion status.json.
+    evidence: omg-fan status output and companion status.json

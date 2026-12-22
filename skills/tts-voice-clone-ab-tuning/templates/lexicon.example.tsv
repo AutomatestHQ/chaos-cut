@@ -1,0 +1,10 @@
+term	spoken	note
+ChromeDriver	Chrome Driver	split compound
+localhost	local host	split compound
+GitHub	Git Hub	split compound
+JUnit	Jay Unit	spell letter
+XPath	X Path	spell letter
+IntelliJ	Intelli J	spell letter
+pom.xml	pom dot X M L	spoken file name
+Selenium	Selenium	identity: respelling "Seh-lee-nee-um" caused Whisper to hear "say-li-mi-um"
+Allure	Allure	identity: respelling "Al-lure" caused Whisper to hear "Allura"

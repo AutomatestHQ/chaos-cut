@@ -1,0 +1,25 @@
+{
+ "id": "generic",
+ "priority": 0,
+ "description": "Fallback for any Linux machine: VRAM guard derived from the detected total (rog.watch.generic_device.vram_reserve_frac), conservative thermal thresholds, auto-detected sensors, power through powerprofilesctl or asusctl when present, no fan control.",
+ "match": {},
+ "vram": {
+  "reserve_frac_from_house": "rog.watch.generic_device.vram_reserve_frac"
+ },
+ "thermal": {
+  "from_house": "rog.watch.generic_device.thermal"
+ },
+ "sensors": {},
+ "fan_control": {
+  "kind": "none",
+  "reason": "generic profile: no fan controller; add a device profile with fan_control to enable one"
+ },
+ "power_control": {
+  "kind": "auto",
+  "prefer": [
+   "powerprofilesctl",
+   "asusctl"
+  ]
+ },
+ "governor": true
+}

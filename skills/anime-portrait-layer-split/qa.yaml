@@ -1,0 +1,16 @@
+# Skill QA declaration. Schema: docs/skill-map/QA_SCHEMA.md. Thresholds name house keys only (shared/house-standards.json).
+schema: video-producer/skill-qa/v1
+skill: anime-portrait-layer-split
+status: active
+items:
+- id: anime-portrait-layer-split.clean_layers
+  title: Layers cut clean
+  description: No halo, no missing hair strands, hidden areas painted.
+  kind: manual
+  severity: major
+  stage: compose
+  when_any:
+  - anime
+  manual:
+    how: Toggle each layer on a plain colour.
+    evidence: layer preview

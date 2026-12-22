@@ -1,0 +1,5 @@
+# Skill QA declaration. Schema: docs/skill-map/QA_SCHEMA.md. Thresholds name house keys only (shared/house-standards.json).
+schema: video-producer/skill-qa/v1
+skill: expressive-voice-recording-script
+status: active
+none: Writes a recording script for the owner; it produces no render.

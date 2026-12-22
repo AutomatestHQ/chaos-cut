@@ -1,0 +1,33 @@
+[package]
+name = "anime_pkg"
+version = "0.1.0"
+edition = "2024"
+publish = false
+
+[dependencies]
+fframes = { version = "=1.4.4", features = ["compile-time-svgtree", "cli"] }
+
+[target.'cfg(not(windows))'.dependencies]
+fframes = { version = "=1.4.4", features = ["h264", "libav-agree-gpl"] }
+
+[target.'cfg(all(any(target_os = "macos", target_os = "linux"), not(target_feature = "crt-static")))'.dependencies]
+fframes-dylib = { version = "=1.4.4", optional = true }
+
+[features]
+default = ["dynamic-linking"]
+dynamic-linking = ["dep:fframes-dylib"]
+
+[lib]
+name = "anime_pkg"
+path = "src/lib.rs"
+doctest = false
+
+[[bin]]
+name = "anime_pkg"
+path = "src/main.rs"
+
+[workspace]
+
+[profile.release]
+incremental = true
+codegen-units = 16

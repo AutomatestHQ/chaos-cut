@@ -1,0 +1,94 @@
+{
+  "schema": "camera-plan/1",
+  "id": "example-presenter",
+  "fps": 30,
+  "duration_frames": 360,
+  "frame": {
+    "w": 1080,
+    "h": 1920
+  },
+  "plate": {
+    "kind": "presenter",
+    "src": {
+      "w": 1080,
+      "h": 1920
+    },
+    "box": {
+      "x": 0,
+      "y": 0,
+      "w": 1080,
+      "h": 1920
+    },
+    "geometry": {
+      "eye_y_frac": 0.382,
+      "hair_top_y_frac": 0.192
+    }
+  },
+  "start": {
+    "scale": 1,
+    "origin": {
+      "x": 0.5,
+      "y": 0.22
+    }
+  },
+  "static_from_frame": 330,
+  "moves": [
+    {
+      "id": "open-hold",
+      "type": "hold",
+      "t0": 0,
+      "t1": 30
+    },
+    {
+      "id": "slow-push",
+      "type": "push_in",
+      "t0": 30,
+      "t1": 120,
+      "to": 1.06,
+      "ease": "in_out_sine"
+    },
+    {
+      "id": "beat-punch",
+      "type": "punch_in",
+      "t0": 150,
+      "amount": 0.08,
+      "hold_frames": 40
+    },
+    {
+      "id": "impact",
+      "type": "shake",
+      "t0": 150,
+      "frames": 8,
+      "amp": 10,
+      "seed": ""
+    },
+    {
+      "id": "angle-close",
+      "type": "angle_cut",
+      "t": 240,
+      "scale": 1.16,
+      "origin": {
+        "x": 0.5,
+        "y": 0.22
+      },
+      "label": "close"
+    },
+    {
+      "id": "pull-back",
+      "type": "pull_out",
+      "t0": 270,
+      "t1": 320,
+      "to": 1,
+      "ease": "in_out_cubic"
+    },
+    {
+      "id": "drift",
+      "type": "pan",
+      "t0": 60,
+      "t1": 120,
+      "dx": 0,
+      "dy": -12,
+      "ease": "in_out_sine"
+    }
+  ]
+}

@@ -1,0 +1,4 @@
+{
+ "_moved": "The ASR model pins moved into docs/setup/models.lock.json (the one model lock). fetch_asr_models.py reads that file; do not add pins here.",
+ "source_of_truth": "docs/setup/models.lock.json"
+}

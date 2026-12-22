@@ -1,0 +1,68 @@
+#!/usr/bin/env bash
+# omg-fan: ROOT helper for the ASUS ROG Zephyrus G14 GA401 fans (asus-wmi hwmon). Installed to /usr/local/sbin by install-omg-fan.sh
+# and called with `sudo -n`. PRESETS ONLY (no free-form values): status | stock | full | render [--ttl SEC]
+#   stock  = firmware fan control: asus pwm*_enable=2 (auto), custom curve reset to the firmware default and disabled (pwm_enable=3)
+#   full   = asus pwm1_enable=0 and pwm2_enable=0 (full speed, SPEC83 firmware mode); ignores temperature
+#   render = custom curve, every point >= the firmware default, CPU fan 100% from 75 C, GPU fan 55% from 44 C and 100% from 60 C (GPU temp; the GPU fan also cools the CPU through shared heat pipes)
+# Any non-stock mode arms a root dead-man (systemd timer omg-fan-deadman, default 7200 s, max 14400) that runs `stock`.
+# hwmon numbers are never hardcoded (resolved by name). Curves are per power profile: apply a preset AFTER switching profile.
+set -u
+export PATH=/usr/sbin:/usr/bin:/sbin:/bin
+SELF=/usr/local/sbin/omg-fan
+say(){ echo "omg-fan: $*"; logger -t omg-fan -- "$*" 2>/dev/null; }
+hw(){ local h; for h in /sys/class/hwmon/hwmon*; do [ "$(cat "$h/name" 2>/dev/null)" = "$1" ] && { echo "$h"; return 0; }; done; return 1; }
+[ "$(id -u)" = 0 ] || { echo "run via: sudo -n $SELF <mode>"; exit 2; }
+grep -q 'GA401' /sys/class/dmi/id/product_name 2>/dev/null || { say "refusing: not a GA401 (product_name=$(cat /sys/class/dmi/id/product_name 2>/dev/null))"; exit 2; }
+A=$(hw asus) || { say "no asus hwmon"; exit 2; }
+C=$(hw asus_custom_fan_curve) || { say "no asus_custom_fan_curve hwmon (kernel without fan-curve support)"; exit 2; }
+w(){ echo "$2" > "$1" 2>/dev/null || { say "WRITE FAILED $1 <- $2"; RC=1; }; }
+RC=0
+disarm(){ systemctl stop omg-fan-deadman.timer omg-fan-deadman.service >/dev/null 2>&1; systemctl reset-failed omg-fan-deadman.service omg-fan-deadman.timer >/dev/null 2>&1; }
+arm(){ local ttl=$1; disarm; systemd-run --quiet --unit=omg-fan-deadman --on-active="${ttl}s" --collect "$SELF" stock >/dev/null 2>&1 && say "dead-man armed: stock in ${ttl}s" || { say "could not arm the dead-man; refusing non-stock mode"; return 1; }; }
+mode_stock(){
+  # SAFE stock (fixed 2026-12-11): writing 3 (curve reset) on this GA401QM left BOTH fans at 0 RPM at 77-80 C.
+  # So "stock" = the original firmware-default points read at install time, applied as an ENABLED curve
+  # (40:51 ... 80:255), which matches the stock behaviour measured before any change. A reboot gives pure firmware control.
+  curve 1 40:51 50:89 58:128 64:166 70:204 75:230 80:255 85:255
+  curve 2 40:51 50:89 58:128 64:166 70:204 75:230 80:255 85:255
+  w "$C/pwm1_enable" 1; w "$C/pwm2_enable" 1
+  # 2026-12-12 (mode2 fix): the safe stock curve alone left asus pwm*_enable at 0 after a `full`, and the CPU fan stayed
+  # at ~8200 RPM even when idle. Writing 2 returns both fans to firmware automatic control (and turns the custom curve off).
+  w "$A/pwm1_enable" 2; w "$A/pwm2_enable" 2
+  sleep 6
+  local t; t=$(( $(cat /sys/class/hwmon/hwmon*/temp1_input 2>/dev/null | sort -n | tail -1) / 1000 ))
+  if [ "$t" -ge 60 ] && [ "$(cat $A/fan1_input)" = 0 ] && [ "$(cat $A/fan2_input)" = 0 ]; then
+    say "fans at 0 RPM at ${t} C after stock; forcing full speed"; mode_full; disarm; RC=1; return 1; fi
+  say "safe stock curve enabled, firmware auto restored (profile=$(cat /sys/firmware/acpi/platform_profile 2>/dev/null))"; disarm
+}
+curve(){ # $1=fan(1|2) then 8 temp:pwm pairs
+  local f=$1; shift; local n=1 p
+  for p in "$@"; do w "$C/pwm${f}_auto_point${n}_temp" "${p%%:*}"; w "$C/pwm${f}_auto_point${n}_pwm" "${p##*:}"; n=$((n+1)); done
+}
+mode_render(){
+  curve 1 40:51 50:89 58:140 64:190 70:230 75:255 80:255 85:255      # CPU fan (Tctl)  stock: 51 89 128 166 204 230 255 255
+  curve 2 35:90 44:140 50:190 56:230 60:255 66:255 70:255 80:255     # GPU fan (GPU temp; it sits ~45 C while the CPU is at 80+) stock: 51 89 128 166 204 230 255 255
+  w "$C/pwm1_enable" 1; w "$C/pwm2_enable" 1
+  [ "$(cat "$C/pwm1_enable")" = 1 ] && [ "$(cat "$C/pwm2_enable")" = 1 ] || { say "curve did not enable; reverting to stock"; mode_stock; return 1; }
+  say "render curve enabled"
+}
+mode_full(){ w "$A/pwm1_enable" 0; w "$A/pwm2_enable" 0; say "full speed set"; }
+status(){
+  echo "product=$(cat /sys/class/dmi/id/product_name) kernel=$(uname -r)"
+  echo "platform_profile=$(cat /sys/firmware/acpi/platform_profile) throttle_thermal_policy=$(cat /sys/devices/platform/asus-nb-wmi/throttle_thermal_policy 2>/dev/null)"
+  echo "fan_cpu_rpm=$(cat $A/fan1_input) fan_gpu_rpm=$(cat $A/fan2_input) asus_pwm1_enable=$(cat $A/pwm1_enable) asus_pwm2_enable=$(cat $A/pwm2_enable)"
+  echo "curve_cpu_enable=$(cat $C/pwm1_enable) curve_gpu_enable=$(cat $C/pwm2_enable)  (1=custom curve on, 2=off/firmware)"
+  local f n; for f in 1 2; do printf 'curve_fan%s:' $f; for n in 1 2 3 4 5 6 7 8; do printf ' %s:%s' "$(cat $C/pwm${f}_auto_point${n}_temp)" "$(cat $C/pwm${f}_auto_point${n}_pwm)"; done; echo; done
+  systemctl is-active omg-fan-deadman.timer 2>/dev/null | sed 's/^/deadman_timer=/'
+}
+M=${1:-status}; shift || true; TTL=7200
+while [ $# -gt 0 ]; do case $1 in --ttl) TTL=${2:-7200}; shift 2;; *) say "bad arg $1"; exit 2;; esac; done
+case $TTL in ''|*[!0-9]*) say "bad ttl"; exit 2;; esac; [ "$TTL" -gt 14400 ] && TTL=14400; [ "$TTL" -lt 60 ] && TTL=60
+case $M in
+  status) status;;
+  stock|restore) mode_stock;;
+  render) arm "$TTL" || exit 1; mode_render || RC=1;;
+  full) arm "$TTL" || exit 1; mode_full;;
+  *) echo "usage: sudo -n $SELF status|stock|full|render [--ttl SEC]"; exit 2;;
+esac
+exit $RC

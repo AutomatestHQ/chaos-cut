@@ -1,0 +1,55 @@
+PASS size
+PASS fps
+PASS pix_fmt
+PASS duration
+PASS audio
+PASS loudness
+PASS true_peak
+PASS colour
+PASS audio_bitrate
+PASS video_bitrate
+NOTE bgm_under_voice (not checked: VOICE_STEM and MUSIC_STEM not given)
+PASS safe_zones
+  caption_contrast: {"captions": 3, "measured_on": "caption pixels vs the overlay-free render", "min_ratio": 6.78, "need": 3.0, "ratios": [{"id": "caption1", "ratio": 6.78}, {"id": "caption2", "ratio": 11.59}, {"id": "caption3", "ratio": 7.6}], "low": [], "missing_captions": []}
+PASS caption_contrast
+  caption_last_hold: last hold 2.83s
+PASS caption_last_hold
+  text_alignment: {"frame": {"w": 1080, "h": 1920}, "regions": 3, "checks": 12, "failed": 0}
+PASS text_alignment
+PASS cold_open
+  broll_density: 3 clips, need 2
+PASS broll_density
+  mascot: sprite required=True present=True
+PASS mascot
+  sprite_motion:   sprite1 (2.933-4.933 s, mode animated): 5 distinct drawings, 12 runs
+  sprite_motion:   pixel sprite1 frames 88-148: 50 distinct drawings, runs [0, 1, 2, 3, 4, 5, 6, 7]
+  sprite_motion: sprite_motion: PASS
+PASS sprite_motion
+  sfx_rate: {"placed": 3, "hits": 3, "hits_per_min": 16.4, "cap_per_min": 18.0, "max_in_10s": 3, "beat_rates": {"transition": 13.0}, "beat_labels": true, "failures": [], "warnings": []}
+PASS sfx_rate
+  zoom: max zoom 1.04
+PASS zoom
+  end_card: end card 1.80s from 8.933s, speech ends 8.933s
+PASS end_card
+PASS frame0_hook
+PASS black
+PASS freeze
+PASS silence
+  matte_flicker: {"frames": 180, "edge_flicker_mean": 1.829, "edge_flicker_p95": 3.151, "flash_frames": 0, "interior_hole_pct_max": 0.1397, "face_alpha_min": 0.9971, "face_dalpha_p95": 0.083, "fog_pct_mean": 0.0, "fog_pct_max": 0.0, "fog_dalpha_mean": 0.0, "fails": [], "pass": true}
+PASS matte_flicker
+PASS edge_halo INTERIM (non-blocking until calibrated; coloured-rim metric within house qa_thresholds.edge_halo.max): {"frames": 180, "rim_chroma_p95": 1.05, "max": 8.0, "min_frames": 60, "interim": true, "blocking": false, "note": "INTERIM, non-blocking until calibrated on real takes; coloured rims only: luma halos and dark fringes are not detected"}
+WARN INPUT-LIMITED alpha_vs_render (non-blocking; owner rule 2026-12-13; thresholds unchanged): measured: {"alpha_frames": 330, "final_frames": 330, "frames_checked": 180, "presenter_pct": 100.0, "need_pct": 95.0, "alignment": {"aligned": false, "frames_judged": 60, "misaligned_frames": 57, "misaligned_pct": 95.0, "reasons": {"coverage": 57, "top_ratio": 4}, "sample": [{"frame": 90, "why": ["face box coverage 0.942 < 0.95"]}, {"frame": 102, "why": ["face box coverage 0.939 < 0.95"]}, {"frame": 105, "why": ["face box coverage 0.938 < 0.95"]}, {"frame": 108, "why": ["face box coverage 0.922 < 0.95"]}, {"frame": 111, "why": ["face box coverage 0.934 < 0.95"]}, {"frame": 114, "why": ["face box coverage 0.926 < 0.95"]}, {"frame": 117, "why": ["face box coverage 0.932 < 0.95"]}, {"frame": 120, "why": ["face box coverage 0.931 < 0.95"]}, {"frame": 123, "why": ["face box coverage 0.938 < 0.95"]}, {"frame": 126, "why": ["face box coverage 0.943 < 0.95"]}]}}
+  INPUT-LIMITED alpha_vs_render: the source window 24.15-30.15 s was pinned for content (owner: content: the Hollow Knight take from 24.15 s is kept exactly as in v3), and no 6.0 s window of alpha_vs_render inside it passes (best window {"face_box_coverage_median": 0.933, "misaligned_pct": 93.3, "start_s": 24.1}); shoot feedback: alpha_vs_render: the YuNet face box is covered by the presenter alpha on only 7% of frames at best (need 90% of frames at coverage >= 0.95): a close, tilted face leaves background in the face box corners at the chin; film further back with the head upright.
+  face_keepout: {"overlay_collisions": [], "max_overlap_px2": 0.0, "limit_px2": 0.0, "offenders": [], "pixel_diff_max_px": 20, "pixel_offenders": []}
+PASS face_keepout
+WARN INPUT-LIMITED framing_stability (non-blocking; owner rule 2026-12-13; thresholds unchanged): measured: {"max_vertical_jitter_px": 6.5, "limit_px": 6.0}
+  INPUT-LIMITED framing_stability: the source window 24.15-30.15 s was pinned for content (owner: content: the Hollow Knight take from 24.15 s is kept exactly as in v3), and no 6.0 s window of framing_stability inside it passes (best window {"max_vertical_jitter_px": 7.0, "start_s": 24.1}); shoot feedback: framing_stability: the head top bobs 7.0 px against the 6 px limit even in the steadiest window: prop the phone or use a tripod, and avoid nodding toward the lens.
+PASS split_headroom
+WARN split_headroom SOURCE_ALPHA not given: source-cropped hair not checked
+WARN INPUT-LIMITED headroom (non-blocking; owner rule 2026-12-13; thresholds unchanged): measured: {"frames_checked": 180, "headroom_frac_median": 0.07, "headroom_frac_min": 0.054, "headroom_frac_max": 0.092, "headroom_band": {"full_frame_min_px": 96.0, "split_min_frac": 0.04, "max_frac": 0.23}, "eye_line_checked": true, "eye_line_frac_median": 0.41, "eye_line_band": {"target_frac": 0.382, "min_frac": 0.33, "max_frac": 0.42}, "eye_line_methods": {"yunet_landmarks": 180}, "face_undetected_frames": 0, "face_undetected_pct": 0.0, "failed_frames": 60, "failures": [{"frame": 93, "layout": "split", "why": "eye line too low", "eye_frac": 0.423, "max_frac": 0.42}, {"frame": 94, "layout": "split", "why": "eye line too low", "eye_frac": 0.421, "max_frac": 0.42}, {"frame": 100, "layout": "split", "why": "eye line too low", "eye_frac": 0.431, "max_frac": 0.42}, {"frame": 101, "layout": "split", "why": "eye line too low", "eye_frac": 0.424, "max_frac": 0.42}, {"frame": 102, "layout": "split", "why
+  INPUT-LIMITED headroom: the source window 24.15-30.15 s was pinned for content (owner: content: the Hollow Knight take from 24.15 s is kept exactly as in v3), and no 6.0 s window of headroom inside it passes (best window {"eye_px": [353.4, 470.9], "frames_outside_band": 16, "hair_top_px": [57.0, 98.0], "shift_range_px": [25.7, 3.6], "start_s": 24.1}); shoot feedback: headroom/eye line: in the best window the eye line spans 353-471 px and the hair top reaches 57 px; the split panel needs the eye line in 350-445 px with the hair top at least 42 px from the panel top, so the head must stay within about 95 px. Median eye-to-hair is 0.19 of the frame height (house reference 0.19): film with the camera a little further back and the head steadier, or seat the presenter lower in frame.
+WARN headroom SOURCE_ALPHA not given: source-cropped hair not checked
+PASS final_cfr
+PASS lossy_generations
+I=-14.1 LUFS TP=-1.9 dBTP dur=11.008000 s
+gate exit 0

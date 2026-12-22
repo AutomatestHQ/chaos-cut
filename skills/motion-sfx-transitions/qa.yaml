@@ -1,0 +1,98 @@
+# Skill QA declaration. Schema: docs/skill-map/QA_SCHEMA.md. Thresholds name house keys only (shared/house-standards.json); no number is written here.
+schema: video-producer/skill-qa/v1
+skill: motion-sfx-transitions
+status: active
+features:
+  motion_sfx:
+    description: The video places SFX on motion-graphic transition or reveal frames through motion-sfx-transitions
+    derive_any:
+    - path: sfx.motion_cues
+      truthy: true
+items:
+- id: motion-sfx-transitions.licence_at_fetch
+  title: Every fetched sound has an allowed licence and its credit line
+  description: "openverse_fetch.py refused everything outside CC0, PDM and CC BY at fetch; each row in sfx.json has source URL, author, licence, sha256 and the credit line. Checked the moment a sound is added, not at the end."
+  kind: manual
+  severity: blocker
+  stage: rights
+  when_any:
+  - motion_sfx
+  dedupe_key: rights.music_licence
+  manual:
+    how: Read sfx.json against the files in public/sfx; open each source URL once.
+    evidence: sfx.json and the episode licence log rows
+- id: motion-sfx-transitions.omg_default_synth
+  title: OMG uses the self-synthesised kit unless nothing fits
+  description: For OMG the sounds come from retro-sfx-synth; an Openverse sound in an OMG Short has a one-line reason in the plan.
+  kind: manual
+  severity: minor
+  stage: plan
+  when_all:
+  - motion_sfx
+  - brand_omg
+  manual:
+    how: Compare the cue list sounds with the synth kit names.
+    evidence: the cue list and the reason line
+- id: motion-sfx-transitions.placement_rules
+  title: Cue list passes the placement rules before the render
+  description: No sound before its picture event, the first transient lands the house delay after it, repeats of one sample keep the house gap, and hits per 10 s stay under the house cap.
+  kind: manual
+  severity: major
+  stage: compose
+  when_any:
+  - motion_sfx
+  dedupe_key: audio.sfx_density
+  thresholds:
+  - key: sfx_mix.same_sample_min_gap_s
+    op: '>='
+    label: same-sample gap s
+  - key: sfx_mix.hits_per_10s_max
+    op: <=
+    label: hits per 10 s
+  manual:
+    how: Run sfx_align_check.placement_findings on the cue list (the render check prints the same findings) and read the frames.
+    evidence: the cue list and the findings list (empty)
+- id: motion-sfx-transitions.frame_alignment
+  title: Each sound starts on its frame in the rendered audio
+  description: sfx_align_check.py on the render; each measured onset is within the tolerance of cue frame plus the sound's own onset.
+  kind: mechanical
+  severity: blocker
+  stage: render
+  when_any:
+  - motion_sfx
+  dedupe_key: audio.sfx_alignment
+  check:
+    script: skill:motion-sfx-transitions/scripts/sfx_align_check.py
+    args: RENDER.mp4 public/data/sfx_cues.json --sfx-root public --report sfx_align.json
+    pass: exit code 0 and the last line says PASS
+- id: motion-sfx-transitions.loudness_at_mix
+  title: Master hits the house loudness and SFX sit under the voice
+  description: mix_loudness_check.py on the mastered file; integrated loudness at the house target, true peak at or under the house ceiling, and with stems the SFX p95 under the voice p95 by the house role offset.
+  kind: mechanical
+  severity: blocker
+  stage: render
+  when_any:
+  - motion_sfx
+  dedupe_key: audio.loudness_master
+  thresholds:
+  - key: loudness.integrated_lufs
+    op: ==
+    label: integrated LUFS
+  - key: loudness.true_peak_max_dbtp
+    op: <=
+    label: true peak dBTP
+  check:
+    script: skill:motion-sfx-transitions/scripts/mix_loudness_check.py
+    args: "{final} --report mix_loudness.json"
+    pass: exit code 0 and the last line says PASS
+- id: motion-sfx-transitions.listen
+  title: A person or a listening tool heard the five busiest moments
+  description: Numbers do not hear; the five moments with the most sound are listened to (by the owner, or a listening tool such as earshot once adopted) for clicks, doubling and tone.
+  kind: manual
+  severity: major
+  stage: qa
+  when_any:
+  - motion_sfx
+  manual:
+    how: List the five cue times with the most energy and listen to each.
+    evidence: the five timestamps and a note per moment

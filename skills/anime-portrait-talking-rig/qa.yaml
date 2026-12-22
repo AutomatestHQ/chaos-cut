@@ -1,0 +1,34 @@
+# Skill QA declaration. Schema: docs/skill-map/QA_SCHEMA.md. Thresholds name house keys only (shared/house-standards.json).
+schema: video-producer/skill-qa/v1
+skill: anime-portrait-talking-rig
+status: active
+items:
+- id: anime-portrait-talking-rig.drawn_mouth_only
+  title: Drawn mouth shapes only
+  description: 'Frame-step at the anime frame rate: the mouth changes only between drawn shapes, with no neural
+    lip-sync or morphing.'
+  kind: manual
+  severity: blocker
+  stage: compose
+  thresholds:
+  - key: anime.fps
+    op: ==
+    label: anime fps
+  when_any:
+  - anime
+  dedupe_key: anime.drawn_mouth
+  manual:
+    how: Step through two spoken words.
+    evidence: frame strip
+- id: anime-portrait-talking-rig.rig_qa
+  title: Rig QA script
+  description: The rig's own qa.py passes on the rendered clip.
+  kind: mechanical
+  severity: major
+  stage: qa
+  when_any:
+  - anime
+  check:
+    script: skill:anime-portrait-talking-rig/scripts/qa.py
+    args: (see SKILL.md for the clip and audio arguments)
+    pass: exit code 0

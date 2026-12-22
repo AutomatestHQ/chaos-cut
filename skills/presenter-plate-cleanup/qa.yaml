@@ -1,0 +1,6 @@
+# Skill QA declaration. Schema: docs/skill-map/QA_SCHEMA.md. Thresholds name house keys only (shared/house-standards.json).
+schema: video-producer/skill-qa/v1
+skill: presenter-plate-cleanup
+status: active
+none: Index of the plate cleanup stages; presenter-matting, temporal-denoise and colour-grade-node-chain declare
+  the items.

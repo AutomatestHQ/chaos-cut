@@ -1,0 +1,6 @@
+kernel.sysrq = 176
+kernel.panic = 0
+kernel.panic_on_oops = 0
+kernel.softlockup_panic = 0
+kernel.hardlockup_panic = 0
+kernel.nmi_watchdog = 1

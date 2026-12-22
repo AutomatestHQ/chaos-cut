@@ -1,0 +1,50 @@
+# Skill QA declaration. Schema: docs/skill-map/QA_SCHEMA.md. Thresholds name house keys only (shared/house-standards.json).
+schema: video-producer/skill-qa/v1
+skill: meaning-first-dub-localization
+status: active
+items:
+- id: meaning-first-dub-localization.wer
+  title: Dub transcript matches the intended line
+  description: Word error rate against the intended English lines.
+  kind: mechanical
+  severity: major
+  stage: voice
+  when_any:
+  - english_dub_chain
+  check:
+    script: skill:meaning-first-dub-localization/scripts/wer.py
+    args: REF.txt HYP.txt
+    pass: errors reviewed and explained
+- id: meaning-first-dub-localization.fit_by_rephrasing
+  title: Lines fit their slots by rephrasing
+  description: No line sped up to fit; meaning survives the rewrite.
+  kind: manual
+  severity: major
+  stage: voice
+  when_any:
+  - english_dub_chain
+  manual:
+    how: Compare each line's duration with its slot.
+    evidence: slot table
+- id: meaning-first-dub-localization.chain_as_approved
+  title: English dub chain is the approved chain
+  description: Chatterbox Nano, room tone, DFN3 and house loudness, run through the shared ROG GPU-job helper.
+  kind: manual
+  severity: blocker
+  stage: voice
+  when_any:
+  - english_dub_chain
+  manual:
+    how: Compare the chain log with shared/scripts/english_dub_chain/README.md.
+    evidence: chain log
+- id: meaning-first-dub-localization.pronunciation_listen
+  title: English pronunciation checked by ear
+  description: Names and game terms are pronounced correctly.
+  kind: manual
+  severity: major
+  stage: voice
+  when_any:
+  - english_dub_chain
+  manual:
+    how: Listen to the dub against the line list.
+    evidence: listen notes

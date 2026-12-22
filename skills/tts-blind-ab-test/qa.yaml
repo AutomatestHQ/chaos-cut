@@ -1,0 +1,16 @@
+# Skill QA declaration. Schema: docs/skill-map/QA_SCHEMA.md. Thresholds name house keys only (shared/house-standards.json).
+schema: video-producer/skill-qa/v1
+skill: tts-blind-ab-test
+status: active
+items:
+- id: tts-blind-ab-test.one_variable
+  title: One variable per blind A/B
+  description: Loudness-matched, same picture, hidden key, owner's ear decides.
+  kind: manual
+  severity: major
+  stage: voice
+  when_any:
+  - voice_training
+  manual:
+    how: Read the A/B record.
+    evidence: A/B record

@@ -1,0 +1,5 @@
+# Skill QA declaration. Schema: docs/skill-map/QA_SCHEMA.md. Thresholds name house keys only (shared/house-standards.json).
+schema: video-producer/skill-qa/v1
+skill: avatar-realistic-synthetic-still
+status: active
+none: Record of a synthetic still experiment; it produces no deliverable.

@@ -1,0 +1,21 @@
+# Skill QA declaration. Schema: docs/skill-map/QA_SCHEMA.md. Thresholds name house keys only (shared/house-standards.json).
+schema: video-producer/skill-qa/v1
+skill: voice-cleanup-loudness
+status: active
+items:
+- id: voice-cleanup-loudness.denoise_not_overdone
+  title: Denoise left no artefacts
+  description: DeepFilterNet at no more than the house attenuation limit; no watery or phasey voice, no music bleed
+    left.
+  kind: manual
+  severity: major
+  stage: voice
+  thresholds:
+  - key: denoise.deepfilternet_atten_lim_db
+    op: <=
+    label: DeepFilterNet attenuation dB
+  when_any:
+  - presenter_footage
+  manual:
+    how: Listen to the cleaned voice solo and in the mix, with headphones.
+    evidence: listening note

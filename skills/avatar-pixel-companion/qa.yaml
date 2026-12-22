@@ -1,0 +1,100 @@
+# Skill QA declaration. Schema: docs/skill-map/QA_SCHEMA.md. Thresholds name house keys only (shared/house-standards.json).
+schema: video-producer/skill-qa/v1
+skill: avatar-pixel-companion
+status: active
+items:
+- id: avatar-pixel-companion.presence_omg
+  title: Pixel Ahmed is on screen
+  description: Pixel Ahmed appears on every planned sprite beat, in his dock, outside the face box.
+  kind: manual
+  severity: blocker
+  stage: compose
+  when_all:
+  - sprite
+  - brand_omg
+  dedupe_key: sprite.presence
+  manual:
+    how: Check each sprite beat on the contact sheet.
+    evidence: frame per sprite beat
+- id: avatar-pixel-companion.motion
+  title: Real movement or a clean pop in, hold, pop out
+  description: 'Frame-step the sprite: no two-frame loop and no flicker between two poses.'
+  kind: manual
+  severity: blocker
+  stage: compose
+  when_any:
+  - sprite
+  dedupe_key: sprite.motion
+  manual:
+    how: Step frame by frame through one appearance.
+    evidence: frame strip of one appearance
+- id: avatar-pixel-companion.sprite_motion_real
+  title: Sprite motion is pop or a real animation, never a two-frame alternation
+  description: 'Plan and rendered sprite pixels: every appearance is mode pop (one still pose) or animated (enough distinct drawings); an A-B-A-B alternation fails. Required only where the brand kit requires the sprite (OMG: Pixel Ahmed).'
+  kind: mechanical
+  severity: blocker
+  stage: qa
+  when_any:
+  - sprite
+  dedupe_key: sprite.motion
+  thresholds:
+  - key: shorts_formula.sprite_motion.animated.min_unique_frames
+    op: '>='
+    label: distinct drawings per animated cycle
+  - key: shorts_formula.sprite_motion.banned_two_frame_alternation.returns_min
+    op: '>='
+    label: returns that make a two-frame alternation
+  check:
+    script: skill:video-qa-gate/scripts/sprite_motion_check.py
+    args: PLAN.json --overlays OVERLAYS.json --render {final}
+    pass: exit code 0
+  source: cards/aspects/shorts-formula.md
+- id: avatar-pixel-companion.sprite_pop_clean
+  title: Pop appearances pop in, hold one pose and pop out
+  description: A pop appearance has an animated entrance, holds one still pose (a subtle bob is fine) and pops out, with no flicker.
+  kind: manual
+  severity: major
+  stage: compose
+  when_any:
+  - sprite
+  manual:
+    how: Step through each pop appearance from entrance to exit.
+    evidence: frame strip of one pop appearance
+- id: avatar-pixel-companion.face_keepout
+  title: Sprite outside the face box
+  description: The sprite never overlaps the tracked face box.
+  kind: mechanical
+  severity: blocker
+  stage: compose
+  when_all:
+  - sprite
+  - presenter_footage
+  dedupe_key: layout.face_keepout
+  check:
+    script: skill:video-qa-gate/scripts/overlay_face_overlap.py
+    args: OVERLAYS.json --alpha ALPHA.mkv
+    pass: exit code 0
+- id: avatar-pixel-companion.crisp_pixels
+  title: Pixels stay crisp
+  description: Nearest-neighbour scaling at an integer scale; no blur.
+  kind: manual
+  severity: minor
+  stage: compose
+  when_any:
+  - sprite
+  manual:
+    how: Zoom a sprite frame to 400 percent.
+    evidence: zoom crop
+- id: avatar-pixel-companion.brand_correct
+  title: Right character for the brand
+  description: Pixel Ahmed only in OMG; another brand uses its own presenter's sprite.
+  kind: manual
+  severity: blocker
+  stage: compose
+  when_all:
+  - sprite
+  - brand_automatest
+  dedupe_key: brand.sprite_identity
+  manual:
+    how: Compare the sprite with the brand kit.
+    evidence: kit row and frame

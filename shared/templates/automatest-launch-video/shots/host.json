@@ -1,0 +1,61 @@
+{
+ "id": "host",
+ "t0": 42.2,
+ "t1": 45.4,
+ "fps": 60,
+ "states": [
+  {
+   "id": "B5c",
+   "state": "S1",
+   "world": "automatest",
+   "note": "not automation, babysitting",
+   "start_cue": {
+    "word": "that's",
+    "occurrence": 2,
+    "offset": -0.06
+   }
+  }
+ ],
+ "keywords": [
+  {
+   "text": "not automation",
+   "em": "automation",
+   "start_cue": {
+    "word": "not",
+    "occurrence": 2,
+    "offset": -0.2
+   },
+   "end_cue": {
+    "word": "that's",
+    "occurrence": 3,
+    "offset": -0.06
+   }
+  },
+  {
+   "text": "babysitting",
+   "em": "babysitting",
+   "start_cue": {
+    "word": "that's",
+    "occurrence": 3,
+    "offset": -0.01
+   },
+   "end_cue": {
+    "word": "babysitting",
+    "occurrence": 1,
+    "offset_end": 0.7
+   }
+  }
+ ],
+ "t0_cue": {
+  "word": "that's",
+  "occurrence": 2,
+  "offset": -0.06
+ },
+ "t1_cue": {
+  "word": "babysitting",
+  "occurrence": 1,
+  "offset_end": 0.7
+ },
+ "pacing_gates": false,
+ "_note": "style-frame shot (3.2 s): pacing gates (state change, presenter share, full-bleed share) apply to the full video, not to this excerpt"
+}

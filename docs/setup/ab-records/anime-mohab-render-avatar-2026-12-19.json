@@ -1,0 +1,51 @@
+{
+ "id": "anime-mohab-render-avatar-2026-12-19",
+ "candidate": {
+  "id": "candidate_v4final2_cand1",
+  "pin": {
+   "encoder": "h264_nvenc via house_standards.resolve_final_encode_args (-cq 14 -g 15 -bf 2 -maxrate 14M -bufsize 28M bt709 tv yuv420p)",
+   "motion": "critically-damped 2nd-order spring (zeta=1.0), 0.18s head follow-through lag, 7-frame (117ms) blinks, premultiplied-alpha INTER_CUBIC warp + INTER_AREA downsample"
+  }
+ },
+ "incumbent": {
+  "id": "baseline_locked_v4final2",
+  "pin": {
+   "encoder": "libx264 -crf 14 -preset medium -pix_fmt yuv420p",
+   "motion": "1st-order envelope tilt/nod/breath, 4-frame (67ms) blinks, straight-alpha INTER_LINEAR warp"
+  }
+ },
+ "date": "2026-12-19",
+ "method": "blind_perceptual",
+ "blind": true,
+ "metrics": {
+  "pair": "04_anime_mohab_locked_vs_candidate",
+  "owner_pick": "B (candidate_v4final2_cand1)",
+  "candidate": {
+   "master_alpha": "PASS (residue <= 2.2e-5, border_px=0)",
+   "ghost": "PASS with real M incl. M[0,2] drift_dx (0 ghost px, 0 outside px)",
+   "nowarp": "PASS (900/900, mae_max=1.3346 <= 2.0, margin_min=0.391)",
+   "freezedetect": "NONE",
+   "file_size_bytes": 23402720,
+   "i_lufs": -14.0
+  },
+  "incumbent": {
+   "master_alpha": "PASS (residue <= 2.1e-5, border_px=0)",
+   "ghost": "PASS (0 static, 0 outside, 0 ghost)",
+   "nowarp": "PASS (900/900, mae_max=0.1825, margin_min=0.424)",
+   "freezedetect": "NONE",
+   "file_size_bytes": 11515304,
+   "i_lufs": -14.0
+  },
+  "note": "Issue #134: Owner Mohab approved promoting candidate_v4final2_cand1 into shared/characters/anime-mohab-v4final2/scripts/render_avatar.py (with portable repo-relative house_standards import) and fixing check_ghost.py to preserve M[0,2] horizontal drift. Locked PNG layers in LOCKED-LAYERS.sha256 unchanged."
+ },
+ "result": "pass",
+ "approver": {
+  "name": "Mohab",
+  "role": "owner"
+ },
+ "evidence_files": [
+  "shared/characters/anime-mohab-v4final2/scripts/render_avatar.py",
+  "shared/characters/anime-mohab-v4final2/scripts/check_ghost.py",
+  "shared/characters/anime-mohab-v4final2/MANIFEST.sha256"
+ ]
+}

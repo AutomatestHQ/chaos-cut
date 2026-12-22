@@ -1,0 +1,22 @@
+# Skill QA declaration. Schema: docs/skill-map/QA_SCHEMA.md. Thresholds name house keys only (shared/house-standards.json).
+schema: video-producer/skill-qa/v1
+skill: rog-gpu-session
+status: active
+items:
+- id: rog-gpu-session.session_logged
+  title: GPU session logged, llama-coder left off
+  description: Session start, stop and downtime logged; VRAM under the ceiling; the local coder is left stopped,
+    not restarted.
+  kind: manual
+  severity: major
+  stage: render
+  thresholds:
+  - key: rog.vram.peak_ceiling_gb
+    op: <=
+    label: VRAM peak GB
+  when_any:
+  - gpu
+  dedupe_key: gpu.session
+  manual:
+    how: Read the session log; check nothing listens on the coder's port.
+    evidence: session log

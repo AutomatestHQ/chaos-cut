@@ -1,0 +1,26 @@
+# Pronunciation lexicon for narration in Mohab's approved English voice (Chatterbox Nano). Tab-separated; '#' lines are comments.
+# term = the word as written in the script (matched case-sensitively as a whole word).
+# tts_spelling = what goes into the TTS INPUT only. The script, captions, ASR reference and delivered text keep the original word.
+# apply = always (respell everywhere) | on_slip (respell only in chunks whose ASR check slipped, via run_narration.sh or --respell-on-slip) | never (documented slip, fixed by another seed or a rewrite, no respelling).
+# asr_aliases = pipe-separated ways Whisper writes the correctly spoken term; folded onto the term when scoring so a correct reading is not counted as an error.
+# WHEN TO ADD A ROW: only after a slip is confirmed by ASR AND by ear on at least two seeds, and one respelling made it right on a re-render (verify the same way). Never respell a word the model already says right:
+# the Arabic course lexicon showed that respelling a correct term made ASR and listeners hear a different word. Prefer another seed or a rewrite first. Put the chunk id and the date in evidence.
+# WHEN TO ADD AN ALIAS: the audio is right but Whisper spells it differently (apply=never, tts_spelling empty). Add rows through a PR; the owner's ear confirms every respelling.
+term	tts_spelling	apply	asr_aliases	evidence	note
+Grok	Grock	on_slip		2026-12-13 ChaosEngine announcement: plain 'Grok' was heard as 'Groke' and 'Croke' in the agent-list chunks (F10, C01); 'Grock' fixed both	Respell only the slipped chunks; it is a name the model has no stable reading for.
+SHAFT	Shaft	on_slip	shaft	2026-12-13 chunk F12 ('you don't need SHAFT'): heard as 'Shaftee', 'chaff tea', 'Shafty' on five seeds; respelled 'Shaft' read right. Chunk F04 ('I built SHAFT') read right without it	Acronym spelled as a word; the capitals alone are not reliable at the end of a sentence.
+Claude		never	clawed|clawd	2026-12-13 whole-file ASR wrote 'clawed' for a correct 'Claude'	Correct reading; the alias only stops it counting as an error. One first-pass take was heard as 'plot code' and was fixed by another seed.
+Mohab		never		2026-12-13 one take heard as 'Mo Hub'	Fixed by a different seed, not by respelling. Ear-check the sign-off name every time.
+Try it		never		2026-12-13 one take of the call to action heard as 'Dry it'	Fixed by a different seed. A slip like this is a reason to render more seeds, not to respell.
+ChaosEngine		never	chaos engine	2026-12-13 ASR splits the product name into two words	Spoken right; the alias folds the split.
+ChaosTerminal		never	chaos terminal	2026-12-19 Automatest investor pitch: ASR splits the product name into two words	Spoken right; the alias folds the split.
+ChaosControl		never	chaos control	2026-12-19 Automatest investor pitch: ASR splits the product name into two words	Spoken right; the alias folds the split.
+ChaosCut		never	chaos cut	2026-12-19 Automatest investor pitch: ASR splits the product name into two words	Spoken right; the alias folds the split.
+ChaosHub		never	chaos hub	2026-12-19 Automatest investor pitch: ASR splits the product name into two words	Spoken right; the alias folds the split.
+On-Prem		never	on prem|on-prem|onprem	2026-12-19 Automatest investor pitch: ASR splits or joins the hyphenated term	Spoken right; the alias folds hyphen/spacing variants.
+MemPalace		never	mem palace	2026-12-13 ASR splits the product name	Spoken right.
+OpenCode		never	open code	2026-12-13 ASR splits the product name	Spoken right.
+Copilot		never	co pilot	2026-12-13 ASR splits the product name	Spoken right.
+Antigravity		never	anti gravity	2026-12-13 ASR splits the product name	Spoken right.
+rm -rf		never	rmrf|r m r f|rm rf	2026-12-13 spoken as the letters R M R F (heard as 'RMRF')	Accepted as is; check by ear that it reads as letters, not a word.
+Automatest	Auto-muh-test	on_slip	auto ma test|auto muh test|automatest	2026-12-21 Automatest Shorts Ep 01: owner accepted 4-syllable 'Auto-muh-test' cadence matching spoken brand clip	Respell on slip for TTS input only; script and captions keep 'Automatest'.

@@ -1,0 +1,55 @@
+{
+ "id": "presenter-tripod-lock-2026-12-19",
+ "candidate": {
+  "id": "tripod_locked_stabilize_off",
+  "pin": {
+   "tripod_bg_hp_rms_px_max": 1.25
+  }
+ },
+ "incumbent": {
+  "id": "stabilized_warp_auto_thr0",
+  "pin": {
+   "tripod_bg_hp_rms_px_max": 0.85
+  }
+ },
+ "date": "2026-12-19",
+ "method": "benchmark_regression",
+ "blind": false,
+ "metrics": {
+  "pair": "03_presenter_stability_tripod_vs_stabilized",
+  "owner_decision": "deferred to numbers -> A (tripod_locked_stabilize_off)",
+  "candidate_tripod_off": {
+   "frames": 450,
+   "clip_duration_s": 15.0,
+   "stabilization_mode": "off",
+   "bg_step_rms_ref_px": 0.0,
+   "max_raw_shift_px": 0.0,
+   "max_applied_shift_px": 0.0,
+   "wall_runtime_sec": 40.202,
+   "file_size_bytes": 12949238
+  },
+  "incumbent_stabilized_auto_thr0": {
+   "frames": 450,
+   "clip_duration_s": 15.0,
+   "stabilization_mode": "background_handheld_uniform_scale",
+   "bg_step_rms_ref_px": 1.1572,
+   "bg_hp_rms_px": 4.2296,
+   "max_raw_shift_px": 8.9671,
+   "max_applied_shift_px": 4.0,
+   "soft_scale_factor": 0.4461,
+   "wall_runtime_sec": 60.202,
+   "file_size_bytes": 13618727
+  },
+  "note": "Issue #150: Both manifests ran on the identical 450-frame (15.0 s) clip slice (wall_runtime_sec differs because off skips LK flow). studio_camera_polish.py compares qa_thresholds.presenter_jitter_gate.tripod_bg_hp_rms_px_max against inter-frame bg_step_rms_ref_px; raising 0.85 -> 1.25 px covers verified tripod phone jitter (1.1025-1.1572 px) so tripod-locked takes hit tripod_bypass (dx=dy=0) while handheld takes still stabilize."
+ },
+ "result": "pass",
+ "approver": {
+  "name": "Mohab",
+  "role": "owner"
+ },
+ "evidence_files": [
+  "shared/house-standards.json",
+  "skills/presenter-matting/scripts/studio_camera_polish.py",
+  "tests/test_presenter_shake_gate.py"
+ ]
+}

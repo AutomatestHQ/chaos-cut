@@ -1,0 +1,63 @@
+{
+ "schemaVersion": "1.1",
+ "timeline": "source",
+ "language": "ar",
+ "model": "faster-whisper large-v3 int8_float16 (cuda)",
+ "_fixture": "SYNTHETIC (hand-written, not a real ASR run): Egyptian Arabic with one inline English term, a lowercase Latin term, two misspelt Arabic words",
+ "words": [
+  {
+   "word": "أهلا",
+   "start": 0.1,
+   "end": 0.45,
+   "prob": 0.95
+  },
+  {
+   "word": "بيكم",
+   "start": 0.45,
+   "end": 0.85,
+   "prob": 0.9
+  },
+  {
+   "word": "في",
+   "start": 0.9,
+   "end": 1.05,
+   "prob": 0.97
+  },
+  {
+   "word": "فيديو",
+   "start": 1.05,
+   "end": 1.5,
+   "prob": 0.93
+  },
+  {
+   "word": "جديد",
+   "start": 1.5,
+   "end": 1.95,
+   "prob": 0.91
+  },
+  {
+   "word": "عن",
+   "start": 2,
+   "end": 2.2,
+   "prob": 0.96
+  },
+  {
+   "word": "mario",
+   "start": 2.3,
+   "end": 2.8,
+   "prob": 0.7
+  },
+  {
+   "word": "وقبعه",
+   "start": 2.85,
+   "end": 3.2,
+   "prob": 0.55
+  },
+  {
+   "word": "الحمرا",
+   "start": 3.2,
+   "end": 3.7,
+   "prob": 0.6
+  }
+ ]
+}

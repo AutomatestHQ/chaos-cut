@@ -1,0 +1,24 @@
+# Skill QA declaration. Schema: docs/skill-map/QA_SCHEMA.md. Thresholds name house keys only (shared/house-standards.json).
+schema: video-producer/skill-qa/v1
+skill: shorts-retention-editing
+status: active
+items:
+- id: shorts-retention-editing.retention_rhythm
+  title: Retention rhythm as house
+  description: No speaker-only stretch or dead stretch beyond the limits; frame 0 is not flat.
+  kind: manual
+  severity: major
+  stage: compose
+  thresholds:
+  - key: retention.speaker_only_max_s
+    op: <=
+    label: speaker-only stretch s
+  - key: retention.dead_stretch_max_s
+    op: <=
+    label: dead stretch s
+  when_any:
+  - short_vertical
+  dedupe_key: compose.retention
+  manual:
+    how: Read the beat list and scrub the timeline.
+    evidence: beat timing table

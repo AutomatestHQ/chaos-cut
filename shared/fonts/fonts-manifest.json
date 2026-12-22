@@ -1,0 +1,110 @@
+{
+ "_doc": "Brand fonts bundled in shared/fonts with licence and source. All SIL Open Font License 1.1. Verify or repair with skills/brand-kit-manifest/scripts/fetch_fonts.sh.",
+ "files": [
+  {
+   "file": "Handjet-VF.ttf",
+   "family": "Handjet",
+   "licence": "OFL-1.1",
+   "url": "https://github.com/google/fonts/raw/main/ofl/handjet/Handjet%5BELGR%2CELSH%2Cwght%5D.ttf",
+   "sha256": "9262749e8bb0b73ebcae0e20428689c3c59576eebeb6c4e1020300d2d41bdf4d"
+  },
+  {
+   "file": "PressStart2P-Regular.ttf",
+   "family": "Press Start 2P",
+   "licence": "OFL-1.1",
+   "url": "https://github.com/google/fonts/raw/main/ofl/pressstart2p/PressStart2P-Regular.ttf",
+   "sha256": "034c77f1f05ec89421e4a63f0e3a4ca1ecf852cc6d2bf611f126f275728e017d"
+  },
+  {
+   "file": "PixelifySans-VF.ttf",
+   "family": "Pixelify Sans",
+   "licence": "OFL-1.1",
+   "url": "https://github.com/google/fonts/raw/main/ofl/pixelifysans/PixelifySans%5Bwght%5D.ttf",
+   "sha256": "9ba86cd010a4de309d263ceff8e8044092c9db7efda869620cb9ff1c4389e8a5"
+  },
+  {
+   "file": "IBMPlexSansArabic-Regular.ttf",
+   "family": "IBM Plex Sans Arabic",
+   "licence": "OFL-1.1",
+   "url": "https://github.com/google/fonts/raw/main/ofl/ibmplexsansarabic/IBMPlexSansArabic-Regular.ttf",
+   "sha256": "6f611412270a132bbac838da9259d4c68569b4175f3b3b8fa3fa36a30b56dab9"
+  },
+  {
+   "file": "IBMPlexSansArabic-SemiBold.ttf",
+   "family": "IBM Plex Sans Arabic",
+   "licence": "OFL-1.1",
+   "url": "https://github.com/google/fonts/raw/main/ofl/ibmplexsansarabic/IBMPlexSansArabic-SemiBold.ttf",
+   "sha256": "597bd5502e5997be4414e4c9c88834b30ff3784250c84f20bce2b20e53ebd467"
+  },
+  {
+   "file": "IBMPlexSansArabic-Bold.ttf",
+   "family": "IBM Plex Sans Arabic",
+   "licence": "OFL-1.1",
+   "url": "https://github.com/google/fonts/raw/main/ofl/ibmplexsansarabic/IBMPlexSansArabic-Bold.ttf",
+   "sha256": "691e0c891a38637ae6bbdb69700f8042cb0724a137bee615068ffdb92244f61f"
+  },
+  {
+   "file": "IBMPlexSans-VF.ttf",
+   "family": "IBM Plex Sans",
+   "licence": "OFL-1.1",
+   "url": "https://github.com/google/fonts/raw/main/ofl/ibmplexsans/IBMPlexSans%5Bwdth%2Cwght%5D.ttf",
+   "sha256": "3b031aa4216174205bd8471f88a49b91f093169e9e87bd5262242bc5967fe2e3"
+  },
+  {
+   "file": "IBMPlexMono-Regular.ttf",
+   "family": "IBM Plex Mono",
+   "licence": "OFL-1.1",
+   "url": "https://github.com/google/fonts/raw/main/ofl/ibmplexmono/IBMPlexMono-Regular.ttf",
+   "sha256": "6a3412f058c7d8dfd9170c41e85ade48e5156ecb89356110ca57a0a27734af46"
+  },
+  {
+   "file": "IBMPlexMono-SemiBold.ttf",
+   "family": "IBM Plex Mono",
+   "licence": "OFL-1.1",
+   "url": "https://github.com/google/fonts/raw/main/ofl/ibmplexmono/IBMPlexMono-SemiBold.ttf",
+   "sha256": "d3c38e55c78f5b0f28009fddba4834ec503278936a5986032424c9bd2d23aa46"
+  },
+  {
+   "file": "OFL-Handjet.txt",
+   "family": "Handjet",
+   "licence": "OFL-1.1 (licence text)",
+   "url": "https://github.com/google/fonts/raw/main/ofl/handjet/OFL.txt",
+   "sha256": "934a45d3b43276e1f857301e9cb07e00b829cca3d0c13e8e6f8c6790dd6c8a2c"
+  },
+  {
+   "file": "OFL-PressStart2P.txt",
+   "family": "Press Start 2P",
+   "licence": "OFL-1.1 (licence text)",
+   "url": "https://github.com/google/fonts/raw/main/ofl/pressstart2p/OFL.txt",
+   "sha256": "705960c3281a5765ecc0b59bd4ed7ca59eed165748076bc2fc3e8fdbfeb944b0"
+  },
+  {
+   "file": "OFL-PixelifySans.txt",
+   "family": "Pixelify Sans",
+   "licence": "OFL-1.1 (licence text)",
+   "url": "https://github.com/google/fonts/raw/main/ofl/pixelifysans/OFL.txt",
+   "sha256": "b66ba46f511a851ab09998b5a5a9fdbb102545a3864cb993095e1745996873a7"
+  },
+  {
+   "file": "OFL-IBMPlexSansArabic.txt",
+   "family": "IBM Plex Sans Arabic",
+   "licence": "OFL-1.1 (licence text)",
+   "url": "https://github.com/google/fonts/raw/main/ofl/ibmplexsansarabic/OFL.txt",
+   "sha256": "7e6b2818edbd8f6a01ae80641cc8f16a51080d08fb4e532be3a0b6f74adb07da"
+  },
+  {
+   "file": "OFL-IBMPlexSans.txt",
+   "family": "IBM Plex Sans",
+   "licence": "OFL-1.1 (licence text)",
+   "url": "https://github.com/google/fonts/raw/main/ofl/ibmplexsans/OFL.txt",
+   "sha256": "7e6b2818edbd8f6a01ae80641cc8f16a51080d08fb4e532be3a0b6f74adb07da"
+  },
+  {
+   "file": "OFL-IBMPlexMono.txt",
+   "family": "IBM Plex Mono",
+   "licence": "OFL-1.1 (licence text)",
+   "url": "https://github.com/google/fonts/raw/main/ofl/ibmplexmono/OFL.txt",
+   "sha256": "7e6b2818edbd8f6a01ae80641cc8f16a51080d08fb4e532be3a0b6f74adb07da"
+  }
+ ]
+}

@@ -1,0 +1,15 @@
+# Skill QA declaration. Schema: docs/skill-map/QA_SCHEMA.md. Thresholds name house keys only (shared/house-standards.json).
+schema: video-producer/skill-qa/v1
+skill: asset-licences-log
+status: active
+items:
+- id: asset-licences-log.licences_complete
+  title: Licence log complete
+  description: Every clip, font, track, SFX and tool has a source, a span and a licence; nothing without a row ships.
+  kind: manual
+  severity: blocker
+  stage: rights
+  dedupe_key: rights.licence_log
+  manual:
+    how: Walk the log against the render's asset list.
+    evidence: licence log

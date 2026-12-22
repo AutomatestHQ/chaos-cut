@@ -1,0 +1,16 @@
+# Skill QA declaration. Schema: docs/skill-map/QA_SCHEMA.md. Thresholds name house keys only (shared/house-standards.json).
+schema: video-producer/skill-qa/v1
+skill: ai-generated-asset-provenance
+status: active
+items:
+- id: ai-generated-asset-provenance.provenance_recorded
+  title: Provenance recorded for every AI asset
+  description: Generator, terms, ownership and any embedded credentials are recorded; credit added if required.
+  kind: manual
+  severity: blocker
+  stage: rights
+  when_any:
+  - ai_asset
+  manual:
+    how: Open the provenance record for each AI asset.
+    evidence: provenance records

@@ -1,0 +1,11 @@
+[Unit]
+Description=rog-guard: auto-reboot when the NVIDIA GPU hangs and freezes the desktop
+After=systemd-journald.service
+[Service]
+ExecStart=/usr/local/sbin/rog-gpu-hang-guard
+Restart=always
+RestartSec=10
+OOMScoreAdjust=-900
+Nice=-5
+[Install]
+WantedBy=multi-user.target

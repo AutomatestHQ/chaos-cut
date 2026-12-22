@@ -1,0 +1,5 @@
+# Skill QA declaration. Schema: docs/skill-map/QA_SCHEMA.md. Thresholds name house keys only (shared/house-standards.json).
+schema: video-producer/skill-qa/v1
+skill: avatar-realistic-digital-twin
+status: active
+none: Plan and record for a digital twin; acceptance items live in avatar-likeness-voice-acceptance.

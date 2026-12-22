@@ -1,0 +1,14 @@
+{
+ "_doc": "The timeline as data, read by Short.tsx AND export_overlays.ts (one source). Seconds on the presenter (edited) timeline. Copy to remotion/public/data/storyboard.json.",
+ "cold_frames": 96, "overlap_frames": 8, "speech_frames": 300, "outro_frames": 54,
+ "title": "TODO TITLE", "badge": "TODO #01", "hook_text_frame0": "TODO TITLE",
+ "groups": [[0, 2]],
+ "shots": [
+  {"from": 0, "to": 2.0, "layout": "presenter", "src": "aroll/aroll_edit.mp4", "alpha": "aroll/aroll_alpha.mp4"},
+  {"from": 2.0, "to": 4.2, "layout": "split", "src": "aroll/aroll_edit.mp4", "alpha": "aroll/aroll_alpha.mp4", "broll": "broll/clip01.mp4",
+   "callouts": [{"title": "TODO", "t0": 2.2, "t1": 3.8}]},
+  {"from": 4.2, "to": 6.4, "layout": "broll", "broll": "broll/clip02.mp4", "pixel": "curious"},
+  {"from": 10.0, "to": 11.8, "layout": "endcard"}
+ ],
+ "sfx": [], "duck": []
+}

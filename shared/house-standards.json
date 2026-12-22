@@ -1,0 +1,1939 @@
+{
+  "_doc": "House numbers: the single source of truth. Scripts read this file via shared/scripts/house_standards.py; docs link here. Values marked pending are defaults awaiting the owner.",
+  "loudness": {
+    "integrated_lufs": -14.0,
+    "true_peak_max_dbtp": -1.5,
+    "limiter_dbfs": -2.0,
+    "limiter_oversample_hz": 192000,
+    "method": "skills/loudness-mastering/scripts/master_linear.sh",
+    "decided": "owner 2026-12-11 (-1.5 dBTP)"
+  },
+  "safe_zones_1080x1920": {
+    "top": 180,
+    "bottom": 420,
+    "right": 144,
+    "left": 0
+  },
+  "safe_zones_1920x1080": {
+    "top": 48,
+    "bottom": 48,
+    "left": 64,
+    "right": 64,
+    "youtube_hosted_bottom_min": 96,
+    "youtube_hosted_bottom_reason": "YouTube-hosted 16:9 video: keep text and graphics at least 96 px above the bottom edge, because the player's progress bar and controls cover that strip",
+    "youtube_hosted_bottom_decided": "owner 2026-12-14 (YouTube progress bar and controls)",
+    "source": "horizontal title-safe margins of the WW2 broadcast layout (64 px side column shared by the panels, captions and name plate; 48 px bottom margin); the vertical UI zones (top 180, bottom 420, right 144) do not apply to 16:9. Default pending an owner decision; edge HUD bars are exempt from the margin but not from symmetry"
+  },
+  "cold_open": {
+    "min_s": 3.0,
+    "house_s": 3.2,
+    "voice_from_frame0": false,
+    "frameless_title": true
+  },
+  "bgm": {
+    "under_voice_lufs": -25.0,
+    "under_voice_mode": "relative",
+    "under_voice_lu": 11,
+    "under_voice_lu_range": [
+      10,
+      13
+    ],
+    "no_voice_music_lufs_range": [
+      -16.0,
+      -14.0
+    ],
+    "under_voice_note": "relative to the voice: gap = voice LUFS - music LUFS over voiced 400 ms blocks of the delivered stems; under_voice_lufs is the derived absolute value at the -14 master; decided by Nova under Mohab's delegation (research and decide), 2026-12-12; proposal /workspace/omg-studio/research/house-standards-2026-12-12/PROPOSAL.md",
+    "vocal_pocket_eq": "equalizer=f=2400:width_type=o:width=1.8:g=-4.5",
+    "highpass_hz": 120,
+    "long_dialogue": {
+      "under_voice_lu": 18.5,
+      "bgm_stem_lufs": -32.5,
+      "cold_open_outro_lufs": -22.5,
+      "vocal_pocket_af": "highpass=f=160,equalizer=f=1500:width_type=o:width=2.2:g=-6.5,lowpass=f=7500",
+      "when": "multi-minute dialogue (two or more speakers, 3 min or longer); Shorts and single-voice videos keep under_voice_lufs",
+      "measured": "-26.5 LUFS bed (12.5 LU under the voice) felt heavy over 4.8 min of dialogue (owner 2026-12-11); -32.5 accepted for that cut",
+      "source": "references/house/agy-anime-lessons.md (agy anime-broadcast handoff, verified 2026-12-11)"
+    },
+    "fade_out": {
+      "short_start_offset_s": 1.7,
+      "short_duration_s": 1.6,
+      "full_start_offset_s": 2.4,
+      "full_duration_s": 2.3,
+      "tail_pad_s": 3.0,
+      "note": "Provisional outro fade-out start offsets, fade durations, and synthesis tail pad for Cybernetic Zen BGM stems (issue #48). Fade start is max(0, stem_duration_s - *_start_offset_s)."
+    }
+  },
+  "broll": {
+    "max_clip_s": 3.0,
+    "max_freeze_span_s": 0.35,
+    "max_frozen_pct": 20.0,
+    "freeze_noise_tol": 0.003,
+    "max_crop_zoom": 1.0,
+    "allow_cropping": false,
+    "fit_mode": "contain",
+    "preferred_height_px": 1080,
+    "min_height_px": 720,
+    "min_width_16_9_px": 1280,
+    "min_width_4_3_px": 960,
+    "min_fps": 24,
+    "split_panel_default_bottom_px": 1060,
+    "quality_note": "1080p preferred, hard minimum 720p (>=1280x720 for 16:9 or >=960x720 for 4:3, >=24 fps); render full uncropped B-roll frames (objectFit: contain) without intermediate downscaling or destructive center-crop zoom (owner 2026-12-18).",
+    "retro_upscale": {
+      "default_mode": "off",
+      "allowed_modes": [
+        "off",
+        "auto",
+        "pixel",
+        "3d",
+        "neural-cc0"
+      ],
+      "min_src_height_px": 200,
+      "target_4_3_px": [
+        1440,
+        1080
+      ],
+      "min_4_3_px": [
+        960,
+        720
+      ],
+      "pillarbox_luma_max_8bit": 16,
+      "pillarbox_sym_tol_px": 4,
+      "active_ar_range": [
+        1.2,
+        1.4
+      ],
+      "pixel_max_src_h_px": 256,
+      "pixel_max_colors_6bit": 512,
+      "blockiness_strong_thr": 1.35,
+      "fsr_max_scale": 2.0,
+      "face_firewall_conf_min": 0.85,
+      "face_firewall_min_h_frac": 0.08
+    }
+  },
+  "denoise": {
+    "deepfilternet_cmd": "deep-filter --pf -a 24",
+    "deepfilternet_atten_lim_db": 24,
+    "drop": [
+      "NARA-WPE (no measurable dereverb on phone audio)",
+      "afftdn (dulls HF)"
+    ],
+    "decided": "owner 2026-12-11 by test: -a 24 noise floor -59.4 dB, reverb tail -12.1 dB vs raw -7.6; -a 42 only +0.6 dB; owner blind A/B 2026-12-19 (#149, 01: A > B, docs/setup/ab-records/audio-v1-voice-edit-2026-12-19.json) locked v1_voice_edit; blind A/B 02b (#162, Owner Decision I2, docs/setup/ab-records/audio-wpe-02b-2026-12-19.json) confirmed B: v1_locked_nowpe wins 16/16 metrics (podcast_voice_isolator.py --studio-dereverb, WPE off by default / --use-wpe opt-in: stage1b_spectral_dereverb_48k + MossFormer2_SE_48K + deep-filter --pf -a 24 + adynamicequalizer 310/3.8k/6.6k + gentle -43 dBFS agate=0.0070 + 192 kHz alimiter=0.841395)",
+    "podcast_atten_lim_db": 42,
+    "scope": "deepfilternet_cmd / deepfilternet_atten_lim_db (24) = the Shorts/presenter chain; podcast_atten_lim_db (42) = the v3.0.0 podcast chain (podcast_voice_isolator.py), unchanged until an owner decision"
+  },
+  "encode": {
+    "final": {
+      "codec": "h264_nvenc",
+      "ffmpeg_args": "-c:v h264_nvenc -preset p7 -tune hq -rc vbr -cq 8 -spatial-aq 1 -temporal-aq 1 -aq-strength 8 -rc-lookahead 32 -profile:v high -pix_fmt yuv420p -g 15 -bf 2 -color_range tv -colorspace bt709 -color_primaries bt709 -color_trc bt709 -movflags +faststart",
+      "cq": 8,
+      "hwaccel_decode_args": "-hwaccel cuda",
+      "cpu_fallback_codec": "libx264",
+      "cpu_fallback_ffmpeg_args": "-c:v libx264 -preset slow -tune film -crf 18 -x264-params aq-mode=3:aq-strength=0.8:deblock=-1,-1:colorprim=bt709:transfer=bt709:colormatrix=bt709 -profile:v high -pix_fmt yuv420p -g 15 -bf 2 -flags +cgop -color_range tv -colorspace bt709 -color_primaries bt709 -color_trc bt709 -movflags +faststart",
+      "crf": 18,
+      "intermediate": "lossless (FFV1, PNG; ProRes 4444 only for alpha); Remotion render as ProRes 4444 (.mov) or h264 CRF 16 yuv420p (.mp4), never CRF 6 yuv444p",
+      "audio": "aac 192k 48 kHz",
+      "decided": "owner 2026-12-21: after a same-source side by side, locked h264_nvenc p7/hq/cq 8 with maxrate 11.8M and bufsize 20M as the production encode.final default. cq 17 remains the previous default from 2026-12-18. Later the same day the owner picked the proposed 60 fps cap, so maxrate_60fps is 15.8M and bufsize_60fps stays 28M. Zero silent CPU libx264 fallback; explicit cpu_fallback_ffmpeg_args (crf 18) only for --allow-cpu-fallback or CHAOSCUT_ALLOW_CPU_TESTS=1",
+      "maxrate_30fps": "11.8M",
+      "bufsize_30fps": "20M",
+      "maxrate_60fps": "15.8M",
+      "bufsize_60fps": "28M",
+      "rate_cap_note": "append -maxrate/-bufsize by output fps (60 fps and above use the 60fps keys 15.8M/28M under the 16M QA limit, else the 30fps keys 11.8M/20M under the 12M QA limit for VBR lookahead headroom); NVENC cq 8 default (cpu_fallback crf 18); decided 2026-12-21",
+      "colour_tag_note": "h264_nvenc writes bt709 tags via -color_range tv -colorspace bt709 -color_primaries bt709 -color_trc bt709 (verified on RTX 3060); cpu_fallback libx264 keeps x264-params colorprim/transfer/colormatrix."
+    },
+    "draft": {
+      "codec": "h264_nvenc",
+      "preset": "p5",
+      "cq": 23,
+      "fallback": "libx264 -preset medium -crf 23",
+      "use": "drafts and QA previews only, never finals"
+    },
+    "done_marker": {
+      "steps": "write the output as NAME.part.EXT next to the final, verify it with ffprobe (a video stream, a duration above zero, and an audio stream unless the stage is silent), rename it atomically to NAME.EXT on the same filesystem, then write the marker NAME.EXT.done",
+      "part_suffix": ".part",
+      "marker_suffix": ".done",
+      "helper": "shared/scripts/stage_done.sh",
+      "why": "a crashed or killed stage leaves only a .part file that cannot be mistaken for a final, and a waiting step trusts the marker instead of guessing",
+      "source": "references/house/agy-anime-lessons.md (agy Retrospective Session notes, folded 2026-12-12)"
+    },
+    "background_jobs": {
+      "process_group": "start every background job with setsid so it leads its own process group, keep its PID, and signal the whole tree through the negative PID",
+      "completion": "wait on the done marker or on the process itself (wait PID, or tail --pid), never a sleep loop that polls for completion",
+      "source": "references/house/agy-anime-lessons.md (agy Retrospective Session notes, folded 2026-12-12)"
+    },
+    "inputs": "every stage takes its input files from the episode manifest, listed one by one in order, and never from a filesystem glob, which also matches stale, partial and .part files",
+    "remotion_concurrency": 4,
+    "remotion_raw": {
+      "mp4": "--codec=h264 --crf=16 --pixel-format=yuv420p",
+      "mov": "--codec=prores --prores-profile=4444"
+    },
+    "rawvideo_pipe": {
+      "when": "long (minutes) 60 fps multi-video composites where headless Chromium/Remotion stalls or seeks cost more than they save",
+      "reader": "one sequential cv2.VideoCapture per source, no random seeks (a rewind to frame 0 is allowed for loops)",
+      "ffmpeg_in": "-f rawvideo -pix_fmt bgr24 -s WxH -r FPS -i -",
+      "caches": "precompute rounded-corner masks and per-(pill, word) caption boxes once",
+      "workers_max": 3,
+      "fallback_only": "Remotion stays the default renderer for Shorts",
+      "eta": "print done/total, fps and ETA every 900 frames, and report step-based ETAs from done and remaining steps",
+      "source": "references/house/agy-anime-lessons.md (agy anime-broadcast handoff, verified 2026-12-11)"
+    }
+  },
+  "rog": {
+    "gpu_vram_gb": 6,
+    "vram": {
+      "peak_ceiling_gb": 4.8,
+      "gate_mib_per_gb": 993.3333333,
+      "guard_margin_mib": 28,
+      "units_note": "Omar O13: one source for the VRAM limit. peak_ceiling_gb (4.8 GB, the owner's limit) is the only stored limit. The nvidia-smi gate in MiB = round(peak_ceiling_gb * gate_mib_per_gb) = 4768 MiB; the guard kill limit = gate - guard_margin_mib = 4740 MiB. gate_mib_per_gb is the conversion between the 4.8 GB ceiling and the 4768 MiB gate the skills already use (the ceiling was 4.85 until 2026-12-14, lowered to the owner's 4.8 with the factor adjusted so the MiB gate and guard did not move); it is defined here once and nowhere else. Scripts read these through house_standards.vram_limits() or house_standards.py vram.",
+      "decided": "existing repo limits, unified 2026-12-12 (Omar O13); no limit changed"
+    },
+    "power_profile_during_gpu_jobs": "power-saver; the gpu-watch governor (skills/gpu-watch) may switch to rog.watch.power.gpu_job_profile while a loading lease is active and restores the owner's profile when idle (owner t80u); never performance",
+    "measured": "BiRefNet+ViTMatte 90 frames: power-saver 71.2 s, CPU peak 87.8 C; balanced 57.1 s, CPU peak 94.6 C (reboot point 95-96 C)",
+    "job_rules": "nice -n 10, CPU threads <= 7, thermal guard per rog.thermal, llama-coder stays off unless the owner asks",
+    "decided": "owner 2026-12-11 by test",
+    "fan": "skills/rog-fan-control: render fan preset via fan_session.sh (needs the owner's one-time omg-fan install); stock quiet curve for idle; Balanced for renders only if measured peak with the render preset is <= 88 C",
+    "thermal": {
+      "pause_c": 89,
+      "resume_c": 82,
+      "abort_c": 94,
+      "scope": "hottest of CPU Tctl and GPU; pause and resume signal the WHOLE process tree (launcher shell, worker pool, ffmpeg)",
+      "preflight": "wait below pause_c before launching",
+      "workers_when_shared": 3,
+      "decided": "owner brief 2026-12-11 (pause at 89, resume at 82); abort 94 chosen under the 95-96 C reboot point, flag if you want 95",
+      "source": "references/house/agy-anime-lessons.md (agy anime-broadcast handoff, verified 2026-12-11)"
+    },
+    "watch": {
+      "interval_s": 2,
+      "stale_after_s": 10,
+      "history_max_lines": 1800,
+      "history_keep_files": 2,
+      "decisions_max_bytes": 1048576,
+      "api_port": 18790,
+      "api_history_lines": 300,
+      "cpu_overhead_max_pct": 1,
+      "nvml_release_idle_s": 30,
+      "idle_poll_s": 10,
+      "unknown_wait_s": 10,
+      "retry_s": 2,
+      "gate_retry_after_s": 15,
+      "gpu_wait_s": 30,
+      "max_wait_s": 1800,
+      "lease_ttl_s": 14400,
+      "waiter_ttl_s": 60,
+      "max_gpu_jobs": 2,
+      "gpu_busy_util_pct": 90,
+      "cpu_busy_pct": 85,
+      "cpu_lane_default_workers": 3,
+      "high_cost_start_below_c": 80,
+      "governor_enabled": false,
+      "fan": {
+        "render_at_c": 75,
+        "full_at_c": 85,
+        "hysteresis_c": 5,
+        "relax_below_c": 65,
+        "idle_hold_s": 60,
+        "dead_man_ttl_s": 7200
+      },
+      "power": {
+        "gpu_job_profile": "power-saver",
+        "never_auto": [
+          "performance"
+        ],
+        "balanced_peak_c_max": 88
+      },
+      "generic_device": {
+        "vram_reserve_frac": 0.22,
+        "thermal": {
+          "pause_c": 85,
+          "resume_c": 78,
+          "abort_c": 92,
+          "workers_when_shared": 3
+        }
+      },
+      "decided": "owner t80u 2026-12-12: GPU preferred, a watcher feeds the agent, the agent schedules GPU/CPU lanes and manages fans and energy mode. Interval, history, waits and lease numbers chosen by Nova (defaults, flag to change); fan bands sit under rog.thermal.pause_c; balanced only after a measured render-preset peak (rog.fan rule); performance never automatic (balanced measured 94.6 C CPU, rog.measured).",
+      "source": "skills/gpu-watch",
+      "protect": {
+        "admission": {
+          "ram_reserve_mib": 3072,
+          "cpu_avg_pct_max": 85,
+          "cpu_avg_window_s": 30,
+          "cpu_free_cores": 1,
+          "gpu_foreign_util_pct_max": 90,
+          "default_job_mem_mib": 512,
+          "default_job_threads": 1
+        },
+        "pause": {
+          "cpu_temp_c": 90,
+          "gpu_temp_c": 89,
+          "nvme_temp_c": 70,
+          "ram_avail_mib": 1536,
+          "earlyoom_margin_mib": 512,
+          "unknown_temp_pause_s": 30,
+          "ram_escalate_s": 120
+        },
+        "resume": {
+          "temp_hysteresis_c": 7,
+          "nvme_hysteresis_c": 5,
+          "ram_hysteresis_mib": 1024
+        },
+        "abort": {
+          "cpu_temp_c": 95,
+          "gpu_temp_c": 94,
+          "nvme_temp_c": 75,
+          "fan_zero_temp_c": 55,
+          "fan_zero_confirm_s": 6,
+          "grace_s": 10
+        },
+        "earlyoom_config": "/etc/default/earlyoom",
+        "protected_comm": "^(grok-bot|systemd|sshd|Xorg|cinnamon|lightdm|dbus-daemon|earlyoom|NetworkManager|pipewire|wireplumber)",
+        "known_env": [
+          "VP_GPU_WATCH_CMD"
+        ],
+        "rss_poll_s": 6,
+        "note": "owner 2026-12-12 10:02 (pt103u): admission, pause, abort and sensor-unknown rules. pause.ram_avail_mib is a floor: the effective pause line is max(it, earlyoom SIGTERM line + earlyoom_margin_mib) so pause always fires before earlyoom (earlyoom -m 8 means 8 % of RAM, about 1874 MiB on the ROG, above 1536). Device profiles and ~/.config/gpuwatch/overrides.json may override any key."
+      },
+      "queue": {
+        "mem_max_factor": 1.5,
+        "result_keep": 50,
+        "note": "owner 2026-12-12 10:04: strict FIFO per queue (gpu, cpu); each job in its own worker (systemd --user transient unit, else its own session); a held head blocks only its own queue; MemoryMax = declared mem x mem_max_factor only when the job declares its RAM."
+      }
+    },
+    "llama_coder": {
+      "host": "127.0.0.1",
+      "port": 18080,
+      "reserved_demo_port": 8080,
+      "model": "Qwen4-35B-A3B-UD-Q2_K_XL",
+      "engine": "llama.cpp-v111",
+      "ctx": 65536,
+      "n_cpu_moe": 38,
+      "spec_type": "draft-mtp",
+      "spec_draft_n_max": 2,
+      "cache_ram_mib": 2048,
+      "threads": 7,
+      "memory_low_gb": 12,
+      "start_limit_burst": 3,
+      "start_limit_interval_s": 300,
+      "note": "Live Qwen4 host profile (2026-12-05/06): 65536 ctx fits the 60000 OpenCode cap; n_cpu_moe 37 CUDA-OOMs on long prompts with MTP so 38 is required; default cache_ram 8192 MiB grew to ~7 GB anon RAM and filled 14 GB swap, so 2048 MiB is required; never use --no-mmap (turns 13 GB droppable CPU expert page cache into swappable anon RAM under earlyoom) or --mlock (ulimit -l 3 GB fails); keep chaosengine-stores.service at Nice=19/IOSchedulingClass=idle; GPU media/TTS/ASR jobs stay mutually exclusive with llama-coder; always run systemctl --user reset-failed before start to avoid StartLimitBurst lockout."
+    }
+  },
+  "_evidence": "references/house/revamp-quality-findings.md (measured 2026-12-11, Control v2 clip; numbers quoted per key)",
+  "picture": {
+    "order": [
+      "conform VFR->CFR 30 (fps=30,setsar=1) to a lossless FFV1 plate; tonemap HLG/PQ once",
+      "4-zone FastDVDnet (character_video_denoise.py, auto-fetching locked weights via fetch_models.py --only fastdvdnet unless CHAOSCUT_NO_AUTO_FETCH=1) on speaker A-roll or fftdnoiz on non-character plates BEFORE matting and sharpening",
+      "grade: balance -> look -> skin secondary -> finish (face never darker)",
+      "matte on the denoised plate",
+      "composite: light wrap, edge feather",
+      "sharpen LAST: cas"
+    ],
+    "conform_vf": "fps=30,setsar=1",
+    "hdr_tonemap_vf": "zscale=t=linear:npl=203,tonemap=hable:desat=0,zscale=p=bt709:t=bt709:m=bt709:r=tv,format=yuv420p",
+    "temporal_denoise_vf": "fftdnoiz=sigma=3:prev=1:next=1",
+    "temporal_denoise_dark_take_sigma": 4,
+    "grade_balance_vf": "eq=gamma=1.05:contrast=1.06:saturation=1.06,colorbalance=rs=0.02:bs=-0.02",
+    "grade_look_vf": "curves=master='0/0 0.12/0.095 0.28/0.26 0.52/0.54 0.76/0.81 1/0.98',colorbalance=rs=-0.02:bs=0.03:rh=0.02:bh=-0.02",
+    "grade_skin_vf": "selectivecolor=reds='0 0.02 0.03 0':yellows='0 -0.03 0 0'",
+    "grade_finish_vf": "vignette=angle=PI/6:dither=0",
+    "sharpen_last_vf": "cas=strength=0.15",
+    "sharpen_max": 0.2,
+    "face_luma_target_8bit": [
+      75,
+      95
+    ],
+    "skin_hue_target_deg": [
+      118,
+      123
+    ],
+    "luts": "backgrounds and B-roll only, never on the presenter plate (HaldCLUT darkened the face 71 -> 59)",
+    "vignette_rule": "always dither=0 (default dither doubled wall boil 0.36 -> 0.80)",
+    "upscale": "Lanczos only, max 1.15x for the presenter; never Real-ESRGAN/GFPGAN/CodeFormer on a real face (ESRGAN SSIM 0.935 vs Lanczos 0.966)",
+    "deband_vf": "deband=1thr=0.01:2thr=0.01:3thr=0.01:blur=0",
+    "deband_rule": "backgrounds only, only where banding shows after the YouTube simulation",
+    "grain": "none. No noise=...:allf=t and no 1.5 % sensor grain (temporal grain: 3.7x upload size, +7 % face boil after YouTube)",
+    "decided": "owner 2026-12-11 by test: winner C2 face speckle 0.48 % vs repo 2.01 %, boil 1.88 vs 3.22, detail = source",
+    "video_denoise": {
+      "decision": "fftdnoiz stays the house video denoiser",
+      "rejected": "FastDVDnet sigma 10 fp16 (1153 MiB, 2.4 fps): lower boil and speckle on the raw face (1.10 vs 1.40, 0.28 vs 0.31) but waxy skin, softer beard and shirt detail (detail 1.87 vs 2.19, shirt 0.74 vs 1.52), SSIM vs source 0.957 vs 0.981, about 2x slower",
+      "untested": "BasicVSR++ (untested; JingyunLiang/RVRT banned CC-BY-NC-4.0)",
+      "decided": "owner 2026-12-11 by test (FINDINGS 8.10)"
+    },
+    "character_video_denoise": {
+      "script": "skills/temporal-denoise/scripts/character_video_denoise.py",
+      "chroma_preclean_vf": "fftdnoiz=sigma=9.0:amount=0.98:block=8:overlap=0.5:prev=1:next=1:planes=6",
+      "chroma_preclean_default": true,
+      "zones": [
+        "detail",
+        "skin",
+        "torso",
+        "bg"
+      ],
+      "temporal_strength": {
+        "detail": 0.32,
+        "torso": 0.65,
+        "skin": 0.85,
+        "bg": 0.9
+      },
+      "optical_flow": "cv2.DISOpticalFlow PRESET_MEDIUM at half-res flow_scale with sliding-window pair cache + full-res bicubic warp + forward-backward occlusion gate (tau_fb=1.75)",
+      "coherent_pore_lock": "3-frame motion-aligned high-pass median with dead-zone coring (1.10 * sigma) and [-0.035, 0.035] clamp at 0.32 gain",
+      "region_cas_last": {
+        "detail": 0.2,
+        "torso": 0.15,
+        "skin": 0.12,
+        "bg": 0.0
+      },
+      "gpu_neural_optional": "4-zone region-masked FastDVDnet (MIT, models.lock.json#fastdvdnet, 3-slot temp1 ring cache, fp16 < 950 MiB VRAM) is the standard speaker restoration backend (auto-fetches missing locked weights via scripts/setup/fetch_models.py --only fastdvdnet unless CHAOSCUT_NO_AUTO_FETCH=1) and fails fast without silent CPU fallback in production (explicit --allow-cpu-fallback or CHAOSCUT_ALLOW_CPU_TESTS=1 only for CPU tests); JingyunLiang/RVRT (CC-BY-NC-4.0) and GAN face restorers (GFPGAN/CodeFormer/Real-ESRGAN) are strictly banned in BLOCKED_NONCOMMERCIAL",
+      "default_backend": "fastdvdnet-masked",
+      "fallback_backend": "dis-wiener",
+      "flow_scale": 0.5,
+      "yunet_stride": 3,
+      "neural_zone_sigma_mult": {
+        "detail": 0.25,
+        "skin": 1.05,
+        "torso": 1.35,
+        "bg": 1.45
+      },
+      "neural_zone_sigma_floor_8bit": {
+        "detail": 2.0,
+        "skin": 8.0,
+        "torso": 14.0,
+        "bg": 16.0
+      },
+      "multiscale_sigma_min": 0.8,
+      "detail_neural_blend": 0.35,
+      "dark_chroma_clamp_luma_max": 48.0
+    }
+  },
+  "matte": {
+    "coarse": "BiRefNet fp16 1024^2",
+    "refine": "ViTMatte-small fp16 at half resolution, 10 px trimap",
+    "temporal": "motion-gated EMA k=0.75, motion threshold 6 (box 9)",
+    "feather_sigma_px": 0.6,
+    "light_wrap": {
+      "width_px": [
+        2,
+        3
+      ],
+      "strength": [
+        0.0,
+        0.06
+      ],
+      "strength_below": 0.1,
+      "colour": "neutral: luma only, no tint (never warm or orange)",
+      "source": "sampled from the new background only, never from the old room or the foreground"
+    },
+    "source": {
+      "rule": "a matte runs only on a camera original: the source-ingest gate (skills/source-ingest, branch ChaosEngine/ingest-gate, house keys ingest.*) is step 0 and must not fail; messenger copies (WhatsApp 720x1280 HEVC about 2.55 Mbps) are never matted",
+      "min_px": [
+        1080,
+        1920
+      ],
+      "drive": "read-only: never write, rename or delete in the Drive job folder",
+      "why": "a copy is upscaled to the 1080x1920 delivery and softens the edge; honest note: a controlled test showed no measurable flicker change from compression alone",
+      "decided": "owner 2026-12-12"
+    },
+    "flicker": {
+      "gate_script": "skills/video-matting-flicker-free/scripts/matte_flicker.py",
+      "thresholds": "qa_thresholds.matte_flicker (interim, set a priori)",
+      "calibrated_size_px": [
+        540,
+        960
+      ],
+      "route": "BiRefNet + ViTMatte-small + matte.temporal EMA; BEN2 ties, SAM 2.1 and flow-guided blends do not beat it",
+      "risk": "low edge contrast (dark hair on a dark wall, about 9 grey levels) flickers 8.6, light wall (about 101) 1.7: fix at capture, not in post",
+      "decided": "part B and C screening 2026-12-12, Drive-original test 2026-12-12"
+    },
+    "fog_cleanup": {
+      "status": "optional fallback, not expected to be used (originals only); skip on a clean original (no change)",
+      "script": "skills/video-matting-flicker-free/scripts/alpha_cleanup.py",
+      "mode": "fog",
+      "ramp_px_at_540": [
+        3,
+        8
+      ],
+      "core_window_frames": 5,
+      "runs": "after matte.temporal"
+    },
+    "hair_prior": {
+      "status": "rejected",
+      "why": "a head-ellipse fill limited to a band around the jittering core raised edge flicker about 6x (10.2 vs 1.7 on the Drive clip) and flashes frames; dark hair is a capture-contrast problem",
+      "decided": "owner direction 2026-12-12, by test"
+    },
+    "script": "skills/matte-temporal-smoothing/scripts/alpha_temporal_ema.py",
+    "decided": "owner 2026-12-11 by test: edge shimmer BiRefNet 6.82, ViTMatte 4.20, + EMA 0.75 = 2.45",
+    "edge": {
+      "fg_colour_estimation": "required: replace the foreground colour in the alpha edge band with colour estimated from the opaque interior (normalised convolution) so no old-room colour survives, plus despill",
+      "choke_px": 1,
+      "coloured_rim": "none: no accent, warm or orange rim, glow or wrap on cutouts",
+      "decided": "owner rule 2026-12-11 22:45: cutouts show no coloured rim"
+    }
+  },
+  "qa_thresholds": {
+    "face_speckle_pct_max": 0.6,
+    "static_boil_tdiff_hp_max": 0.5,
+    "face_mean_y": [
+      75,
+      95
+    ],
+    "alpha_edge_shimmer_max": 3.0,
+    "matte_flicker": {
+      "status": "INTERIM, set 2026-12-12 a priori (before any real-take baseline, not tuned to pass); the Drive Hollow Knight take passes, the dark-room WhatsApp take fails",
+      "metric_script": "skills/video-matting-flicker-free/scripts/matte_flicker.py",
+      "motion_thr": 6.0,
+      "motion_box": 9,
+      "edge_flicker_mean_max": 3.0,
+      "edge_flicker_p95_max": 6.0,
+      "flash_area_pct": 0.5,
+      "flash_frames_max": 0,
+      "interior_hole_pct_max": 0.2,
+      "face_alpha_min": 0.98,
+      "face_dalpha_p95_max": 1.5,
+      "fog_pct_max_max": 0.1,
+      "fog_dalpha_mean_max": 3.0,
+      "fog_near_frac": 0.028,
+      "fog_alpha_hi": 0.6,
+      "face_enclosed_hole_frames_max": 0,
+      "glasses_roi_alpha_thr": 0.45,
+      "glasses_close_px_at_540": 0.0,
+      "glasses_hole_min_px_at_540": 32,
+      "why": "edge mean matches alpha_edge_shimmer_max (decided 2026-12-11); p95 catches bursts the mean hides; a flash (more than flash_area_pct of the presenter popping in one frame on a static source) is what the owner sees as flashing; the fog pair catches terraced partial alpha in the room that shows only on a light background; face_enclosed_hole_frames_max catches eyeglass lens/face-interior cutouts filled with background flicker"
+    },
+    "background_motion_min_mean_abs_diff": 0.15,
+    "source": "winner C2 measurements (face spk 0.48, wall thp 0.38, face Y 76-91, shimmer 2.45)",
+    "cfr_max_jitter_frames": 0.05,
+    "max_lossy_generations": 2,
+    "alpha_presenter_min_pct": 95,
+    "presenter_zoom_max": 1.2,
+    "zoom_note": "zoom check: no presenter shot may punch in past presenter_zoom_max (the 1.08-1.20x punch-in range of remotion-vertical-short); past it the phone plate is visibly upscaled",
+    "end_card_min_s": 1.8,
+    "end_card_note": "end-card check: the plan has an end card, it starts at or after the last spoken frame (no caption over it) and lasts at least end_card_min_s (the 54-frame outro at 30 fps)",
+    "caption_contrast_note": "caption contrast is measured on the FINAL frames inside each exported caption box at its mid time: WCAG ratio of the text (5th or 95th luma percentile, whichever is farther from the plate) against the plate (median), at least captions.min_contrast_ratio",
+    "alpha_note": "alpha-vs-render check: ALPHA_VIDEO must have the final's frame count, and the presenter must be found on at least alpha_presenter_min_pct of the frames inside the plan's presenter windows (Karim addendum P2)",
+    "audio_sample_rate_hz": 48000,
+    "audio_bitrate_bps_range": [
+      172000,
+      212000
+    ],
+    "generation_rule": "lossy generations counted from the lossless plate: Remotion raw render (CRF 16 or ProRes) = 1, the single final x264 = 2; any further re-encode fails. Tag: omg_lossy_generations (set by lossy_generation.py in render_short.sh)",
+    "decided": "owner 2026-12-11 (FINDINGS section 6: VFR, HDR-transfer and generation-count checks)",
+    "edge_halo": {
+      "status": "interim threshold set 2026-12-12 WITHOUT a measurement on real takes (post hoc, not tuned to pass v4); FINDINGS 8.11 must confirm or replace it",
+      "metric": "rim chroma: mean chroma magnitude in the ring 1-4 px outside the presenter alpha minus the ring 8-12 px outside (the background), 95th percentile over at least min_frames sampled frames (edge_halo.py)",
+      "max": 8.0,
+      "min_frames": 60,
+      "interim": "inspect 2x edge crops over a dark AND a light background; any coloured rim fails"
+    },
+    "face_keepout_overlap_px_max": 0,
+    "split_headroom_min_px_gt": 0,
+    "face_keepout_diff_level": 24,
+    "face_keepout_diff_px_max": 64,
+    "black_max_s": 0.5,
+    "freeze_max_s": 2.0,
+    "presenter_freeze_max_s": 0.15,
+    "presenter_freeze_max_frames": 4,
+    "presenter_freeze_noise_tol": 0.0015,
+    "silence_max_s": 1.5,
+    "silence_noise_db": -50,
+    "section_spread_lu": 4,
+    "loudness_tol_lu": 1.0,
+    "presenter_vertical_jitter_px_max": 6,
+    "presenter_vertical_jitter_note": "provisional (2026-12-11, from Control v4 analysis): high-pass (0.5 s median) vertical jitter of the tracked head top in final-frame px; handheld bounce against a static background fails",
+    "studio_voice_qa": {
+      "min_snr_db": 38.0,
+      "max_tail_db": 3.0,
+      "max_lag_ms": 15.0,
+      "gate_zero_floor_dbfs": -85.0,
+      "digital_zero_dbfs": -120.0,
+      "max_lt_neg85_excess_pct": 18.0,
+      "max_lt_neg120_excess_pct": 17.0,
+      "active_speech_rel_db": -14.0,
+      "active_drop15_pct_max": 10.0,
+      "soft_speech_min_rel_db": -24.0,
+      "soft_speech_median_delta_min_db": -18.0,
+      "mod_6_16hz_ratio_max": 6.0,
+      "abrupt_drop12_ratio_max": 2.0,
+      "abrupt_drop12_abs_per_min_max": 700.0,
+      "crest_min_db": 13.0,
+      "hf_2_4k_vs_mid_delta_min_db": -5.0,
+      "hf_4_8k_vs_mid_delta_min_db": -5.0,
+      "tail_min_improve_db": 1.0,
+      "contrast_delta_min_db": -10.0,
+      "stem_lra_min_lu": 1.5,
+      "source": "issues #144, #149, and #162 (Owner Decision I2, 2026-12-20): provisional calibration to owner-approved 02b winner B (v1_locked_nowpe, docs/setup/ab-records/audio-wpe-02b-2026-12-19.json; trimmed/full SNR 40.8/41.8 dB vs raw 31.7, offset_tail_db +2.2 dB vs A +3.7 dB, <-85 dBFS excess 12.89%/15.28%, <-120 dBFS excess 12.09%/14.57% from MossFormer2/DFN3 silence zeroing rather than agate range=0.32). Caveats tracked for next 2 real GPU episodes (#167 I4): (1) MP4 ebur128 LRA 1.9 LU motivated stem_lra_min_lu 1.5, not isolated-stem _lra_proxy_lu(); (2) archive full voiceqa.py JSON rows (incl. snr_p90_p10_db, crest_db, stem_lra_lu, band levels) and audit voiceqa.py's snr_proxy AND snr_p90_p10 condition; (3) add a relative/per-band dereverb check before promoting max_tail_db=3.0 out of provisional status"
+    },
+    "presenter_jitter_gate": {
+      "shake_psd_ratio_max": 1.25,
+      "acc_rms_ratio_max": 1.2,
+      "vel_reversals_ratio_max": 1.3,
+      "tripod_bg_hp_rms_px_max": 1.25,
+      "raw_psd_floor": 0.02,
+      "raw_acc_floor": 0.15,
+      "raw_reversals_per_s_floor": 1.5,
+      "abs_psd_max_when_raw_still": 0.08,
+      "abs_acc_max_when_raw_still": 0.4,
+      "abs_reversals_per_s_max_when_raw_still": 4.0,
+      "min_frames": 10,
+      "max_frame_count_delta": 2,
+      "max_fps_delta": 0.05,
+      "vel_deadzone_px": 0.35,
+      "default_sigma_frames": 14.0,
+      "default_soft_cap_px": 4.0,
+      "source": "issue #150 forensic audit (omg-final-fantasy-saved-square v2: 9.2x 5-15 Hz shake PSD, 2.9x acc RMS, 10x velocity reversals injected by studio_camera_polish.py chasing YuNet boxes); tripod_bg_hp_rms_px_max raised 0.85 -> 1.25 px covering verified 1.1025-1.1572 px tripod phone jitter (docs/setup/ab-records/presenter-tripod-lock-2026-12-19.json)"
+    },
+    "video_bitrate_bps_max_30fps": 12000000,
+    "video_bitrate_bps_max_60fps": 16000000,
+    "video_bitrate_note": "average video stream bit_rate of the delivered file (ffprobe); audio window qa_thresholds.audio_bitrate_bps_range unchanged; decided by Nova under Mohab's delegation (research and decide), 2026-12-12; proposal /workspace/omg-studio/research/house-standards-2026-12-12/PROPOSAL.md",
+    "alpha_align": {
+      "face_box_coverage_min": 0.95,
+      "top_to_face_bottom_over_face_h_range": [
+        1.15,
+        1.42
+      ],
+      "frames_fail_pct_max": 10,
+      "note": "geometric alpha-vs-render check (Karim round 9 P1-4): YuNet face box on the FINAL must be covered by the alpha (catches sideways shifts of about 40 px or more), and (face-box bottom - alpha top within the face columns) / face-box height must sit in the range (catches vertical shifts of about 80 px or more; measured 1.28 on the ep01 fixture). Frames without a detected face are not judged; if no frame has a face the check reports aligned=unknown and does not fail."
+    },
+    "dub_audio_qa": {
+      "hf_cutoff_hz": 6000,
+      "hf_window_s": 0.001,
+      "hf_median_kernel": 41,
+      "glitch_thresh_db": 22.0,
+      "glitch_min_level_dbfs": -50.0,
+      "glitch_min_gap_windows": 5,
+      "gap_frame_s": 0.02,
+      "gap_burst_above_bed_db": 6.0,
+      "digital_zero_dbfs": -100.0,
+      "note": "Course-dub audio QA gates ported from course-dub/scripts/glitch.py and noise_verify.py: catch HF clicks (>6 kHz 1 ms RMS vs 41-frame median), non-speech room-tone bursts (> bed median + 6 dB), and digital-zero dropouts (< -100 dBFS)."
+    },
+    "character_detail_retention_min": 0.92
+  },
+  "asr": {
+    "engine": "faster-whisper",
+    "gpu": {
+      "model": "large-v3",
+      "compute_type": "int8_float16",
+      "device": "cuda",
+      "vram_mib_measured": 2743,
+      "free_vram_mib_min": 4147,
+      "free_vram_note": "free_vram_mib_min is a FLOOR set equal to the formula result on the reference 6144 MiB card (6144 - 4740 guard + 2743 model = 4147), so the stored number and the computed threshold agree there; on a larger card the formula is higher and wins, on a smaller one nothing runs under the floor. (Omar P2-9, 2026-12-12.) auto pick uses the GPU only when nvidia-smi can be read AND free VRAM >= max(free_vram_mib_min, total - rog.vram guard + vram_mib_measured), so used + model peak stays under the guard (a fixed 3300 MiB free did not cap the peak: 2844 used + 2743 model = 5587 > 4740 guard). If the query fails (no nvidia-smi, non-zero exit) auto mode picks the CPU. An explicit --device cuda bypasses this check (Omar re-review P1/P2, 2026-12-12)"
+    },
+    "cpu_fallback": {
+      "model": "medium",
+      "compute_type": "float32",
+      "device": "cpu"
+    },
+    "forbidden": [
+      "large-v3 float16 on the GPU (4439 MiB VRAM, too close to the 4768 MiB gate)",
+      "large-v3 on CPU (int8 gave garbage Arabic, float32 was OOM-killed on a 6-8 GB box)"
+    ],
+    "alignment": "ASR words are aligned to the approved script (difflib) to repair ASR spelling and to list every difference with times; where the speaker differed from the script the SPOKEN words win (captions.text_source, owner 2026-12-11); the script spelling is used only where a human listen decided that ASR misheard",
+    "measured": "Arabic WER vs approved transcripts, ep01 / ep02: CPU medium fp32 0.407 / 0.227 in 78 / 115 s; GPU large-v3 int8_float16 0.39 / 0.148 in 3.3 / 5.7 s (2743 MiB)",
+    "pins": {
+      "faster_whisper": "1.2.1",
+      "ctranslate2": "4.9.4",
+      "models_lock": "skills/transcription/models.lock.json",
+      "note": "engine versions equal pyproject.toml [media] and requirements-lock.txt; model revisions and SHA256 are in the models lock (fetch_asr_models.py verifies them)"
+    },
+    "language_policy": {
+      "decode_language": "ar",
+      "code_switching": "Egyptian Arabic with inline English terms is decoded with language=ar plus a glossary initial_prompt; Latin tokens stay Latin and are tagged lang=en by script afterwards. Never decode the whole clip as en or auto: auto-detect picked the wrong language per segment and on a whole clip silently TRANSLATED instead of transcribing (subtitle-asr-draft bake-off)",
+      "english_only_clip": "decode_language en is allowed only when the whole clip is English (English dub chain, Automatest English podcast)",
+      "vad": "off by default (clean Demucs voice, deterministic profile); --vad is available but not validated on Egyptian Arabic: A/B it on a real clip before relying on it",
+      "decoding": {
+        "temperature": 0.0,
+        "beam_size": 5,
+        "condition_on_previous_text": false,
+        "word_timestamps": true
+      }
+    },
+    "gate": {
+      "rule": "GPU first: a GPU watcher (or the built-in check when no watcher exists) answers run or hold for each GPU transcription job; hold waits or stops, it never silently becomes a CPU run. CPU only when the caller passes --device cpu explicitly (medium float32, slow)",
+      "watcher_env": "VP_GPU_WATCH_CMD",
+      "env_prefix": "VP_GPU_",
+      "env_known": [
+        "VP_GPU_WATCH_CMD"
+      ],
+      "env_note": "any environment variable that starts with env_prefix and is not listed in env_known is treated as a misspelt watcher setting: the gate prints an error naming it and answers hold (75), it never runs and never falls back to the CPU",
+      "watcher_timeout_s": 10,
+      "default_retry_after_s": 60,
+      "exit_hold": 75,
+      "exit_no_gpu": 3,
+      "thermal": "built-in check holds at rog.thermal.pause_c (hottest of GPU and CPU Tctl); an unreadable temperature also holds",
+      "cpu_temp_required": true,
+      "cpu_temp_note": "true = hold when the CPU temperature (k10temp/coretemp hwmon) cannot be read; set false only on a machine whose CPU sensor has another driver name and has been checked by hand",
+      "decided": "owner 2026-12-12 (t80u): GPU is faster and more accurate, do not fall back to CPU; Omar's earlier auto-CPU fallback in asr_profile.py stays for the legacy transcribe_words.py only"
+    },
+    "qa": {
+      "status": "initial thresholds from the two measured episodes and the AGENTS.md word-timing rules; tune after more real runs",
+      "low_prob": 0.5,
+      "low_prob_fraction_warn": 0.2,
+      "low_prob_fraction_fail": 0.4,
+      "min_word_dur_s": 0.04,
+      "max_word_dur_s": 2.0,
+      "repeat_loop_max": 3,
+      "speech_rate_words_per_s": [
+        0.8,
+        6.0
+      ],
+      "latin_share_translation_suspect": 0.8,
+      "silent_word_db_below_p95": 30,
+      "silent_word_fraction_fail": 0.05,
+      "repeat_ngram_max": 3,
+      "repeat_ngram_n_max": 4,
+      "wer_warn": 0.3,
+      "wer_fail": 0.5,
+      "cer_warn": 0.15,
+      "cer_fail": 0.3,
+      "deviation_rate_warn": 0.15,
+      "deviation_rate_fail": 0.35,
+      "unmeasured": [
+        "low_prob",
+        "low_prob_fraction_warn",
+        "low_prob_fraction_fail",
+        "min_word_dur_s",
+        "max_word_dur_s",
+        "repeat_loop_max",
+        "repeat_ngram_max",
+        "repeat_ngram_n_max",
+        "speech_rate_words_per_s",
+        "latin_share_translation_suspect",
+        "silent_word_db_below_p95",
+        "silent_word_fraction_fail",
+        "end_past_audio_tolerance_s",
+        "zero_len_epsilon_s",
+        "overlap_tolerance_s",
+        "start_order_tolerance_s",
+        "wer_warn",
+        "wer_fail",
+        "cer_warn",
+        "cer_fail",
+        "deviation_rate_warn",
+        "deviation_rate_fail"
+      ],
+      "unmeasured_note": "every threshold here is a first guess. Reference points only: GPU large-v3 WER vs the approved transcripts was 0.39 and 0.148 on the two measured episodes, CPU medium 0.407 and 0.227 (asr.measured); ad-libs count as errors in that WER. No CER and no deviation-rate figure has been measured yet. Replace a value only with numbers from real runs, then drop it from this list",
+      "end_past_audio_tolerance_s": 0.1,
+      "zero_len_epsilon_s": 0.0005,
+      "overlap_tolerance_s": 0.01,
+      "start_order_tolerance_s": 1e-06
+    },
+    "decided": "owner 2026-12-11 by test (FINDINGS 8.10)"
+  },
+  "retention": {
+    "frame0_flat_allowed": false,
+    "visual_hook_by_s": 0.5,
+    "dead_stretch_max_s": 3.0,
+    "face_on_screen_min_pct": 65,
+    "fullscreen_broll_max_pct": 25,
+    "punchy_transitions_max": 2,
+    "card_every_s": [
+      6,
+      8
+    ],
+    "openings_to_compare": 3,
+    "jump_cut_air": "real room tone 4-8 frames with 10 ms fades, never digital silence",
+    "source": "references/house/repo-study-top10.md (top-10 + reel repo study, 2026-12-11)",
+    "speaker_only_max_s": 8
+  },
+  "captions": {
+    "read_hold_base_s": 0.5,
+    "read_hold_per_word_s": 0.3,
+    "last_line_min_s": 2.0,
+    "lead_frames": 2,
+    "group_words_high_energy": [
+      2,
+      3
+    ],
+    "group_words_calm": [
+      4,
+      6
+    ],
+    "break_on_pause_ms": 150,
+    "min_px_1080": 48,
+    "min_contrast_ratio": 3.0,
+    "split_seam_clearance_px_max": 48,
+    "arabic_animation_unit": "word",
+    "hyphen_merge_max_gap_s": 0.08,
+    "hyphen_merge_max_gap_note": "maximum silence gap in seconds between adjacent ASR tokens for opt-in hyphen merging in normalize_words.py; interim default pending real-episode evidence",
+    "source": "references/house/repo-study-top10.md (top-10 + reel repo study, 2026-12-11); references/house/agy-anime-lessons.md (agy anime-broadcast handoff, verified 2026-12-11)",
+    "text_source": "what was actually SPOKEN: verbatim ASR words, corrected to the script spelling only where the speaker followed the script; wherever the speaker ad-libbed, the spoken words win. Every difference is listed with timestamps (spoken_vs_script.py) and reviewed by a human",
+    "text_source_note": "captions.text_source governs burned-in captions and lip-sync visemes (asr_verbatim keeps spoken expansions verbatim, e.g. 'R M R F'); technical UI cards may read display_card_text overrides (e.g. 'rm -rf') emitted separately via normalize_words.py --reconciliations without altering captions",
+    "forced_alignment": {
+      "en": "torchaudio WAV2VEC2_ASR_BASE_960H, 20 ms CTC frames (permissive licence)",
+      "ar": "jonatasgrosman/wav2vec2-large-xlsr-53-arabic, 20 ms CTC frames (Apache-2.0; torchaudio MMS_FA is CC-BY-NC and is not used)",
+      "script": "skills/word-captions-arabic-english/scripts/ctc_align.py",
+      "when": "the text on screen is verbatim (what was said) and the voice is clean; use it for the starts, keep Whisper for the transcript. Aligning text that does not match the audio garbles the starts",
+      "measured": "first word after each silence of 450 ms or more, error vs the speech onset: Arabic Shorts (n=9) Whisper large-v3 median 280 ms (max 470) vs CTC 23 ms (max 43); English beats (n=8-9) Whisper median 175 ms (max 680) vs CTC 42 ms (max 257); details in references/house/agy-anime-lessons.md"
+    },
+    "sync": {
+      "method": "skills/word-captions-arabic-english/scripts/caption_sync.py: first word after each silence vs the acoustic speech onset",
+      "pause_min_ms": 450,
+      "min_pauses": 3,
+      "pause_initial_median_abs_ms_max": 120,
+      "pause_initial_max_abs_ms": 300,
+      "fix_lead_ms": 20,
+      "proposal": "calibrated on 5 English beats and 2 Arabic Shorts (17 usable pauses in total); the owner's ear check still decides"
+    }
+  },
+  "text_alignment": {
+    "baseline_dev_px_max": 2,
+    "center_offset_px_max_1080w": 4,
+    "pad_lr_diff_px_max": 2,
+    "pad_tb_diff_px_max": 3,
+    "word_gap_cv_max": 0.1,
+    "word_gap_spread_px_max": 4,
+    "min_words_for_gap": 3,
+    "highlight_shift_px_max": 1,
+    "line_pitch_dev_px_max": 2,
+    "line_balance_min_ratio": 0.5,
+    "edge_dev_px_max": 2,
+    "rules": "Every burned-in caption and every text card (character name, chapter or title card, lower third, HUD label) follows one layout. 1) One shared baseline per line, words are never centred one by one. 2) Even word spacing, every word owns a slot of equal padding. 3) The line block is centred by its INK box on the declared axis (the safe-area axis, or the declared left/right edge). 4) Padding is symmetric, left and right, top and bottom, against the plate or card. 5) The highlight changes colour or a pill over the constant slot, never word size, padding, line wrapping or glyph position (0 px active-word shift), and every highlight pill's vertical centre sits co-planar with the line's cap-band centre (never dragged down by descenders). 6) Multi-line blocks are balanced and share one line pitch. 7) Arabic keeps connected glyphs, RTL order and inline LTR terms in one run. 8) Text stays inside the safe zone of its orientation.",
+    "scope": "vertical 1080x1920 and horizontal 1920x1080, Shorts, long-form, broadcast and training layouts; the center_offset limit scales with frame width over 1080",
+    "measure": "skills/video-qa-gate/scripts/text_alignment.py reads the ink boxes of the rendered frames inside each declared region (and the renderer's text_layout/v1 export where it exists); shared/scripts/text_layout.py is the layout code every Pillow renderer uses",
+    "decided": "owner rule 2026-12-12 (WW2 horizontal render: subtitle words misaligned; 'alignment is important and so is symmetry'); numbers set by Nova under Mohab's delegation, calibrated on the before and after WW2 renders, not yet on other productions",
+    "mixed_font_rule": "a caption line that mixes Arabic and Latin runs (two fonts of the brand pair) is checked like any line: one shared baseline (baseline_dev_px_max) across both scripts, plus the pair size match in typography.pair",
+    "pill_coplanar_dev_px_max": 2
+  },
+  "motion": {
+    "exit_to_entrance_ratio": [
+      0.5,
+      0.6
+    ],
+    "word_stagger_ms": [
+      60,
+      120
+    ],
+    "next_element_start_pct_of_previous": [
+      30,
+      50
+    ],
+    "spring_damping_ratio_premium": [
+      0.7,
+      0.85
+    ],
+    "no_spring_on": [
+      "opacity",
+      "colour"
+    ],
+    "busy_remove_fraction": 0.33,
+    "time_quantise": "frame/fps floored to the frame, never rounded up",
+    "source": "references/house/repo-study-top10.md (top-10 + reel repo study, 2026-12-11)",
+    "loop_seam_max_ratio": 1.5,
+    "seamless_loop": {
+      "phase": "(i/N + t/T) % 1.0 for every particle and wisp",
+      "harmonics": "sin(2*pi*k*t/T) with integer k only",
+      "default_loop_s": 12,
+      "fps": 60,
+      "check": "skills/video-qa-gate/scripts/loop_seam_check.py (last->first step at most motion.loop_seam_max_ratio x the median step)",
+      "source": "references/house/agy-anime-lessons.md (agy anime-broadcast handoff, verified 2026-12-11)"
+    }
+  },
+  "camera": {
+    "effective_upscale_max": 1.2,
+    "effective_upscale_note": "total source-pixel magnification of a plate on screen: fit scale of the source into its box times the camera zoom at that frame. Same ceiling as qa_thresholds.presenter_zoom_max, but applied to every plate (B-roll and backgrounds too) and to the product of fit and zoom, so a small source cannot hide behind a small zoom number",
+    "punch_in": {
+      "amount": 0.08,
+      "amount_max": 0.12,
+      "hold_frames": 40,
+      "release_frames": 30,
+      "spring": {
+        "damping": 14,
+        "stiffness": 180,
+        "mass": 0.6
+      },
+      "release_damping": 200,
+      "origin_y_frac": 0.22
+    },
+    "ramp": {
+      "min_s": 0.5,
+      "default_ease": "in_out_sine",
+      "eases": [
+        "linear",
+        "in_out_sine",
+        "in_out_cubic",
+        "in_out_quad",
+        "out_cubic"
+      ]
+    },
+    "angle_cut": {
+      "min_scale_ratio": 1.08,
+      "min_hold_s": 1.0
+    },
+    "shake": {
+      "max_frames": 10,
+      "amp_px_max": 18,
+      "tau_frames": 3
+    },
+    "rigid_only": "every camera move is one uniform scale about a fixed origin plus a translation of the whole plate; no rotation, skew, perspective, non-uniform scale, lens or displacement warp, or blur on the plate",
+    "status": "interim: punch_in numbers come from the v4 Control render and motion-graphics-beats; effective_upscale_max, ramp.min_s and the angle_cut limits are set by Nova from the owner's no-distortion, no-upscaling-past-the-cap rule and are NOT yet measured on real takes; confirm or replace after the first A/B",
+    "decided": "owner request pt91u (2026-12-12): camera angles, zoom in and zoom out as reusable effects; no warping; no upscaling past the quality cap",
+    "source": "skills/camera-moves; v4 Control render (RerenderV4.tsx Punch and ColdOpen); references/house/revamp-quality-findings.md 8.6",
+    "measure": {
+      "width_px": 540,
+      "scale_tol": 0.012,
+      "max_rotation_deg": 0.3,
+      "max_median_error_px": 1.2,
+      "min_inlier_ratio": 0.6,
+      "min_matches": 40,
+      "dup_frame_max_ratio": 0.02,
+      "dup_frame_mad_min": 0.02,
+      "sharpness_min_rel": 0.3
+    },
+    "measure_note": "rendered-video check on a plate-only render at width_px: ORB matches against frame 0, a similarity fit (scale, rotation, translation), then the median error of all matches after the fit; a warped or smeared plate cannot be explained by a rigid move, so its error and rotation rise. sharpness_min_rel: Laplacian variance of a frame (centre 80 percent) over frame 0 warped by the same fitted move; a real Remotion/Chrome zoom render keeps 0.41 to 1.09 (median 0.71), a Gaussian smear of 0.7 px that starts mid-move drops to about 0.11-0.21. Limits are interim, calibrated on a synthetic textured plate rendered by Remotion 4.0.548 and by OpenCV; confirm on real takes"
+  },
+  "pixel_transform": {
+    "dissolve_len_frames": [
+      10,
+      14
+    ],
+    "grid": {
+      "cols": 12,
+      "rows": 22
+    },
+    "inset_px": 8,
+    "palette_tol": 24,
+    "cell_std_max": 14,
+    "cell_recall_min": 0.97,
+    "accent_match_min": 0.97,
+    "stray_cells_max": 4,
+    "never_over": "the presenter's face box (the dissolve keeps every cell that touches the grown face box clear) and the payoff line",
+    "full_frame_only": "a pixel wipe is full frame; a title-area-only re-cover reads as a stray box",
+    "use": "topic shifts and the cold-open to title-card hop only; one effect per beat; style_pack omg-retro-8bit lists it as the 8-bit mosaic dissolve and pixel wipe",
+    "status": "measured on the real v4 Control render 2026-12-12 with its real face boxes: forward dissolve (frames 40-51) 1.000 of 1159 predicted cells found, accent pattern 1.000, 0 cells on the face; reverse dissolve (frames 90-101) 0.999 of 1387 cells, accent 0.995; thresholds sit just under those; dissolve_len_frames spans the repo's own variants (10 Beats prototype, 12 v4, 14 outro mosaic)",
+    "decided": "owner request pt91u (2026-12-12): the pixel transformation intro of the v4 Control video as a reusable effect",
+    "source": "skills/pixel-transform-intro; omg-studio remotion/src/revamp-proto/RerenderV4.tsx; control_v4_revamp.mp4",
+    "face_tol": 6,
+    "face_std_max": 4,
+    "face_note": "face check uses a tight colour match (face_tol, face_std_max) because the v4 plate has flat near-ink dark areas (black shirt) that the loose palette_tol would count as dissolve cells; on the real v4 render 0 cells match inside the face box at tol 6, 27 and 88 at tol 24"
+  },
+  "sfx_mix": {
+    "role_offset_db_vs_voice_p95": {
+      "ui": -14,
+      "whoosh": -12,
+      "impact": -8
+    },
+    "duck_lead_s": 0.25,
+    "duck_release_s": 0.4,
+    "hits_per_min_max": 18,
+    "first_transient": "one frame after the picture event",
+    "source": "references/house/repo-study-top10.md (top-10 + reel repo study, 2026-12-11)",
+    "count_rule": "each placed SFX instance in plan.sfx; instances within 100 ms count as one hit; all roles count",
+    "merge_within_ms": 100,
+    "hits_per_10s_max": 5,
+    "dialogue_beat_hits_per_min_max": 12,
+    "transition_broll_beat_hits_per_min_max": 24,
+    "long_form_hits_per_min_max": 10,
+    "long_form_min_s": 180,
+    "same_sample_min_gap_s": 1.5,
+    "confidence": "low: house choices, revisit after counting 3-5 reference Shorts",
+    "decided": "decided by Nova under Mohab's delegation (research and decide), 2026-12-12; proposal /workspace/omg-studio/research/house-standards-2026-12-12/PROPOSAL.md"
+  },
+  "explainer": {
+    "words_per_s": 2.2,
+    "words_per_scene_max": 19,
+    "concepts_per_scene": 1,
+    "graphics_lead_s": [
+      0.15,
+      0.25
+    ],
+    "film_words_max_90s": 155,
+    "source": "references/house/repo-study-top10.md (top-10 + reel repo study, 2026-12-11)",
+    "onscreen_words_max": 5
+  },
+  "qa_review": {
+    "max_rounds_then_escalate": 3,
+    "seam_window_s": 0.2,
+    "approval_frames": "frame 0, 1.5 s, every cut and beat",
+    "note_format": "t=<s> | where | problem -> change, ranked P0/P1/P2, never a score out of 10",
+    "source": "references/house/repo-study-top10.md (top-10 + reel repo study, 2026-12-11)",
+    "preview_stills": {
+      "gate": "before any encode longer than a minute, render one still per layout and beat type with the real renderer (--preview) and run the overlap and safe-zone checks on them; merges into approval_frames",
+      "measured": "7 stills rendered in about 6 s (tool timestamps; the handoff said 3 s) and a person spotted overlapping HUD text on them before a 17,328-frame encode that took about 45 min",
+      "tool": "skills/video-qa-gate/scripts/overlay_face_overlap.py works on any overlay boxes (HUD text included) with --face omitted per item",
+      "contact_sheet": "optional: lay the preview stills out four to a sheet in a 2x2 grid, labelled with the file name, so one look covers four layouts; the per-still overlap and safe-zone checks still run on every still",
+      "contact_sheet_tool": "skills/video-qa-gate/scripts/preview_sheet.sh",
+      "source": "references/house/agy-anime-lessons.md (agy anime-broadcast handoff, verified 2026-12-11)"
+    }
+  },
+  "input_limited": {
+    "applies_to": [
+      "headroom",
+      "framing_stability",
+      "alpha_vs_render"
+    ],
+    "rule": "A presenter FRAMING gate (headroom and eye line, head-top jitter, face-box coverage of the alpha) that fails because the SOURCE footage cannot satisfy it is reported as WARN INPUT-LIMITED and does not block the exit code. The numbers stay in the output and the output carries shoot feedback. Every threshold is unchanged.",
+    "proof_required": "skills/video-qa-gate/scripts/source_feasibility.py scans the whole take at a fixed sample rate with the REAL matte (never a brightness proxy) and shows that no window as long as the Short's presenter run passes the gate, with the person never scaled and a constant upward shift of the crop as the only allowed reframing. The gate reads that report from SOURCE_FEASIBILITY_JSON; without it, or when any window can pass, the fail blocks as before.",
+    "never_input_limited": "a fail caused by our own processing: a frame-count mismatch, a presenter missing from the alpha, a vertical alpha misalignment, a face not found, a crash or bad input, a window that could pass, and every other gate",
+    "report_schema": "omg.source_feasibility.v1",
+    "decided": "owner rule 2026-12-13 03:30 (Mohab Mohie): do the best with the footage we have, do not reject a video because of input quality; a fail caused by processing still blocks",
+    "tests": "tests/test_input_limited.py (an input-limited fail warns and exits 0; a feasible source, a pipeline fail and a missing report all still fail)",
+    "pinned_window": "When the owner or editor has fixed which source window the edit uses, that window is the input: record the pin (schema omg.source_window_pin.v1: source, start_s, end_s, pinned_by, reason) and scan only that window (source_feasibility.py scan --pin PIN, report scope pinned_window). The gate honours the pinned report only when SOURCE_WINDOW_PIN_JSON records the same pin; otherwise, and when no pin is recorded, the whole-take scan applies. The warning says the window was pinned for content and gives the shoot feedback. Thresholds unchanged; pipeline failures still block.",
+    "pinned_window_decided": "decision 2026-12-13 05:47 (Option B), following owner rule Mohab Mohie 2026-12-13: do the best with what we have, we must not reject based on the quality of the input; the Hollow Knight window at 24.15 s is pinned for content"
+  },
+  "framing": {
+    "face_keepout": {
+      "applies_to": "every Short and every media type with a presenter",
+      "overlays": [
+        "graphics",
+        "callouts",
+        "sprite or mascot",
+        "captions"
+      ],
+      "box": "tracked per frame: the head+hair box from the presenter alpha in final-frame coordinates (top of hair to the neck, the widest head columns) plus margin_px; never a fixed author-declared box",
+      "overlap_px_max": 0,
+      "decided": "owner rule 2026-12-11 22:52; scope widened to all Shorts 22:55",
+      "margin_px": 30,
+      "alpha_thr": 32,
+      "neck_search_pct": [
+        0.12,
+        0.6
+      ]
+    },
+    "split_headroom": {
+      "applies_to": "the top/bottom split layout",
+      "head_and_hair_panel": "top",
+      "flat_top_rows": 3,
+      "flat_top_width_ratio_max": 0.6,
+      "flat_top_note": "a cut hairline shows as a flat, wide top edge on the FINAL alpha (a round head is narrow at the top). Mean opaque width of the top flat_top_rows rows over the widest head row above flat_top_width_ratio_max = hair cut (Karim addendum P1); 0.6 is a default chosen on synthetic heads, not yet measured on real takes",
+      "panel_pct_min": 4,
+      "min_px_gt": 0,
+      "decided": "owner rule 2026-12-11 22:52; scope widened to all Shorts 22:55",
+      "alpha_thr": 32,
+      "fail_below": "panel_pct_min is the FAIL line (owner rule), not a note",
+      "source_cropped_hair": "opaque alpha on the source plate's top edge = SOURCE_CROPPED_HAIR: reshoot, not an edit fix"
+    },
+    "headroom": {
+      "full_frame": {
+        "min_px": 96,
+        "min_pct_of_frame_h": 5.0,
+        "max_px": 442,
+        "max_frac": 0.23,
+        "top_text_safe_zone_px": 180
+      },
+      "split": {
+        "min_pct_of_panel_h": 4,
+        "max_frac": 0.23
+      },
+      "source_cropped_hair": "RESHOOT_FLAG",
+      "measure": "final presenter alpha, alpha >= framing.split_headroom.alpha_thr; panel top to first presenter row; headroom outside [min, max] FAILs; never skip source-cropped frames silently",
+      "status": "band: more headroom is NOT better (owner correction 2026-12-12); confidence medium",
+      "decided": "headroom band (golden-ratio eye line) set by Nova under Mohab's 2026-12-12 delegation",
+      "min_frac": 0.04,
+      "max_frac": 0.23,
+      "hair_to_eye_frac_of_panel": {
+        "value": 0.19,
+        "measured": "ep01 A-roll (680 frames, hair not cut): (YuNet eye y - alpha hair top) / frame height, median 0.193 (p10 0.175, p90 0.239); face-box height median 0.354 of frame height"
+      },
+      "max_derivation": "max_frac = eye_line.max_frac - typical hair-to-eye distance = 0.42 - 0.19 = 0.23; at the eye-line target the typical headroom is 0.382 - 0.19 = 0.19. Landscape MCU guidance of about 5-10 % headroom does not transfer to 9:16, where the same head is a smaller share of the taller frame; too much headroom makes the subject look like it is sinking (SCVO, Dolly and Light, Photographyicon)"
+    },
+    "eye_line": {
+      "target_frac": 0.382,
+      "min_frac": 0.33,
+      "max_frac": 0.42,
+      "full_frame": {
+        "target_px": 733,
+        "min_px": 634,
+        "max_px": 806
+      },
+      "measure": "YuNet eye y (mean of the two eye landmarks) on the final frames, or when landmarks are unusable the YuNet face-box top plus face_box_eye_offset_frac of the face-box height; minus the panel top; divided by the panel height (frame height for full-frame shots)",
+      "face_box_eye_offset_frac": 0.37,
+      "yunet_model": "face_detection_yunet_2023mar.onnx (env YUNET_MODEL, else the repo copy under shared/models)",
+      "undetected": "a presenter frame where no face is found is reported and counted; more than undetected_pct_max of presenter frames fails (never a silent pass)",
+      "undetected_pct_max": 10,
+      "sources": "target 1/phi^2 = 0.382 (golden section of the height); min 0.33 = upper rule-of-thirds line (Spahr, Composing the Frame: keep the eye line a third of the way down; SCVO interview framing); max 0.42 = house band around the target, no better-supported max found; eyes roughly halfway between crown and chin (classical facial canon, plasticsurgerykey facial proportions)",
+      "decided": "headroom band (golden-ratio eye line) set by Nova under Mohab's 2026-12-12 delegation"
+    },
+    "screen_center_1080x1920": {
+      "target_cx_px": 540.0,
+      "target_cy_px": 960.0,
+      "center_tol_cx_px": 1.0,
+      "center_tol_cy_px": 1.5,
+      "stage_x_bounds_px": [
+        72,
+        1008
+      ],
+      "stage_width_px": 936,
+      "body_y_bounds_px": [
+        339,
+        1581
+      ],
+      "spoken_outro_y_bounds_px": [
+        430,
+        1491
+      ],
+      "mindmap_inner_margin_min_px": 36,
+      "mindmap_bottom_pair_sep_min_px": 400,
+      "robo_mohab_alcove_px": [
+        792,
+        1159,
+        984,
+        1351
+      ],
+      "robo_mohab_left_content_max_x_px": 772,
+      "local_crosshair_preview_required": true,
+      "decided": "owner 2026-12-21 (Ep 2 v2 & Ep 1 v4 symmetric 540,960 screen-center lock)"
+    }
+  },
+  "shorts_formula": {
+    "scope": "one formula for every Short and TikTok with a presenter; only the brand kit style_pack differs",
+    "broll": {
+      "clips": "real gameplay or product-footage clips only, no stock or AI filler",
+      "density_reference": "Control v2",
+      "min_clips_per_38s": 5,
+      "layout": "top/bottom split on every B-roll beat: presenter on top, the clip below, a brand divider between"
+    },
+    "mascot": {
+      "required": true,
+      "source": "brand kit assets.character (OMG: Pixel Ahmed, Automatest: Robo-Mohab)"
+    },
+    "style": "the brand kit key style_pack picks the style layer from style_packs; the formula never forks per brand",
+    "decided": "owner rules 2026-12-11 22:48 and 22:55",
+    "sprite_motion": {
+      "scope": "the pixel-art presenter sprite of a video's own presenter (OMG: Pixel Ahmed; Automatest and other projects: that video's presenter, who may be Mohab or someone else)",
+      "optional": "per brand kit: assets.character.required",
+      "modes": [
+        "pop",
+        "animated"
+      ],
+      "default_mode": "pop",
+      "pop": {
+        "rule": "animated entrance (scale with overshoot, or a stepped pixel-step reveal, optional SFX), hold ONE still pose (a subtle whole-sprite bob or idle offset is OK while the pose is unchanged), then pop out",
+        "max_pose_frames": 1,
+        "entrance_frames": 5,
+        "exit_frames": 5,
+        "entrance_scale_from": 0.6,
+        "entrance_overshoot": 0.08
+      },
+      "animated": {
+        "rule": "a real motion cycle (walk, run, jump, wave, talk) with enough distinct drawings and in-betweens to read as movement",
+        "min_unique_frames": 4,
+        "cycle_fps_default": 6,
+        "cycle_fps_max": 12
+      },
+      "banned_two_frame_alternation": {
+        "rule": "BANNED: the sprite alternating between 2 frames (A-B-A-B) while on screen: pop up, loop the two frames, pop out",
+        "why": "it looks bad (owner Mohab, 2026-12-12)",
+        "unique_frames": 2,
+        "returns_min": 2,
+        "pixel_tol": 24,
+        "changed_px_min": 12,
+        "shift_px": 8,
+        "_shift_note": "pixel compare is tolerant to a whole-sprite shift of up to shift_px (the idle bob is layout sprite.bob = 4 px)"
+      },
+      "placement": "inside the house safe zones and clear of the tracked face keep-out and the captions (framing-safe-zones card)",
+      "gate": "skills/video-qa-gate/scripts/sprite_motion_check.py (plan sprite entries from export_overlays.ts, plus the rendered sprite pixels)",
+      "decided": "owner rule 2026-12-12 (pt75u): the sprite either has good movement or just pops up and pops out",
+      "required_style_packs": [
+        "omg-retro-8bit"
+      ],
+      "required_rule": "the brand kit decides: assets.character.required (true/false). A kit without that key is required only when its style_pack is in required_style_packs (OMG: Pixel Ahmed is required); every other brand treats the sprite as an optional add-on"
+    }
+  },
+  "style_packs": {
+    "omg-retro-8bit": {
+      "brand": "OMG",
+      "look": "maximum 8-bit and retro game vibes in every motion graphic and effect",
+      "keep_v2_effects": [
+        "pixel cold-open title card",
+        "living pixel studio background",
+        "CRT arcade window",
+        "pixel-icon callout dock",
+        "myth-bust strike-through",
+        "8-bit mosaic dissolve",
+        "mascot one-shot animations",
+        "pixel prop sprites"
+      ],
+      "keep_v3_effects": [
+        "pixel wipe into the A-roll",
+        "spring punch-in with a micro-shake on stressed lines",
+        "typed English chips in the top safe band",
+        "floating props in the cold open",
+        "pixel wipes into and out of B-roll",
+        "outro fade to the cold-open ink colour"
+      ],
+      "sfx": "self-synthesised chiptune and 8-bit SFX"
+    },
+    "automatest-tech": {
+      "brand": "Automatest",
+      "look": "the same formula with Automatest theme and branding, fewer 8-bit gaming elements, more futuristic tech, automation and AI motion graphics",
+      "effects": [
+        "clean HUD frames",
+        "data-flow lines",
+        "circuit and grid accents",
+        "glitch and scan transitions",
+        "terminal and code callouts"
+      ],
+      "sfx": "clean synthetic UI and automation sounds"
+    },
+    "neutral": {
+      "brand": "none",
+      "look": "plain brand-kit colours and fonts, no brand-specific effects",
+      "effects": []
+    }
+  },
+  "delivery": {
+    "short_width": 1080,
+    "short_height": 1920,
+    "short_fps": 30,
+    "short_max_s": 60
+  },
+  "ambient": {
+    "fps": 60,
+    "loop_length_s_range": [
+      4,
+      16
+    ],
+    "loop_default_s": 8,
+    "parallax_depth": {
+      "sky": 0.1,
+      "far": 0.3,
+      "mid": 0.6,
+      "near": 1.0
+    },
+    "camera_drift_pct_of_width_max": 1.5,
+    "camera_speed_px_per_s_max_at_1080w": 14,
+    "camera_harmonics": [
+      1,
+      2,
+      3
+    ],
+    "bird_count_max": 8,
+    "bird_speed_px_per_s_range": [
+      50,
+      240
+    ],
+    "bird_wingbeat_hz_range": [
+      2.5,
+      5.0
+    ],
+    "flicker_band_hz": [
+      1.5,
+      9.0
+    ],
+    "flicker_depth_max": 0.3,
+    "flicker_components_min": 3,
+    "sway_angle_deg_max": 5,
+    "metronome_autocorr_max": 0.85,
+    "metronome_lag_window_s": [
+      0.2,
+      1.0
+    ],
+    "sprite_step_px_max_at_1080w": 12,
+    "motion_energy_min_per_s": 0.04,
+    "motion_energy_max": 3.0,
+    "zone_energy_ratio_max": 1.5,
+    "loop_seam_ratio_max": 1.25,
+    "energy_grid_px": [
+      90,
+      160
+    ],
+    "flash_luminance_delta": 0.1,
+    "flash_dark_luminance_below": 0.8,
+    "flash_max_per_second": 3,
+    "flash_house_max_per_second": 2,
+    "flash_area_pct_max": 25,
+    "flash_standard": "WCAG 2.3.1 three flashes or below threshold, same limits as the Harding test, this check is a screen and not a certificate",
+    "provisional": "motion energy, zone ratio, seam ratio, metronome and house flash limits are provisional until calibrated on real renders",
+    "motion_source": {
+      "rule": "real motion from discrete animated elements, sprite frame sequences or procedural generators, composited in layers, at 60 fps",
+      "banned": [
+        "mesh or displacement warping of a still",
+        "liquify or ripple filters",
+        "AI frame interpolation or morphing of stills",
+        "Ken Burns stretch used as animation",
+        "depth map 2.5D warps that smear edges",
+        "upscaled or low quality frames"
+      ],
+      "camera": "camera drift and parallax only translate whole layers, integer pixels for the OMG pixel profile, and never warp them",
+      "decided": "owner 2026-12-12"
+    },
+    "subtle": {
+      "motion_energy_ceiling": 1.2,
+      "speed_px_per_s_max_at_1080w": 240,
+      "element_size_pct_of_width_max": 45,
+      "moving_elements_max": 40,
+      "moving_contrast_ratio_max": 3.0,
+      "foreground_motion_ratio_max": 0.5,
+      "note": "backgrounds stay in the background, provisional and A/B calibrated later by the owner"
+    },
+    "omg_pixel": {
+      "pixel_size_px": [
+        2,
+        3,
+        4,
+        6,
+        8
+      ],
+      "palette_max_colors": 32,
+      "palette_adherence_pct_min": 98,
+      "partial_alpha_pct_max": 0.5,
+      "stepped_fps_allowed": [
+        6,
+        8,
+        10,
+        12,
+        15,
+        20,
+        30
+      ],
+      "integer_scale_only": true,
+      "no_rotation": true,
+      "no_smooth_opacity_fade": true,
+      "sampling": "nearest neighbour only, no smoothing blur"
+    },
+    "presenter": {
+      "silhouette_alpha_thr": 0.5,
+      "silhouette_dilate_px_at_1080w": 24,
+      "energy_ratio_max": 0.5,
+      "readability_contrast_min": 1.5,
+      "headroom_note": "headroom zone is the band above the hair, hair top is about eye line minus the typical hair to eye distance, eye line target framing.eye_line",
+      "face_zone_source": "brand kit layoutPx.faceZone, measured per take"
+    },
+    "dof_blur": {
+      "radius_px_max_at_1080w": 6,
+      "ramp_s_min": 0.3,
+      "ramp_s_max": 1.5,
+      "foreground_kinds": [
+        "presenter",
+        "character",
+        "text_card",
+        "broll_overlay"
+      ],
+      "rule": "optional uniform depth of field style blur of the background layers only, eased ramps in and out, declared per foreground interval, never a warp, never applied to the foreground sprite or text"
+    },
+    "qa_motion": {
+      "duplicate_frame_diff_max": 0.002,
+      "held_run_tolerance_frames": 1,
+      "stepped_held_run_max_frames": 59,
+      "warp_flow_strain_max": 0.05,
+      "warp_static_ssim_min": 0.95,
+      "affine_scale_dev_max": 0.002,
+      "affine_shear_max": 0.01,
+      "edge_acutance_ratio_min": 0.85,
+      "edge_blur_ratio_min": 0.85,
+      "source_upscale_max": 1.0,
+      "provisional": "duplicate, warp, edge and upscale limits are provisional until calibrated on real renders"
+    },
+    "scope": {
+      "allowed": [
+        "OMG channel videos (One More Game), where the matted presenter is placed on a background that must be alive",
+        "Automatest course and marketing videos",
+        "school and course projects (the WW2 humanities video is the model)"
+      ],
+      "excluded": "none of the brands above, anime characters stay excluded from OMG",
+      "decided": "owner 2026-12-12, OMG added by owner request pt87u"
+    },
+    "renderer": {
+      "engine": "fframes 1.4.4 CPU backend",
+      "text_rule": "fframes never renders subtitles or any text, captions and text cards stay on Remotion or cairo and are composited on top",
+      "decided": "owner 2026-12-12"
+    },
+    "art_source": {
+      "primary": "AI image tools generate plates and sprites and the owner approves them",
+      "secondary": "a human artist working from the same brief",
+      "decided": "owner 2026-12-12"
+    }
+  },
+  "anime": {
+    "fps": 60,
+    "cue_coverage_pct_min": 70,
+    "cue_coverage_pct_target": [
+      70,
+      85
+    ],
+    "pause_glance_min_gap_s": 0.35,
+    "pause_glances_per_beat_max": 6,
+    "pause_glances_per_beat_min": 4,
+    "listen_loop_s": 12,
+    "living_background_fps": 60,
+    "nod_wiring": "NOD_PULSE on stressed words feeds the NOD2 head spring",
+    "ambient": "slow firelight glow where the scene has a fire; blinks, glances and glints stay on",
+    "gate": "skills/anime-motion-expression-timeline/scripts/cue_check.py",
+    "mouth_min_hold_frames": 4,
+    "mouth_inbetween_frames": 2,
+    "mouth_lead_ms": 30,
+    "mouth_close_silence_ms": 120,
+    "mouth_silence_db_below_peak": 38,
+    "mouth_sync_offset_ms_range": [
+      -80,
+      40
+    ],
+    "mouth_sync_corr_min": 0.3,
+    "mouth_closure_offset_ms_max": 83,
+    "mouth_sync_note": "positive offset means the mouth is late. Provisional, a proposal from the ITU-R BT.1359-1 detectability thresholds (viewers notice sound early by about 45 ms and sound late by about 125 ms), tightened for close-ups. The correlation floor is below the 0.38 measured on the one prototype line. Both need owner calibration on real packages.",
+    "beat_pause_ms": 120,
+    "blink_interval_s": [
+      2.0,
+      3.0
+    ],
+    "blink_gap_max_s": 4.0,
+    "blink_sequence": [
+      "half",
+      "half",
+      "closed",
+      "closed",
+      "closed",
+      "half",
+      "half",
+      "half"
+    ],
+    "nod_top_n_words": 3,
+    "nod_px": 7,
+    "head_step_max_deg": 1.0,
+    "head_step_max_px": 3.0,
+    "head_step_note": "largest per-frame head step allowed at 60 fps; calibrated on the prototype (0.67 deg, 1.3 px) with headroom. Provisional.",
+    "package": {
+      "schema_version": "1.0",
+      "canvas_min_px": [
+        1080,
+        1920
+      ],
+      "canvas_recommended_px": [
+        2160,
+        3840
+      ],
+      "registration_tol_pct_of_width": 3.0,
+      "min_opaque_pct": 0.01,
+      "palette_adherence_pct_min": 60,
+      "line_weight_tol_pct": 35,
+      "note": "validator thresholds for skills/anime-character-package. Palette and line-weight checks are warnings (errors under --strict) until the owner calibrates them on approved art."
+    },
+    "renderer": {
+      "engine": "fframes 1.4.4, CPU backend (tiny-skia)",
+      "scope": "the character rig only: layer compositing, swaps, transforms and acting at anime.fps",
+      "text_rule": "fframes never renders subtitles or any other text. Captions and text cards stay on Remotion or cairo and are composited on top of the fframes video.",
+      "layer_scale": "layers are box-filtered down from the package canvas to delivery size once, in premultiplied alpha, before fframes sees them",
+      "per_line_build": "every new line is a codegen of the timeline into the template crate plus a cargo release build",
+      "build_doc": "skills/anime-character-package/references/FFRAMES-BUILD.md",
+      "decided": "owner 2026-12-12 (reverses the earlier skip-fframes verdict for the anime rig only; Remotion stays for Shorts, captions and text)",
+      "measured": "same rig 315 frames 1080x1920 at 60 fps: fframes 3.0 s including encode against cairo 6.7 s, SSIM 0.995 PSNR 42.1 dB between them (research/anime-acting REPORT section 6)",
+      "source": "research/fframe/EVALUATION.md and research/anime-acting/REPORT.md in the omg-studio workspace"
+    },
+    "art_source": {
+      "primary": "AI image tools generate the layered sheet and the owner approves it",
+      "secondary": "a human artist working from the same brief",
+      "decided": "owner 2026-12-12"
+    },
+    "scope": {
+      "allowed": [
+        "Automatest course and marketing videos",
+        "school and course projects (the WW2 humanities video is the model)"
+      ],
+      "excluded": "OMG channel videos (One More Game) never use anime characters",
+      "decided": "owner 2026-12-12"
+    },
+    "measured": "agy Cut C: 61-99 % cue time per beat, 75 % overall (7 beats)",
+    "source": "references/house/agy-anime-lessons.md (agy anime-broadcast handoff, verified 2026-12-11)"
+  },
+  "typography": {
+    "scope": "burned-in captions, subtitles and text cards of every brand; the brand kit declares the fonts and the palette, this key holds the shared limits",
+    "arabic_required": true,
+    "allowed_licences": [
+      "OFL-1.1",
+      "Apache-2.0",
+      "MIT",
+      "Ubuntu-font-1.0",
+      "CC0-1.0"
+    ],
+    "pair": {
+      "rule": "each brand kit declares a matched font PAIR: Arabic runs in fonts.arabic, Latin runs (inline LTR terms, numbers) in fonts.latin, code/terms may use fonts.mono; visually matched size, one shared baseline, consistent weight and style",
+      "size_match": "x-height: the Latin font size is chosen so its x-height equals the Arabic font size times arabic_latin_x_ratio target; checked as the ratio of rendered Latin x-height to Arabic body height",
+      "latin_to_arabic_xheight_ratio_range": [
+        0.85,
+        1.2
+      ],
+      "baseline_dev_px_max": 2,
+      "weight_style": "same style family per brand: pixel+retro for OMG, tech (clean sans + mono) for Automatest",
+      "latin_size_ratio": {
+        "omg-retro-8bit": 1.046,
+        "automatest-tech": 1.012,
+        "_note": "Latin font px = Arabic font px * ratio, from the fonts' x-height (glyph x top / em): Handjet 0.471 / Pixelify Sans 0.450; IBM Plex Sans Arabic 0.522 / IBM Plex Sans 0.516. A kit may override with fonts.latin_size_ratio."
+      },
+      "weight": {
+        "arabic": 800,
+        "latin": 700
+      }
+    },
+    "brands": {
+      "omg-retro-8bit": {
+        "arabic": "Handjet",
+        "latin": "Pixelify Sans",
+        "mono": "Pixelify Sans",
+        "display_latin": "Press Start 2P",
+        "style": "pixel-retro",
+        "pairing_note": "Handjet is a pixel/variable Arabic+Latin face (OFL-1.1); Pixelify Sans is the pixel Latin partner for inline English terms; Press Start 2P stays for Latin-only display text (titles, chips), never for Arabic"
+      },
+      "automatest-tech": {
+        "arabic": "IBM Plex Sans Arabic",
+        "latin": "IBM Plex Sans",
+        "mono": "IBM Plex Mono",
+        "style": "tech",
+        "pairing_note": "IBM Plex Sans Arabic is the Arabic sibling of IBM Plex Sans, same design and metrics; IBM Plex Mono for code and technical terms"
+      },
+      "other": "declared in the brand kit (fonts.arabic, fonts.latin, fonts.mono, fonts.licences)"
+    },
+    "palette": {
+      "omg": "text colours (captions, highlight, cards) come from a per-video game palette matching the featured game (palette.source = per-video-game, with the game named), falling back to the OMG brand colours (palette.source = brand)",
+      "sources": [
+        "brand",
+        "per-video-game"
+      ],
+      "min_contrast_ratio": 4.5,
+      "outline_min_contrast_ratio": 3.0,
+      "contrast_rule": "each text colour vs its plate/background reaches min_contrast_ratio (WCAG), or the text has an outline/shadow whose colour reaches outline_min_contrast_ratio against the text and the background"
+    },
+    "checks": {
+      "font_match_iou_min": 0.55,
+      "font_match_margin_min": 0.08,
+      "tofu_rule": "a .notdef box (hollow rectangle) or a missing glyph fails; a run rendered in a system fallback font fails",
+      "direction_rule": "Arabic lines read RTL; consecutive Latin words and numbers keep LTR order inside the line; Arabic joins must be connected"
+    },
+    "fonts_dir": "shared/fonts",
+    "gate": "skills/brand-kit-manifest/scripts/brand_typography_check.py (kit) and skills/video-qa-gate/scripts/caption_typography_check.py (rendered runs)",
+    "decided": "owner rules 2026-12-12 (typography per brand, Arabic mandatory, matched Arabic+Latin font pair, mixed-line alignment)"
+  },
+  "speech_trim": {
+    "_doc": "Pause, filler and retake trimming (skills/speech-trim). Numbers are research defaults (research/speech-trim-2026-12-12/RESEARCH.md); keys listed in ab_candidates are not owner-verified and go to a blind A/B before they are treated as locked.",
+    "common": {
+      "speech_above_floor_db": 10.0,
+      "xfade_s": 0.01,
+      "retake_xfade_s": 0.03,
+      "tail_guard_s": 0.04,
+      "onset_guard_s": 0.05,
+      "tail_share": 0.4,
+      "snap_window_s": 0.04,
+      "zero_cross_window_s": 0.002,
+      "min_cut_s": 0.02,
+      "min_segment_audio_s": 0.12,
+      "min_segment_video_s": 0.3,
+      "soft_filler_isolation_s": 0.15,
+      "stutter_trunc_ratio": 0.7,
+      "phrase_gap_s": 0.3,
+      "retake_window_s": 12.0,
+      "retake_min_prefix_words": 2,
+      "room_tone_min_s": 0.5,
+      "room_tone_hole_db": 6.0,
+      "room_tone_fade_s": 0.02,
+      "punch_in_scale": 1.12,
+      "broll_window_s": 10.0,
+      "broll_if_joints_in_window": 3
+    },
+    "profiles": {
+      "shorts": {
+        "pause_target_s": 0.16,
+        "pause_trigger_s": 0.3,
+        "comma_target_s": 0.22,
+        "sentence_target_s": 0.3,
+        "dramatic_max_s": 0.7,
+        "lead_keep_s": 0.05,
+        "trail_keep_s": 0.12
+      },
+      "longform": {
+        "pause_target_s": 0.22,
+        "pause_trigger_s": 0.45,
+        "comma_target_s": 0.28,
+        "sentence_target_s": 0.4,
+        "dramatic_max_s": 1.0,
+        "lead_keep_s": 0.1,
+        "trail_keep_s": 0.3
+      },
+      "course": {
+        "pause_target_s": 0.28,
+        "pause_trigger_s": 0.6,
+        "comma_target_s": 0.32,
+        "sentence_target_s": 0.5,
+        "dramatic_max_s": 1.2,
+        "lead_keep_s": 0.15,
+        "trail_keep_s": 0.5
+      },
+      "podcast": {
+        "pause_target_s": 0.25,
+        "pause_trigger_s": 0.7,
+        "comma_target_s": 0.3,
+        "sentence_target_s": 0.45,
+        "dramatic_max_s": 1.2,
+        "lead_keep_s": 0.1,
+        "trail_keep_s": 0.4
+      }
+    },
+    "qa": {
+      "word_edge_tolerance_s": 0.01,
+      "click_ratio_max": 3.0,
+      "floor_window_s": 0.03,
+      "floor_jump_db_max": 3.0,
+      "hole_below_floor_db": 10.0,
+      "hole_s_max": 0.0,
+      "pause_tolerance_s": 0.02,
+      "min_gap_s": 0.08,
+      "residual_hard_fillers_max": 0,
+      "av_sync_max_frames": 1.0
+    },
+    "ab_candidates": [
+      "profiles.*.pause_target_s",
+      "profiles.*.pause_trigger_s",
+      "profiles.*.dramatic_max_s",
+      "common.tail_share",
+      "common.min_segment_video_s",
+      "common.xfade_s",
+      "common.punch_in_scale",
+      "breath handling (keep vs -6 dB)"
+    ],
+    "source": "research/speech-trim-2026-12-12/RESEARCH.md (Nova, 2026-12-12)"
+  },
+  "ingest": {
+    "video": {
+      "min_short_side_px": 1080,
+      "min_long_side_px": 1920,
+      "fps_allowed": [
+        30,
+        60
+      ],
+      "fps_tolerance": 0.6,
+      "fps_fail_below": 23.9,
+      "vfr_jitter_frames_max": 0.05,
+      "bitrate_fail_bps_1080x1920_30": 4000000,
+      "bitrate_warn_bps_1080x1920_30": 8000000,
+      "hdr_transfers": [
+        "smpte2084",
+        "arib-std-b67"
+      ]
+    },
+    "audio": {
+      "sample_rate_hz": 48000,
+      "sample_rate_fail_below_hz": 32000,
+      "peak_warn_dbfs": -1.0,
+      "clip_level_dbfs": -0.1,
+      "clip_run_samples_fail": 3,
+      "silent_peak_dbfs": -50.0,
+      "low_rms_warn_dbfs": -35.0,
+      "lossy_bitrate_warn_bps": 96000
+    },
+    "duration_min_s": 1.0,
+    "unmeasured": "first-guess thresholds set 2026-12-12 from the delivery size (delivery.short_width/height), the presenter upscale ceiling (picture.upscale) and the two WhatsApp copies measured on the box (720x1280 HEVC about 2.55 Mbps, audio peaks -0.02 and -0.05 dBFS); replace with numbers from original Drive takes",
+    "decided": "Nova defaults for gap 4 (owner approved the gap item 2026-12-12); thresholds not yet owner-confirmed",
+    "provisional": true,
+    "provisional_note": "Thresholds are provisional first guesses (2026-12-12). Promote after two real uses (video-retrospective); the owner confirms before they lock."
+  },
+  "publish_gate": {
+    "_doc": "Numbers and owner decisions for skills/publish-gate. Rows with an official page cite it (read 2026-12-12); rows listed under provisional are house judgement and only warn or are owner defaults.",
+    "claim_block_over_s": 60,
+    "shorts_platform_max_s": 180,
+    "brand_formats": {
+      "OMG": [
+        "short"
+      ],
+      "Automatest": [
+        "short",
+        "long"
+      ]
+    },
+    "brand_formats_decided": "owner 2026-12-12: OMG is Shorts-only for now; Automatest does Shorts and long-form",
+    "policy_max_age_days": 90,
+    "ad_check_window_s": 15,
+    "ai_disclosure": {
+      "mode": "embedded_metadata_only",
+      "studio_checkbox_default": "off",
+      "allowed_digital_source_types": [
+        "http://cv.iptc.org/newscodes/digitalsourcetype/trainedAlgorithmicMedia",
+        "http://cv.iptc.org/newscodes/digitalsourcetype/compositeWithTrainedAlgorithmicMedia",
+        "http://cv.iptc.org/newscodes/digitalsourcetype/compositeSynthetic"
+      ],
+      "xmp_mp4_uuid": "BE7ACFCB97A942E89C71999491E3AFAC",
+      "mdta_key": "com.omg.digitalsourcetype",
+      "forbidden_phrases": [
+        "ai-generated",
+        "ai generated",
+        "made with ai",
+        "synthetic voice",
+        "synthetic content",
+        "cloned voice",
+        "voice clone",
+        "voice-clone",
+        "ai dub",
+        "ai-dubbed",
+        "مولد بالذكاء",
+        "مولّد بالذكاء",
+        "بالذكاء الاصطناعي",
+        "صوت مستنسخ",
+        "صوت مولد"
+      ],
+      "decided": "owner (Mohab) 2026-12-12 (t118u): AI disclosure is invisible and inaudible, machine-readable only (embedded provenance, optional inaudible watermark); no on-screen text, no spoken line, nothing in title or description; the YouTube altered-or-synthetic checkbox defaults to OFF; the gate shows a risk reminder at publish time and the owner's choice is recorded in the manifest"
+    },
+    "hidden_markers": {
+      "_doc": "Optional provenance stamp, applied once at delivery by skills/publish-gate/scripts/hidden_markers.py stamp (invisible watermark on the first and last few seconds only, container tags, C2PA). Owner decision 2026-12-15 09:52 (pt167u): keep the mark, no rule, no gate, no thresholds; 'report' is informational and never fails.",
+      "watermark": {
+        "payload": "AI:grok-imagine-presenter",
+        "method": "dwtDctSvd",
+        "channel": "U",
+        "scale": 128,
+        "note": "128 decoded 100% at delivery and after a CRF 23 re-encode in the 2026-12-15 launch-video trial (wm-exp); only head and tail frames carry it"
+      },
+      "stamp": {
+        "head_s": 2.0,
+        "tail_s": 2.0,
+        "crf": "12",
+        "preset": "medium",
+        "note": "cuts snap to keyframes (first keyframe at or after head_s, last at or before duration - tail_s); only those GOPs are re-encoded with the master's x264 settings, the middle is stream-copied, audio is copied"
+      },
+      "container_metadata": {
+        "comment": "AI-generated presenter by Grok Imagine (anime presenter portrait); AI-assisted voice. Provenance: C2PA manifest + invisible watermark.",
+        "description": "AI-generated presenter by Grok Imagine (anime presenter portrait); AI-assisted voice. Provenance: C2PA manifest + invisible watermark.",
+        "note": "the file's container tag only; the platform title, description and pinned comment stay free of AI wording (ai_disclosure.forbidden_phrases)"
+      },
+      "c2pa": {
+        "ingredient_title_contains": "Grok",
+        "accepted_validation_failure": "signingCredential.untrusted (local test CA, no public trust list yet; issue #74)"
+      },
+      "decided": "owner 2026-12-14 18:40: hidden markers, no visible credit; owner 2026-12-15 09:52 (pt167u): keep the mark but only on the first and last few frames, implemented once in the shared delivery step, and remove the watermark rule and its enforcement (no merge, delivery, CI or QA gate, no PSNR or SSIM thresholds)"
+    },
+    "auto_dub_policy": "review_first",
+    "auto_dub_states_allowed": [
+      "off",
+      "review_first"
+    ],
+    "dub_duration_tolerance_s": 2.0,
+    "originality_note_min_chars": 40,
+    "third_party_picture_share_warn": 0.5,
+    "flash_decode_fps": 30,
+    "audio_provenance_allowed": {
+      "music": [
+        "self-synthesised",
+        "royalty-free",
+        "public-domain"
+      ],
+      "sfx": [
+        "self-synthesised",
+        "royalty-free",
+        "public-domain"
+      ],
+      "voice": [
+        "own-recording"
+      ],
+      "image": [
+        "self-made",
+        "royalty-free",
+        "public-domain",
+        "cc-by",
+        "cc-by-sa"
+      ]
+    },
+    "asset_provenance_decided": "owner 2026-12-12: music and SFX are royalty-free or self-synthesised; CC BY-SA images are allowed with credit",
+    "sidecar": {
+      "max_chars_per_s": 17,
+      "max_lines": 2,
+      "max_chars_per_line": 42,
+      "cue_s_range": [
+        1.0,
+        7.0
+      ],
+      "min_gap_frames": 2,
+      "source": "cards/aspects/subtitles.md (subtitle-industry defaults, now house keys)"
+    },
+    "provisional": [
+      "policy_max_age_days",
+      "dub_duration_tolerance_s",
+      "originality_note_min_chars",
+      "third_party_picture_share_warn",
+      "flash_decode_fps",
+      "ai_disclosure.xmp_mp4_uuid",
+      "ai_disclosure.mdta_key"
+    ],
+    "evidence": {
+      "claim_block_over_s": "support.google.com/youtube/answer/13053317 and /13486873 (read 2026-12-12): Shorts longer than one minute with an active copyright claim are blocked",
+      "shorts_platform_max_s": "same pages: vertical videos of 1 to 3 minutes are Shorts since 2024-10-15",
+      "ad_check_window_s": "support.google.com/youtube/answer/10291745 (read 2026-12-12): graphic game violence in the thumbnail or first 8 to 15 seconds gets limited ads",
+      "auto_dub_policy": "support.google.com/youtube/answer/15569972 (read 2026-12-12): auto-dub is on by default for eligible creators, cannot be edited, has a manual-publish option; support.google.com/youtube/answer/13338784: your own dub track needs the auto dub of that language deleted first",
+      "ai_disclosure": "support.google.com/youtube/answer/14328491 (read 2026-12-12): realistic synthetic voice of a real person needs disclosure, but cloning one's own voice for voice-overs or dubs is listed as not needing it; iptc.org Photo Metadata user guide (read 2026-12-12) for the digitalsourcetype URIs"
+    }
+  },
+  "post_light": {
+    "_doc": "Presenter relight lock. Owner blind two-way A/B rounds 1-4 on 2026-12-12; evidence in the omg-studio research folder pro-relight-2026-12-12.",
+    "lock": "A0",
+    "pipeline": "current post relight (low-frequency gain only) with the BT.709 colour-matrix fix on every RGB and YUV conversion; no added flood, key, fill or rim light",
+    "pinned": "2026-12-12",
+    "verified": "owner blind two-way A/B, pick S (the A0 arm) over the flood arm, t140u 2026-12-12; directional rigs rejected t119u",
+    "flood_light": false,
+    "added_shadows": false,
+    "replace_rule": "a new relight replaces the pin only after a blind two-way A/B that the owner picks",
+    "qa": {
+      "face_min_ratio": 0.99,
+      "face_ratio_blur_px": 9,
+      "lightmap_min": 1.0,
+      "no_darkening_note": "no face area (box-blurred luminance, pixels above 0.01) darkens by more than the face_min_ratio margin vs the pre-relight frame, and the light map never drops below lightmap_min over the subject",
+      "face_jitter_metric": "face_solid_jitter_norm_pct",
+      "face_jitter_delta_max_pt": 0.05,
+      "face_jitter_note": "motion-immune, measured on a solid face region normalised by the presenter's own motion so head moves do not count as light flicker; compared with the pre-relight render"
+    },
+    "decided": "owner 2026-12-12 (t140u)"
+  },
+  "retro": {
+    "_doc": "Learning retrospective after every video (skills/video-retrospective). Owner scope 2026-12-12.",
+    "mandatory": true,
+    "stage": "final stage of every video; the stage gate retro-filed blocks done",
+    "promote_after_real_uses": 2,
+    "provisional_sources": [
+      "ingest",
+      "publish_gate",
+      "ambient",
+      "camera",
+      "motion",
+      "qa_thresholds",
+      "launch_video",
+      "anime",
+      "sfx_mix",
+      "speech_trim"
+    ],
+    "ab_options_per_round": 2,
+    "owner_asks": "two-option A/B picks only, for judgments that need the owner's eye; the bot runs every other check itself",
+    "metrics": [
+      "qa_first_pass_rate",
+      "owner_corrections",
+      "render_time_min"
+    ],
+    "analytics_schema": {
+      "optional_fields": [
+        "hook_3s_pct",
+        "avg_view_pct",
+        "viewer_complaints"
+      ],
+      "viewer_complaint_fields": [
+        "complaint",
+        "metric_gate"
+      ]
+    },
+    "trend_window": 5,
+    "lessons_log": "skills/video-retrospective/log/LESSONS_LOG.md",
+    "metrics_log": "skills/video-retrospective/log/metrics.jsonl",
+    "open_items": [
+      "publish_gate flash screen calibration on the next real video (owner 2026-12-12); thresholds unchanged until then"
+    ],
+    "decided": "owner 2026-12-12 (learning retrospective and continuous improvement after every video)"
+  },
+  "launch_video": {
+    "_doc": "Thresholds for 16:9 1080p60 launch/announcement videos (#61 not-a-presentation gates, #62 technical/sync/seam/text/loudness/rights checks). Owned by cards/aspects/qa-gate.md; enforced by skills/video-qa-gate/scripts/launch_video_qa.py.",
+    "static_gate": {
+      "freezedetect_noise": 0.002,
+      "freezedetect_min_dur_s": 0.5,
+      "max_frozen_span_s": 4.0,
+      "max_frozen_total_pct": 3.0
+    },
+    "pacing": {
+      "layout_event_max_gap_s": 10.0,
+      "layout_event_mean_max_s": 8.0,
+      "max_single_state_s": 12.0,
+      "avatar_visible_min_pct": 55.0,
+      "hosting_s1_s2_min_pct": 40.0,
+      "s1_host_max_pct": 35.0,
+      "full_bleed_s3_s5_min_pct": 25.0,
+      "terminal_dock_min_height_px": 300,
+      "terminal_dock_bottom_margin_min_px": 96
+    },
+    "video": {
+      "width": 1920,
+      "height": 1080,
+      "fps_num": 60,
+      "fps_den": 1,
+      "avatar_max_dup_hold_frames": 4,
+      "mg_unique_min_pct": 90.0,
+      "av_drift_max_ms": 40.0,
+      "chunk_seam_ssim_ratio_max": 1.0
+    },
+    "text": {
+      "contrast_min_ratio": 4.5,
+      "glyph_min_px": 40,
+      "max_words_per_graphic": 5,
+      "min_duration_base_s": 1.0,
+      "min_duration_per_word_s": 0.3
+    },
+    "audio": {
+      "loudness_tolerance_lu": 0.5,
+      "music_under_voice_min_lu": 15.0,
+      "sfx_max_per_5s": 3
+    },
+    "rights_and_brand": {
+      "endscreen_clear_last_s": 20.0,
+      "endscreen_zones_1920x1080": [
+        [
+          100,
+          560,
+          620,
+          350
+        ],
+        [
+          1200,
+          560,
+          620,
+          350
+        ]
+      ],
+      "brand_delta_e2000_max": 3.0,
+      "logo_min_ssim": 0.92
+    },
+    "provisional": [
+      "static_gate.freezedetect_noise",
+      "video.mg_unique_min_pct",
+      "rights_and_brand.logo_min_ssim",
+      "rights_and_brand.endscreen_zones_1920x1080"
+    ],
+    "decided": "Nova & Karim plan review (issues #61, #62, 2026-12-14); thresholds provisional until two full launch-video renders"
+  },
+  "production_loop": {
+    "_doc": "Iterative production loop run timing (shared/scripts/production_loop.py check-timing). Background runners are killed at hard_kill; scope each run to one stage within stage_cap and wrap up (write the checkpoint) by wrap_up.",
+    "run_timing_min": {
+      "stage_cap": 40,
+      "wrap_up": 34,
+      "hard_kill": 50
+    },
+    "defect_retry_cap": 2,
+    "defect_budget_min": 60
+  },
+  "color_worlds": {
+    "dark_floor_min_hex": "#08090C",
+    "house_dark_floor_hex": "#141820",
+    "dark_lift_default": 0.14,
+    "dark_lift_max": 0.3,
+    "light_lift_default": 0.025,
+    "light_lift_max": 0.04,
+    "bisquare_stop_count": 9,
+    "grain_disable_y709_min": 0.6,
+    "accent_area_frac_max": 0.1,
+    "whole_frame_state_shift_only": true,
+    "dither": {
+      "base_frequency": 1.1,
+      "octaves": 1,
+      "seed_mod": 48,
+      "opacity_scale": 0.07
+    },
+    "grain": {
+      "base_frequency": 0.85,
+      "octaves": 2,
+      "seed_mod": 8,
+      "default_amount": 0.015
+    },
+    "scope": "synthetic motion-graphics stage grounds only; presenter A-roll keeps picture.grain = none",
+    "provenance": "clean-room concepts studied from Leonxlnx/cinetic v3.0.0 (MIT), 0 source lines copied"
+  },
+  "bitstream_color_gate": {
+    "script": "skills/video-qa-gate/scripts/bitstream_color_and_flash_check.py",
+    "required_primaries": "bt709",
+    "required_transfer": "bt709",
+    "required_matrix": "bt709",
+    "required_range": "tv",
+    "required_video_full_range_flag": 0,
+    "require_container_colr_match_vui": true,
+    "local_flash": {
+      "width": 96,
+      "height": 54,
+      "block": 4,
+      "edge_diff_min": 15.0,
+      "endpoint_diff_max": 9.0
+    },
+    "pulldown": {
+      "min_fps": 45.0,
+      "match_min": 0.9,
+      "cadences": [
+        "24->60",
+        "25->60",
+        "30->60"
+      ]
+    },
+    "pts_jitter_frames_max": 0.15,
+    "av_start_skew_frames_max": 0.55
+  }
+}

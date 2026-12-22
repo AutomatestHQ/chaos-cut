@@ -1,0 +1,17 @@
+# Skill QA declaration. Schema: docs/skill-map/QA_SCHEMA.md. Thresholds name house keys only (shared/house-standards.json).
+schema: video-producer/skill-qa/v1
+skill: subtitle-asr-draft
+status: active
+items:
+- id: subtitle-asr-draft.asr_reviewed
+  title: ASR draft reviewed against the audio
+  description: Names and game terms fixed, no invented text over silence.
+  kind: manual
+  severity: major
+  stage: captions
+  when_any:
+  - captions_arabic
+  - presenter_footage
+  manual:
+    how: Read the transcript while listening once.
+    evidence: corrected transcript

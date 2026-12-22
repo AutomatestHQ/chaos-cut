@@ -1,0 +1,16 @@
+# Skill QA declaration. Schema: docs/skill-map/QA_SCHEMA.md. Thresholds name house keys only (shared/house-standards.json).
+schema: video-producer/skill-qa/v1
+skill: anime-drawn-mouth-set
+status: active
+items:
+- id: anime-drawn-mouth-set.set_complete
+  title: Mouth set complete and consistent
+  description: One drawn shape per viseme class, same line weight and colour as the face.
+  kind: manual
+  severity: major
+  stage: compose
+  when_any:
+  - anime
+  manual:
+    how: View the mouth sheet next to the face.
+    evidence: mouth sheet

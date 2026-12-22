@@ -1,0 +1,205 @@
+{
+ "schema": "video-producer/publish-manifest/v1",
+ "video_id": "ep03-example",
+ "brand": "OMG",
+ "format": "short",
+ "platform": "youtube",
+ "final_file": "renders/ep03_final.mp4",
+ "final_sha256": null,
+ "duration_s": null,
+ "publish": false,
+ "visibility": "private",
+ "owner_yes": null,
+ "metadata_file": "data/publish_metadata.json",
+ "games": [
+  {
+   "title": "Super Mario Bros.",
+   "publisher": "nintendo"
+  }
+ ],
+ "rights": {
+  "monetised": true,
+  "owner_is_individual_creator": true,
+  "commentary_present": true,
+  "owner_policy_acceptance": {},
+  "notices": [],
+  "game_audio_in_final": false,
+  "assets_complete": true,
+  "third_party_audio_present": false,
+  "broll_clips": [
+   {
+    "file": "assets/broll/smb1_w11_a.mp4",
+    "source_url": "https://www.youtube.com/watch?v=EXAMPLE",
+    "source_span": "0:04-0:07",
+    "used_duration_s": 2.2,
+    "audio_stripped": true,
+    "publisher": "nintendo"
+   }
+  ],
+  "audio_assets": [
+   {
+    "kind": "music",
+    "file": "audio/bgm.wav",
+    "provenance": "self-synthesised",
+    "generator_script": "scripts/synth_chiptune_major.py",
+    "generator_sha256": "0000000000000000000000000000000000000000000000000000000000000000",
+    "seed": "bpm132-prog48-53-55-48"
+   },
+   {
+    "kind": "sfx",
+    "file": "audio/sfx/blip.wav",
+    "provenance": "self-synthesised",
+    "generator_script": "scripts/synth_sfx.py",
+    "generator_sha256": "0000000000000000000000000000000000000000000000000000000000000000",
+    "seed": "blip-01"
+   },
+   {
+    "kind": "voice",
+    "file": "audio/presenter_voice_cleaned_14lufs.wav",
+    "provenance": "own-recording",
+    "performer": "Pixel Ahmed",
+    "recorded_on": "2026-12-07"
+   },
+   {
+    "kind": "image",
+    "file": "assets/broll/example_cc_by_sa.png",
+    "provenance": "cc-by-sa",
+    "licence_url": "https://creativecommons.org/licenses/by-sa/4.0/",
+    "licence_file": "references/licences/cc-by-sa-4.0.txt",
+    "retrieved_on": "2026-12-12",
+    "author": "EXAMPLE",
+    "attribution_text": "صورة: EXAMPLE - CC BY-SA 4.0",
+    "credit_shown_in": "description",
+    "modified": false
+   }
+  ],
+  "private_upload_check": {
+   "status": "not_done",
+   "performed_by": "owner",
+   "checked_on": null,
+   "evidence_file": null,
+   "claim_text": null,
+   "owner_decision": null
+  }
+ },
+ "declarations": {
+  "made_for_kids": {
+   "value": null,
+   "decided_by": "owner",
+   "decided_on": null,
+   "note": "REQUIRED owner field, no default: the gate fails until the owner sets yes or no"
+  },
+  "ad_suitability": {
+   "graphic_violence_in_first_s": false,
+   "graphic_violence_in_thumbnail": false,
+   "profanity_in_title_or_thumbnail": false,
+   "sexual_content_in_game_story_or_title": false,
+   "shocking_gameplay_focus": false,
+   "first_seconds_checked_s": 15,
+   "self_rating": "all_ads",
+   "reviewed_by": "Nova",
+   "reviewed_on": "2026-12-12"
+  },
+  "originality": {
+   "note": "Own Egyptian Arabic commentary and script by the presenter; original edit and synthesised music.",
+   "human_inputs": [
+    "commentary",
+    "original_script",
+    "presenter",
+    "original_edit"
+   ],
+   "template_only": false,
+   "foreign_watermark_free": true,
+   "repetition_check": {
+    "compared_last_n": 5,
+    "verdict": "distinct",
+    "owner_override": false
+   }
+  }
+ },
+ "ai": {
+  "voice_clone": true,
+  "ai_dub": true,
+  "realistic_ai_media": false,
+  "ai_music_main_focus": false,
+  "ai_presenter": false,
+  "voice_clone_consent": {
+   "by": "Ahmed",
+   "on": "2026-12-01",
+   "ref": "consent note kept in the episode folder"
+  },
+  "embedded_provenance": {
+   "methods": [
+    "xmp-iptc",
+    "mdta"
+   ],
+   "digital_source_type": "http://cv.iptc.org/newscodes/digitalsourcetype/compositeWithTrainedAlgorithmicMedia"
+  },
+  "audio_watermark": {
+   "used": false,
+   "method": "audioseal",
+   "licence": "MIT",
+   "detected_in_final": null
+  },
+  "on_screen_ai_text": false,
+  "spoken_ai_disclosure": false,
+  "studio_checkbox": {
+   "value": "off",
+   "decided_by": "owner",
+   "decided_on": null,
+   "reminder_shown": false
+  }
+ },
+ "dubbing": {
+  "auto_dub": {
+   "state": "review_first",
+   "read_on": "2026-12-12",
+   "read_from": "studio_settings"
+  },
+  "languages": [
+   "en"
+  ],
+  "own_dubs": [
+   {
+    "language": "en",
+    "audio_file": "audio/dub_en.wav",
+    "voice_source": "ahmed_clone",
+    "reviewed": {
+     "by": "owner",
+     "on": "2026-12-12",
+     "method": "listened to the full dub against the meaning-first transcript"
+    },
+    "translated_title": "Why does Mario wear a cap? The 16-pixel trick",
+    "translated_description": "The red cap and the big moustache were a clever technical trick from the early 1980s.",
+    "upload_method": "extra_audio_track",
+    "multi_audio_access": null,
+    "auto_dub_exists": false,
+    "auto_dub_deleted": false
+   }
+  ]
+ },
+ "captions": {
+  "burned_in": true,
+  "burned_in_language": "ar",
+  "sidecars": [
+   {
+    "lang": "ar",
+    "file": "renders/ep03_final.ar.srt",
+    "default_on": false
+   },
+   {
+    "lang": "en",
+    "file": "renders/ep03_final.en.srt",
+    "default_on": false
+   }
+  ]
+ },
+ "delivery": {
+  "target": "drive-job-folder",
+  "job_folder": "<job folder name in the shared Drive>",
+  "done_prefix_rename": {
+   "status": "not_renamed",
+   "owner_yes": null
+  }
+ }
+}

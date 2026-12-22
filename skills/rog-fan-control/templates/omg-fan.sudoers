@@ -1,0 +1,3 @@
+# /etc/sudoers.d/omg-fan (mode 0440, root:root), written and visudo-checked by install-omg-fan.sh.
+# Lets the desktop user run ONLY the preset helper without a password. Replace <user> with the login name.
+<user> ALL=(root) NOPASSWD: /usr/local/sbin/omg-fan

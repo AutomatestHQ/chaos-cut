@@ -1,0 +1,66 @@
+{
+ "id": "nano-huggingface-hub-2.8.0-2026-12-21",
+ "candidate": {
+  "id": "huggingface-hub",
+  "pin": {
+   "version": "2.8.0 (core and nano venv)"
+  }
+ },
+ "incumbent": {
+  "id": "huggingface-hub",
+  "pin": {
+   "version": "2.7.0 (core and nano venv)"
+  }
+ },
+ "date": "2026-12-21",
+ "method": "blind_perceptual",
+ "blind": true,
+ "metrics": {
+  "candidate": {
+   "version": "2.8.0",
+   "duration_s": 11.87,
+   "raw_frames_24k": 284880,
+   "integrated_lufs": -14.6,
+   "peak_dbfs": -2.0,
+   "clipped_samples": 0
+  },
+  "incumbent": {
+   "version": "2.7.0",
+   "duration_s": 11.87,
+   "raw_frames_24k": 284880,
+   "integrated_lufs": -14.6,
+   "peak_dbfs": -2.0,
+   "clipped_samples": 0
+  },
+  "diff": {
+   "bit_exact": false,
+   "same_length_samples": true,
+   "max_abs_sample_diff": 2,
+   "mean_abs_sample_diff": 0.00355,
+   "raw_24k_waveform_correlation": 0.999999999591
+  },
+  "notes": "One English line, reference c09.wav, seed 9999, CUDA, weights 71ccd1d0. Only huggingface-hub changed. tqdm stayed 4.70.1. Both sides used the same linear master. Metrics screen; the owner's ear decides."
+ },
+ "blind_listening": {
+  "pairs": 1,
+  "listener": "Mohab (owner)",
+  "format": "two 48 kHz WAVs labelled only R and S, same linear master, new side randomised",
+  "owner_words": "I can't hear the difference. Let's use the newer model.",
+  "owner_result": "no audible difference; owner asked to use the newer model",
+  "answer_key_revealed_after_judging": {
+   "R": "huggingface-hub 2.8.0",
+   "S": "huggingface-hub 2.7.0"
+  },
+  "drive_folder": "Nano huggingface-hub listen 2026-12-21"
+ },
+ "result": "pass",
+ "non_inferior": true,
+ "approver": {
+  "name": "Mohab",
+  "role": "owner",
+  "authorized_by": "Mohab: 'I can't hear the difference. Let's use the newer model.'"
+ },
+ "evidence_files": [
+  "docs/setup/ab-evidence/nano-huggingface-hub-2.8.0-blind-2026-12-21.md"
+ ]
+}

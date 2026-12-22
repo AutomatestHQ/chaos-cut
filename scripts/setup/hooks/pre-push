@@ -1,0 +1,6 @@
+#!/usr/bin/env bash
+# Optional pre-push hook: enforce the A/B replacement rule before pushing. Install once: git config core.hooksPath scripts/setup/hooks
+# Read-only; never changes a lock. Policy: docs/setup/DEPENDENCY-POLICY.md
+set -euo pipefail
+cd "$(git rev-parse --show-toplevel)"
+exec python3 scripts/setup/check_ab_policy.py

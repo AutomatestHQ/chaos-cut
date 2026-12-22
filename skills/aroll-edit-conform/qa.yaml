@@ -1,0 +1,32 @@
+# Skill QA declaration. Schema: docs/skill-map/QA_SCHEMA.md. Thresholds name house keys only (shared/house-standards.json).
+schema: video-producer/skill-qa/v1
+skill: aroll-edit-conform
+status: active
+items:
+- id: aroll-edit-conform.cfr
+  title: Constant frame rate
+  description: Conformed A-roll has no variable-frame-rate jitter.
+  kind: mechanical
+  severity: major
+  stage: aroll
+  thresholds:
+  - key: qa_thresholds.cfr_max_jitter_frames
+    op: <=
+    label: jitter frames
+  when_any:
+  - presenter_footage
+  check:
+    script: skill:video-qa-gate/scripts/cfr_check.py
+    args: '{final}'
+    pass: exit code 0
+- id: aroll-edit-conform.cuts_on_words
+  title: Cuts land on word boundaries
+  description: No clipped syllable at any cut; the transcript is rescanned after every trim.
+  kind: manual
+  severity: major
+  stage: aroll
+  when_any:
+  - presenter_footage
+  manual:
+    how: Listen to each cut with 200 ms either side.
+    evidence: cut list with timestamps

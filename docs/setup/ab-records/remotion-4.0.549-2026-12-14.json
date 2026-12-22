@@ -1,0 +1,58 @@
+{
+ "id": "remotion-4.0.549-2026-12-14",
+ "candidate": {
+  "id": "remotion",
+  "pin": {
+   "version": "4.0.549 (@remotion/cli 4.0.549, react 19.3.1, react-dom 19.3.1, typescript 7.0.2, @types/react 19.3.3)"
+  }
+ },
+ "incumbent": {
+  "id": "remotion",
+  "pin": {
+   "version": "4.0.548 (@remotion/cli 4.0.548, react 19.2.0, react-dom 19.2.0, typescript 5.9.3, @types/react 19.2.2)"
+  }
+ },
+ "date": "2026-12-14",
+ "method": "benchmark_regression",
+ "blind": false,
+ "metrics": {
+  "candidate": {
+   "versions": "remotion/@remotion/cli 4.0.549 (all 23 @remotion/* at 4.0.549), react/react-dom 19.3.1, @types/react 19.3.3, typescript 7.0.2",
+   "tsc_template": "0 errors (with tsconfig types: [node])",
+   "tsc_opener_project": "0 errors",
+   "stills_5": "ok",
+   "clip_60f_render_s": 44.2,
+   "goldens": "identical numbers"
+  },
+  "incumbent": {
+   "versions": "4.0.548, react 19.2.0, @types/react 19.2.2, typescript 5.9.3",
+   "tsc_template": "0 errors",
+   "tsc_opener_project": "0 errors",
+   "stills_5": "ok",
+   "clip_60f_render_s": 33.4
+  },
+  "diff": {
+   "stills_ssim_all": 1.0,
+   "stills_psnr": "inf (5 of 5 frames)",
+   "clip_video_md5_equal": true,
+   "clip_audio_md5_equal": true,
+   "clip_ssim": 1.0,
+   "loudness_both_lufs": -12.0,
+   "camera_fx_goldens_springs_random_equal": true
+  },
+  "notes": "template copied per remotion-vertical-short step 1 (+ framing, cold-open, end-card templates), typecheck and remotion compositions; Handjet opener project (motion-sfx-transitions copy) stills f0/20/50/80/99 and a 60-frame clip with SFX, system Chrome. TypeScript 7.0.2 first failed the template typecheck (TS2591 node:fs/process in export_overlays.ts: TS 6+ no longer auto-includes @types); fixed with types: [node] in the template tsconfig, which passes on 5.9.3 and 7.0.2. Render wall time differs run to run (CPU job next to other jobs); output is bit-identical."
+ },
+ "result": "pass",
+ "approver": {
+  "name": "Nova (measured on the ROG)",
+  "role": "agent",
+  "authorized_by": "Mohab, pt176u: update all and synchronize with the repo"
+ },
+ "evidence_files": [
+  "docs/setup/ab-evidence/deps-update-2026-12-14.md",
+  "~/ai/deps-update-2026-12-14/logs/remotion_a2.log",
+  "~/ai/deps-update-2026-12-14/logs/remotion_b2.log",
+  "~/ai/deps-update-2026-12-14/logs/remotion_cmp_a2b2.log",
+  "~/ai/deps-update-2026-12-14/logs/remotion_b.log"
+ ]
+}

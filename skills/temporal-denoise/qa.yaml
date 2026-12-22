@@ -1,0 +1,23 @@
+# Skill QA declaration. Schema: docs/skill-map/QA_SCHEMA.md. Thresholds name house keys only (shared/house-standards.json).
+schema: video-producer/skill-qa/v1
+skill: temporal-denoise
+status: active
+items:
+- id: temporal-denoise.speckle_and_boil
+  title: No face speckle or static boil
+  description: Denoised plate has no speckle on the face and no boiling texture on static areas.
+  kind: manual
+  severity: major
+  stage: aroll
+  thresholds:
+  - key: qa_thresholds.face_speckle_pct_max
+    op: <=
+    label: face speckle %
+  - key: qa_thresholds.static_boil_tdiff_hp_max
+    op: <=
+    label: static boil
+  when_any:
+  - denoise
+  manual:
+    how: Play a still, well-lit stretch at 2x zoom and read vqmetrics output.
+    evidence: zoomed crop and metric values

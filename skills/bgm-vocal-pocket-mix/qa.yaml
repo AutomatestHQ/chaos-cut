@@ -1,0 +1,25 @@
+# Skill QA declaration. Schema: docs/skill-map/QA_SCHEMA.md. Thresholds name house keys only (shared/house-standards.json).
+schema: video-producer/skill-qa/v1
+skill: bgm-vocal-pocket-mix
+status: active
+items:
+- id: bgm-vocal-pocket-mix.music_under_voice
+  title: Music sits under the voice
+  description: Music is the house gap below the voice on speech blocks, and in the house range with no voice.
+  kind: mechanical
+  severity: major
+  stage: render
+  thresholds:
+  - key: bgm.under_voice_lu_range
+    op: between
+    label: music under voice LU
+  - key: bgm.no_voice_music_lufs_range
+    op: between
+    label: music loudness with no voice LUFS
+  when_any:
+  - music
+  dedupe_key: audio.music_under_voice
+  check:
+    script: skill:video-qa-gate/scripts/bgm_under_voice.py
+    args: '{final} VOICE_STEM.wav MUSIC_STEM.wav --plan EXPORTED_PLAN.json'
+    pass: exit code 0

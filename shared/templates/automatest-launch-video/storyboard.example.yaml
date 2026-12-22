@@ -1,0 +1,59 @@
+# Example beat storyboard for a 16:9 1080p60 Automatest launch video (#56, #61).
+# Validate pacing & state shares:
+#   python3 skills/video-qa-gate/scripts/launch_video_qa.py --storyboard shared/templates/automatest-launch-video/storyboard.example.yaml
+title: Example 16:9 Launch Video
+format: launch_16x9
+fps: 60
+t0: 0.0
+t1: 40.0
+states:
+  - id: b01_hook
+    state: S1
+    world: automatest
+    start: 0.0
+    end: 8.0
+    beat: Cold hook with presenter introducing the problem
+  - id: b02_teach_contract
+    state: S2
+    world: automatest
+    start: 8.0
+    end: 18.0
+    beat: Presenter teaching the core workflow beside motion graphics
+  - id: b03_broll_proof
+    state: S3
+    world: quantum
+    start: 18.0
+    end: 24.0
+    beat: Full-bleed motion card and licensed B-roll insert (<= 3 s each)
+  - id: b04_terminal_demo
+    state: S4
+    world: quantum
+    start: 24.0
+    end: 27.0
+    beat: Live terminal capture with presenter in corner dock
+    terminal_dock:
+      height: 360
+      bottom_margin: 112
+  - id: b05_teach_wrap
+    state: S2
+    world: automatest
+    start: 27.0
+    end: 35.0
+    beat: Summary points with word-anchored keyword pills
+  - id: b06_reveal
+    state: S5
+    world: quantum
+    start: 35.0
+    end: 40.0
+    beat: Full-bleed logo reveal and callout
+layout_events:
+  - 4.0
+  - 13.0
+  - 31.0
+keywords:
+  - text: Portable working contract
+    start: 9.0
+    end: 12.0
+  - text: Verified before push
+    start: 29.0
+    end: 32.0

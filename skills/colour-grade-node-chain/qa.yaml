@@ -1,0 +1,23 @@
+# Skill QA declaration. Schema: docs/skill-map/QA_SCHEMA.md. Thresholds name house keys only (shared/house-standards.json).
+schema: video-producer/skill-qa/v1
+skill: colour-grade-node-chain
+status: active
+items:
+- id: colour-grade-node-chain.skin_and_face_luma
+  title: Skin hue and face brightness as house
+  description: Grade keeps skin hue near the target and face luma in range.
+  kind: manual
+  severity: minor
+  stage: compose
+  thresholds:
+  - key: picture.skin_hue_target_deg
+    op: between
+    label: skin hue deg
+  - key: qa_thresholds.face_mean_y
+    op: between
+    label: face mean Y
+  when_any:
+  - colour_grade
+  manual:
+    how: Run skinhue.py and read the mean face luma on three frames.
+    evidence: metric values

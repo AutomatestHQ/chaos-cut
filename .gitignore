@@ -1,0 +1,55 @@
+# Secrets, OAuth & environment files (STRICTLY BLOCKED)
+*secret*.json
+*oauth*.json
+*token*.json
+*credentials*.json
+.env
+.env.*
+*.pem
+*.key
+
+# Local AI model weights & caches
+*.onnx
+*.gguf
+*.safetensors
+*.pth
+*.pt
+*.bin
+*.ckpt
+*.task
+models/
+weights/
+checkpoints/
+
+# Rendered media & temporary production workspaces
+outputs/
+renders/
+dist/
+build/
+.work_*/
+*.mp4
+*.mov
+*.mkv
+*.wav
+*.flac
+*.aac
+*.ass
+
+# Python & Node artifacts
+__pycache__/
+*.py[cod]
+*.egg-info/
+.pytest_cache/
+.ruff_cache/
+.venv/
+venv/
+node_modules/
+*.pyc
+*client_secret*.json
+*gdrive_oauth*.json
+*.token
+shared/auth/
+tests/vp-audio-*/
+
+# YuNet face detector for the eye-line gate (MIT, OpenCV Zoo); 233 KB, tracked
+!shared/face_models/face_detection_yunet_2023mar.onnx

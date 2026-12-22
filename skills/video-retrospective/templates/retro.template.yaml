@@ -1,0 +1,52 @@
+# Per-video learning retrospective (skills/video-retrospective). Copy to episodes/<id>/retro.yaml,
+# fill every section, then: python3 skills/video-retrospective/scripts/retro_check.py episodes/<id>/retro.yaml --append
+video:
+  id: FILL
+  brand: OMG
+  delivered: 2026-12-31
+worked:
+  - FILL what worked and should stay
+failed:
+  - FILL what failed or cost a re-render
+owner_feedback:            # every owner comment, triaged with skills/external-review-triage first
+  - said: FILL the owner's words or message id
+    action: FILL what changed because of it
+ab_picks:                  # two options per round; more candidates go head to head in rounds
+  - question: FILL what the owner judged
+    round: 1
+    options: [A, B]
+    pick: A
+qa_misses:                 # anything the owner caught that a check missed becomes a new check
+  - caught: FILL what the owner saw
+    missed_by: FILL the gate or qa.yaml item that should have caught it
+    new_check:
+      target: skills/video-qa-gate/qa.yaml
+      diff: |
+        +- id: FILL.new_item
+stages:                    # time and cost per stage
+  - stage: ingest
+    minutes: 0
+    cost: FILL (GPU minutes, paid API calls, none)
+lessons:                   # each lesson goes to ONE owner as a concrete diff, never a loose note
+  - lesson: FILL one sentence
+    target: cards/aspects/qa-gate.md      # or house:<dotted.key> owned by one aspect card
+    diff: |
+      -old rule line
+      +new rule line
+    shared: false          # true when portable to AutomatestHQ/chaos-engine; then upstream_pr names the branch/PR
+    upstream_pr: ""
+provisional:               # provisional limits this video exercised (keys under retro.provisional_sources)
+  - key: ingest
+    uses: 1                # real videos so far, this one included
+    status: keep           # keep (fewer than two uses), promote (owner confirms) or retune
+    evidence: FILL the measurement on this video
+metrics:
+  qa_first_pass_rate: 0.0  # share of QA gate items that passed on the first full run
+  owner_corrections: 0     # owner comments that asked for a change
+  render_time_min: 0       # wall minutes of the final render
+analytics:                 # optional post-publish retention & viewer complaint mapping
+  hook_3s_pct: 0.0
+  avg_view_pct: 0.0
+  viewer_complaints:
+    - complaint: FILL what viewers flagged
+      metric_gate: FILL metric or QA gate item (e.g. framing_stability, audio_loudness)

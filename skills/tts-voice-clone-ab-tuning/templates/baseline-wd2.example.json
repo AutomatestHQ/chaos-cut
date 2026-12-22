@@ -1,0 +1,56 @@
+{
+ "name": "baseline-wd2",
+ "description": "Frozen Qwen3-TTS 1.7B LoRA fallback ('V') preset recovered from course-dub (2026-12-06). Keep Chatterbox Nano as primary; use this only when Nano cannot run.",
+ "model": {
+  "repo": "Qwen/Qwen3-TTS-12Hz-1.7B-Base",
+  "license": "Apache-2.0",
+  "dtype": "bfloat16",
+  "attn_implementation": "sdpa",
+  "device": "cuda:0",
+  "flash_attn": false
+ },
+ "voice": {
+  "mode": "adapter",
+  "adapter": "<path-to-lora-r16-lr3e-5-epoch_07>",
+  "reference_wav": "ref/c09.wav",
+  "x_vector_only_mode": false,
+  "icl_mode": true
+ },
+ "language": "English",
+ "non_streaming_mode": false,
+ "seed": {
+  "value": 1234,
+  "candidate_seeds": [1234, 2024, 3141, 4096, 7777, 9999],
+  "how": "Call torch.manual_seed(seed) immediately before EVERY generate_voice_clone call (seeds CPU+CUDA)."
+ },
+ "generation": {
+  "do_sample": true,
+  "temperature": 0.9,
+  "top_k": 50,
+  "top_p": 1.0,
+  "repetition_penalty": 1.05,
+  "subtalker_dosample": true,
+  "subtalker_temperature": 0.9,
+  "subtalker_top_k": 50,
+  "subtalker_top_p": 1.0,
+  "max_new_tokens": 8192
+ },
+ "decode": {
+  "chunk_size": 60,
+  "left_context_size": 50,
+  "how": "speech_tokenizer.model.decoder.chunked_decode = functools.partial(..., chunk_size=60, left_context_size=50)"
+ },
+ "runtime": {
+  "torch_no_grad": true,
+  "empty_cache_after_each_call": true,
+  "env": {
+   "PYTORCH_CUDA_ALLOC_CONF": "expandable_segments:True"
+  },
+  "prompt_built_once_per_reference": true
+ },
+ "post": {
+  "atempo": 1.0,
+  "sample_rate_hz": 24000,
+  "loudnorm_note": "If running ffmpeg loudnorm on 24 kHz TTS output, pass -ar 24000 because loudnorm upsamples internally; final delivery mixes resample to 48 kHz and master to house loudness."
+ }
+}

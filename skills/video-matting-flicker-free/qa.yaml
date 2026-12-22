@@ -1,0 +1,144 @@
+# Skill QA declaration. Schema: docs/skill-map/QA_SCHEMA.md. Thresholds name house keys only (shared/house-standards.json).
+schema: video-producer/skill-qa/v1
+skill: video-matting-flicker-free
+status: active
+items:
+- id: video-matting-flicker-free.edge_flicker
+  title: Matte edge does not flicker
+  description: Mean and 95th-percentile frame-to-frame alpha change on the edge band where the source is static stay under the limits (the p95 catches bursts the mean hides).
+  kind: mechanical
+  severity: blocker
+  stage: compose
+  layer: metric
+  thresholds:
+  - key: qa_thresholds.matte_flicker.edge_flicker_mean_max
+    op: <=
+    label: edge flicker mean (8-bit)
+  - key: qa_thresholds.matte_flicker.edge_flicker_p95_max
+    op: <=
+    label: edge flicker p95 (8-bit)
+  when_any:
+  - matte
+  source: skills/video-matting-flicker-free/SKILL.md
+  check:
+    script: skill:video-matting-flicker-free/scripts/matte_flicker.py
+    args: ALPHA.mkv SOURCE.mkv --face-boxes FACEBOXES.json --json matte_flicker.json
+    pass: exit code 0
+- id: video-matting-flicker-free.no_flash
+  title: No flash frames
+  description: No frame where more than the flash area share of the presenter pops in or out (alpha change above 0.5) while the source is static.
+  kind: mechanical
+  severity: blocker
+  stage: compose
+  thresholds:
+  - key: qa_thresholds.matte_flicker.flash_area_pct
+    op: <=
+    label: popped area % of presenter
+  - key: qa_thresholds.matte_flicker.flash_frames_max
+    op: <=
+    label: flash frames
+  when_any:
+  - matte
+  source: skills/video-matting-flicker-free/SKILL.md
+  check:
+    script: skill:video-matting-flicker-free/scripts/matte_flicker.py
+    args: ALPHA.mkv SOURCE.mkv --face-boxes FACEBOXES.json --json matte_flicker.json
+    pass: exit code 0
+- id: video-matting-flicker-free.interior_holes
+  title: No transient holes inside the presenter
+  description: Worst frame share of the solid core (5-frame median alpha above 0.9, eroded) that drops below alpha 0.5.
+  kind: mechanical
+  severity: blocker
+  stage: compose
+  thresholds:
+  - key: qa_thresholds.matte_flicker.interior_hole_pct_max
+    op: <=
+    label: interior hole %
+  when_any:
+  - matte
+  source: skills/video-matting-flicker-free/SKILL.md
+  check:
+    script: skill:video-matting-flicker-free/scripts/matte_flicker.py
+    args: ALPHA.mkv SOURCE.mkv --face-boxes FACEBOXES.json --json matte_flicker.json
+    pass: exit code 0
+- id: video-matting-flicker-free.face_stability
+  title: Face stays opaque and still in the matte
+  description: Face-interior box keeps mean alpha at or above the minimum on every frame and its frame-to-frame alpha change stays under the limit.
+  kind: mechanical
+  severity: blocker
+  stage: compose
+  thresholds:
+  - key: qa_thresholds.matte_flicker.face_alpha_min
+    op: '>='
+    label: face mean alpha
+  - key: qa_thresholds.matte_flicker.face_dalpha_p95_max
+    op: <=
+    label: face alpha change p95 (8-bit)
+  when_any:
+  - matte
+  source: skills/video-matting-flicker-free/SKILL.md
+  check:
+    script: skill:video-matting-flicker-free/scripts/matte_flicker.py
+    args: ALPHA.mkv SOURCE.mkv --face-boxes FACEBOXES.json --json matte_flicker.json
+    pass: exit code 0
+- id: video-matting-flicker-free.fog_light_bg
+  title: No background fog on a light background
+  description: Partial alpha in the room away from the person (the terraced semi-transparent blobs that show only over a light background) stays under the area limit on the worst frame and does not change frame to frame.
+  kind: mechanical
+  severity: blocker
+  stage: compose
+  thresholds:
+  - key: qa_thresholds.matte_flicker.fog_pct_max_max
+    op: <=
+    label: fog % of frame (worst frame)
+  - key: qa_thresholds.matte_flicker.fog_dalpha_mean_max
+    op: <=
+    label: fog alpha change (8-bit)
+  when_any:
+  - matte
+  source: skills/video-matting-flicker-free/SKILL.md
+  check:
+    script: skill:video-matting-flicker-free/scripts/matte_flicker.py
+    args: ALPHA.mkv SOURCE.mkv --face-boxes FACEBOXES.json --json matte_flicker.json
+    pass: exit code 0
+- id: video-matting-flicker-free.face_enclosed_hole_frames
+  title: No flickering background holes inside eyeglasses or face interior
+  description: Topological enclosed background cutouts inside the tracked face/eyeglasses ROI do not exceed the maximum allowed frame count (prevents lens/eye flickering without blunting outer hair concavities).
+  kind: mechanical
+  severity: blocker
+  stage: compose
+  layer: metric
+  thresholds:
+  - key: qa_thresholds.matte_flicker.face_enclosed_hole_frames_max
+    op: <=
+    label: face enclosed hole frames
+  when_any:
+  - matte
+  source: skills/video-matting-flicker-free/SKILL.md
+  check:
+    script: skill:video-matting-flicker-free/scripts/matte_flicker.py
+    args: ALPHA.mkv SOURCE.mkv --face-boxes FACEBOXES.json --json matte_flicker.json
+    pass: exit code 0
+- id: video-matting-flicker-free.flicker_eyeball
+  title: Watch the composite for flashing at full speed
+  description: Metrics can miss a flicker a viewer sees; play the composite over a dark AND a light flat background at 100 % and 2x crop of hair and shoulders.
+  kind: manual
+  severity: major
+  stage: compose
+  when_any:
+  - matte
+  manual:
+    how: Play the composite at 1x over a dark and a light flat background, then a 2x crop of hair and shoulders, looking for any flash or crawl.
+    evidence: Two 3 s screen-grab clips (dark, light) and a line in the QA report naming the frames checked.
+- id: video-matting-flicker-free.source_original
+  title: The matte runs on a camera original (step 0)
+  description: The take passed the source-ingest gate (skills/source-ingest, house keys ingest.*) with a verdict other than fail before it was matted; a messenger copy (WhatsApp 720x1280 HEVC) is never matted.
+  kind: manual
+  severity: blocker
+  stage: aroll
+  when_any:
+  - matte
+  source: cards/aspects/matting-cutout.md
+  manual:
+    how: Run python3 skills/source-ingest/scripts/ingest_probe.py TAKE.mp4 --role presenter --out-dir intake and read intake_report.json.
+    evidence: The intake report verdict line for the take (pass or warn) and its sha256, quoted in the QA report.

@@ -1,0 +1,10 @@
+{
+  "_note": "SHA256 of every model/binary the REVAMP chain downloads (Level 3). Verify before first use: python3 shared/scripts/verify_models.py <name> <local_file>. Hashes from the Hugging Face LFS tree API (revision pinned) or sha256sum of the release asset, 2026-12-11.",
+  "models": {
+    "birefnet": {"repo": "ZhengPeng7/BiRefNet", "revision": "e2bf8e4460fc8fa32bba5ea4d94b3233d367b0e4", "file": "model.safetensors", "sha256": "9ab37426bf4de0567af6b5d21b16151357149139362e6e8992021b8ce356a154", "bytes": 444473596, "license": "MIT", "role": "coarse matte"},
+    "vitmatte_small_safetensors": {"repo": "hustvl/vitmatte-small-composition-1k", "revision": "6a58ad7646403c1df626fbd746900aec7361ea1d", "file": "model.safetensors", "sha256": "bda9289db1bb6762d978b42d1c62ae3f34daf7497171a347a1d09657efd788cb", "bytes": 103294572, "license": "Apache-2.0", "role": "matte refine"},
+    "vitmatte_small_bin": {"repo": "hustvl/vitmatte-small-composition-1k", "revision": "6a58ad7646403c1df626fbd746900aec7361ea1d", "file": "pytorch_model.bin", "sha256": "6ec6aed44bc8d8ab7f4d0ff46da3520a534cf5a97a8262404ff6efa9ae33b1e5", "bytes": 103349013, "license": "Apache-2.0", "role": "matte refine (legacy loader)"},
+    "deep_filter_cli": {"url": "https://github.com/Rikorose/DeepFilterNet/releases/download/v0.5.6/deep-filter-0.5.6-x86_64-unknown-linux-musl", "sha256": "70775e251eee44c0f2451a1e833326cf8bcbbe304d3e7cd12851e6fce72ef7da", "bytes": 36417296, "license": "MIT OR Apache-2.0", "role": "voice denoise/dereverb (DeepFilterNet3 embedded), run as deep-filter --pf -a 24"},
+    "deepfilternet3_onnx": {"url": "https://github.com/Rikorose/DeepFilterNet/raw/v0.5.6/models/DeepFilterNet3_onnx.tar.gz", "sha256": "c94d91f70911001c946e0fabb4aa9adc37045f45a03b56008cb0c8244cb63616", "bytes": 7983136, "license": "MIT OR Apache-2.0", "role": "DeepFilterNet3 weights for the Python/ONNX path"}
+  }
+}

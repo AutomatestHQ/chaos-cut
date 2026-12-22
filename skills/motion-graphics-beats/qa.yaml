@@ -1,0 +1,23 @@
+# Skill QA declaration. Schema: docs/skill-map/QA_SCHEMA.md. Thresholds name house keys only (shared/house-standards.json).
+schema: video-producer/skill-qa/v1
+skill: motion-graphics-beats
+status: active
+items:
+- id: motion-graphics-beats.motion_timing
+  title: Motion timing and loop seams
+  description: Exit shorter than entrance; looped elements have no visible seam.
+  kind: manual
+  severity: minor
+  stage: compose
+  thresholds:
+  - key: motion.exit_to_entrance_ratio
+    op: between
+    label: exit to entrance ratio
+  - key: motion.loop_seam_max_ratio
+    op: <=
+    label: loop seam ratio
+  when_any:
+  - short_vertical
+  manual:
+    how: Frame-step one entrance, one exit and one loop seam.
+    evidence: frame strip

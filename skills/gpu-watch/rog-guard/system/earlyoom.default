@@ -1,0 +1,6 @@
+# rog-guard (2026-12-04). Act when BOTH available RAM and free swap are low:
+#   SIGTERM: RAM avail <= 8% (~1.8 GB) AND swap free <= 70% (>= ~4.2 GB swap used)
+#   SIGKILL: RAM avail <= 4% (~0.9 GB) AND swap free <= 40%
+# Prefer heavy jobs; never pick Grok Bot, sshd, the desktop session or system daemons.
+# (No quotes/spaces in regexes: systemd splits $EARLYOOM_ARGS on whitespace.)
+EARLYOOM_ARGS="-m 8,4 -s 70,40 -r 3600 -p --prefer ^(python3|python|llama-server|llama-bench|hf|ffmpeg|chrome|node|opencode) --avoid ^(grok-bot|sshd|Xorg|cinnamon|systemd|lightdm|dbus-daemon|earlyoom|_TeamViewer|teamviewerd|NetworkManager|pipewire|wireplumber|pulseaudio|rog-gpu-hang)"

@@ -1,0 +1,1544 @@
+{
+ "schema": "vp-models-lock/v1",
+ "_doc": "Every model, downloaded binary and font the pipeline needs. Fetch + verify: python3 scripts/setup/fetch_models.py [--profile minimal|gpu|extras|all] [--only ID,...]. sha256 null = small text file pinned by the git revision (HF tree has no sha256 for non-LFS files). Target dirs expand ${VP_MODELS_DIR} (default ~/.local/share/video-producer/models), ${VP_TOOLS_DIR} (~/.local/share/video-producer/tools), ${VP_BIN_DIR} (~/.local/bin), ${VP_FONTS_DIR} (~/.local/share/fonts/video-producer), ${TORCH_HOME} (~/.cache/torch). Hashes captured 2026-12-12 from the Hugging Face tree API (LFS oid) or sha256sum of the downloaded asset. Fonts: google/fonts @ 97b86ff6f36da243cc5de16185f9e82eebec2970.",
+ "_optional_entry_fields": {
+  "code_licence": "SPDX licence of source code only; never inherited by weights_licence",
+  "weights_licence": "Explicit SPDX/terms for pretrained weights ('UNSTATED' fails production profiles)",
+  "dataset_provenance": "String (Wave 3 speech models) or structured dict {'datasets': [str, ...], 'commercial_status': str}; NC_BLOCKED fails production profiles",
+  "accept_required": "Optional boolean indicating explicit user/owner acceptance gate before use",
+  "reference_parity": "Optional object {'max_abs_diff': float} recording checkpoint conversion/parity tolerance",
+  "conversion_output_bytes": "Optional integer staging estimate for checkpoint-to-safetensors conversion output"
+ },
+ "profiles": {
+  "minimal": "box / CPU-only: QA gate, captions on CPU, Remotion renders, loudness, delivery",
+  "gpu": "full NVIDIA workstation: adds GPU ASR, CTC alignment, matting, Chatterbox Nano + DFN3 English dub chain",
+  "extras": "optional routes: anime rig (Rhubarb), Demucs, ClearVoice, BEN2, MediaPipe, speaker metrics (opt_in_flag entries require explicit --only)"
+ },
+ "models": [
+  {
+   "id": "faster-whisper-large-v3",
+   "kind": "hf",
+   "repo": "Systran/faster-whisper-large-v3",
+   "revision": "edaa852ec7e145841d8ffdb056a99866b5f0a478",
+   "licence": "MIT",
+   "weights_licence": "MIT",
+   "dataset_provenance": "OpenAI Whisper large-v3 weights (1M h weakly labeled + 4M h pseudo-labeled multilingual audio per OpenAI model card; CTranslate2 conversion by Systran)",
+   "profiles": [
+    "gpu"
+   ],
+   "role": "ASR word timestamps (house asr gpu profile, int8_float16 on CUDA)",
+   "used_by": [
+    "word-captions-arabic-english",
+    "speech-clip-content-qa",
+    "anime-portrait-talking-rig"
+   ],
+   "target_dir": "${VP_MODELS_DIR}/hf/Systran--faster-whisper-large-v3",
+   "hf_cache": true,
+   "files": [
+    {
+     "path": "config.json",
+     "size": 2394,
+     "sha256": "a9306624f5ec14270a014b647e5c316b6e03a662c369758d1b90697a7b0655b9",
+     "url": "https://huggingface.co/Systran/faster-whisper-large-v3/resolve/edaa852ec7e145841d8ffdb056a99866b5f0a478/config.json"
+    },
+    {
+     "path": "model.bin",
+     "size": 3087284237,
+     "sha256": "69f74147e3334731bc3a76048724833325d2ec74642fb52620eda87352e3d4f1",
+     "url": "https://huggingface.co/Systran/faster-whisper-large-v3/resolve/edaa852ec7e145841d8ffdb056a99866b5f0a478/model.bin"
+    },
+    {
+     "path": "preprocessor_config.json",
+     "size": 340,
+     "sha256": "7ccc62c6f2765af1f3b46c00c9b5894426835a05021c8b9c01eecb6dfb542711",
+     "url": "https://huggingface.co/Systran/faster-whisper-large-v3/resolve/edaa852ec7e145841d8ffdb056a99866b5f0a478/preprocessor_config.json"
+    },
+    {
+     "path": "tokenizer.json",
+     "size": 2480617,
+     "sha256": "6d8cbd7cd0d8d5815e478dac67b85a26bbe77c1f5e0c6d76d1ce2abc0e5f21ca",
+     "url": "https://huggingface.co/Systran/faster-whisper-large-v3/resolve/edaa852ec7e145841d8ffdb056a99866b5f0a478/tokenizer.json"
+    },
+    {
+     "path": "vocabulary.json",
+     "size": 1068114,
+     "sha256": "c69260f2ab26d659b7c398f9a2b2b48ed0df16c3b47d7326782fd9cba71690c1",
+     "url": "https://huggingface.co/Systran/faster-whisper-large-v3/resolve/edaa852ec7e145841d8ffdb056a99866b5f0a478/vocabulary.json"
+    }
+   ],
+   "size": 3090835702,
+   "verification": "verified",
+   "verified_at": "2026-12-12",
+   "verified_by": "Nova (measured)",
+   "verified_on": "rog-g14-ga401qm (RTX 3060 Laptop 6 GB, Linux Mint 22.3)",
+   "evidence": "shared/house-standards.json#asr; references/house/agy-anime-lessons.md",
+   "note": "int8_float16 peak 2743 MiB measured on the ROG"
+  },
+  {
+   "id": "faster-whisper-medium",
+   "kind": "hf",
+   "repo": "Systran/faster-whisper-medium",
+   "revision": "08e178d48790749d25932bbc082711ddcfdfbc4f",
+   "licence": "MIT",
+   "weights_licence": "MIT",
+   "dataset_provenance": "OpenAI Whisper medium weights (680k h multilingual/multitask weakly supervised audio per OpenAI Whisper paper; CTranslate2 conversion by Systran)",
+   "profiles": [
+    "minimal",
+    "gpu"
+   ],
+   "role": "ASR on CPU (house asr cpu profile, float32)",
+   "used_by": [
+    "word-captions-arabic-english",
+    "anime-portrait-talking-rig"
+   ],
+   "target_dir": "${VP_MODELS_DIR}/hf/Systran--faster-whisper-medium",
+   "hf_cache": true,
+   "files": [
+    {
+     "path": "config.json",
+     "size": 2257,
+     "sha256": "3622a2ddc41ec0e0fd4e68c13c6830f03b90c38d89aaad184de02c8c642cf807",
+     "url": "https://huggingface.co/Systran/faster-whisper-medium/resolve/08e178d48790749d25932bbc082711ddcfdfbc4f/config.json"
+    },
+    {
+     "path": "model.bin",
+     "size": 1527906378,
+     "sha256": "9b45e1009dcc4ab601eff815b61d80e60ce3fd8c74c1a14f4a282258286b51ae",
+     "url": "https://huggingface.co/Systran/faster-whisper-medium/resolve/08e178d48790749d25932bbc082711ddcfdfbc4f/model.bin"
+    },
+    {
+     "path": "tokenizer.json",
+     "size": 2203239,
+     "sha256": "fb7b63191e9bb045082c79fd742a3106a12c99513ab30df4a0d47fa6cb6fd0ab",
+     "url": "https://huggingface.co/Systran/faster-whisper-medium/resolve/08e178d48790749d25932bbc082711ddcfdfbc4f/tokenizer.json"
+    },
+    {
+     "path": "vocabulary.txt",
+     "size": 459861,
+     "sha256": "34ce3fe1c5041027b3f8d42912270993f986dbc4bb34cf27f951e34a1e453913",
+     "url": "https://huggingface.co/Systran/faster-whisper-medium/resolve/08e178d48790749d25932bbc082711ddcfdfbc4f/vocabulary.txt"
+    }
+   ],
+   "size": 1530571735,
+   "verification": "verified",
+   "verified_at": "2026-12-12",
+   "verified_by": "Nova (measured)",
+   "verified_on": "box (Debian 13, CPU-only, ffmpeg 7.1.6)",
+   "evidence": "shared/house-standards.json#asr; references/house/agy-anime-lessons.md",
+   "note": "CPU float32 profile"
+  },
+  {
+   "id": "faster-whisper-small",
+   "kind": "hf",
+   "repo": "Systran/faster-whisper-small",
+   "revision": "536b0662742c02347bc0e980a01041f333bce120",
+   "licence": "MIT",
+   "weights_licence": "MIT",
+   "dataset_provenance": "OpenAI Whisper small weights (680k h multilingual/multitask weakly supervised audio per OpenAI Whisper paper; CTranslate2 conversion by Systran)",
+   "profiles": [
+    "extras"
+   ],
+   "role": "optional ASR smoke test and CI-class machines (not a production profile); skills/transcription",
+   "used_by": [
+    "transcription",
+    "narration_render"
+   ],
+   "target_dir": "${VP_MODELS_DIR}/hf/Systran--faster-whisper-small",
+   "hf_cache": true,
+   "files": [
+    {
+     "path": "config.json",
+     "size": 2370,
+     "sha256": "b55496ac7940a7ae47d2c01eab40edfd8701feec1229d9cce3b40014383fb828",
+     "url": "https://huggingface.co/Systran/faster-whisper-small/resolve/536b0662742c02347bc0e980a01041f333bce120/config.json"
+    },
+    {
+     "path": "model.bin",
+     "size": 483546902,
+     "sha256": "3e305921506d8872816023e4c273e75d2419fb89b24da97b4fe7bce14170d671",
+     "url": "https://huggingface.co/Systran/faster-whisper-small/resolve/536b0662742c02347bc0e980a01041f333bce120/model.bin"
+    },
+    {
+     "path": "tokenizer.json",
+     "size": 2203239,
+     "sha256": "fb7b63191e9bb045082c79fd742a3106a12c99513ab30df4a0d47fa6cb6fd0ab",
+     "url": "https://huggingface.co/Systran/faster-whisper-small/resolve/536b0662742c02347bc0e980a01041f333bce120/tokenizer.json"
+    },
+    {
+     "path": "vocabulary.txt",
+     "size": 459861,
+     "sha256": "34ce3fe1c5041027b3f8d42912270993f986dbc4bb34cf27f951e34a1e453913",
+     "url": "https://huggingface.co/Systran/faster-whisper-small/resolve/536b0662742c02347bc0e980a01041f333bce120/vocabulary.txt"
+    }
+   ],
+   "verification": "unverified",
+   "verified_at": "2026-12-12",
+   "verified_by": "Nova",
+   "verified_on": "box",
+   "evidence": "pinned-from-huggingface-2026-12-12",
+   "note": "Only used by the optional smoke test (tests/test_transcription_smoke.py, CPU, run once from the hub unpinned); never measured for WER and not a production profile. From the transcription lock; merged into this lock as the one source of truth",
+   "size": 486212372
+  },
+  {
+   "id": "wav2vec2-xlsr-53-arabic",
+   "kind": "hf",
+   "repo": "jonatasgrosman/wav2vec2-large-xlsr-53-arabic",
+   "revision": "af46c2d8531b8dcbb5e23b952f739b372c2e5d2d",
+   "licence": "Apache-2.0",
+   "weights_licence": "Apache-2.0",
+   "dataset_provenance": "facebook/wav2vec2-large-xlsr-53 base fine-tuned on Mozilla Common Voice 6.1 Arabic (CC0-1.0) + Arabic Speech Corpus (CC BY 4.0; note MicroLinkPC commercial archive notice)",
+   "profiles": [
+    "gpu"
+   ],
+   "role": "Arabic CTC forced alignment (ctc_align.py)",
+   "used_by": [
+    "word-captions-arabic-english"
+   ],
+   "target_dir": "${VP_MODELS_DIR}/hf/jonatasgrosman--wav2vec2-large-xlsr-53-arabic",
+   "hf_cache": true,
+   "files": [
+    {
+     "path": "config.json",
+     "size": 1565,
+     "sha256": "9283014cd08d1fbcb13f7965c4dda8ef54a988e40945ff2616e15afcd0f1fac7",
+     "url": "https://huggingface.co/jonatasgrosman/wav2vec2-large-xlsr-53-arabic/resolve/af46c2d8531b8dcbb5e23b952f739b372c2e5d2d/config.json"
+    },
+    {
+     "path": "preprocessor_config.json",
+     "size": 158,
+     "sha256": "c403ce09975b90dff0dd8302c42d422e9de1f166cd7772df23490069893cb0cf",
+     "url": "https://huggingface.co/jonatasgrosman/wav2vec2-large-xlsr-53-arabic/resolve/af46c2d8531b8dcbb5e23b952f739b372c2e5d2d/preprocessor_config.json"
+    },
+    {
+     "path": "pytorch_model.bin",
+     "size": 1262142936,
+     "sha256": "a0b26f6d9d3edfde1784aef863c192a8cc1e438a23b45910ab648531ebe1857b",
+     "url": "https://huggingface.co/jonatasgrosman/wav2vec2-large-xlsr-53-arabic/resolve/af46c2d8531b8dcbb5e23b952f739b372c2e5d2d/pytorch_model.bin"
+    },
+    {
+     "path": "special_tokens_map.json",
+     "size": 85,
+     "sha256": "bb7068de1150661a10b55f9e4b12a0e77af8bf91f5e45e1b58afaf1d0e17f675",
+     "url": "https://huggingface.co/jonatasgrosman/wav2vec2-large-xlsr-53-arabic/resolve/af46c2d8531b8dcbb5e23b952f739b372c2e5d2d/special_tokens_map.json"
+    },
+    {
+     "path": "vocab.json",
+     "size": 507,
+     "sha256": "96a92ff9bd106f825c878f502fe341f9f0488ace92d3c76dc40a6b30296efedd",
+     "url": "https://huggingface.co/jonatasgrosman/wav2vec2-large-xlsr-53-arabic/resolve/af46c2d8531b8dcbb5e23b952f739b372c2e5d2d/vocab.json"
+    }
+   ],
+   "size": 1262145251,
+   "verification": "verified",
+   "verified_at": "2026-12-12",
+   "verified_by": "Nova (measured)",
+   "verified_on": "rog-g14-ga401qm (RTX 3060 Laptop 6 GB, Linux Mint 22.3)",
+   "evidence": "references/house/agy-anime-lessons.md",
+   "note": "Arabic CTC onsets median 23 ms vs Whisper 280 ms"
+  },
+  {
+   "id": "birefnet",
+   "kind": "hf",
+   "repo": "ZhengPeng7/BiRefNet",
+   "revision": "e2bf8e4460fc8fa32bba5ea4d94b3233d367b0e4",
+   "licence": "MIT",
+   "code_licence": "MIT",
+   "weights_licence": "MIT",
+   "dataset_provenance": {
+    "datasets": [
+     "DIS5K-TR",
+     "DUTS-TR",
+     "HRSOD-TR",
+     "UHRSD-TR (per ZhengPeng7/BiRefNet repo)"
+    ],
+    "commercial_status": "REVIEW_REQUIRED"
+   },
+   "profiles": [
+    "gpu"
+   ],
+   "role": "coarse presenter matte (stream_matte.py, trust_remote_code)",
+   "used_by": [
+    "presenter-matting"
+   ],
+   "target_dir": "${VP_MODELS_DIR}/hf/ZhengPeng7--BiRefNet",
+   "hf_cache": true,
+   "files": [
+    {
+     "path": ".gitignore",
+     "size": 1908,
+     "sha256": null,
+     "url": "https://huggingface.co/ZhengPeng7/BiRefNet/resolve/e2bf8e4460fc8fa32bba5ea4d94b3233d367b0e4/.gitignore"
+    },
+    {
+     "path": "BiRefNet_config.py",
+     "size": 298,
+     "sha256": null,
+     "url": "https://huggingface.co/ZhengPeng7/BiRefNet/resolve/e2bf8e4460fc8fa32bba5ea4d94b3233d367b0e4/BiRefNet_config.py"
+    },
+    {
+     "path": "birefnet.py",
+     "size": 91896,
+     "sha256": null,
+     "url": "https://huggingface.co/ZhengPeng7/BiRefNet/resolve/e2bf8e4460fc8fa32bba5ea4d94b3233d367b0e4/birefnet.py"
+    },
+    {
+     "path": "config.json",
+     "size": 405,
+     "sha256": null,
+     "url": "https://huggingface.co/ZhengPeng7/BiRefNet/resolve/e2bf8e4460fc8fa32bba5ea4d94b3233d367b0e4/config.json"
+    },
+    {
+     "path": "handler.py",
+     "size": 4762,
+     "sha256": null,
+     "url": "https://huggingface.co/ZhengPeng7/BiRefNet/resolve/e2bf8e4460fc8fa32bba5ea4d94b3233d367b0e4/handler.py"
+    },
+    {
+     "path": "model.safetensors",
+     "size": 444473596,
+     "sha256": "9ab37426bf4de0567af6b5d21b16151357149139362e6e8992021b8ce356a154",
+     "url": "https://huggingface.co/ZhengPeng7/BiRefNet/resolve/e2bf8e4460fc8fa32bba5ea4d94b3233d367b0e4/model.safetensors"
+    },
+    {
+     "path": "requirements.txt",
+     "size": 149,
+     "sha256": null,
+     "url": "https://huggingface.co/ZhengPeng7/BiRefNet/resolve/e2bf8e4460fc8fa32bba5ea4d94b3233d367b0e4/requirements.txt"
+    }
+   ],
+   "size": 444573014,
+   "verification": "verified",
+   "verified_at": "2026-12-11",
+   "verified_by": "Nova (measured)",
+   "verified_on": "rog-g14-ga401qm (RTX 3060 Laptop 6 GB, Linux Mint 22.3)",
+   "evidence": "references/house/revamp-quality-findings.md",
+   "note": "BiRefNet fp16 1024 px 150 frames: 51.9 s, edge shimmer 6.82; ViTMatte refine"
+  },
+  {
+   "id": "vitmatte-small",
+   "kind": "hf",
+   "repo": "hustvl/vitmatte-small-composition-1k",
+   "revision": "6a58ad7646403c1df626fbd746900aec7361ea1d",
+   "licence": "Apache-2.0",
+   "code_licence": "Apache-2.0",
+   "weights_licence": "Apache-2.0",
+   "dataset_provenance": {
+    "datasets": [
+     "Adobe Composition-1k (COCO/Pascal VOC backgrounds)"
+    ],
+    "commercial_status": "REVIEW_REQUIRED"
+   },
+   "profiles": [
+    "gpu"
+   ],
+   "role": "matte refine (stream_matte.py)",
+   "used_by": [
+    "presenter-matting"
+   ],
+   "target_dir": "${VP_MODELS_DIR}/hf/hustvl--vitmatte-small-composition-1k",
+   "hf_cache": true,
+   "files": [
+    {
+     "path": "config.json",
+     "size": 837,
+     "sha256": null,
+     "url": "https://huggingface.co/hustvl/vitmatte-small-composition-1k/resolve/6a58ad7646403c1df626fbd746900aec7361ea1d/config.json"
+    },
+    {
+     "path": "model.safetensors",
+     "size": 103294572,
+     "sha256": "bda9289db1bb6762d978b42d1c62ae3f34daf7497171a347a1d09657efd788cb",
+     "url": "https://huggingface.co/hustvl/vitmatte-small-composition-1k/resolve/6a58ad7646403c1df626fbd746900aec7361ea1d/model.safetensors"
+    },
+    {
+     "path": "preprocessor_config.json",
+     "size": 284,
+     "sha256": null,
+     "url": "https://huggingface.co/hustvl/vitmatte-small-composition-1k/resolve/6a58ad7646403c1df626fbd746900aec7361ea1d/preprocessor_config.json"
+    },
+    {
+     "path": "pytorch_model.bin",
+     "size": 103349013,
+     "sha256": "6ec6aed44bc8d8ab7f4d0ff46da3520a534cf5a97a8262404ff6efa9ae33b1e5",
+     "url": "https://huggingface.co/hustvl/vitmatte-small-composition-1k/resolve/6a58ad7646403c1df626fbd746900aec7361ea1d/pytorch_model.bin"
+    }
+   ],
+   "size": 206644706,
+   "verification": "verified",
+   "verified_at": "2026-12-11",
+   "verified_by": "Nova (measured)",
+   "verified_on": "rog-g14-ga401qm (RTX 3060 Laptop 6 GB, Linux Mint 22.3)",
+   "evidence": "references/house/revamp-quality-findings.md",
+   "note": "BiRefNet fp16 1024 px 150 frames: 51.9 s, edge shimmer 6.82; ViTMatte refine"
+  },
+  {
+   "id": "chatterbox-nano",
+   "kind": "hf",
+   "repo": "ResembleAI/chatterbox-nano",
+   "revision": "71ccd1d0081b430592cea481f4307e764e07bc64",
+   "licence": "MIT",
+   "weights_licence": "MIT",
+   "dataset_provenance": "Resemble AI ~0.5M h cleaned speech corpus (curated proprietary training set per Resemble AI release note; weights MIT; Perth watermark retained)",
+   "profiles": [
+    "gpu"
+   ],
+   "role": "approved English voice clone (Nano) for Automatest voice + English dub; Perth watermark stays on",
+   "used_by": [
+    "tts-voice-clone-ab-tuning",
+    "meaning-first-dub-localization",
+    "automatest-shorts"
+   ],
+   "target_dir": "${VP_MODELS_DIR}/hf/ResembleAI--chatterbox-nano",
+   "hf_cache": true,
+   "files": [
+    {
+     "path": "added_tokens.json",
+     "size": 418,
+     "sha256": null,
+     "url": "https://huggingface.co/ResembleAI/chatterbox-nano/resolve/71ccd1d0081b430592cea481f4307e764e07bc64/added_tokens.json"
+    },
+    {
+     "path": "conds.pt",
+     "size": 169454,
+     "sha256": "b1852099306fd6a7814eb9d0bd10186caba7249596cc23868f78a0eefbfa5033",
+     "url": "https://huggingface.co/ResembleAI/chatterbox-nano/resolve/71ccd1d0081b430592cea481f4307e764e07bc64/conds.pt"
+    },
+    {
+     "path": "merges.txt",
+     "size": 456318,
+     "sha256": null,
+     "url": "https://huggingface.co/ResembleAI/chatterbox-nano/resolve/71ccd1d0081b430592cea481f4307e764e07bc64/merges.txt"
+    },
+    {
+     "path": "s3gen.safetensors",
+     "size": 1056484620,
+     "sha256": "2b78103c654207393955e4900aac14a12de8ef25f4b09424f1ef91941f161d4e",
+     "url": "https://huggingface.co/ResembleAI/chatterbox-nano/resolve/71ccd1d0081b430592cea481f4307e764e07bc64/s3gen.safetensors"
+    },
+    {
+     "path": "s3gen_meanflow.safetensors",
+     "size": 1064875036,
+     "sha256": "d65cb687a2ed581ee6cc297e919ffefa63386944f42364ae13b78a594945514f",
+     "url": "https://huggingface.co/ResembleAI/chatterbox-nano/resolve/71ccd1d0081b430592cea481f4307e764e07bc64/s3gen_meanflow.safetensors"
+    },
+    {
+     "path": "special_tokens_map.json",
+     "size": 470,
+     "sha256": null,
+     "url": "https://huggingface.co/ResembleAI/chatterbox-nano/resolve/71ccd1d0081b430592cea481f4307e764e07bc64/special_tokens_map.json"
+    },
+    {
+     "path": "t3_nano_v1.safetensors",
+     "size": 869899204,
+     "sha256": "72b110185087d945dbdf54dee4e333848e1811bdd5fd6cb16ceb8da50006f0c9",
+     "url": "https://huggingface.co/ResembleAI/chatterbox-nano/resolve/71ccd1d0081b430592cea481f4307e764e07bc64/t3_nano_v1.safetensors"
+    },
+    {
+     "path": "tokenizer_config.json",
+     "size": 3878,
+     "sha256": null,
+     "url": "https://huggingface.co/ResembleAI/chatterbox-nano/resolve/71ccd1d0081b430592cea481f4307e764e07bc64/tokenizer_config.json"
+    },
+    {
+     "path": "ve.safetensors",
+     "size": 5695784,
+     "sha256": "f0921cab452fa278bc25cd23ffd59d36f816d7dc5181dd1bef9751a7fb61f63c",
+     "url": "https://huggingface.co/ResembleAI/chatterbox-nano/resolve/71ccd1d0081b430592cea481f4307e764e07bc64/ve.safetensors"
+    },
+    {
+     "path": "vocab.json",
+     "size": 999186,
+     "sha256": null,
+     "url": "https://huggingface.co/ResembleAI/chatterbox-nano/resolve/71ccd1d0081b430592cea481f4307e764e07bc64/vocab.json"
+    }
+   ],
+   "size": 2998584368,
+   "verification": "verified",
+   "verified_at": "2026-12-12",
+   "verified_by": "Mohab (blind ear picks) + Omar (ROG acceptance)",
+   "verified_on": "rog-g14-ga401qm (RTX 3060 Laptop 6 GB, Linux Mint 22.3)",
+   "evidence": "skills/tts-voice-clone-ab-tuning/references/chatterbox-nano-default-voice.md; owner blind ear picks 2026-12-11 and ROG acceptance run 2026-12-12 (-14.0 LUFS, -1.7 dBTP, parity corr 0.99999999) recorded in the ROG install README (~/ai/voice/english-dub-chain/README.md, not in this repo)"
+  },
+  {
+   "id": "ecapa-voxceleb",
+   "kind": "hf",
+   "repo": "speechbrain/spkrec-ecapa-voxceleb",
+   "revision": "0f99f2d0ebe89ac095bcc5903c4dd8f72b367286",
+   "licence": "Apache-2.0",
+   "weights_licence": "Apache-2.0",
+   "dataset_provenance": "VoxCeleb1/VoxCeleb2 (CC BY 4.0; scraped YouTube source media rights remain with original owners; screening metric only, not generative voice cloning)",
+   "profiles": [
+    "extras"
+   ],
+   "role": "speaker-similarity metric (voice_metrics.py)",
+   "used_by": [
+    "tts-voice-clone-ab-tuning"
+   ],
+   "target_dir": "${VP_MODELS_DIR}/hf/speechbrain--spkrec-ecapa-voxceleb",
+   "hf_cache": true,
+   "files": [
+    {
+     "path": "classifier.ckpt",
+     "size": 5534328,
+     "sha256": "fd9e3634fe68bd0a427c95e354c0c677374f62b3f434e45b78599950d860d535",
+     "url": "https://huggingface.co/speechbrain/spkrec-ecapa-voxceleb/resolve/0f99f2d0ebe89ac095bcc5903c4dd8f72b367286/classifier.ckpt"
+    },
+    {
+     "path": "config.json",
+     "size": 51,
+     "sha256": null,
+     "url": "https://huggingface.co/speechbrain/spkrec-ecapa-voxceleb/resolve/0f99f2d0ebe89ac095bcc5903c4dd8f72b367286/config.json"
+    },
+    {
+     "path": "embedding_model.ckpt",
+     "size": 83316686,
+     "sha256": "0575cb64845e6b9a10db9bcb74d5ac32b326b8dc90352671d345e2ee3d0126a2",
+     "url": "https://huggingface.co/speechbrain/spkrec-ecapa-voxceleb/resolve/0f99f2d0ebe89ac095bcc5903c4dd8f72b367286/embedding_model.ckpt"
+    },
+    {
+     "path": "example1.wav",
+     "size": 104390,
+     "sha256": null,
+     "url": "https://huggingface.co/speechbrain/spkrec-ecapa-voxceleb/resolve/0f99f2d0ebe89ac095bcc5903c4dd8f72b367286/example1.wav"
+    },
+    {
+     "path": "example2.flac",
+     "size": 39589,
+     "sha256": null,
+     "url": "https://huggingface.co/speechbrain/spkrec-ecapa-voxceleb/resolve/0f99f2d0ebe89ac095bcc5903c4dd8f72b367286/example2.flac"
+    },
+    {
+     "path": "hyperparams.yaml",
+     "size": 1919,
+     "sha256": null,
+     "url": "https://huggingface.co/speechbrain/spkrec-ecapa-voxceleb/resolve/0f99f2d0ebe89ac095bcc5903c4dd8f72b367286/hyperparams.yaml"
+    },
+    {
+     "path": "label_encoder.txt",
+     "size": 128619,
+     "sha256": null,
+     "url": "https://huggingface.co/speechbrain/spkrec-ecapa-voxceleb/resolve/0f99f2d0ebe89ac095bcc5903c4dd8f72b367286/label_encoder.txt"
+    },
+    {
+     "path": "mean_var_norm_emb.ckpt",
+     "size": 1921,
+     "sha256": null,
+     "url": "https://huggingface.co/speechbrain/spkrec-ecapa-voxceleb/resolve/0f99f2d0ebe89ac095bcc5903c4dd8f72b367286/mean_var_norm_emb.ckpt"
+    }
+   ],
+   "size": 89127503,
+   "verification": "unverified",
+   "verified_at": "2026-12-12",
+   "verified_by": "Nova (pin recorded, not tested)",
+   "verified_on": "none",
+   "evidence": "pinned-from-download-sha256-only-2026-12-12",
+   "note": "hash captured from the upstream file; the route was not re-tested for this lock"
+  },
+  {
+   "id": "mossformer2-se-48k",
+   "kind": "hf",
+   "repo": "alibabasglab/MossFormer2_SE_48K",
+   "revision": "eff8c97925c8bec812af707814b3e5d777fd4503",
+   "licence": "Apache-2.0",
+   "profiles": [
+    "extras"
+   ],
+   "role": "podcast speech enhancement stage 2 (clearvoice)",
+   "used_by": [
+    "voice-cleanup-loudness"
+   ],
+   "target_dir": "${VP_MODELS_DIR}/hf/alibabasglab--MossFormer2_SE_48K",
+   "hf_cache": true,
+   "files": [
+    {
+     "path": "last_best_checkpoint",
+     "size": 24,
+     "sha256": null,
+     "url": "https://huggingface.co/alibabasglab/MossFormer2_SE_48K/resolve/eff8c97925c8bec812af707814b3e5d777fd4503/last_best_checkpoint"
+    },
+    {
+     "path": "last_best_checkpoint.pt",
+     "size": 221552019,
+     "sha256": "03692b9f773bbd6bb43b9c5a41f96b1e28affd66e13796b7bec66ad3d8b227c6",
+     "url": "https://huggingface.co/alibabasglab/MossFormer2_SE_48K/resolve/eff8c97925c8bec812af707814b3e5d777fd4503/last_best_checkpoint.pt"
+    }
+   ],
+   "size": 221552043,
+   "verification": "unverified",
+   "verified_at": "2026-12-12",
+   "verified_by": "Nova (pin recorded, not tested)",
+   "verified_on": "none",
+   "evidence": "pinned-from-download-sha256-only-2026-12-12",
+   "note": "hash captured from the upstream file; the route was not re-tested for this lock"
+  },
+  {
+   "id": "ben2-base",
+   "kind": "hf",
+   "repo": "PramaLLC/BEN2",
+   "revision": "e48a20765fb421d19dcdb0bf3cc61e802ca5ec8f",
+   "licence": "MIT",
+   "profiles": [
+    "extras"
+   ],
+   "role": "alternative presenter matte (BEN2 route)",
+   "used_by": [
+    "presenter-matting"
+   ],
+   "target_dir": "${VP_MODELS_DIR}/hf/PramaLLC--BEN2",
+   "hf_cache": true,
+   "files": [
+    {
+     "path": "BEN2_Base.pth",
+     "size": 1134584206,
+     "sha256": "926144a876bda06f125555b4f5a239ece89dc6eb838a863700ca9bf192161a1c",
+     "url": "https://huggingface.co/PramaLLC/BEN2/resolve/e48a20765fb421d19dcdb0bf3cc61e802ca5ec8f/BEN2_Base.pth"
+    },
+    {
+     "path": "config.json",
+     "size": 124,
+     "sha256": null,
+     "url": "https://huggingface.co/PramaLLC/BEN2/resolve/e48a20765fb421d19dcdb0bf3cc61e802ca5ec8f/config.json"
+    }
+   ],
+   "size": 1134584330,
+   "verification": "unverified",
+   "verified_at": "2026-12-12",
+   "verified_by": "Nova (pin recorded, not tested)",
+   "verified_on": "none",
+   "evidence": "pinned-from-download-sha256-only-2026-12-12",
+   "note": "hash captured from the upstream file; the route was not re-tested for this lock"
+  },
+  {
+   "id": "deep-filter-cli",
+   "kind": "url",
+   "licence": "MIT OR Apache-2.0",
+   "code_licence": "MIT OR Apache-2.0",
+   "weights_licence": "MIT OR Apache-2.0",
+   "dataset_provenance": {
+    "datasets": [
+     "Microsoft DNS4 Challenge",
+     "VCTK",
+     "PTDB-TUG",
+     "SLR26/SLR28 RIRs"
+    ],
+    "commercial_status": "REVIEW_REQUIRED"
+   },
+   "profiles": [
+    "minimal",
+    "gpu"
+   ],
+   "role": "DeepFilterNet3 CLI (weights embedded): deep-filter --pf, attenuation from house key denoise.deepfilternet_atten_lim_db",
+   "used_by": [
+    "voice-cleanup-loudness",
+    "meaning-first-dub-localization"
+   ],
+   "target_dir": "${VP_BIN_DIR}",
+   "files": [
+    {
+     "path": "deep-filter",
+     "url": "https://github.com/Rikorose/DeepFilterNet/releases/download/v0.5.6/deep-filter-0.5.6-x86_64-unknown-linux-musl",
+     "sha256": "70775e251eee44c0f2451a1e833326cf8bcbbe304d3e7cd12851e6fce72ef7da",
+     "size": 36417296
+    }
+   ],
+   "size": 36417296,
+   "path": "deep-filter",
+   "chmod": "755",
+   "platforms": [
+    "linux-x86_64"
+   ],
+   "verification": "verified",
+   "verified_at": "2026-12-12",
+   "verified_by": "Mohab (blind ear picks) + Omar (ROG acceptance)",
+   "verified_on": "rog-g14-ga401qm (RTX 3060 Laptop 6 GB, Linux Mint 22.3)",
+   "evidence": "references/house/revamp-quality-findings.md; skills/tts-voice-clone-ab-tuning/references/chatterbox-nano-default-voice.md",
+   "note": "DFN3 --pf -a 24 measured and approved by ear"
+  },
+  {
+   "id": "deepfilternet3-ckpt",
+   "kind": "url",
+   "licence": "MIT OR Apache-2.0",
+   "code_licence": "MIT OR Apache-2.0",
+   "weights_licence": "MIT OR Apache-2.0",
+   "dataset_provenance": {
+    "datasets": [
+     "Microsoft DNS4 Challenge",
+     "VCTK",
+     "PTDB-TUG",
+     "SLR26/SLR28 RIRs"
+    ],
+    "commercial_status": "REVIEW_REQUIRED"
+   },
+   "profiles": [
+    "gpu"
+   ],
+   "role": "DFN3 checkpoint for the Python path (dfn.py / dfn_denoise.py model_base_dir); model_120.ckpt.best sha256 23b92884f63ccf54bb026014604625ab231657b6480df65db4095c4c171e6003",
+   "used_by": [
+    "voice-cleanup-loudness",
+    "tts-voice-clone-ab-tuning"
+   ],
+   "target_dir": "${VP_MODELS_DIR}/DeepFilterNet3",
+   "files": [
+    {
+     "path": "DeepFilterNet3.zip",
+     "url": "https://github.com/Rikorose/DeepFilterNet/raw/v0.5.6/models/DeepFilterNet3.zip",
+     "sha256": "49c52edc8947ae1f9bf50d81530beaf3a2c3245aeaf34b6f31ff535cd22284d2",
+     "size": 7986207
+    }
+   ],
+   "size": 7986207,
+   "unzip": true,
+   "verification": "verified",
+   "verified_at": "2026-12-12",
+   "verified_by": "Mohab (blind ear picks) + Omar (ROG acceptance)",
+   "verified_on": "rog-g14-ga401qm (RTX 3060 Laptop 6 GB, Linux Mint 22.3)",
+   "evidence": "skills/tts-voice-clone-ab-tuning/references/chatterbox-nano-default-voice.md; owner blind ear picks 2026-12-11 and ROG acceptance run 2026-12-12 (-14.0 LUFS, -1.7 dBTP, parity corr 0.99999999) recorded in the ROG install README (~/ai/voice/english-dub-chain/README.md, not in this repo)",
+   "note": "model_120.ckpt.best matches the approved J mix"
+  },
+  {
+   "id": "deepfilternet3-onnx",
+   "kind": "url",
+   "licence": "MIT OR Apache-2.0",
+   "profiles": [
+    "extras"
+   ],
+   "role": "DFN3 ONNX weights",
+   "used_by": [
+    "voice-cleanup-loudness"
+   ],
+   "target_dir": "${VP_MODELS_DIR}/DeepFilterNet3_onnx",
+   "files": [
+    {
+     "path": "DeepFilterNet3_onnx.tar.gz",
+     "url": "https://github.com/Rikorose/DeepFilterNet/raw/v0.5.6/models/DeepFilterNet3_onnx.tar.gz",
+     "sha256": "c94d91f70911001c946e0fabb4aa9adc37045f45a03b56008cb0c8244cb63616",
+     "size": 7983136
+    }
+   ],
+   "size": 7983136,
+   "verification": "unverified",
+   "verified_at": "2026-12-12",
+   "verified_by": "Nova (pin recorded, not tested)",
+   "verified_on": "none",
+   "evidence": "pinned-from-download-sha256-only-2026-12-12",
+   "note": "hash captured from the upstream file; the route was not re-tested for this lock"
+  },
+  {
+   "id": "htdemucs",
+   "kind": "url",
+   "licence": "MIT",
+   "profiles": [
+    "extras"
+   ],
+   "role": "Demucs htdemucs vocal isolation (demucs_vocals.py); loaded from the torch hub cache",
+   "used_by": [
+    "voice-cleanup-loudness"
+   ],
+   "target_dir": "${TORCH_HOME}/hub/checkpoints",
+   "files": [
+    {
+     "path": "955717e8-8726e21a.th",
+     "url": "https://dl.fbaipublicfiles.com/demucs/hybrid_transformer/955717e8-8726e21a.th",
+     "sha256": "8726e21a993978c7ba086d3872e7608d7d5bfca646ca4aca459ffda844faa8b4",
+     "size": 84141911
+    }
+   ],
+   "size": 84141911,
+   "verification": "unverified",
+   "verified_at": "2026-12-12",
+   "verified_by": "Nova (pin recorded, not tested)",
+   "verified_on": "none",
+   "evidence": "pinned-from-download-sha256-only-2026-12-12",
+   "note": "hash captured from the upstream file; the route was not re-tested for this lock"
+  },
+  {
+   "id": "wav2vec2-base-960h",
+   "kind": "url",
+   "licence": "MIT (fairseq weights)",
+   "weights_licence": "MIT",
+   "dataset_provenance": "LibriSpeech ASR 960h (CC BY 4.0; fairseq checkpoint redistributed via torchaudio WAV2VEC2_ASR_BASE_960H)",
+   "profiles": [
+    "gpu"
+   ],
+   "role": "English CTC alignment (torchaudio WAV2VEC2_ASR_BASE_960H in ctc_align.py)",
+   "used_by": [
+    "word-captions-arabic-english"
+   ],
+   "target_dir": "${TORCH_HOME}/hub/checkpoints",
+   "files": [
+    {
+     "path": "wav2vec2_fairseq_base_ls960_asr_ls960.pth",
+     "url": "https://download.pytorch.org/torchaudio/models/wav2vec2_fairseq_base_ls960_asr_ls960.pth",
+     "sha256": "488fd4f16de84438ffc945334278c1b9fb9b7159a806c1080b16111a958c945d",
+     "size": 377664473
+    }
+   ],
+   "size": 377664473,
+   "verification": "verified",
+   "verified_at": "2026-12-12",
+   "verified_by": "Nova (measured)",
+   "verified_on": "rog-g14-ga401qm (RTX 3060 Laptop 6 GB, Linux Mint 22.3)",
+   "evidence": "references/house/agy-anime-lessons.md",
+   "note": "English CTC onsets median 42 ms"
+  },
+  {
+   "id": "mediapipe-face-landmarker",
+   "kind": "url",
+   "licence": "Apache-2.0",
+   "profiles": [
+    "extras"
+   ],
+   "role": "face landmarks (MEDIAPIPE_FACE_LANDMARKER_PATH), commercial-safe replacement for InsightFace buffalo_l",
+   "used_by": [
+    "presenter-matting",
+    "avatar-likeness-voice-acceptance"
+   ],
+   "target_dir": "${VP_MODELS_DIR}/mediapipe",
+   "files": [
+    {
+     "path": "face_landmarker.task",
+     "url": "https://storage.googleapis.com/mediapipe-models/face_landmarker/face_landmarker/float16/1/face_landmarker.task",
+     "sha256": "64184e229b263107bc2b804c6625db1341ff2bb731874b0bcc2fe6544e0bc9ff",
+     "size": 3758596
+    }
+   ],
+   "size": 3758596,
+   "verification": "unverified",
+   "verified_at": "2026-12-12",
+   "verified_by": "Nova (pin recorded, not tested)",
+   "verified_on": "none",
+   "evidence": "pinned-from-download-sha256-only-2026-12-12",
+   "note": "hash captured from the upstream file; the route was not re-tested for this lock"
+  },
+  {
+   "id": "realesrgan-x4plus-anime-6b",
+   "kind": "url",
+   "licence": "BSD-3-Clause (code only; academic-dataset weights)",
+   "weights_licence": "UNVERIFIED-ACADEMIC-DATASET-TAINT (upstream xinntao/Real-ESRGAN issues #1015/#1016/#1018)",
+   "dataset_provenance": "DIV2K (ETH Zurich academic-research-only) + Flickr2K (NC research) + OST (ImageNet-derived NC risk)",
+   "opt_in_flag": "--allow-unverified-dataset-weights",
+   "profiles": [
+    "extras"
+   ],
+   "role": "legacy opt-in anime art upscale repro only (gated behind --allow-unverified-dataset-weights; default uses dataset-clean libplacebo Vulkan ewa_lanczos4sharpest)",
+   "used_by": [
+    "anime-portrait-talking-rig"
+   ],
+   "target_dir": "${VP_MODELS_DIR}/realesrgan",
+   "files": [
+    {
+     "path": "RealESRGAN_x4plus_anime_6B.pth",
+     "url": "https://github.com/xinntao/Real-ESRGAN/releases/download/v0.2.2.4/RealESRGAN_x4plus_anime_6B.pth",
+     "sha256": "f872d837d3c90ed2e05227bed711af5671a6fd1c9f7d7e91c911a61f155e99da",
+     "size": 17938799
+    }
+   ],
+   "size": 17938799,
+   "verification": "unverified",
+   "verified_at": "2026-12-12",
+   "reclassified_at": "2026-12-20",
+   "verified_by": "Nova (pin recorded, not tested)",
+   "verified_on": "none",
+   "evidence": "pinned-from-download-sha256-only-2026-12-12",
+   "note": "Reclassified 2026-12-20 (#176): BSD-3-Clause applies to source code only; pretrained weights carry DIV2K/Flickr2K/OST academic-dataset taint. Opt-in archival repro only via --allow-unverified-dataset-weights (skipped by bulk fetch_models.py --profile extras/all)."
+  },
+  {
+   "id": "yunet-face-2023mar",
+   "kind": "bundled",
+   "licence": "MIT (OpenCV Zoo)",
+   "code_licence": "MIT",
+   "weights_licence": "MIT",
+   "dataset_provenance": {
+    "datasets": [
+     "WIDER FACE"
+    ],
+    "commercial_status": "REVIEW_REQUIRED"
+   },
+   "profiles": [
+    "minimal",
+    "gpu"
+   ],
+   "role": "face detection for headroom / face keep-out QA (YUNET_MODEL)",
+   "used_by": [
+    "video-qa-gate",
+    "presenter-framing-vertical"
+   ],
+   "target_dir": "shared/face_models",
+   "files": [
+    {
+     "path": "face_detection_yunet_2023mar.onnx",
+     "url": "https://github.com/opencv/opencv_zoo/raw/main/models/face_detection_yunet/face_detection_yunet_2023mar.onnx",
+     "sha256": "8f2383e4dd3cfbb4553ea8718107fc0423210dc964f9f4280604804ed2552fa4",
+     "size": 232589
+    }
+   ],
+   "size": 232589,
+   "verification": "unverified",
+   "verified_at": "2026-12-12",
+   "verified_by": "Nova (pin recorded, not tested)",
+   "verified_on": "none",
+   "evidence": "pinned-from-repo-bundled-file-2026-12-12"
+  },
+  {
+   "id": "faster-whisper-large-v3-turbo",
+   "kind": "hf",
+   "repo": "mobiuslabsgmbh/faster-whisper-large-v3-turbo",
+   "revision": "0a363e9161cbc7ed1431c9597a8ceaf0c4f78fcf",
+   "licence": "MIT",
+   "weights_licence": "MIT",
+   "dataset_provenance": "OpenAI Whisper large-v3-turbo weights (pruned/fine-tuned from large-v3, >5M h multilingual audio per OpenAI model card; CTranslate2 conversion by mobiuslabsgmbh)",
+   "profiles": [
+    "extras"
+   ],
+   "role": "optional whole-file ASR check of narration renders (narration_render/final_asr.py), CPU float32; advisory screening only",
+   "used_by": [
+    "narration_render"
+   ],
+   "target_dir": "${VP_MODELS_DIR}/hf/mobiuslabsgmbh--faster-whisper-large-v3-turbo",
+   "hf_cache": true,
+   "files": [
+    {
+     "path": "config.json",
+     "size": 2263,
+     "sha256": "b0253ea6c0d3bea6b1e19e91a02acfd3b53f4467362efcb5a3e6b16c9b3a9b7e",
+     "url": "https://huggingface.co/mobiuslabsgmbh/faster-whisper-large-v3-turbo/resolve/0a363e9161cbc7ed1431c9597a8ceaf0c4f78fcf/config.json"
+    },
+    {
+     "path": "model.bin",
+     "size": 1617884929,
+     "sha256": "e76620f83d5f5b69efd3d87e3dc180c1bd21df9fbebacfd4335e5e1efcc018da",
+     "url": "https://huggingface.co/mobiuslabsgmbh/faster-whisper-large-v3-turbo/resolve/0a363e9161cbc7ed1431c9597a8ceaf0c4f78fcf/model.bin"
+    },
+    {
+     "path": "preprocessor_config.json",
+     "size": 340,
+     "sha256": "7ccc62c6f2765af1f3b46c00c9b5894426835a05021c8b9c01eecb6dfb542711",
+     "url": "https://huggingface.co/mobiuslabsgmbh/faster-whisper-large-v3-turbo/resolve/0a363e9161cbc7ed1431c9597a8ceaf0c4f78fcf/preprocessor_config.json"
+    },
+    {
+     "path": "tokenizer.json",
+     "size": 2710337,
+     "sha256": "297b13372ac43916285644fb9687add3cc62ee2a1adb60da3dc25cc94c1871fd",
+     "url": "https://huggingface.co/mobiuslabsgmbh/faster-whisper-large-v3-turbo/resolve/0a363e9161cbc7ed1431c9597a8ceaf0c4f78fcf/tokenizer.json"
+    },
+    {
+     "path": "vocabulary.json",
+     "size": 1068114,
+     "sha256": "c69260f2ab26d659b7c398f9a2b2b48ed0df16c3b47d7326782fd9cba71690c1",
+     "url": "https://huggingface.co/mobiuslabsgmbh/faster-whisper-large-v3-turbo/resolve/0a363e9161cbc7ed1431c9597a8ceaf0c4f78fcf/vocabulary.json"
+    }
+   ],
+   "size": 1621665983,
+   "verification": "unverified",
+   "verified_at": "2026-12-14",
+   "verified_by": "Omar (sha256 of the ROG cache copy)",
+   "verified_on": "ROG (Linux Mint, CPU)",
+   "evidence": "pinned-from-huggingface-2026-12-14",
+   "note": "Used for the whole-file check of the ChaosEngine announcement; a CPU run of this model was ended by earlyoom once on 2026-12-14 while memory was tight, so prefer faster-whisper-small for smoke checks. sha256 computed read-only on the ROG cache on 2026-12-14; not yet compared with the upstream file hashes"
+  },
+  {
+   "id": "fastdvdnet",
+   "kind": "url",
+   "repo": "m-tassano/fastdvdnet",
+   "licence": "MIT",
+   "code_licence": "MIT",
+   "weights_licence": "MIT",
+   "dataset_provenance": {
+    "datasets": [
+     "DAVIS 2017 training split"
+    ],
+    "commercial_status": "REVIEW_REQUIRED"
+   },
+   "profiles": [
+    "gpu"
+   ],
+   "role": "Dedicated 5-frame neural video denoiser for 4-zone masked speaker restoration (character_video_denoise.py / selfie_cam_restore.py; 3-slot temp1 ring cache, fp16 < 950 MiB VRAM)",
+   "used_by": [
+    "temporal-denoise",
+    "selfie-cam-restore"
+   ],
+   "target_dir": "${VP_MODELS_DIR}/fastdvdnet",
+   "files": [
+    {
+     "path": "model.pth",
+     "url": "https://raw.githubusercontent.com/m-tassano/fastdvdnet/c8fdf6182a0340e89dd18f5df25b47337cbede6f/model.pth",
+     "sha256": "9d9d8413c33e3d9d961d07c530237befa1197610b9d60602ff42fd77975d2a17",
+     "size": 9971551
+    }
+   ],
+   "size": 9971551,
+   "verification": "verified",
+   "verified_at": "2026-12-17",
+   "verified_by": "ChaosEngine",
+   "verified_on": "m-tassano/fastdvdnet@c8fdf6182a0340e89dd18f5df25b47337cbede6f SHA-256 & 162-key state_dict verified",
+   "evidence": "skills/temporal-denoise/scripts/character_video_denoise.py; tests/test_character_video_denoise.py",
+   "note": "Spatially masked via 4-zone noise_map + 0.35 detail blend + 3-frame pore-coring lock so beard/shirt sharpness stays >= 0.92 of source without waxy skin",
+   "revision": "c8fdf6182a0340e89dd18f5df25b47337cbede6f"
+  },
+  {
+   "id": "raft-small",
+   "kind": "url",
+   "repo": "pytorch/vision",
+   "licence": "BSD-3-Clause (code); academic-dataset weights",
+   "weights_licence": "UNVERIFIED-ACADEMIC-DATASET-TAINT (torchvision RAFT weights trained on FlyingChairs/FlyingThings3D)",
+   "dataset_provenance": "FlyingChairs (research/non-commercial) + FlyingThings3D (upstream torchvision C_T_V2 checkpoint)",
+   "opt_in_flag": "--experimental-ab",
+   "profiles": [
+    "extras"
+   ],
+   "role": "Lightweight bidirectional optical flow estimator for 5-frame occlusion-gated temporal alignment in raft-scunet speaker denoising",
+   "used_by": [
+    "temporal-denoise"
+   ],
+   "target_dir": "${VP_MODELS_DIR}/raft-small",
+   "files": [
+    {
+     "path": "raft_small_C_T_V2-01064c6d.pth",
+     "url": "https://download.pytorch.org/models/raft_small_C_T_V2-01064c6d.pth",
+     "sha256": "01064c6dba73b0fc9fc8edf772248560a00a3acfd62ac6677e9eeebad9680e27",
+     "size": 4006189
+    }
+   ],
+   "size": 4006189,
+   "verification": "verified",
+   "verified_at": "2026-12-18",
+   "verified_by": "ChaosEngine",
+   "verified_on": "pytorch/vision raft_small_C_T_V2-01064c6d.pth SHA-256 & 4,006,189 B verified against local PyTorch cache",
+   "evidence": "skills/temporal-denoise/scripts/character_video_denoise.py; tests/test_character_video_denoise.py",
+   "note": "Reclassified 2026-12-20 (#176): BSD-3-Clause applies to torchvision code only; weights trained on FlyingChairs/FlyingThings3D. Experimental A/B opt-in only via --experimental-ab (skipped by bulk fetch_models.py and model_autofetch unless allow_opt_in=True).",
+   "revision": "C_T_V2-01064c6d"
+  },
+  {
+   "id": "scunet-real-psnr",
+   "kind": "url",
+   "repo": "cszn/KAIR",
+   "licence": "Apache-2.0",
+   "profiles": [
+    "extras"
+   ],
+   "role": "Real-degradation Swin-Conv-UNet image denoiser (512x512 fp16 tiled, 4-zone masked) for raft-scunet speaker restoration",
+   "used_by": [
+    "temporal-denoise"
+   ],
+   "target_dir": "${VP_MODELS_DIR}/scunet",
+   "files": [
+    {
+     "path": "scunet_color_real_psnr.pth",
+     "url": "https://github.com/cszn/KAIR/releases/download/v1.0/scunet_color_real_psnr.pth",
+     "sha256": "fa78899ba2caec9d235a900e91d96c689da71c42029230c2028b00f09f809c2e",
+     "size": 71982841
+    }
+   ],
+   "size": 71982841,
+   "verification": "verified",
+   "verified_at": "2026-12-18",
+   "verified_by": "ChaosEngine",
+   "verified_on": "cszn/KAIR@v1.0 scunet_color_real_psnr.pth SHA-256 & 540-key state_dict verified",
+   "evidence": "skills/temporal-denoise/scripts/character_video_denoise.py; tests/test_character_video_denoise.py",
+   "note": "Commercial-safe Apache-2.0 replacement after banning JingyunLiang/RVRT (CC-BY-NC-4.0); kept in extras until Round 2 blind A/B owner pick",
+   "revision": "v1.0"
+  },
+  {
+   "id": "pbrify-upscaler-dat2-v1",
+   "kind": "url",
+   "repo": "Kim2091/Kim2091-Models",
+   "licence": "CC0-1.0",
+   "weights_licence": "CC0-1.0",
+   "dataset_provenance": "ambientCG + PolyHaven V2 (5,500 CC0 textures); pretrain 4x-DAT2_mssim_Pretrain (CC0)",
+   "opt_in_flag": "--only",
+   "profiles": [
+    "extras"
+   ],
+   "role": "Optional CC0-1.0 4x PBR/retro 3D B-roll neural upscaler pre-pass (broll_conform.py --upscale-retro neural-cc0; zero real faces)",
+   "used_by": [
+    "broll-fair-use-sourcing"
+   ],
+   "target_dir": "${VP_MODELS_DIR}/pbrify-dat2",
+   "files": [
+    {
+     "path": "4x-PBRify_UpscalerDAT2_V1.pth",
+     "url": "https://github.com/Kim2091/Kim2091-Models/releases/download/4x-PBRify_UpscalerDAT2_V1/4x-PBRify_UpscalerDAT2_V1.pth",
+     "sha256": "ff133c35707986e253a9e84aae16ef0295847de41239f1eda53fbbeb0e2243b7",
+     "size": 140405038
+    }
+   ],
+   "size": 140405038,
+   "verification": "verified",
+   "verified_at": "2026-12-21",
+   "verified_by": "ChaosEngine (SHA-256 fetch + GPU neural-cc0 measurement)",
+   "verified_on": "rog-g14-ga401qm",
+   "evidence": "docs/setup/ab-evidence/neural-cc0-2026-12-21.md",
+   "note": "Dataset-clean CC0-1.0 optional extras model (#175). 2026-12-21 GPU run: 30 frames, 100.424 s, peak 1269.9 MiB, mean PSNR vs bicubic 25.681 dB. Default --upscale-retro stays off.",
+   "revision": "4x-PBRify_UpscalerDAT2_V1"
+  }
+ ],
+ "binaries": [
+  {
+   "id": "rhubarb-lip-sync",
+   "kind": "url",
+   "version": "1.14.0",
+   "licence": "MIT",
+   "profiles": [
+    "extras"
+   ],
+   "role": "mouth-shape (viseme) timing for anime rigs; outputs shape names, not pixels",
+   "used_by": [
+    "anime-portrait-talking-rig",
+    "anime-motion-expression-timeline"
+   ],
+   "target_dir": "${VP_TOOLS_DIR}/rhubarb-1.14.0",
+   "unzip": true,
+   "bin": "Rhubarb-Lip-Sync-1.14.0-Linux/rhubarb",
+   "env": "RHUBARB",
+   "files": [
+    {
+     "path": "Rhubarb-Lip-Sync-1.14.0-Linux.zip",
+     "url": "https://github.com/DanielSWolf/rhubarb-lip-sync/releases/download/v1.14.0/Rhubarb-Lip-Sync-1.14.0-Linux.zip",
+     "sha256": "a9a9074862cff47b2d59b8bf399a678a3b0b74f9452ad6ad94cb292913dd8667",
+     "size": 87225003,
+     "platforms": [
+      "linux-x86_64"
+     ]
+    },
+    {
+     "path": "Rhubarb-Lip-Sync-1.14.0-macOS.zip",
+     "url": "https://github.com/DanielSWolf/rhubarb-lip-sync/releases/download/v1.14.0/Rhubarb-Lip-Sync-1.14.0-macOS.zip",
+     "sha256": "f991deacac6c973a14a4431a16a58b842f436531e120cfaea142c87c0d3ab4c5",
+     "size": 86870942,
+     "platforms": [
+      "darwin-x86_64",
+      "darwin-arm64"
+     ]
+    }
+   ],
+   "size": 87225003,
+   "verification": "verified",
+   "verified_at": "2026-12-12",
+   "verified_by": "Nova",
+   "verified_on": "box (Debian 13, CPU-only, ffmpeg 7.1.6)",
+   "evidence": "box:research/anime-acting/REPORT.md (prototype ran end to end, 0.87 s on 5.25 s audio; not in this repo)",
+   "note": "functional run only, no A/B"
+  }
+ ],
+ "fonts": [
+  {
+   "id": "font-press-start-2p",
+   "kind": "font",
+   "family": "Press Start 2P",
+   "licence": "OFL-1.1",
+   "profiles": [
+    "minimal",
+    "gpu"
+   ],
+   "brands": [
+    "omg"
+   ],
+   "role": "OMG English pixel display",
+   "target_dir": "${VP_FONTS_DIR}",
+   "files": [
+    {
+     "path": "PressStart2P-Regular.ttf",
+     "url": "https://raw.githubusercontent.com/google/fonts/97b86ff6f36da243cc5de16185f9e82eebec2970/ofl/pressstart2p/PressStart2P-Regular.ttf",
+     "sha256": "034c77f1f05ec89421e4a63f0e3a4ca1ecf852cc6d2bf611f126f275728e017d",
+     "size": 118204
+    }
+   ],
+   "size": 118204,
+   "verification": "verified",
+   "verified_at": "2026-12-12",
+   "verified_by": "Nova",
+   "verified_on": "box (Remotion render of the Control episode)",
+   "evidence": "episodes/control-oldest-house/data/episode_config.json"
+  },
+  {
+   "id": "font-pixelify-sans",
+   "kind": "font",
+   "family": "Pixelify Sans",
+   "licence": "OFL-1.1",
+   "profiles": [
+    "minimal",
+    "gpu"
+   ],
+   "brands": [
+    "omg"
+   ],
+   "role": "OMG English pixel UI",
+   "target_dir": "${VP_FONTS_DIR}",
+   "files": [
+    {
+     "path": "PixelifySans[wght].ttf",
+     "url": "https://raw.githubusercontent.com/google/fonts/97b86ff6f36da243cc5de16185f9e82eebec2970/ofl/pixelifysans/PixelifySans%5Bwght%5D.ttf",
+     "sha256": "9ba86cd010a4de309d263ceff8e8044092c9db7efda869620cb9ff1c4389e8a5",
+     "size": 79160
+    }
+   ],
+   "size": 79160,
+   "verification": "unverified",
+   "verified_at": "2026-12-12",
+   "verified_by": "Nova (pin recorded, not tested)",
+   "verified_on": "none",
+   "evidence": "pinned-from-shared/brand/brand.json-2026-12-12",
+   "note": "named in the OMG brand kit; no render check recorded"
+  },
+  {
+   "id": "font-handjet",
+   "kind": "font",
+   "family": "Handjet",
+   "licence": "OFL-1.1",
+   "profiles": [
+    "minimal",
+    "gpu"
+   ],
+   "brands": [
+    "omg"
+   ],
+   "role": "OMG Arabic pixel primary (connected glyphs)",
+   "target_dir": "${VP_FONTS_DIR}",
+   "files": [
+    {
+     "path": "Handjet[ELGR,ELSH,wght].ttf",
+     "url": "https://raw.githubusercontent.com/google/fonts/97b86ff6f36da243cc5de16185f9e82eebec2970/ofl/handjet/Handjet%5BELGR%2CELSH%2Cwght%5D.ttf",
+     "sha256": "9262749e8bb0b73ebcae0e20428689c3c59576eebeb6c4e1020300d2d41bdf4d",
+     "size": 283912
+    }
+   ],
+   "size": 283912,
+   "verification": "verified",
+   "verified_at": "2026-12-11",
+   "verified_by": "Nova",
+   "verified_on": "box (Chrome/Remotion render)",
+   "evidence": "references/house/revamp-quality-findings.md",
+   "note": "Arabic renders connected (Handjet)"
+  },
+  {
+   "id": "font-cairo",
+   "kind": "font",
+   "family": "Cairo",
+   "licence": "OFL-1.1",
+   "profiles": [
+    "minimal",
+    "gpu"
+   ],
+   "brands": [
+    "automatest",
+    "omg"
+   ],
+   "role": "Arabic subtitles (connected glyphs) in Remotion compositions",
+   "target_dir": "${VP_FONTS_DIR}",
+   "files": [
+    {
+     "path": "Cairo[slnt,wght].ttf",
+     "url": "https://raw.githubusercontent.com/google/fonts/97b86ff6f36da243cc5de16185f9e82eebec2970/ofl/cairo/Cairo%5Bslnt%2Cwght%5D.ttf",
+     "sha256": "667c987182391c91f4e57a2f455b1794fb5e3ee6ca4ef3383e86bb690fa9c964",
+     "size": 599548
+    }
+   ],
+   "size": 599548,
+   "verification": "unverified",
+   "verified_at": "2026-12-12",
+   "verified_by": "Nova (pin recorded, not tested)",
+   "verified_on": "none",
+   "evidence": "pinned-from-google-fonts-commit-97b86ff6-2026-12-12",
+   "note": "named in compositions/QA scripts; no render check recorded"
+  },
+  {
+   "id": "font-noto-sans-arabic",
+   "kind": "font",
+   "family": "Noto Sans Arabic",
+   "licence": "OFL-1.1",
+   "profiles": [
+    "minimal",
+    "gpu"
+   ],
+   "brands": [
+    "automatest",
+    "omg"
+   ],
+   "role": "Arabic fallback for QA sheets and ffmpeg drawtext",
+   "target_dir": "${VP_FONTS_DIR}",
+   "files": [
+    {
+     "path": "NotoSansArabic[wdth,wght].ttf",
+     "url": "https://raw.githubusercontent.com/google/fonts/97b86ff6f36da243cc5de16185f9e82eebec2970/ofl/notosansarabic/NotoSansArabic%5Bwdth%2Cwght%5D.ttf",
+     "sha256": "63111b5b2e074dd48cc67692e0a2726d86ee94c1c37fe8598257b7b4e87e869e",
+     "size": 844676
+    }
+   ],
+   "size": 844676,
+   "verification": "unverified",
+   "verified_at": "2026-12-12",
+   "verified_by": "Nova (pin recorded, not tested)",
+   "verified_on": "none",
+   "evidence": "pinned-from-google-fonts-commit-97b86ff6-2026-12-12",
+   "note": "named in compositions/QA scripts; no render check recorded"
+  },
+  {
+   "id": "font-lato",
+   "kind": "font",
+   "family": "Lato",
+   "licence": "OFL-1.1",
+   "profiles": [
+    "minimal",
+    "gpu"
+   ],
+   "brands": [
+    "automatest"
+   ],
+   "role": "Automatest Latin body (Remotion compositions)",
+   "target_dir": "${VP_FONTS_DIR}",
+   "files": [
+    {
+     "path": "Lato-Regular.ttf",
+     "url": "https://raw.githubusercontent.com/google/fonts/97b86ff6f36da243cc5de16185f9e82eebec2970/ofl/lato/Lato-Regular.ttf",
+     "sha256": "d636e4683231f931eda222d588e944d082bfd3bdba02f928bee461c0f185b251",
+     "size": 656568
+    }
+   ],
+   "size": 656568,
+   "verification": "unverified",
+   "verified_at": "2026-12-12",
+   "verified_by": "Nova (pin recorded, not tested)",
+   "verified_on": "none",
+   "evidence": "pinned-from-google-fonts-commit-97b86ff6-2026-12-12",
+   "note": "named in compositions/QA scripts; no render check recorded"
+  },
+  {
+   "id": "font-lato-bold",
+   "kind": "font",
+   "family": "Lato",
+   "licence": "OFL-1.1",
+   "profiles": [
+    "minimal",
+    "gpu"
+   ],
+   "brands": [
+    "automatest"
+   ],
+   "role": "Automatest Latin bold",
+   "target_dir": "${VP_FONTS_DIR}",
+   "files": [
+    {
+     "path": "Lato-Bold.ttf",
+     "url": "https://raw.githubusercontent.com/google/fonts/97b86ff6f36da243cc5de16185f9e82eebec2970/ofl/lato/Lato-Bold.ttf",
+     "sha256": "8a0aace75d33794eece4b28187bfc1df0bbd2888b5d8a56e01788c8d65d16be1",
+     "size": 656544
+    }
+   ],
+   "size": 656544,
+   "verification": "unverified",
+   "verified_at": "2026-12-12",
+   "verified_by": "Nova (pin recorded, not tested)",
+   "verified_on": "none",
+   "evidence": "pinned-from-google-fonts-commit-97b86ff6-2026-12-12",
+   "note": "named in compositions/QA scripts; no render check recorded"
+  },
+  {
+   "id": "font-jetbrains-mono",
+   "kind": "font",
+   "family": "JetBrains Mono",
+   "licence": "OFL-1.1",
+   "profiles": [
+    "minimal",
+    "gpu"
+   ],
+   "brands": [
+    "automatest"
+   ],
+   "role": "Automatest code/mono",
+   "target_dir": "${VP_FONTS_DIR}",
+   "files": [
+    {
+     "path": "JetBrainsMono[wght].ttf",
+     "url": "https://raw.githubusercontent.com/google/fonts/97b86ff6f36da243cc5de16185f9e82eebec2970/ofl/jetbrainsmono/JetBrainsMono%5Bwght%5D.ttf",
+     "sha256": "48715a42ec242c21e9f02692891e147d022299a52e48d5e413e1a942193ffeda",
+     "size": 187208
+    }
+   ],
+   "size": 187208,
+   "verification": "unverified",
+   "verified_at": "2026-12-12",
+   "verified_by": "Nova (pin recorded, not tested)",
+   "verified_on": "none",
+   "evidence": "pinned-from-google-fonts-commit-97b86ff6-2026-12-12",
+   "note": "named in compositions/QA scripts; no render check recorded"
+  },
+  {
+   "id": "font-roboto-slab",
+   "kind": "font",
+   "family": "Roboto Slab",
+   "licence": "Apache-2.0",
+   "profiles": [
+    "minimal",
+    "gpu"
+   ],
+   "brands": [
+    "automatest"
+   ],
+   "role": "Automatest headings",
+   "target_dir": "${VP_FONTS_DIR}",
+   "files": [
+    {
+     "path": "RobotoSlab[wght].ttf",
+     "url": "https://raw.githubusercontent.com/google/fonts/97b86ff6f36da243cc5de16185f9e82eebec2970/apache/robotoslab/RobotoSlab%5Bwght%5D.ttf",
+     "sha256": "786ae192477447d33c6672c3055fba7cbfe45184c9a79e77a14f15716ca05b16",
+     "size": 251880
+    }
+   ],
+   "size": 251880,
+   "verification": "unverified",
+   "verified_at": "2026-12-12",
+   "verified_by": "Nova (pin recorded, not tested)",
+   "verified_on": "none",
+   "evidence": "pinned-from-google-fonts-commit-97b86ff6-2026-12-12",
+   "note": "named in compositions/QA scripts; no render check recorded"
+  },
+  {
+   "id": "font-dejavu",
+   "kind": "system-font",
+   "family": "DejaVu Sans Mono",
+   "licence": "Bitstream Vera / public domain",
+   "profiles": [
+    "minimal",
+    "gpu"
+   ],
+   "brands": [],
+   "role": "QA sheet labels (ffmpeg drawtext FONT default /usr/share/fonts/truetype/dejavu/DejaVuSansMono-Bold.ttf)",
+   "apt": "fonts-dejavu-core",
+   "brew": "font-dejavu (cask)",
+   "files": [],
+   "size": 0,
+   "verification": "unverified",
+   "verified_at": "2026-12-12",
+   "verified_by": "Nova (pin recorded, not tested)",
+   "verified_on": "none",
+   "evidence": "pinned-from-google-fonts-commit-97b86ff6-2026-12-12",
+   "note": "named in compositions/QA scripts; no render check recorded"
+  },
+  {
+   "id": "font-ibm-plex-sans-arabic",
+   "kind": "font",
+   "family": "IBM Plex Sans Arabic",
+   "licence": "OFL-1.1",
+   "profiles": [
+    "minimal",
+    "gpu"
+   ],
+   "brands": [
+    "automatest"
+   ],
+   "role": "Automatest Arabic captions (connected glyphs)",
+   "target_dir": "${VP_FONTS_DIR}",
+   "files": [
+    {
+     "path": "IBMPlexSansArabic-Regular.ttf",
+     "url": "https://raw.githubusercontent.com/google/fonts/97b86ff6f36da243cc5de16185f9e82eebec2970/ofl/ibmplexsansarabic/IBMPlexSansArabic-Regular.ttf",
+     "sha256": "6f611412270a132bbac838da9259d4c68569b4175f3b3b8fa3fa36a30b56dab9",
+     "size": 235924
+    },
+    {
+     "path": "IBMPlexSansArabic-SemiBold.ttf",
+     "url": "https://raw.githubusercontent.com/google/fonts/97b86ff6f36da243cc5de16185f9e82eebec2970/ofl/ibmplexsansarabic/IBMPlexSansArabic-SemiBold.ttf",
+     "sha256": "597bd5502e5997be4414e4c9c88834b30ff3784250c84f20bce2b20e53ebd467",
+     "size": 244616
+    },
+    {
+     "path": "IBMPlexSansArabic-Bold.ttf",
+     "url": "https://raw.githubusercontent.com/google/fonts/97b86ff6f36da243cc5de16185f9e82eebec2970/ofl/ibmplexsansarabic/IBMPlexSansArabic-Bold.ttf",
+     "sha256": "691e0c891a38637ae6bbdb69700f8042cb0724a137bee615068ffdb92244f61f",
+     "size": 246992
+    }
+   ],
+   "size": 727532,
+   "verification": "unverified",
+   "verified_at": "2026-12-12",
+   "verified_by": "Nova (bundled in shared/fonts by sprite-motion; sha256 matches fonts-manifest.json)",
+   "verified_on": "none",
+   "evidence": "pinned-from-shared/fonts/fonts-manifest.json-2026-12-12",
+   "note": "Automatest typography pair (sprite-motion 18fe37c); bundled copy verified against manifest sha256"
+  },
+  {
+   "id": "font-ibm-plex-sans",
+   "kind": "font",
+   "family": "IBM Plex Sans",
+   "licence": "OFL-1.1",
+   "profiles": [
+    "minimal",
+    "gpu"
+   ],
+   "brands": [
+    "automatest"
+   ],
+   "role": "Automatest Latin inline terms",
+   "target_dir": "${VP_FONTS_DIR}",
+   "files": [
+    {
+     "path": "IBMPlexSans[wdth,wght].ttf",
+     "url": "https://raw.githubusercontent.com/google/fonts/97b86ff6f36da243cc5de16185f9e82eebec2970/ofl/ibmplexsans/IBMPlexSans%5Bwdth%2Cwght%5D.ttf",
+     "sha256": "3b031aa4216174205bd8471f88a49b91f093169e9e87bd5262242bc5967fe2e3",
+     "size": 537244
+    }
+   ],
+   "size": 537244,
+   "verification": "unverified",
+   "verified_at": "2026-12-12",
+   "verified_by": "Nova (bundled in shared/fonts by sprite-motion; sha256 matches fonts-manifest.json)",
+   "verified_on": "none",
+   "evidence": "pinned-from-shared/fonts/fonts-manifest.json-2026-12-12",
+   "note": "Automatest typography pair (sprite-motion 18fe37c); bundled copy verified against manifest sha256"
+  },
+  {
+   "id": "font-ibm-plex-mono",
+   "kind": "font",
+   "family": "IBM Plex Mono",
+   "licence": "OFL-1.1",
+   "profiles": [
+    "minimal",
+    "gpu"
+   ],
+   "brands": [
+    "automatest"
+   ],
+   "role": "Automatest mono / code terms",
+   "target_dir": "${VP_FONTS_DIR}",
+   "files": [
+    {
+     "path": "IBMPlexMono-Regular.ttf",
+     "url": "https://raw.githubusercontent.com/google/fonts/97b86ff6f36da243cc5de16185f9e82eebec2970/ofl/ibmplexmono/IBMPlexMono-Regular.ttf",
+     "sha256": "6a3412f058c7d8dfd9170c41e85ade48e5156ecb89356110ca57a0a27734af46",
+     "size": 135580
+    },
+    {
+     "path": "IBMPlexMono-SemiBold.ttf",
+     "url": "https://raw.githubusercontent.com/google/fonts/97b86ff6f36da243cc5de16185f9e82eebec2970/ofl/ibmplexmono/IBMPlexMono-SemiBold.ttf",
+     "sha256": "d3c38e55c78f5b0f28009fddba4834ec503278936a5986032424c9bd2d23aa46",
+     "size": 140216
+    }
+   ],
+   "size": 275796,
+   "verification": "unverified",
+   "verified_at": "2026-12-12",
+   "verified_by": "Nova (bundled in shared/fonts by sprite-motion; sha256 matches fonts-manifest.json)",
+   "verified_on": "none",
+   "evidence": "pinned-from-shared/fonts/fonts-manifest.json-2026-12-12",
+   "note": "Automatest typography pair (sprite-motion 18fe37c); bundled copy verified against manifest sha256"
+  }
+ ],
+ "not_downloadable": [
+  {
+   "id": "rvm-mobilenetv3",
+   "reason": "RobustVideoMatting: GPL-3.0 code and VideoMatte240K non-commercial data. BLOCKED by owner decision 2026-12-11 (AGENTS.md Commercial SPDX Firewall; skills/presenter-matting/scripts/rvm_composite.py always refuses). Removed from the extras profile 2026-12-12 (Karim round 10 P1-2, Omar re-review P1-1); never downloaded, never installed. Matting route: BiRefNet or BEN2 + ViTMatte-small."
+  },
+  {
+   "id": "insightface-buffalo_l",
+   "reason": "Non-commercial licence: BLOCKED by design (patch_ditto_liveportrait_mediapipe.sh refuses when its cache exists). Do not install."
+  },
+  {
+   "id": "mohab-voice-reference",
+   "reason": "private recording (ref/c09.wav, sha256 c7a4d73a55f05b5b2986b0cbfbbf1f5cbc965f3f2d4a66d159eddca666c6ba0c). Never committed; fetch from the owner's Drive with rclone (docs/setup/ACCOUNTS.md)."
+  },
+  {
+   "id": "qwen3-tts-lora-V",
+   "reason": "fallback voice (V) LoRA trained on the owner's voice; private, not in this lock (TODO: record its path and hash when it is next used)."
+  }
+ ]
+}

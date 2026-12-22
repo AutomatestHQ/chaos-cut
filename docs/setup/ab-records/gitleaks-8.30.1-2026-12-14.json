@@ -1,0 +1,48 @@
+{
+ "id": "gitleaks-8.30.1-2026-12-14",
+ "candidate": {
+  "id": "gitleaks",
+  "pin": {
+   "version": "8.30.1"
+  }
+ },
+ "incumbent": {
+  "id": "gitleaks",
+  "pin": {
+   "version": "8.24.3"
+  }
+ },
+ "date": "2026-12-14",
+ "method": "benchmark_regression",
+ "blind": false,
+ "metrics": {
+  "candidate": {
+   "release_sha256_linux_x64": "551f6fc83ea457d62a0d98237cbad105af8d557003051f41f3e7ca7b3f2470eb",
+   "checksum_ok": true,
+   "findings_repo": 0,
+   "findings_mirror_without_ignore": 1,
+   "findings_mirror_with_ignore": 0,
+   "scan_s": 1.13
+  },
+  "incumbent": {
+   "release_sha256_linux_x64": "9991e0b2903da4c8f6122b5c3186448b927a5da4deef1fe45271c3793f4ee29c",
+   "checksum_ok": true,
+   "findings_repo": 0,
+   "findings_mirror_without_ignore": 1,
+   "findings_mirror_with_ignore": 0,
+   "scan_s": 0.87
+  },
+  "notes": "same .gitleaks.toml; control on a bare mirror with all refs: the single reviewed false positive a812f14...:generic-api-key:116 is found by both without .gitleaksignore and suppressed by both with it"
+ },
+ "result": "pass",
+ "approver": {
+  "name": "Nova (measured on the ROG)",
+  "role": "agent",
+  "authorized_by": "Mohab, pt176u: update all and synchronize with the repo"
+ },
+ "evidence_files": [
+  "docs/setup/ab-evidence/deps-update-2026-12-14.md",
+  "~/ai/deps-update-2026-12-14/logs/gitleaks_ab.log",
+  "~/ai/deps-update-2026-12-14/logs/gitleaks_ctrl.log"
+ ]
+}

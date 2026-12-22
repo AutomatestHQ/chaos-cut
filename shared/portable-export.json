@@ -1,0 +1,19 @@
+{
+  "schema": "chaoscut.portable_export.v1",
+  "root_bundle": "video-producer",
+  "max_files": 90,
+  "per_bundle_max_files": 80,
+  "root_includes": [
+    "SKILL.md",
+    "cards/",
+    "references/house/",
+    "references/engine/",
+    "shared/house-standards.json"
+  ],
+  "excluded_archives": [
+    "docs/archive/pr20/"
+  ],
+  "excluded_legacy_skills": [
+    "ai-video-restore-relight"
+  ]
+}

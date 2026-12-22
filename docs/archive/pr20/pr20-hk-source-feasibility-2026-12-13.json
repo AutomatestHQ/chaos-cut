@@ -1,0 +1,62 @@
+{
+ "schema": "omg.source_feasibility.v1",
+ "source": "HollowKnig_024008_1.mp4",
+ "sample_fps": 10.0,
+ "frames": 528,
+ "window_s": 6.0,
+ "panel_h": 1060.0,
+ "allowed_reframing": "a constant upward shift of the panel crop (never a scale-down: house rule); none is built into the composition, all are evaluated",
+ "thresholds": {
+  "eye_min": 349.8,
+  "eye_max": 445.2,
+  "eye_target_frac": 0.382,
+  "head_min": 42.4,
+  "head_max": 243.8,
+  "jitter_max": 6.0,
+  "cov_min": 0.95,
+  "fail_pct_max": 10.0
+ },
+ "checks": {
+  "headroom": {
+   "feasible": true,
+   "windows_checked": 469,
+   "best_window": {
+    "start_s": 26.6,
+    "eye_px": [
+     353.4,
+     443.4
+    ],
+    "hair_top_px": [
+     45.0,
+     81.0
+    ],
+    "frames_outside_band": 0,
+    "shift_range_px": [
+     0.0,
+     2.6
+    ]
+   }
+  },
+  "framing_stability": {
+   "feasible": true,
+   "windows_checked": 469,
+   "best_window": {
+    "start_s": 6.5,
+    "max_vertical_jitter_px": 3.0
+   }
+  },
+  "alpha_vs_render": {
+   "feasible": false,
+   "windows_checked": 469,
+   "best_window": {
+    "start_s": 16.4,
+    "misaligned_pct": 33.3,
+    "face_box_coverage_median": 0.954
+   }
+  }
+ },
+ "feedback": [
+  "alpha_vs_render: the YuNet face box is covered by the presenter alpha on only 67% of frames at best (need 90% of frames at coverage >= 0.95): a close, tilted face leaves background in the box corners at the chin; film further back with the head upright."
+ ],
+ "owner_rule": "Mohab Mohie, 2026-12-13: a framing fail the source footage cannot satisfy is reported INPUT-LIMITED, not blocked; thresholds unchanged"
+}

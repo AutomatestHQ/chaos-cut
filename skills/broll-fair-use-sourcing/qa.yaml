@@ -1,0 +1,34 @@
+# Skill QA declaration. Schema: docs/skill-map/QA_SCHEMA.md. Thresholds name house keys only (shared/house-standards.json).
+schema: video-producer/skill-qa/v1
+skill: broll-fair-use-sourcing
+status: active
+items:
+- id: broll-fair-use-sourcing.clips_short_and_clean
+  title: B-roll clips short, muted and clean
+  description: Every clip is short and transformative, muted, with no HUD, subtitle or third-party logo that was
+    not spoken in that beat.
+  kind: manual
+  severity: major
+  stage: broll
+  thresholds:
+  - key: broll.max_clip_s
+    op: <=
+    label: clip length s
+  when_any:
+  - broll
+  dedupe_key: broll.clips
+  manual:
+    how: Frame-step each B-roll boundary and one mid frame.
+    evidence: frame grabs
+- id: broll-fair-use-sourcing.licence_row
+  title: Each clip has a licence row
+  description: Source URL, span and fair-use note per clip.
+  kind: manual
+  severity: blocker
+  stage: rights
+  when_any:
+  - broll
+  dedupe_key: rights.licence_log
+  manual:
+    how: Compare clip ids with the log.
+    evidence: licence log

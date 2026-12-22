@@ -1,0 +1,51 @@
+{
+ "id": "ctranslate2-4.9.3-2026-12-14",
+ "candidate": {
+  "id": "ctranslate2",
+  "pin": {
+   "version": "4.9.3"
+  }
+ },
+ "incumbent": {
+  "id": "ctranslate2",
+  "pin": {
+   "version": "4.9.2"
+  }
+ },
+ "date": "2026-12-14",
+ "method": "benchmark_regression",
+ "blind": false,
+ "metrics": {
+  "candidate": {
+   "en_words": 157,
+   "ar_words": 81,
+   "wer_vs_incumbent": 0.0,
+   "max_word_onset_drift_ms": 0.0,
+   "max_word_offset_drift_ms": 0.0,
+   "warm_wall_s_en": 8.85,
+   "warm_wall_s_ar": 9.57,
+   "peak_vram_mib_en": 2199,
+   "peak_vram_mib_ar": 2295
+  },
+  "incumbent": {
+   "en_words": 157,
+   "ar_words": 81,
+   "warm_wall_s_en": 9.41,
+   "warm_wall_s_ar": 9.57,
+   "peak_vram_mib_en": 2423,
+   "peak_vram_mib_ar": 2487
+  },
+  "notes": "transcribe.py, faster-whisper 1.2.1 large-v3 int8_float16 on cuda, locked model, 40 s English + 35 s Arabic clip, 2 runs each; word text and every timestamp identical; also identical inside the combined media-gpu venv with torch 2.15.0 (cu13), no LD_LIBRARY_PATH"
+ },
+ "result": "pass",
+ "approver": {
+  "name": "Nova (measured on the ROG)",
+  "role": "agent",
+  "authorized_by": "Mohab, pt176u: update all and synchronize with the repo"
+ },
+ "evidence_files": [
+  "docs/setup/ab-evidence/deps-update-2026-12-14.md",
+  "~/ai/deps-update-2026-12-14/logs/asr_ab.log",
+  "~/ai/deps-update-2026-12-14/logs/mgpu_run.log"
+ ]
+}

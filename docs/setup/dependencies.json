@@ -1,0 +1,2726 @@
+{
+ "schema": "vp-deps/v1",
+ "_doc": "Every non-model dependency of MohabMohie/video-producer. Models, downloaded binaries and fonts live in docs/setup/models.lock.json. PREREQUISITES.md is generated from both: python3 scripts/setup/render_prereqs.py. tests/test_setup_selfcontained.py fails on any import or tool used in the repo that is not declared here.",
+ "profiles": {
+  "minimal": "box / CPU-only",
+  "gpu": "full NVIDIA workstation",
+  "extras": "optional routes"
+ },
+ "venvs": {
+  "core": {
+   "python": "3.12",
+   "create": "uv venv --seed --python 3.12 .venv",
+   "install": "uv pip install --python .venv/bin/python -c requirements-lock.txt -e '.[test,media]'",
+   "profiles": [
+    "minimal",
+    "gpu"
+   ]
+  },
+  "media-gpu": {
+   "python": "3.12",
+   "create": "reuses .venv",
+   "install": "uv pip install --python .venv/bin/python torch==2.15.0 torchaudio==2.11.1 torchvision==0.29.2 transformers==5.27.1",
+   "profiles": [
+    "gpu"
+   ],
+   "note": "PyPI Linux x86_64 wheels carry CUDA 13.2 (NVIDIA driver >= 580; ROG 595.112.07). CPU boxes: add --index-strategy unsafe-best-match --extra-index-url https://download.pytorch.org/whl/cpu"
+  },
+  "dfn3": {
+   "python": "3.11",
+   "create": "uv venv --seed --python 3.11 ~/.local/share/video-producer/venvs/dfn3",
+   "install": "uv pip install --python ~/.local/share/video-producer/venvs/dfn3/bin/python --index-strategy unsafe-best-match --extra-index-url https://download.pytorch.org/whl/cpu -r scripts/setup/requirements/dfn3.txt",
+   "profiles": [
+    "gpu"
+   ]
+  },
+  "nano": {
+   "python": "3.13",
+   "create": "uv venv --seed --python 3.13 ~/.local/share/video-producer/venvs/nano",
+   "install": "git clone https://github.com/resemble-ai/chatterbox ~/.local/share/video-producer/src/chatterbox && git -C ~/.local/share/video-producer/src/chatterbox checkout ab55923c27757c90cfcc407baa57dc25a7d25217 && uv pip install --python ~/.local/share/video-producer/venvs/nano/bin/python -r scripts/setup/requirements/nano.txt && uv pip install --python ~/.local/share/video-producer/venvs/nano/bin/python --no-deps -e ~/.local/share/video-producer/src/chatterbox",
+   "profiles": [
+    "gpu"
+   ]
+  },
+  "extras": {
+   "python": "3.12",
+   "create": "reuses .venv",
+   "install": "uv pip install --python .venv/bin/python demucs==4.1.0 julius==0.2.8 matplotlib==3.11.2 'mediapipe>=0.10.14'",
+   "profiles": [
+    "extras"
+   ],
+   "note": "clearvoice==0.1.2 moved to isolated venvs.clearvoice (conflicts with core lock numpy==2.5.5, scipy==1.18.1, soundfile==0.14.0, opencv-python-headless==5.1.0.95); matplotlib==3.11.2 measured in ROG video-ai/digital-twin venvs; speechbrain is optional (voice_metrics.py skips ECAPA cleanly when absent) and not installed in any local ROG venv"
+  },
+  "clearvoice": {
+   "python": "3.12",
+   "create": "uv venv --seed --python 3.12 ~/.local/share/video-producer/venvs/clearvoice",
+   "install": "uv pip install --python ~/.local/share/video-producer/venvs/clearvoice/bin/python clearvoice==0.1.2",
+   "profiles": [
+    "extras"
+   ],
+   "note": "isolated from .venv because clearvoice==0.1.2 requires numpy<2.0,>=1.24.3, soundfile==0.12.1, and GUI opencv-python==4.10.0.84 (incompatible with core requirements-lock.txt numpy==2.5.5, scipy==1.18.1, soundfile==0.14.0, opencv-python-headless==5.1.0.95)"
+  },
+  "earshot": {
+   "python": "3.12",
+   "create": "uv venv --python 3.12 ~/ai/tools/earshot/venv",
+   "install": "bash skills/earshot-sfx/scripts/install_earshot.sh  (uv pip install --no-cache --python ~/ai/tools/earshot/venv/bin/python 'earshot @ git+https://github.com/Leonxlnx/earshot@7a7f7c5c70d4a763a1eca4b3666af7c77e313f97')",
+   "profiles": [
+    "extras"
+   ],
+   "note": "base install only (no listening add-on, no torch); about 400 MB; the PyPI name earshot is another project, never pip install earshot"
+  },
+  "asr": {
+   "python": "3.12",
+   "create": "uv venv --seed --python 3.12 ~/.local/share/video-producer/venvs/asr",
+   "install": "uv pip install --python ~/.local/share/video-producer/venvs/asr/bin/python faster-whisper==1.2.1",
+   "profiles": [
+    "gpu"
+   ],
+   "note": "ASR checks for narration_render (asr_check.py, final_asr.py). On the ROG the existing ASR venv of the course-dub folder (Python 3.12: faster-whisper 1.2.1, ctranslate2 4.9.2, av 19.0.2, numpy 2.5.5) is used through NARR_ASR_PYTHON; a fresh machine creates the venv above. Advisory screening only, CPU float32 with faster-whisper-small or faster-whisper-large-v3-turbo."
+  },
+  "provenance": {
+   "python": "3.12",
+   "create": "python3 -m venv ~/.local/share/video-producer/venvs/provenance",
+   "install": "~/.local/share/video-producer/venvs/provenance/bin/pip install c2pa-python==0.39.1 numpy opencv-python-headless pillow PyWavelets==1.10.0 && ~/.local/share/video-producer/venvs/provenance/bin/pip install torch==2.15.0 --index-url https://download.pytorch.org/whl/cpu && ~/.local/share/video-producer/venvs/provenance/bin/pip install --no-deps invisible-watermark==0.2.0",
+   "profiles": [
+    "extras"
+   ],
+   "note": "optional provenance stamp for delivered renders (skills/publish-gate/scripts/hidden_markers.py stamp/report; never a gate); point PROV_PYTHON at its python. invisible-watermark imports torch at package import (rivaGan module) although the dwtDctSvd method never uses it; hidden_markers.py stubs that module when torch is absent, so the CPU-only torch wheel is optional; --no-deps skips onnx/onnxruntime. CPU only."
+  }
+ },
+ "accounts": [
+  {
+   "id": "github",
+   "what": "read/write MohabMohie/video-producer",
+   "how": "gh auth login (HTTPS, browser device flow) or an SSH key; token env GH_TOKEN only if non-interactive",
+   "secret_names": [
+    "GH_TOKEN"
+   ],
+   "required": true,
+   "verification": "n/a"
+  },
+  {
+   "id": "google-drive",
+   "what": "pull raw takes, deliver renders (video-delivery-drive-and-publish)",
+   "how": "rclone config: new remote named gdrive, type drive, scope drive; use your own OAuth Desktop client (Cloud console > APIs > Credentials > OAuth client ID > Desktop app), paste its client id/secret only into rclone's prompt; publish the consent screen to 'In production' so the token does not expire weekly. gdrive_episode_lifecycle.py also accepts --client-secret/--token-file paths outside the repo",
+   "secret_names": [
+    "rclone.conf (file, ~/.config/rclone)",
+    "client_secret*.json (file, outside repo)"
+   ],
+   "required": false,
+   "verification": "n/a"
+  },
+  {
+   "id": "heygen",
+   "what": "optional hosted avatar/translate route (cloud spend needs the owner's yes per job)",
+   "how": "HeyGen account + API key used only through the HeyGen connector/plugin; never stored in the repo",
+   "secret_names": [
+    "HEYGEN_API_KEY (connector-managed)"
+   ],
+   "required": false,
+   "verification": "n/a"
+  },
+  {
+   "id": "huggingface",
+   "what": "downloads of public models (no login needed for anything in models.lock.json)",
+   "how": "optional: hf auth login to raise rate limits",
+   "secret_names": [
+    "HF_TOKEN (optional)"
+   ],
+   "required": false,
+   "verification": "n/a"
+  },
+  {
+   "id": "youtube-tiktok",
+   "what": "publishing is manual and only after the owner's explicit yes",
+   "how": "no credentials used by the repo",
+   "secret_names": [],
+   "required": false,
+   "verification": "n/a"
+  },
+  {
+   "id": "remotion-licence",
+   "what": "company licence if the team exceeds 3 people",
+   "how": "https://remotion.pro",
+   "secret_names": [],
+   "required": false,
+   "verification": "n/a"
+  }
+ ],
+ "items": [
+  {
+   "layer": "system",
+   "id": "ffmpeg",
+   "required": true,
+   "profiles": [
+    "minimal",
+    "gpu"
+   ],
+   "version": ">=6.1 (box 7.1.6 Debian 13, ROG 6.1.1 Ubuntu 24.04)",
+   "source": "https://ffmpeg.org / distro package",
+   "licence": "GPL-2.0+ build (libx264, librubberband enabled)",
+   "size": "~60 MB",
+   "install": {
+    "apt": "ffmpeg",
+    "brew": "ffmpeg",
+    "other": "https://johnvansickle.com/ffmpeg/ (static) on other Linux"
+   },
+   "binaries": [
+    "ffmpeg",
+    "ffprobe"
+   ],
+   "check": {
+    "ffmpeg_features": {
+     "encoders": [
+      "libx264",
+      "aac"
+     ],
+     "filters": [
+      "loudnorm",
+      "ebur128",
+      "ass",
+      "subtitles",
+      "drawtext",
+      "rubberband",
+      "zscale",
+      "alphamerge",
+      "scale",
+      "overlay"
+     ]
+    }
+   },
+   "used_by": [
+    "video-qa-gate",
+    "loudness-mastering",
+    "remotion-vertical-short",
+    "aroll-edit-conform",
+    "broll-fair-use-sourcing",
+    "voice-cleanup-loudness",
+    "all render scripts"
+   ],
+   "notes": "libass for the ass/subtitles filters, libfreetype+libharfbuzz+libfribidi for Arabic drawtext, librubberband for the rubberband filter, libzimg for zscale.",
+   "verification": "verified",
+   "verified_at": "2026-12-12",
+   "verified_by": "CI + Nova",
+   "verified_on": "box (ffmpeg 7.1.6) and ROG (6.1.1)",
+   "evidence": ".github/workflows/ci.yml; scripts/setup/doctor.py ffmpeg-features (encoders libx264/aac, filters loudnorm/ass/rubberband/zscale) PASS on the box 2026-12-12"
+  },
+  {
+   "layer": "system",
+   "id": "git",
+   "required": true,
+   "profiles": [
+    "minimal",
+    "gpu"
+   ],
+   "version": ">=2.40",
+   "source": "https://git-scm.com",
+   "licence": "GPL-2.0",
+   "install": {
+    "apt": "git",
+    "brew": "git"
+   },
+   "binaries": [
+    "git"
+   ],
+   "used_by": [
+    "all (tests use git ls-files)"
+   ],
+   "verification": "verified",
+   "verified_at": "2026-12-12",
+   "verified_by": "CI + Nova",
+   "verified_on": "box and GitHub Actions ubuntu-latest",
+   "evidence": ".github/workflows/ci.yml; full suite 213 tests OK on the box 2026-12-12"
+  },
+  {
+   "layer": "system",
+   "id": "python3",
+   "required": true,
+   "profiles": [
+    "minimal",
+    "gpu"
+   ],
+   "version": "3.12 core (3.10+ works); 3.11 for the DFN3 venv; 3.13 for the Nano venv",
+   "source": "https://www.python.org / uv python install",
+   "licence": "PSF-2.0",
+   "install": {
+    "apt": "python3 python3-venv",
+    "brew": "python@3.12",
+    "other": "uv python install 3.11 3.12 3.13"
+   },
+   "binaries": [
+    "python3"
+   ],
+   "used_by": [
+    "all scripts"
+   ],
+   "verification": "verified",
+   "verified_at": "2026-12-12",
+   "verified_by": "CI + Nova",
+   "verified_on": "box and GitHub Actions ubuntu-latest",
+   "evidence": ".github/workflows/ci.yml; full suite 213 tests OK on the box 2026-12-12"
+  },
+  {
+   "layer": "system",
+   "id": "uv",
+   "required": true,
+   "profiles": [
+    "minimal",
+    "gpu"
+   ],
+   "version": "0.13.x (box 0.13.13, ROG 0.13.14)",
+   "source": "https://github.com/astral-sh/uv",
+   "licence": "MIT OR Apache-2.0",
+   "install": {
+    "other": "curl -LsSf https://astral.sh/uv/install.sh | sh  (user-local, no sudo)",
+    "brew": "uv"
+   },
+   "binaries": [
+    "uv",
+    "uvx"
+   ],
+   "used_by": [
+    "bootstrap venvs",
+    "00_bootstrap_rog_linux_mint.sh",
+    "patch_ditto_liveportrait_mediapipe.sh"
+   ],
+   "verification": "verified",
+   "verified_at": "2026-12-12",
+   "verified_by": "Nova",
+   "verified_on": "box (0.13.13) and ROG (0.13.14)",
+   "evidence": "scripts/setup/bootstrap.sh dry run; venv-min-test created from requirements-lock.txt 2026-12-12"
+  },
+  {
+   "layer": "system",
+   "id": "jq",
+   "required": true,
+   "profiles": [
+    "minimal",
+    "gpu"
+   ],
+   "version": ">=1.6",
+   "source": "https://jqlang.org",
+   "licence": "MIT",
+   "install": {
+    "apt": "jq",
+    "brew": "jq"
+   },
+   "binaries": [
+    "jq"
+   ],
+   "used_by": [
+    "video-qa-gate scripts"
+   ],
+   "verification": "verified",
+   "verified_at": "2026-12-12",
+   "verified_by": "CI + Nova",
+   "verified_on": "box and GitHub Actions ubuntu-latest",
+   "evidence": ".github/workflows/ci.yml; full suite 213 tests OK on the box 2026-12-12"
+  },
+  {
+   "layer": "system",
+   "id": "curl",
+   "required": true,
+   "profiles": [
+    "minimal",
+    "gpu"
+   ],
+   "version": "any",
+   "source": "https://curl.se",
+   "licence": "curl",
+   "install": {
+    "apt": "curl",
+    "brew": "curl"
+   },
+   "binaries": [
+    "curl"
+   ],
+   "used_by": [
+    "gpu_session.sh health check",
+    "fetch scripts"
+   ],
+   "verification": "verified",
+   "verified_at": "2026-12-12",
+   "verified_by": "CI + Nova",
+   "verified_on": "box and GitHub Actions ubuntu-latest",
+   "evidence": ".github/workflows/ci.yml; full suite 213 tests OK on the box 2026-12-12"
+  },
+  {
+   "layer": "system",
+   "id": "util-linux",
+   "required": true,
+   "profiles": [
+    "minimal",
+    "gpu"
+   ],
+   "version": "any (flock, setsid)",
+   "source": "distro",
+   "licence": "GPL-2.0",
+   "install": {
+    "apt": "util-linux"
+   },
+   "binaries": [
+    "flock",
+    "setsid"
+   ],
+   "used_by": [
+    "remotion-vertical-short render lock",
+    "rog-fan-control"
+   ],
+   "notes": "macOS: brew install flock; setsid is Linux-only.",
+   "verification": "verified",
+   "verified_at": "2026-12-12",
+   "verified_by": "Nova",
+   "verified_on": "box",
+   "evidence": "skills/remotion-vertical-short/scripts/render_short.sh (flock) used on the box"
+  },
+  {
+   "layer": "system",
+   "id": "fontconfig",
+   "required": true,
+   "profiles": [
+    "minimal",
+    "gpu"
+   ],
+   "version": "any",
+   "source": "https://www.freedesktop.org/wiki/Software/fontconfig/",
+   "licence": "MIT-style",
+   "install": {
+    "apt": "fontconfig",
+    "brew": "fontconfig"
+   },
+   "binaries": [
+    "fc-list",
+    "fc-cache",
+    "fc-match"
+   ],
+   "used_by": [
+    "doctor font checks",
+    "Remotion/Chrome font lookup",
+    "ffmpeg drawtext"
+   ],
+   "verification": "verified",
+   "verified_at": "2026-12-12",
+   "verified_by": "Nova",
+   "verified_on": "box",
+   "evidence": "scripts/setup/doctor.py font checks PASS 2026-12-12"
+  },
+  {
+   "layer": "system",
+   "id": "cairo-pango",
+   "required": false,
+   "profiles": [
+    "extras"
+   ],
+   "version": "distro",
+   "source": "https://www.cairographics.org / https://pango.org",
+   "licence": "LGPL-2.1 / MPL-1.1",
+   "install": {
+    "apt": "libcairo2 libpango-1.0-0 libpangocairo-1.0-0",
+    "brew": "cairo pango"
+   },
+   "check": {
+    "lib": [
+     "libcairo.so.2"
+    ]
+   },
+   "used_by": [
+    "Chrome headless text shaping"
+   ],
+   "verification": "unverified",
+   "verified_at": "2026-12-12",
+   "verified_by": "Nova (pin recorded, not tested)",
+   "verified_on": "none",
+   "evidence": "pinned-from-docs-and-scripts-in-repo-2026-12-12"
+  },
+  {
+   "layer": "system",
+   "id": "sox",
+   "required": false,
+   "profiles": [
+    "extras"
+   ],
+   "version": ">=14.4",
+   "source": "https://sourceforge.net/projects/sox/",
+   "licence": "GPL-2.0",
+   "install": {
+    "apt": "sox libsox-fmt-all",
+    "brew": "sox"
+   },
+   "binaries": [
+    "sox"
+   ],
+   "used_by": [
+    "manual audio inspection (docs only; no script calls it today)"
+   ],
+   "notes": "Listed because it was requested; no committed script invokes it.",
+   "verification": "unverified",
+   "verified_at": "2026-12-12",
+   "verified_by": "Nova (pin recorded, not tested)",
+   "verified_on": "none",
+   "evidence": "pinned-from-docs-and-scripts-in-repo-2026-12-12"
+  },
+  {
+   "layer": "system",
+   "id": "rubberband-cli",
+   "required": false,
+   "profiles": [
+    "extras"
+   ],
+   "version": ">=3.1",
+   "source": "https://breakfastquay.com/rubberband/",
+   "licence": "GPL-2.0",
+   "install": {
+    "apt": "rubberband-cli",
+    "brew": "rubberband"
+   },
+   "binaries": [
+    "rubberband"
+   ],
+   "used_by": [
+    "dub line fitting by time-stretch (house rule prefers rephrasing; ffmpeg's rubberband filter covers scripts)"
+   ],
+   "verification": "unverified",
+   "verified_at": "2026-12-12",
+   "verified_by": "Nova (pin recorded, not tested)",
+   "verified_on": "none",
+   "evidence": "pinned-from-docs-and-scripts-in-repo-2026-12-12"
+  },
+  {
+   "layer": "system",
+   "id": "bc",
+   "required": false,
+   "profiles": [
+    "extras"
+   ],
+   "version": "any",
+   "source": "GNU",
+   "licence": "GPL-3.0",
+   "install": {
+    "apt": "bc",
+    "brew": "bc"
+   },
+   "binaries": [
+    "bc"
+   ],
+   "used_by": [
+    "episode shell helpers (optional)"
+   ],
+   "verification": "unverified",
+   "verified_at": "2026-12-12",
+   "verified_by": "Nova (pin recorded, not tested)",
+   "verified_on": "none",
+   "evidence": "pinned-from-docs-and-scripts-in-repo-2026-12-12"
+  },
+  {
+   "layer": "system",
+   "id": "yt-dlp",
+   "required": false,
+   "profiles": [
+    "extras"
+   ],
+   "version": ">=2024.04.09 (ROG); run latest via uvx",
+   "source": "https://github.com/yt-dlp/yt-dlp",
+   "licence": "Unlicense",
+   "install": {
+    "other": "uvx --from yt-dlp yt-dlp (no install) or uv tool install yt-dlp"
+   },
+   "binaries": [
+    "yt-dlp"
+   ],
+   "env": [
+    "YTDLP_BIN",
+    "YTDLP_EXTRA"
+   ],
+   "used_by": [
+    "broll-fair-use-sourcing",
+    "episodes/*/fetch scripts"
+   ],
+   "verification": "verified",
+   "verified_at": "2026-12-12",
+   "verified_by": "Nova",
+   "verified_on": "box and ROG (2024.04.09)",
+   "evidence": "episodes/control-oldest-house/scripts/fetch_real_control_broll.sh used on the box"
+  },
+  {
+   "layer": "system",
+   "id": "gh",
+   "required": false,
+   "profiles": [
+    "minimal",
+    "gpu"
+   ],
+   "version": ">=2.100",
+   "source": "https://cli.github.com",
+   "licence": "MIT",
+   "install": {
+    "apt": "gh (from cli.github.com apt repo)",
+    "brew": "gh"
+   },
+   "binaries": [
+    "gh"
+   ],
+   "used_by": [
+    "repo clone/PRs (HTTPS auth when no SSH key)"
+   ],
+   "verification": "verified",
+   "verified_at": "2026-12-12",
+   "verified_by": "Nova",
+   "verified_on": "box (2.103.0) and ROG (2.106.1)",
+   "evidence": "used for every push of this repo 2026-12-12"
+  },
+  {
+   "layer": "system",
+   "id": "rclone",
+   "required": false,
+   "profiles": [
+    "extras"
+   ],
+   "version": ">=1.60 (ROG 1.60.1)",
+   "source": "https://rclone.org",
+   "licence": "MIT",
+   "install": {
+    "apt": "rclone",
+    "brew": "rclone",
+    "other": "curl https://rclone.org/install.sh | sudo bash"
+   },
+   "binaries": [
+    "rclone"
+   ],
+   "used_by": [
+    "video-delivery-drive-and-publish",
+    "pulling raw takes from Drive"
+   ],
+   "notes": "Remote name gdrive:. Setup steps in docs/setup/ACCOUNTS.md; never commit rclone.conf.",
+   "verification": "verified",
+   "verified_at": "2026-12-12",
+   "verified_by": "Nova",
+   "verified_on": "ROG (1.60.1)",
+   "evidence": "skills/video-delivery-drive-and-publish/SKILL.md; Drive fetch used 2026-12-11"
+  },
+  {
+   "layer": "system",
+   "id": "gitleaks",
+   "required": false,
+   "profiles": [
+    "extras"
+   ],
+   "version": "8.30.1",
+   "source": "https://github.com/gitleaks/gitleaks/releases/tag/v8.30.1",
+   "licence": "MIT",
+   "install": {
+    "other": "CI downloads and checksum-verifies it; locally: download the release tarball into ~/.local/bin"
+   },
+   "binaries": [
+    "gitleaks"
+   ],
+   "used_by": [
+    "CI secret-scan"
+   ],
+   "verification": "verified",
+   "verified_at": "2026-12-14",
+   "verified_by": "Nova (measured A/B on the ROG through gpusched) + CI",
+   "verified_on": "rog-g14-ga401qm (RTX 3060 Laptop 6 GB, driver 595.112.07, Linux Mint 22.3)",
+   "evidence": "docs/setup/ab-records/gitleaks-8.30.1-2026-12-14.json; docs/setup/ab-evidence/deps-update-2026-12-14.md; .github/workflows/ci.yml",
+   "ab_record": "gitleaks-8.30.1-2026-12-14"
+  },
+  {
+   "layer": "system",
+   "id": "docker",
+   "required": false,
+   "profiles": [
+    "extras"
+   ],
+   "version": "optional",
+   "source": "https://docs.docker.com",
+   "licence": "Apache-2.0",
+   "install": {
+    "other": "not needed by the pipeline; video_producer_ctl only names it in generated text"
+   },
+   "binaries": [
+    "docker"
+   ],
+   "used_by": [
+    "none (mentioned as a tech term in topic text)"
+   ],
+   "verification": "unverified",
+   "verified_at": "2026-12-12",
+   "verified_by": "Nova (pin recorded, not tested)",
+   "verified_on": "none",
+   "evidence": "pinned-from-docs-and-scripts-in-repo-2026-12-12"
+  },
+  {
+   "layer": "system",
+   "id": "pytest",
+   "required": false,
+   "profiles": [
+    "extras"
+   ],
+   "version": "optional",
+   "source": "https://pytest.org",
+   "licence": "MIT",
+   "install": {
+    "other": "pip install pytest (tests run with python -m unittest)"
+   },
+   "binaries": [
+    "pytest"
+   ],
+   "used_by": [
+    "none required; mentioned in generated text"
+   ],
+   "verification": "unverified",
+   "verified_at": "2026-12-12",
+   "verified_by": "Nova (pin recorded, not tested)",
+   "verified_on": "none",
+   "evidence": "pinned-from-docs-and-scripts-in-repo-2026-12-12"
+  },
+  {
+   "layer": "node",
+   "id": "nodejs",
+   "required": true,
+   "profiles": [
+    "minimal",
+    "gpu"
+   ],
+   "version": "24.x LTS (CI 24, box 24.22.3; ROG 26.14.0 also works)",
+   "source": "https://nodejs.org",
+   "licence": "MIT",
+   "install": {
+    "other": "nvm install 24 or NodeSource apt repo",
+    "brew": "node@24"
+   },
+   "binaries": [
+    "node",
+    "npm",
+    "npx"
+   ],
+   "used_by": [
+    "remotion-vertical-short",
+    "caption bidi test",
+    "export_overlays.ts"
+   ],
+   "verification": "verified",
+   "verified_at": "2026-12-12",
+   "verified_by": "CI",
+   "verified_on": "GitHub Actions ubuntu-latest (Node 24)",
+   "evidence": ".github/workflows/ci.yml (caption bidi test)"
+  },
+  {
+   "layer": "node",
+   "id": "remotion",
+   "required": true,
+   "profiles": [
+    "minimal",
+    "gpu"
+   ],
+   "version": "4.0.550 (@remotion/cli 4.0.550, react 19.3.1, react-dom 19.3.1, typescript 7.1.2, @types/react 19.3.4)",
+   "source": "https://www.remotion.dev",
+   "licence": "Remotion License: free for individuals and companies with up to 3 employees; otherwise a company licence is required (https://remotion.dev/license)",
+   "install": {
+    "npm": "cd <project>/remotion && npm install (versions pinned in skills/remotion-vertical-short/templates/package.json)"
+   },
+   "check": {
+    "npm_pin_file": "skills/remotion-vertical-short/templates/package.json"
+   },
+   "used_by": [
+    "remotion-vertical-short",
+    "shared/remotion",
+    "shared/remotion-template"
+   ],
+   "verification": "verified",
+   "verified_at": "2026-12-21",
+   "verified_by": "ChaosEngine Mega-PR (benchmark regression)",
+   "verified_on": "rog-g14-ga401qm",
+   "evidence": "docs/setup/ab-records/typescript-7.1.2-2026-12-21.json; docs/setup/ab-records/remotion-4.0.550-2026-12-18.json; skills/remotion-vertical-short/templates/package.json",
+   "note": "all @remotion/* packages must stay on one version; the real render gate (Karim P1-1) is a separate open item",
+   "ab_record": "typescript-7.1.2-2026-12-21"
+  },
+  {
+   "layer": "node",
+   "id": "chrome-headless",
+   "required": true,
+   "profiles": [
+    "minimal",
+    "gpu"
+   ],
+   "version": "Remotion-managed chrome-headless-shell (npx remotion browser ensure) or system Chrome/Chromium",
+   "source": "https://www.remotion.dev/docs/miscellaneous/chrome-headless-shell",
+   "licence": "BSD-3-Clause (Chromium)",
+   "install": {
+    "npm": "npx remotion browser ensure",
+    "apt": "chromium (Debian) / google-chrome-stable",
+    "other": "Linux deps for headless Chrome: libnss3 libatk-bridge2.0-0 libgbm1 libxkbcommon0 libasound2 (see INSTALL.md)"
+   },
+   "binaries": [
+    "chromium",
+    "google-chrome"
+   ],
+   "env": [
+    "REMOTION_BROWSER_EXECUTABLE",
+    "REMOTION_GL"
+   ],
+   "used_by": [
+    "remotion-vertical-short render_short.sh",
+    "03_render_and_qc_sheet.sh"
+   ],
+   "verification": "unverified",
+   "verified_at": "2026-12-12",
+   "verified_by": "Nova (pin recorded, not tested)",
+   "verified_on": "none",
+   "evidence": "pinned-from-docs-and-scripts-in-repo-2026-12-12"
+  },
+  {
+   "layer": "rust",
+   "id": "rust-toolchain",
+   "required": false,
+   "profiles": [
+    "extras"
+   ],
+   "version": "stable >= 1.85 (fframes crates use edition 2024)",
+   "source": "https://rustup.rs",
+   "licence": "MIT OR Apache-2.0",
+   "install": {
+    "other": "curl --proto '=https' --tlsv1.2 -sSf https://sh.rustup.rs | sh -s -- -y --profile minimal (user-local)"
+   },
+   "binaries": [
+    "cargo",
+    "rustc"
+   ],
+   "used_by": [
+    "fframes anime characters and living backgrounds"
+   ],
+   "verification": "unverified",
+   "verified_at": "2026-12-12",
+   "verified_by": "Nova (pin recorded, not tested)",
+   "verified_on": "none",
+   "evidence": "pinned-from-docs-and-scripts-in-repo-2026-12-12"
+  },
+  {
+   "layer": "rust",
+   "id": "fframes",
+   "required": false,
+   "profiles": [
+    "extras"
+   ],
+   "version": "=1.4.4 (crates fframes, fframes-dylib; features compile-time-svgtree, cli, h264, libav-agree-gpl)",
+   "source": "https://crates.io/crates/fframes",
+   "licence": "MIT per the anime-acting study (verify on crates.io before commercial use); the h264 feature links GPL x264",
+   "install": {
+    "cargo": "declared in the generated crate's Cargo.toml; cargo build --release"
+   },
+   "used_by": [
+    "anime characters + ambient backgrounds (fframes adopted 2026-12-12; NOT for subtitles/text)"
+   ],
+   "notes": "Build deps: clang + libclang (bindgen), pkg-config, FFmpeg dev libs (libavcodec-dev libavformat-dev libavutil-dev libswscale-dev libswresample-dev libavfilter-dev libavdevice-dev), libx264-dev, nasm. Env fix needed on Debian: BINDGEN_EXTRA_CLANG_ARGS=-I$(gcc -print-file-name=include). TODO(ChaosEngine/anime-pkg-spec): its template crate is not on origin yet.",
+   "verification": "unverified",
+   "verified_at": "2026-12-12",
+   "verified_by": "Nova (pin recorded, not tested)",
+   "verified_on": "none",
+   "evidence": "pinned-from-docs-and-scripts-in-repo-2026-12-12"
+  },
+  {
+   "layer": "rust",
+   "id": "fframes-build-deps",
+   "required": false,
+   "profiles": [
+    "extras"
+   ],
+   "version": "distro",
+   "source": "distro",
+   "licence": "various (LLVM Apache-2.0, FFmpeg LGPL/GPL, x264 GPL-2.0)",
+   "install": {
+    "apt": "clang libclang-dev pkg-config nasm libavcodec-dev libavformat-dev libavutil-dev libswscale-dev libswresample-dev libavfilter-dev libavdevice-dev libx264-dev",
+    "brew": "llvm pkg-config nasm ffmpeg x264"
+   },
+   "binaries": [
+    "clang",
+    "pkg-config"
+   ],
+   "used_by": [
+    "fframes"
+   ],
+   "verification": "unverified",
+   "verified_at": "2026-12-12",
+   "verified_by": "Nova (pin recorded, not tested)",
+   "verified_on": "none",
+   "evidence": "pinned-from-docs-and-scripts-in-repo-2026-12-12"
+  },
+  {
+   "layer": "rust",
+   "id": "libclang-pip",
+   "version": "libclang==18.1.1 (pip)",
+   "source": "https://pypi.org/project/libclang/",
+   "licence": "Apache-2.0 WITH LLVM-exception",
+   "install": {
+    "pip": "pip install libclang==18.1.1 into a small venv; the fframes env script finds clang/native/libclang.so (skills/anime-character-package/references/FFRAMES-BUILD.md)"
+   },
+   "used_by": [
+    "fframes bindgen when no system libclang-dev"
+   ],
+   "profiles": [
+    "extras"
+   ],
+   "required": false,
+   "verification": "unverified",
+   "verified_at": "2026-12-12",
+   "verified_by": "Nova (pin recorded, not tested)",
+   "verified_on": "none",
+   "evidence": "pinned-from-docs-and-scripts-in-repo-2026-12-12"
+  },
+  {
+   "layer": "gpu",
+   "id": "nvidia-driver",
+   "required": false,
+   "profiles": [
+    "gpu"
+   ],
+   "version": ">=550 (ROG: 595.112.07 open kernel module, CUDA 13.2 capable); RTX 3060 Laptop 6 GB",
+   "source": "https://www.nvidia.com/drivers / distro driver manager",
+   "licence": "NVIDIA proprietary (open kernel module MIT/GPL)",
+   "install": {
+    "apt": "ubuntu-drivers install (Ubuntu/Mint) or nvidia-driver (Debian non-free)"
+   },
+   "binaries": [
+    "nvidia-smi"
+   ],
+   "used_by": [
+    "gpu-job-on-shared-workstation",
+    "rog-gpu-session",
+    "ASR auto device pick",
+    "render_short.sh"
+   ],
+   "notes": "The CUDA runtime comes inside the PyTorch wheels (cu13 in the media-gpu venv and, since 2026-12-14, the Nano venv) and ctranslate2 wheels; a system CUDA toolkit (nvcc) is NOT required.",
+   "verification": "verified",
+   "verified_at": "2026-12-12",
+   "verified_by": "Nova",
+   "verified_on": "ROG (595.112.07, CUDA 13.2 capable)",
+   "evidence": "shared/house-standards.json#asr; Omar acceptance GPU run 2026-12-12 (peak VRAM 2779 MiB)"
+  },
+  {
+   "layer": "gpu",
+   "id": "cuda-runtime",
+   "required": false,
+   "profiles": [
+    "gpu"
+   ],
+   "version": "13.2 via torch 2.15.0 PyPI wheels in the media-gpu .venv and the Nano venv (nvidia-*-cu13, cuDNN 9.26.0.51; NVIDIA driver >= 580)",
+   "source": "https://pypi.org/project/torch/",
+   "licence": "NVIDIA CUDA EULA (redistributable wheels)",
+   "install": {
+    "pip": "torch==2.15.0 from PyPI (CUDA 13.2 wheels, NVIDIA driver >= 580) in media-gpu and nano; no extra index"
+   },
+   "used_by": [
+    "Nano venv",
+    "media-gpu venv",
+    "faster-whisper int8_float16"
+   ],
+   "verification": "verified",
+   "verified_at": "2026-12-14",
+   "verified_by": "Nova (measured A/B on the ROG through gpusched) + Mohab (blind listening, Nano 2026-12-14)",
+   "verified_on": "rog-g14-ga401qm (RTX 3060 Laptop 6 GB, driver 595.112.07, Linux Mint 22.3)",
+   "evidence": "docs/setup/ab-records/nano-cuda-runtime-cu13-2026-12-14.json; docs/setup/ab-records/cuda-runtime-cu13-media-gpu-2026-12-14.json; docs/setup/ab-evidence/deps-update-2026-12-14.md; docs/setup/ab-evidence/nano-torch-2.15-blind-2026-12-14.md",
+   "note": "ctranslate2 4.9.3 runs on CUDA inside the cu13 media-gpu venv without LD_LIBRARY_PATH (measured 2026-12-14); Nano moved to the same cu13 wheels (2026-12-14); the old cu124 Nano venv stays on the ROG as rollback",
+   "ab_record": "nano-cuda-runtime-cu13-2026-12-14"
+  },
+  {
+   "layer": "gpu",
+   "id": "lm-sensors",
+   "required": false,
+   "profiles": [
+    "gpu"
+   ],
+   "version": "any",
+   "source": "https://github.com/lm-sensors/lm-sensors",
+   "licence": "GPL-2.0",
+   "install": {
+    "apt": "lm-sensors"
+   },
+   "binaries": [
+    "sensors"
+   ],
+   "env": [
+    "SENSORS_CMD"
+   ],
+   "used_by": [
+    "thermal_watch.sh",
+    "rog-fan-control"
+   ],
+   "verification": "unverified",
+   "verified_at": "2026-12-12",
+   "verified_by": "Nova (pin recorded, not tested)",
+   "verified_on": "none",
+   "evidence": "pinned-from-docs-and-scripts-in-repo-2026-12-12"
+  },
+  {
+   "layer": "gpu",
+   "id": "power-profiles-daemon",
+   "required": false,
+   "profiles": [
+    "gpu"
+   ],
+   "version": "any",
+   "source": "https://gitlab.freedesktop.org/upower/power-profiles-daemon",
+   "licence": "GPL-3.0",
+   "install": {
+    "apt": "power-profiles-daemon"
+   },
+   "binaries": [
+    "powerprofilesctl"
+   ],
+   "used_by": [
+    "rog-fan-control fan_session.sh / fan_bench.sh"
+   ],
+   "verification": "unverified",
+   "verified_at": "2026-12-12",
+   "verified_by": "Nova (pin recorded, not tested)",
+   "verified_on": "none",
+   "evidence": "pinned-from-docs-and-scripts-in-repo-2026-12-12"
+  },
+  {
+   "layer": "gpu",
+   "id": "systemd-user",
+   "required": false,
+   "profiles": [
+    "gpu"
+   ],
+   "version": "systemd >= 249",
+   "source": "https://systemd.io",
+   "licence": "LGPL-2.1",
+   "install": {
+    "other": "present on Ubuntu/Debian/Mint desktops"
+   },
+   "binaries": [
+    "systemctl",
+    "systemd-run"
+   ],
+   "used_by": [
+    "gpu_session.sh stop/restore of a resident service"
+   ],
+   "verification": "unverified",
+   "verified_at": "2026-12-12",
+   "verified_by": "Nova (pin recorded, not tested)",
+   "verified_on": "none",
+   "evidence": "pinned-from-docs-and-scripts-in-repo-2026-12-12"
+  },
+  {
+   "layer": "gpu",
+   "id": "asus-fan-tools",
+   "required": false,
+   "profiles": [
+    "extras"
+   ],
+   "version": "optional: asusctl/supergfxctl (asus-linux.org) or the kernel asus_custom_fan_curve hwmon",
+   "source": "https://asus-linux.org",
+   "licence": "MPL-2.0",
+   "install": {
+    "other": "see skills/rog-fan-control; ROG Mint uses the kernel hwmon interface (asusctl not installed)"
+   },
+   "binaries": [
+    "asusctl",
+    "supergfxctl"
+   ],
+   "used_by": [
+    "rog-fan-control"
+   ],
+   "verification": "unverified",
+   "verified_at": "2026-12-12",
+   "verified_by": "Nova (pin recorded, not tested)",
+   "verified_on": "none",
+   "evidence": "pinned-from-docs-and-scripts-in-repo-2026-12-12"
+  },
+  {
+   "layer": "gpu",
+   "id": "omg-fan",
+   "version": "in-repo skills/rog-fan-control/scripts/omg-fan",
+   "source": "in-repo",
+   "licence": "repo",
+   "install": {
+    "other": "owner only, sudo: sudo bash skills/rog-fan-control/scripts/install-omg-fan.sh (root-owned /usr/local/sbin/omg-fan + one passwordless sudoers line); ASUS GA401 only"
+   },
+   "used_by": [
+    "fan presets for gpu-watch governor and fan_session.sh"
+   ],
+   "profiles": [
+    "extras"
+   ],
+   "required": false,
+   "verification": "unverified",
+   "verified_at": "2026-12-12",
+   "verified_by": "Nova (pin recorded, not tested)",
+   "verified_on": "none",
+   "evidence": "pinned-from-docs-and-scripts-in-repo-2026-12-12"
+  },
+  {
+   "layer": "gpu",
+   "id": "gpu-watcher",
+   "required": false,
+   "profiles": [
+    "gpu"
+   ],
+   "version": "skills/gpu-watch (branch ChaosEngine/rog-gpu-watch, pending merge): Python 3.8+ stdlib only; NVML via ctypes (libnvidia-ml.so.1), nvidia-smi fallback",
+   "source": "in-repo skills/gpu-watch",
+   "licence": "repo (Apache-2.0)",
+   "install": {
+    "other": "bash skills/gpu-watch/scripts/install.sh (steps and rollback: skills/gpu-watch/INSTALL.md; optional --with-pynvml)"
+   },
+   "used_by": [
+    "GPU/thermal watcher, VRAM-lease scheduler, fan/power governor",
+    "asr_profile.py device pick"
+   ],
+   "pending_branch": "ChaosEngine/rog-gpu-watch",
+   "verification": "unverified",
+   "verified_at": "2026-12-12",
+   "verified_by": "Nova (pin recorded, not tested)",
+   "verified_on": "none",
+   "evidence": "pinned-from-pending-branch-ChaosEngine/rog-gpu-watch-2026-12-12"
+  },
+  {
+   "layer": "harness",
+   "id": "chaosengine-harness",
+   "required": false,
+   "profiles": [
+    "extras"
+   ],
+   "version": "user-level payload c8b8938d3db9bcca5933159f7862a17dd5d5743f (version 1.20261211.5)",
+   "source": "private harness repo (owner access); install docs in its references/bot-entry.md",
+   "licence": "MIT",
+   "install": {
+    "other": "python3 <payload>/install.py install --scope user ... (owner's yes); agents only"
+   },
+   "used_by": [
+    "agent workflow (AGENTS.md); not needed to run the pipeline by hand"
+   ],
+   "verification": "unverified",
+   "verified_at": "2026-12-12",
+   "verified_by": "Nova (pin recorded, not tested)",
+   "verified_on": "none",
+   "evidence": "pinned-from-docs-and-scripts-in-repo-2026-12-12"
+  },
+  {
+   "layer": "python",
+   "id": "numpy",
+   "version": "2.5.5",
+   "import_names": [
+    "numpy"
+   ],
+   "venv": "core",
+   "licence": "BSD-3-Clause",
+   "source": "https://pypi.org/project/numpy/",
+   "install": {
+    "pip": "numpy==2.5.5"
+   },
+   "used_by": [
+    "most scripts"
+   ],
+   "profiles": [
+    "minimal",
+    "gpu"
+   ],
+   "required": true,
+   "verification": "verified",
+   "verified_at": "2026-12-12",
+   "verified_by": "CI + Nova",
+   "verified_on": "box and GitHub Actions ubuntu-latest",
+   "evidence": ".github/workflows/ci.yml; requirements-lock.txt; 213 tests OK 2026-12-12"
+  },
+  {
+   "layer": "python",
+   "id": "pyyaml",
+   "version": "6.0.5",
+   "import_names": [
+    "yaml"
+   ],
+   "venv": "core",
+   "licence": "MIT",
+   "source": "https://pypi.org/project/PyYAML/",
+   "install": {
+    "pip": "pyyaml==6.0.5"
+   },
+   "used_by": [
+    "skill-map audit, QA checklist builder, plan validator"
+   ],
+   "profiles": [
+    "minimal",
+    "gpu"
+   ],
+   "required": true,
+   "verification": "verified",
+   "verified_at": "2026-12-18",
+   "verified_by": "ChaosEngine Mega-PR (benchmark regression)",
+   "verified_on": "rog-g14-ga401qm",
+   "evidence": "docs/setup/ab-records/pyyaml-6.0.5-2026-12-18.json; requirements-lock.txt (pyyaml==6.0.5); skill-tree qa.yaml files",
+   "ab_record": "pyyaml-6.0.5-2026-12-18"
+  },
+  {
+   "layer": "python",
+   "id": "scipy",
+   "version": "1.18.1",
+   "import_names": [
+    "scipy"
+   ],
+   "venv": "core",
+   "licence": "BSD-3-Clause",
+   "source": "https://pypi.org/project/scipy/",
+   "install": {
+    "pip": "scipy==1.18.1"
+   },
+   "used_by": [
+    "audio + QA scripts"
+   ],
+   "profiles": [
+    "minimal",
+    "gpu"
+   ],
+   "required": true,
+   "verification": "verified",
+   "verified_at": "2026-12-12",
+   "verified_by": "CI + Nova",
+   "verified_on": "box and GitHub Actions ubuntu-latest",
+   "evidence": ".github/workflows/ci.yml; requirements-lock.txt; 213 tests OK 2026-12-12"
+  },
+  {
+   "layer": "python",
+   "id": "soundfile",
+   "version": "0.14.0",
+   "import_names": [
+    "soundfile"
+   ],
+   "venv": "core",
+   "licence": "BSD-3-Clause (bundles libsndfile LGPL)",
+   "source": "https://pypi.org/project/soundfile/",
+   "install": {
+    "pip": "soundfile==0.14.0"
+   },
+   "used_by": [
+    "audio scripts"
+   ],
+   "profiles": [
+    "minimal",
+    "gpu"
+   ],
+   "required": true,
+   "verification": "verified",
+   "verified_at": "2026-12-12",
+   "verified_by": "CI + Nova",
+   "verified_on": "box and GitHub Actions ubuntu-latest",
+   "evidence": ".github/workflows/ci.yml; requirements-lock.txt; 213 tests OK 2026-12-12"
+  },
+  {
+   "layer": "python",
+   "id": "pillow",
+   "version": "13.0.0",
+   "import_names": [
+    "PIL"
+   ],
+   "venv": "core",
+   "licence": "MIT-CMU",
+   "source": "https://pypi.org/project/pillow/",
+   "install": {
+    "pip": "pillow==13.0.0"
+   },
+   "used_by": [
+    "QA sheets, text_layout"
+   ],
+   "profiles": [
+    "minimal",
+    "gpu"
+   ],
+   "required": true,
+   "verification": "verified",
+   "verified_at": "2026-12-12",
+   "verified_by": "CI + Nova",
+   "verified_on": "box and GitHub Actions ubuntu-latest",
+   "evidence": ".github/workflows/ci.yml; requirements-lock.txt; 213 tests OK 2026-12-12"
+  },
+  {
+   "layer": "python",
+   "id": "opencv-python-headless",
+   "version": "5.1.0.95",
+   "import_names": [
+    "cv2"
+   ],
+   "venv": "core",
+   "licence": "Apache-2.0",
+   "source": "https://pypi.org/project/opencv-python-headless/",
+   "install": {
+    "pip": "opencv-python-headless==5.1.0.95"
+   },
+   "used_by": [
+    "video-qa-gate",
+    "presenter-matting"
+   ],
+   "profiles": [
+    "minimal",
+    "gpu"
+   ],
+   "required": true,
+   "verification": "verified",
+   "verified_at": "2026-12-12",
+   "verified_by": "CI + Nova",
+   "verified_on": "box and GitHub Actions ubuntu-latest",
+   "evidence": ".github/workflows/ci.yml; requirements-lock.txt; 213 tests OK 2026-12-12"
+  },
+  {
+   "layer": "python",
+   "id": "pymatting",
+   "version": "1.1.16",
+   "import_names": [
+    "pymatting"
+   ],
+   "venv": "core (media extra)",
+   "licence": "MIT",
+   "source": "https://pypi.org/project/pymatting/",
+   "install": {
+    "pip": "pymatting==1.1.16"
+   },
+   "used_by": [
+    "presenter-matting"
+   ],
+   "profiles": [
+    "gpu"
+   ],
+   "required": false,
+   "verification": "verified",
+   "verified_at": "2026-12-12",
+   "verified_by": "CI + Nova",
+   "verified_on": "box and GitHub Actions ubuntu-latest",
+   "evidence": ".github/workflows/ci.yml; requirements-lock.txt; 213 tests OK 2026-12-12"
+  },
+  {
+   "layer": "python",
+   "id": "faster-whisper",
+   "version": "1.2.1",
+   "import_names": [
+    "faster_whisper"
+   ],
+   "venv": "core (media extra)",
+   "licence": "MIT",
+   "source": "https://pypi.org/project/faster-whisper/",
+   "install": {
+    "pip": "faster-whisper==1.2.1"
+   },
+   "used_by": [
+    "word-captions-arabic-english",
+    "narration_render (ASR checks)"
+   ],
+   "profiles": [
+    "minimal",
+    "gpu"
+   ],
+   "required": true,
+   "verification": "verified",
+   "verified_at": "2026-12-12",
+   "verified_by": "CI + Nova",
+   "verified_on": "box and GitHub Actions ubuntu-latest",
+   "evidence": ".github/workflows/ci.yml; requirements-lock.txt; 213 tests OK 2026-12-12"
+  },
+  {
+   "layer": "python",
+   "id": "ctranslate2",
+   "version": "4.9.4",
+   "import_names": [
+    "ctranslate2"
+   ],
+   "venv": "core (media extra)",
+   "licence": "MIT",
+   "source": "https://pypi.org/project/ctranslate2/",
+   "install": {
+    "pip": "ctranslate2==4.9.4"
+   },
+   "used_by": [
+    "faster-whisper backend"
+   ],
+   "profiles": [
+    "minimal",
+    "gpu"
+   ],
+   "required": true,
+   "verification": "verified",
+   "verified_at": "2026-12-21",
+   "verified_by": "Sage (measured A/B on the ROG through gpusched)",
+   "verified_on": "rog-g14-ga401qm (RTX 3060 Laptop 6 GB, Linux Mint 22.3)",
+   "evidence": "docs/setup/ab-records/ctranslate2-4.9.4-2026-12-21.json; docs/setup/ab-evidence/pr258-ctranslate2-tqdm-2026-12-21.md; requirements-lock.txt; .github/workflows/ci.yml",
+   "ab_record": "ctranslate2-4.9.4-2026-12-21"
+  },
+  {
+   "layer": "python",
+   "id": "nara-wpe",
+   "version": "0.0.11",
+   "import_names": [
+    "nara_wpe"
+   ],
+   "venv": "core (media extra)",
+   "licence": "MIT",
+   "source": "https://pypi.org/project/nara-wpe/",
+   "install": {
+    "pip": "nara-wpe==0.0.11"
+   },
+   "used_by": [
+    "podcast_voice_isolator dereverb"
+   ],
+   "profiles": [
+    "extras"
+   ],
+   "required": false,
+   "verification": "verified",
+   "verified_at": "2026-12-12",
+   "verified_by": "CI + Nova",
+   "verified_on": "box and GitHub Actions ubuntu-latest",
+   "evidence": ".github/workflows/ci.yml; requirements-lock.txt; 213 tests OK 2026-12-12"
+  },
+  {
+   "layer": "python",
+   "id": "onnxruntime",
+   "version": "1.32.0",
+   "import_names": [
+    "onnxruntime"
+   ],
+   "venv": "core (media extra)",
+   "licence": "MIT",
+   "source": "https://pypi.org/project/onnxruntime/",
+   "install": {
+    "pip": "onnxruntime==1.32.0"
+   },
+   "used_by": [
+    "faster-whisper VAD"
+   ],
+   "profiles": [
+    "minimal",
+    "gpu"
+   ],
+   "required": true,
+   "verification": "verified",
+   "verified_at": "2026-12-12",
+   "verified_by": "CI + Nova",
+   "verified_on": "box and GitHub Actions ubuntu-latest",
+   "evidence": ".github/workflows/ci.yml; requirements-lock.txt; 213 tests OK 2026-12-12"
+  },
+  {
+   "layer": "python",
+   "id": "huggingface-hub",
+   "version": "2.8.0 (core and nano venv)",
+   "import_names": [
+    "huggingface_hub"
+   ],
+   "venv": "core",
+   "licence": "Apache-2.0",
+   "source": "https://pypi.org/project/huggingface-hub/",
+   "install": {
+    "pip": "huggingface-hub==2.8.0 (core and nano venv)"
+   },
+   "used_by": [
+    "fetch_models hf cache mode",
+    "fetch_nano_weights"
+   ],
+   "profiles": [
+    "minimal",
+    "gpu"
+   ],
+   "required": true,
+   "verification": "verified",
+   "verified_at": "2026-12-21",
+   "verified_by": "Mohab (blind listening, Nano 2026-12-21)",
+   "verified_on": "rog-g14-ga401qm",
+   "evidence": "docs/setup/ab-records/nano-huggingface-hub-2.8.0-2026-12-21.json; docs/setup/ab-evidence/nano-huggingface-hub-2.8.0-blind-2026-12-21.md; requirements-lock.txt",
+   "ab_record": "nano-huggingface-hub-2.8.0-2026-12-21"
+  },
+  {
+   "layer": "python",
+   "id": "torch",
+   "version": "2.15.0 (media-gpu and nano venvs: PyPI CUDA 13.2 wheels on GPU, +cpu elsewhere) — dfn3 venv: 2.2.2+cpu",
+   "import_names": [
+    "torch"
+   ],
+   "venv": "media-gpu / nano / dfn3",
+   "licence": "BSD-3-Clause",
+   "source": "https://pypi.org/project/torch/",
+   "install": {
+    "pip": "torch==2.15.0 (media-gpu; nano via scripts/setup/requirements/nano.txt); dfn3: 2.2.2+cpu"
+   },
+   "used_by": [
+    "matting, CTC, demucs, Nano, DFN3"
+   ],
+   "profiles": [
+    "gpu"
+   ],
+   "required": false,
+   "pin_status": "media-gpu and Nano both on 2.15.0 under passing A/B records (2026-12-14). Nano moved from 2.6.0 after the owner's blind listening (no audible difference); chatterbox is installed --no-deps, so its torch==2.6.0 pin is overridden",
+   "verification": "verified",
+   "verified_at": "2026-12-14",
+   "verified_by": "Nova (measured A/B on the ROG through gpusched) + Mohab (blind listening, Nano 2026-12-14)",
+   "verified_on": "rog-g14-ga401qm (RTX 3060 Laptop 6 GB, driver 595.112.07, Linux Mint 22.3)",
+   "evidence": "docs/setup/ab-records/nano-torch-2.15.0-2026-12-14.json; docs/setup/ab-records/torch-2.15.0-media-gpu-2026-12-14.json; docs/setup/ab-evidence/deps-update-2026-12-14.md; docs/setup/ab-evidence/nano-torch-2.15-blind-2026-12-14.md; skills/tts-voice-clone-ab-tuning/references/chatterbox-nano-default-voice.md",
+   "note": "media-gpu 2.15.0 measured 2026-12-14; Nano 2.15.0 verified by owner blind listening 2026-12-14 (rollback: the old torch 2.6.0 venv on the ROG)",
+   "ab_record": "nano-torch-2.15.0-2026-12-14"
+  },
+  {
+   "layer": "python",
+   "id": "torchaudio",
+   "version": "2.11.1 (media-gpu and nano venvs) — dfn3: 2.2.2+cpu",
+   "import_names": [
+    "torchaudio"
+   ],
+   "venv": "media-gpu / nano / dfn3",
+   "licence": "BSD-2-Clause",
+   "source": "https://pypi.org/project/torchaudio/",
+   "install": {
+    "pip": "torchaudio==2.11.1 (media-gpu; nano via scripts/setup/requirements/nano.txt); dfn3: 2.2.2+cpu"
+   },
+   "used_by": [
+    "ctc_align English",
+    "Nano"
+   ],
+   "profiles": [
+    "gpu"
+   ],
+   "required": false,
+   "verification": "verified",
+   "verified_at": "2026-12-14",
+   "verified_by": "Nova (measured A/B on the ROG through gpusched) + Mohab (blind listening, Nano 2026-12-14)",
+   "verified_on": "rog-g14-ga401qm (RTX 3060 Laptop 6 GB, driver 595.112.07, Linux Mint 22.3)",
+   "evidence": "docs/setup/ab-records/nano-torchaudio-2.11.1-2026-12-14.json; docs/setup/ab-records/torchaudio-2.11.1-media-gpu-2026-12-14.json; docs/setup/ab-evidence/deps-update-2026-12-14.md; docs/setup/ab-evidence/nano-torch-2.15-blind-2026-12-14.md; skills/tts-voice-clone-ab-tuning/references/chatterbox-nano-default-voice.md",
+   "note": "2.11.1 is the newest torchaudio (needs torch >= 2.11); forced_align and merge_tokens still work with torch 2.15.0; Nano moved to 2.11.1 with torch 2.15.0 (2026-12-14)",
+   "ab_record": "nano-torchaudio-2.11.1-2026-12-14"
+  },
+  {
+   "layer": "python",
+   "id": "torchvision",
+   "version": "0.29.2",
+   "import_names": [
+    "torchvision"
+   ],
+   "venv": "media-gpu",
+   "licence": "BSD-3-Clause",
+   "source": "https://pypi.org/project/torchvision/",
+   "install": {
+    "pip": "torchvision==0.29.2"
+   },
+   "used_by": [
+    "stream_matte (BiRefNet)"
+   ],
+   "profiles": [
+    "gpu"
+   ],
+   "required": false,
+   "pin_status": "the torchvision release for torch 2.15.0 (needs torch >= 2.14)",
+   "verification": "verified",
+   "verified_at": "2026-12-14",
+   "verified_by": "Nova (measured A/B on the ROG through gpusched)",
+   "verified_on": "rog-g14-ga401qm (RTX 3060 Laptop 6 GB, driver 595.112.07, Linux Mint 22.3)",
+   "evidence": "docs/setup/ab-records/torchvision-0.29.2-2026-12-14.json; docs/setup/ab-evidence/deps-update-2026-12-14.md",
+   "note": "BiRefNet preprocessing in stream_matte; A/B with the torch stack",
+   "ab_record": "torchvision-0.29.2-2026-12-14"
+  },
+  {
+   "layer": "python",
+   "id": "transformers",
+   "version": "5.27.1 (media-gpu and nano venvs)",
+   "import_names": [
+    "transformers"
+   ],
+   "venv": "media-gpu / nano",
+   "licence": "Apache-2.0",
+   "source": "https://pypi.org/project/transformers/",
+   "install": {
+    "pip": "transformers==5.27.1 (media-gpu; nano via scripts/setup/requirements/nano.txt)"
+   },
+   "used_by": [
+    "stream_matte (BiRefNet, ViTMatte)",
+    "ctc_align Arabic"
+   ],
+   "profiles": [
+    "gpu"
+   ],
+   "required": false,
+   "pin_status": "media-gpu and Nano on 5.27.1 under passing A/B records (2026-12-14); chatterbox transformers==5.2.0 pin overridden (--no-deps)",
+   "verification": "verified",
+   "verified_at": "2026-12-14",
+   "verified_by": "Nova (measured A/B on the ROG through gpusched) + Mohab (blind listening, Nano 2026-12-14)",
+   "verified_on": "rog-g14-ga401qm (RTX 3060 Laptop 6 GB, driver 595.112.07, Linux Mint 22.3)",
+   "evidence": "docs/setup/ab-records/nano-transformers-5.27.1-2026-12-14.json; docs/setup/ab-records/transformers-5.27.1-media-gpu-2026-12-14.json; docs/setup/ab-evidence/deps-update-2026-12-14.md; docs/setup/ab-evidence/nano-torch-2.15-blind-2026-12-14.md",
+   "note": "BiRefNet (trust_remote_code), ViTMatte and wav2vec2 Arabic CTC load and match on 5.27.1; Chatterbox Nano renders match the 5.2.0 renders (2026-12-14)",
+   "ab_record": "nano-transformers-5.27.1-2026-12-14"
+  },
+  {
+   "layer": "python",
+   "id": "demucs",
+   "version": "4.1.0",
+   "import_names": [
+    "demucs"
+   ],
+   "venv": "extras",
+   "licence": "MIT",
+   "source": "https://pypi.org/project/demucs/",
+   "install": {
+    "pip": "demucs==4.1.0"
+   },
+   "used_by": [
+    "voice-cleanup-loudness demucs_vocals.py"
+   ],
+   "profiles": [
+    "extras"
+   ],
+   "required": false,
+   "pin_status": "version seen in the box tools-py; julius 0.2.8 and einops 0.8.2 come with it",
+   "verification": "unverified",
+   "verified_at": "2026-12-12",
+   "verified_by": "Nova (pin recorded, not tested)",
+   "verified_on": "none",
+   "evidence": "pinned-from-docs-and-scripts-in-repo-2026-12-12",
+   "note": "version seen in the box tools-py; julius 0.2.8 and einops 0.8.2 come with it"
+  },
+  {
+   "layer": "python",
+   "id": "julius",
+   "version": "0.2.8",
+   "import_names": [
+    "julius"
+   ],
+   "venv": "extras",
+   "licence": "MIT",
+   "source": "https://pypi.org/project/julius/",
+   "install": {
+    "pip": "julius==0.2.8 (comes with demucs)"
+   },
+   "used_by": [
+    "voice-cleanup-loudness demucs_vocals.py"
+   ],
+   "profiles": [
+    "extras"
+   ],
+   "required": false,
+   "verification": "unverified",
+   "verified_at": "2026-12-12",
+   "verified_by": "Nova (pin recorded, not tested)",
+   "verified_on": "none",
+   "evidence": "pinned-from-docs-and-scripts-in-repo-2026-12-12"
+  },
+  {
+   "layer": "python",
+   "id": "matplotlib",
+   "version": "3.11.2",
+   "import_names": [
+    "matplotlib"
+   ],
+   "venv": "extras",
+   "licence": "PSF-based (matplotlib licence)",
+   "source": "https://pypi.org/project/matplotlib/",
+   "install": {
+    "pip": "matplotlib==3.11.2"
+   },
+   "used_by": [
+    "anime-portrait-talking-rig qa.py (QA plots)"
+   ],
+   "profiles": [
+    "extras"
+   ],
+   "required": false,
+   "pin_status": "pinned to ROG video-ai & digital-twin venvs (3.11.2, 2026-12-20)",
+   "verification": "unverified",
+   "verified_at": "2026-12-20",
+   "verified_by": "ChaosEngine (measured)",
+   "verified_on": "rog-g14-ga401qm (~/.local/share/uv-envs/video-ai, digital-twin)",
+   "evidence": "pinned-from-rog-venvs-2026-12-20",
+   "note": "Measured matplotlib 3.11.2 in ROG video-ai and digital-twin venvs (2026-12-20). Keep verification=unverified until clean-venv qa.py render check."
+  },
+  {
+   "layer": "python",
+   "id": "mediapipe",
+   "version": ">=0.10.14",
+   "import_names": [
+    "mediapipe"
+   ],
+   "venv": "digital-twin venv",
+   "licence": "Apache-2.0",
+   "source": "https://pypi.org/project/mediapipe/",
+   "install": {
+    "pip": "mediapipe==>=0.10.14"
+   },
+   "used_by": [
+    "mediapipe_insightface_swap.py",
+    "patch_ditto_liveportrait_mediapipe.sh"
+   ],
+   "profiles": [
+    "extras"
+   ],
+   "required": false,
+   "pin_status": "floor only (as in the patch script); no exact pin recorded",
+   "verification": "unverified",
+   "verified_at": "2026-12-12",
+   "verified_by": "Nova (pin recorded, not tested)",
+   "verified_on": "none",
+   "evidence": "pinned-from-docs-and-scripts-in-repo-2026-12-12",
+   "note": "floor only (as in the patch script); no exact pin recorded"
+  },
+  {
+   "layer": "python",
+   "id": "clearvoice",
+   "version": "0.1.2",
+   "import_names": [
+    "clearvoice"
+   ],
+   "venv": "clearvoice",
+   "licence": "Apache-2.0",
+   "source": "https://pypi.org/project/clearvoice/",
+   "install": {
+    "pip": "clearvoice==0.1.2"
+   },
+   "used_by": [
+    "podcast_voice_isolator stage 2 (MossFormer2_SE_48K)"
+   ],
+   "profiles": [
+    "extras"
+   ],
+   "required": false,
+   "pin_status": "pinned to ROG video-ai venv; SPDX-audited 2026-12-19",
+   "verification": "unverified",
+   "verified_at": "2026-12-12",
+   "verified_by": "Nova (pin recorded, not tested)",
+   "verified_on": "none",
+   "evidence": "pinned-from-docs-and-scripts-in-repo-2026-12-12",
+   "note": "Measured in ~/.local/share/uv-envs/video-ai (clearvoice 0.1.2, Apache-2.0; 21 transitive deps audited: MIT/BSD/Apache-2.0/ISC/MPL-2.0, zero CC-BY-NC/GPL/AGPL; torchaudio 2.11.1 license header absent, classifier BSD, upstream BSD-2-Clause). Isolated in venvs.clearvoice because clearvoice==0.1.2 requires numpy<2.0,>=1.24.3, soundfile==0.12.1, and GUI opencv-python==4.10.0.84 (incompatible with core requirements-lock.txt numpy==2.5.5, scipy==1.18.1, soundfile==0.14.0, opencv-python-headless==5.1.0.95). Keep verification=unverified until clean-venv install test."
+  },
+  {
+   "layer": "python",
+   "id": "speechbrain",
+   "version": "optional (not installed)",
+   "import_names": [
+    "speechbrain"
+   ],
+   "venv": "extras",
+   "licence": "Apache-2.0",
+   "source": "https://pypi.org/project/speechbrain/",
+   "install": {
+    "pip": "speechbrain (optional; install in isolated venv if ECAPA screening is needed)"
+   },
+   "used_by": [
+    "tts-voice-clone-ab-tuning voice_metrics.py (optional ECAPA metric; gracefully skipped when absent)"
+   ],
+   "profiles": [
+    "extras"
+   ],
+   "required": false,
+   "pin_status": "OPTIONAL: absent from all ROG venvs (video-ai, digital-twin, vp-epic-venv, system python); voice_metrics.py handles ImportError cleanly (#166)",
+   "verification": "unverified",
+   "verified_at": "2026-12-20",
+   "verified_by": "ChaosEngine (audited)",
+   "verified_on": "rog-g14-ga401qm",
+   "evidence": "pinned-from-rog-audit-2026-12-20",
+   "note": "Optional extras dependency only; absent in video-ai, digital-twin, vp-epic-venv, and system Python on 2026-12-20. skills/tts-voice-clone-ab-tuning/scripts/voice_metrics.py catches ImportError and skips ECAPA cleanly. Pin an exact version only after installing in a dedicated venv."
+  },
+  {
+   "layer": "python",
+   "id": "deepfilternet",
+   "version": "0.5.6",
+   "import_names": [
+    "df"
+   ],
+   "venv": "dfn3 (Python 3.11)",
+   "licence": "MIT OR Apache-2.0",
+   "source": "https://pypi.org/project/deepfilternet/",
+   "install": {
+    "pip": "-r scripts/setup/requirements/dfn3.txt (Python 3.11)"
+   },
+   "used_by": [
+    "voice-cleanup-loudness dfn_denoise.py",
+    "english dub dfn.py"
+   ],
+   "profiles": [
+    "gpu"
+   ],
+   "required": false,
+   "verification": "verified",
+   "verified_at": "2026-12-12",
+   "verified_by": "Mohab (blind ear picks) + Omar (ROG acceptance)",
+   "verified_on": "rog-g14-ga401qm (RTX 3060 Laptop 6 GB, Linux Mint 22.3)",
+   "evidence": "scripts/setup/requirements/dfn3.txt; skills/tts-voice-clone-ab-tuning/references/chatterbox-nano-default-voice.md; owner blind ear picks 2026-12-11 and ROG acceptance run 2026-12-12 (-14.0 LUFS, -1.7 dBTP, parity corr 0.99999999) recorded in the ROG install README (~/ai/voice/english-dub-chain/README.md, not in this repo)"
+  },
+  {
+   "layer": "python",
+   "id": "chatterbox-tts",
+   "version": "git ab55923c27757c90cfcc407baa57dc25a7d25217",
+   "import_names": [
+    "chatterbox"
+   ],
+   "venv": "nano (Python 3.13)",
+   "licence": "MIT",
+   "source": "https://github.com/resemble-ai/chatterbox",
+   "install": {
+    "pip": "git clone + git checkout ab55923c27757c90cfcc407baa57dc25a7d25217 && uv pip install -r scripts/setup/requirements/nano.txt && uv pip install --no-deps -e src/chatterbox (--no-deps: its pyproject pins torch==2.6.0, torchaudio==2.6.0, transformers==5.2.0, safetensors==0.5.3 and gradio==6.8.0, which nano.txt overrides or omits; the Nano render path needs none of gradio)"
+   },
+   "used_by": [
+    "english dub chain nano_render.py"
+   ],
+   "profiles": [
+    "gpu"
+   ],
+   "required": false,
+   "notes": "PyPI 0.1.7 has no Nano. Upstream retired Aug 2026: never install latest. TODO(ChaosEngine/english-dub-chain): driver scripts land on that branch.",
+   "verification": "verified",
+   "verified_at": "2026-12-12",
+   "verified_by": "Mohab (blind ear picks) + Omar (ROG acceptance)",
+   "verified_on": "rog-g14-ga401qm (RTX 3060 Laptop 6 GB, Linux Mint 22.3)",
+   "evidence": "skills/tts-voice-clone-ab-tuning/references/chatterbox-nano-default-voice.md; owner blind ear picks 2026-12-11 and ROG acceptance run 2026-12-12 (-14.0 LUFS, -1.7 dBTP, parity corr 0.99999999) recorded in the ROG install README (~/ai/voice/english-dub-chain/README.md, not in this repo)"
+  },
+  {
+   "layer": "python",
+   "id": "resemble-perth",
+   "version": "git ff1c8ac55a976971245cdd53c18d6131ca00d993",
+   "import_names": [
+    "perth"
+   ],
+   "venv": "nano",
+   "licence": "MIT",
+   "source": "https://github.com/resemble-ai/Perth",
+   "install": {
+    "pip": "resemble-perth==git ff1c8ac55a976971245cdd53c18d6131ca00d993"
+   },
+   "used_by": [
+    "Nano watermark (keep ON)"
+   ],
+   "profiles": [
+    "gpu"
+   ],
+   "required": false,
+   "verification": "verified",
+   "verified_at": "2026-12-12",
+   "verified_by": "Mohab (blind ear picks) + Omar (ROG acceptance)",
+   "verified_on": "rog-g14-ga401qm (RTX 3060 Laptop 6 GB, Linux Mint 22.3)",
+   "evidence": "skills/tts-voice-clone-ab-tuning/references/chatterbox-nano-default-voice.md; owner blind ear picks 2026-12-11 and ROG acceptance run 2026-12-12 (-14.0 LUFS, -1.7 dBTP, parity corr 0.99999999) recorded in the ROG install README (~/ai/voice/english-dub-chain/README.md, not in this repo)"
+  },
+  {
+   "layer": "python",
+   "id": "nvidia-ml-py",
+   "version": "13.620.70",
+   "import_names": [
+    "pynvml"
+   ],
+   "venv": "gpu-watch venv (optional)",
+   "licence": "BSD-3-Clause",
+   "source": "https://pypi.org/project/pynvml / nvidia-ml-py/",
+   "install": {
+    "pip": "nvidia-ml-py==13.620.70 (skills/gpu-watch/requirements-optional.txt)"
+   },
+   "used_by": [
+    "optional: own tooling; gpuwatch itself does not need it"
+   ],
+   "profiles": [
+    "extras"
+   ],
+   "required": false,
+   "pin_status": "13.620.70 measured 2026-12-14",
+   "verification": "verified",
+   "verified_at": "2026-12-14",
+   "verified_by": "Nova (measured A/B on the ROG through gpusched)",
+   "verified_on": "rog-g14-ga401qm (RTX 3060 Laptop 6 GB, driver 595.112.07, Linux Mint 22.3)",
+   "evidence": "docs/setup/ab-records/nvidia-ml-py-13.620.70-2026-12-14.json; docs/setup/ab-evidence/deps-update-2026-12-14.md",
+   "note": "optional; gpuwatch talks to libnvidia-ml through ctypes",
+   "ab_record": "nvidia-ml-py-13.620.70-2026-12-14"
+  },
+  {
+   "layer": "python",
+   "id": "jsonschema",
+   "version": "optional (not installed; built-in fallback)",
+   "import_names": [
+    "jsonschema"
+   ],
+   "venv": "extras",
+   "licence": "MIT",
+   "source": "https://pypi.org/project/jsonschema/",
+   "install": {
+    "pip": "jsonschema (optional; validators use built-in checker when absent)"
+   },
+   "used_by": [
+    "anime-character-package / ambient-background-package validators (ChaosEngine/anime-pkg-spec)"
+   ],
+   "profiles": [
+    "extras"
+   ],
+   "required": false,
+   "pin_status": "OPTIONAL: absent from all ROG venvs (2026-12-20); validators have built-in fallback (#166)",
+   "verification": "unverified",
+   "verified_at": "2026-12-20",
+   "verified_by": "ChaosEngine (audited)",
+   "verified_on": "rog-g14-ga401qm",
+   "evidence": "pinned-from-rog-audit-2026-12-20",
+   "note": "Optional extra; validate_anime_package.py and validate_ambient_package.py fall back cleanly to built-in validation when jsonschema is absent."
+  },
+  {
+   "layer": "python",
+   "id": "cairosvg",
+   "version": "optional (not used in repo)",
+   "import_names": [
+    "cairosvg"
+   ],
+   "venv": "extras",
+   "licence": "LGPL-3.0",
+   "source": "https://pypi.org/project/cairosvg/",
+   "install": {
+    "pip": "cairosvg (optional; unused research entry, anime packages render with fframes)"
+   },
+   "used_by": [
+    "anime cairo compositor (research; not in repo yet)"
+   ],
+   "profiles": [
+    "extras"
+   ],
+   "required": false,
+   "pin_status": "OPTIONAL/UNUSED: absent from all ROG venvs (2026-12-20); anime packages render with fframes (#166)",
+   "verification": "unverified",
+   "verified_at": "2026-12-20",
+   "verified_by": "ChaosEngine (audited)",
+   "verified_on": "rog-g14-ga401qm",
+   "evidence": "pinned-from-rog-audit-2026-12-20",
+   "note": "Optional research entry only; no tracked code imports cairosvg. Anime packages render with fframes."
+  },
+  {
+   "layer": "env",
+   "id": "VP_MODELS_DIR",
+   "kind": "env",
+   "purpose": "model root for fetch_models.py (default ~/.local/share/video-producer/models)",
+   "secret": false,
+   "used_by": [
+    "scripts/setup"
+   ],
+   "profiles": [
+    "extras"
+   ],
+   "verification": "n/a"
+  },
+  {
+   "layer": "env",
+   "id": "VP_TOOLS_DIR",
+   "kind": "env",
+   "purpose": "tool root (default ~/.local/share/video-producer/tools)",
+   "secret": false,
+   "used_by": [
+    "scripts/setup"
+   ],
+   "profiles": [
+    "extras"
+   ],
+   "verification": "n/a"
+  },
+  {
+   "layer": "env",
+   "id": "VP_BIN_DIR",
+   "kind": "env",
+   "purpose": "user bin dir for deep-filter etc. (default ~/.local/bin)",
+   "secret": false,
+   "used_by": [
+    "scripts/setup"
+   ],
+   "profiles": [
+    "extras"
+   ],
+   "verification": "n/a"
+  },
+  {
+   "layer": "env",
+   "id": "VP_FONTS_DIR",
+   "kind": "env",
+   "purpose": "user font dir (default ~/.local/share/fonts/video-producer)",
+   "secret": false,
+   "used_by": [
+    "scripts/setup"
+   ],
+   "profiles": [
+    "extras"
+   ],
+   "verification": "n/a"
+  },
+  {
+   "layer": "env",
+   "id": "HF_HOME",
+   "kind": "env",
+   "purpose": "Hugging Face cache root (default ~/.cache/huggingface; point at a large data disk mount to avoid filling `/`)",
+   "secret": false,
+   "used_by": [
+    "fetch_models hf mode",
+    "from_pretrained loaders"
+   ],
+   "profiles": [
+    "extras"
+   ],
+   "verification": "n/a"
+  },
+  {
+   "layer": "env",
+   "id": "TORCH_HOME",
+   "kind": "env",
+   "purpose": "torch hub cache (default ~/.cache/torch; point at a large data disk mount alongside HF_HOME); htdemucs + wav2vec2 base land here",
+   "secret": false,
+   "used_by": [
+    "demucs_vocals.py",
+    "ctc_align.py"
+   ],
+   "profiles": [
+    "extras"
+   ],
+   "verification": "n/a"
+  },
+  {
+   "layer": "env",
+   "id": "RHUBARB",
+   "kind": "env",
+   "purpose": "path to the rhubarb binary",
+   "secret": false,
+   "used_by": [
+    "anime-portrait-talking-rig make_clip.sh"
+   ],
+   "profiles": [
+    "extras"
+   ],
+   "verification": "n/a"
+  },
+  {
+   "layer": "env",
+   "id": "WEIGHTS",
+   "kind": "env",
+   "purpose": "legacy opt-in Real-ESRGAN anime weights path (unused by default make_clip.sh since #176)",
+   "secret": false,
+   "used_by": [
+    "upscale_x4.py (--allow-unverified-dataset-weights only)"
+   ],
+   "profiles": [
+    "extras"
+   ],
+   "verification": "n/a"
+  },
+  {
+   "layer": "env",
+   "id": "YUNET_MODEL",
+   "kind": "env",
+   "purpose": "YuNet onnx path (default repo copy)",
+   "secret": false,
+   "used_by": [
+    "video-qa-gate headroom.py"
+   ],
+   "profiles": [
+    "extras"
+   ],
+   "verification": "n/a"
+  },
+  {
+   "layer": "env",
+   "id": "MEDIAPIPE_FACE_LANDMARKER_PATH",
+   "kind": "env",
+   "purpose": "face_landmarker.task path",
+   "secret": false,
+   "used_by": [
+    "mediapipe_insightface_swap.py"
+   ],
+   "profiles": [
+    "extras"
+   ],
+   "verification": "n/a"
+  },
+  {
+   "layer": "env",
+   "id": "MEDIAPIPE_MODEL_DIR",
+   "kind": "env",
+   "purpose": "dir for face_landmarker.task",
+   "secret": false,
+   "used_by": [
+    "patch_ditto_liveportrait_mediapipe.sh"
+   ],
+   "profiles": [
+    "extras"
+   ],
+   "verification": "n/a"
+  },
+  {
+   "layer": "env",
+   "id": "REMOTION_BROWSER_EXECUTABLE",
+   "kind": "env",
+   "purpose": "Chrome/Chromium path for Remotion",
+   "secret": false,
+   "used_by": [
+    "produce_unified_episode.py",
+    "render_short.sh"
+   ],
+   "profiles": [
+    "extras"
+   ],
+   "verification": "n/a"
+  },
+  {
+   "layer": "env",
+   "id": "REMOTION_GL",
+   "kind": "env",
+   "purpose": "Remotion --gl backend (e.g. angle, swangle)",
+   "secret": false,
+   "used_by": [
+    "03_render_and_qc_sheet.sh"
+   ],
+   "profiles": [
+    "extras"
+   ],
+   "verification": "n/a"
+  },
+  {
+   "layer": "env",
+   "id": "VIDEO_AI_PY",
+   "kind": "env",
+   "purpose": "python of the media venv",
+   "secret": false,
+   "used_by": [
+    "00_auth_gdrive_once.sh"
+   ],
+   "profiles": [
+    "extras"
+   ],
+   "verification": "n/a"
+  },
+  {
+   "layer": "env",
+   "id": "VIDEO_AI_PYTHON",
+   "kind": "env",
+   "purpose": "python of the media venv (alias)",
+   "secret": false,
+   "used_by": [
+    "shared scripts"
+   ],
+   "profiles": [
+    "extras"
+   ],
+   "verification": "n/a"
+  },
+  {
+   "layer": "env",
+   "id": "DIGITAL_TWIN_VENV",
+   "kind": "env",
+   "purpose": "digital-twin venv path",
+   "secret": false,
+   "used_by": [
+    "00_bootstrap_rog_linux_mint.sh"
+   ],
+   "profiles": [
+    "extras"
+   ],
+   "verification": "n/a"
+  },
+  {
+   "layer": "env",
+   "id": "DITTO_DIR",
+   "kind": "env",
+   "purpose": "Ditto checkout (owner-override only; NC components blocked)",
+   "secret": false,
+   "used_by": [
+    "patch_ditto_liveportrait_mediapipe.sh"
+   ],
+   "profiles": [
+    "extras"
+   ],
+   "verification": "n/a"
+  },
+  {
+   "layer": "env",
+   "id": "LIVEPORTRAIT_DIR",
+   "kind": "env",
+   "purpose": "LivePortrait checkout (owner-override only)",
+   "secret": false,
+   "used_by": [
+    "patch_ditto_liveportrait_mediapipe.sh"
+   ],
+   "profiles": [
+    "extras"
+   ],
+   "verification": "n/a"
+  },
+  {
+   "layer": "env",
+   "id": "PYTHON_VERSION",
+   "kind": "env",
+   "purpose": "python version for uv venvs",
+   "secret": false,
+   "used_by": [
+    "00_bootstrap_rog_linux_mint.sh"
+   ],
+   "profiles": [
+    "extras"
+   ],
+   "verification": "n/a"
+  },
+  {
+   "layer": "env",
+   "id": "UV_ENV_ROOT",
+   "kind": "env",
+   "purpose": "uv venv root",
+   "secret": false,
+   "used_by": [
+    "bootstrap scripts"
+   ],
+   "profiles": [
+    "extras"
+   ],
+   "verification": "n/a"
+  },
+  {
+   "layer": "env",
+   "id": "YTDLP_BIN",
+   "kind": "env",
+   "purpose": "yt-dlp command override",
+   "secret": false,
+   "used_by": [
+    "broll fetch scripts"
+   ],
+   "profiles": [
+    "extras"
+   ],
+   "verification": "n/a"
+  },
+  {
+   "layer": "env",
+   "id": "YTDLP_EXTRA",
+   "kind": "env",
+   "purpose": "extra yt-dlp args",
+   "secret": false,
+   "used_by": [
+    "broll fetch scripts"
+   ],
+   "profiles": [
+    "extras"
+   ],
+   "verification": "n/a"
+  },
+  {
+   "layer": "env",
+   "id": "VIDEO_PRODUCER_MAX_VRAM_GB",
+   "kind": "env",
+   "purpose": "VRAM ceiling for job planning",
+   "secret": false,
+   "used_by": [
+    "video_producer_ctl.py"
+   ],
+   "profiles": [
+    "extras"
+   ],
+   "verification": "n/a"
+  },
+  {
+   "layer": "env",
+   "id": "QA_PROFILE",
+   "kind": "env",
+   "purpose": "qa_gate profile: short|generic",
+   "secret": false,
+   "used_by": [
+    "video-qa-gate qa_gate.sh"
+   ],
+   "profiles": [
+    "extras"
+   ],
+   "verification": "n/a"
+  },
+  {
+   "layer": "env",
+   "id": "REQUIRE_TOOLS",
+   "kind": "env",
+   "purpose": "1 = tests fail instead of skip when ffmpeg/node are missing",
+   "secret": false,
+   "used_by": [
+    "tests"
+   ],
+   "profiles": [
+    "extras"
+   ],
+   "verification": "n/a"
+  },
+  {
+   "layer": "env",
+   "id": "SOURCE_ALPHA",
+   "kind": "env",
+   "purpose": "presenter alpha video for QA gates",
+   "secret": false,
+   "used_by": [
+    "video-qa-gate"
+   ],
+   "profiles": [
+    "extras"
+   ],
+   "verification": "n/a"
+  },
+  {
+   "layer": "env",
+   "id": "SOURCE_PLATE",
+   "kind": "env",
+   "purpose": "presenter plate for QA",
+   "secret": false,
+   "used_by": [
+    "video-qa-gate"
+   ],
+   "profiles": [
+    "extras"
+   ],
+   "verification": "n/a"
+  },
+  {
+   "layer": "env",
+   "id": "SOURCE_VIDEO",
+   "kind": "env",
+   "purpose": "source take for QA",
+   "secret": false,
+   "used_by": [
+    "video-qa-gate"
+   ],
+   "profiles": [
+    "extras"
+   ],
+   "verification": "n/a"
+  },
+  {
+   "layer": "env",
+   "id": "THERMAL_WATCH",
+   "kind": "env",
+   "purpose": "enable the thermal watcher in gpu sessions",
+   "secret": false,
+   "used_by": [
+    "gpu-job-on-shared-workstation"
+   ],
+   "profiles": [
+    "extras"
+   ],
+   "verification": "n/a"
+  },
+  {
+   "layer": "env",
+   "id": "SMI_CMD",
+   "kind": "env",
+   "purpose": "nvidia-smi override (tests/mocks)",
+   "secret": false,
+   "used_by": [
+    "gpu-job-on-shared-workstation"
+   ],
+   "profiles": [
+    "extras"
+   ],
+   "verification": "n/a"
+  },
+  {
+   "layer": "env",
+   "id": "SENSORS_CMD",
+   "kind": "env",
+   "purpose": "sensors override (tests/mocks)",
+   "secret": false,
+   "used_by": [
+    "rog-fan-control"
+   ],
+   "profiles": [
+    "extras"
+   ],
+   "verification": "n/a"
+  },
+  {
+   "layer": "env",
+   "id": "MIX_BED_DFN",
+   "kind": "env",
+   "purpose": "DFN on the mix bed toggle",
+   "secret": false,
+   "used_by": [
+    "meaning-first-dub-localization mix_bed.py"
+   ],
+   "profiles": [
+    "extras"
+   ],
+   "verification": "n/a"
+  },
+  {
+   "layer": "env",
+   "id": "GEMINI_API_KEY",
+   "kind": "env",
+   "purpose": "Gemini API key for opencode/agents (ROG). Value never in the repo",
+   "secret": true,
+   "used_by": [
+    "agent tooling only"
+   ],
+   "profiles": [
+    "extras"
+   ],
+   "verification": "n/a"
+  },
+  {
+   "layer": "env",
+   "id": "GH_TOKEN",
+   "kind": "env",
+   "purpose": "GitHub token if gh is not logged in interactively. Value never in the repo",
+   "secret": true,
+   "used_by": [
+    "gh"
+   ],
+   "profiles": [
+    "extras"
+   ],
+   "verification": "n/a"
+  },
+  {
+   "layer": "env",
+   "id": "ENDUB_ROOT",
+   "kind": "env",
+   "purpose": "English dub chain install root (ChaosEngine/english-dub-chain)",
+   "secret": false,
+   "used_by": [
+    "shared/scripts/english_dub_chain"
+   ],
+   "profiles": [
+    "gpu"
+   ],
+   "verification": "n/a"
+  },
+  {
+   "layer": "env",
+   "id": "ENDUB_NANO_PYTHON",
+   "kind": "env",
+   "purpose": "python of the Nano venv (bootstrap: ~/.local/share/video-producer/venvs/nano/bin/python) (ChaosEngine/english-dub-chain)",
+   "secret": false,
+   "used_by": [
+    "shared/scripts/english_dub_chain"
+   ],
+   "profiles": [
+    "gpu"
+   ],
+   "verification": "n/a"
+  },
+  {
+   "layer": "env",
+   "id": "ENDUB_DFN_PYTHON",
+   "kind": "env",
+   "purpose": "python of the DFN3 venv (bootstrap: ~/.local/share/video-producer/venvs/dfn3/bin/python) (ChaosEngine/english-dub-chain)",
+   "secret": false,
+   "used_by": [
+    "shared/scripts/english_dub_chain"
+   ],
+   "profiles": [
+    "gpu"
+   ],
+   "verification": "n/a"
+  },
+  {
+   "layer": "env",
+   "id": "ENDUB_DFN_MODEL",
+   "kind": "env",
+   "purpose": "DeepFilterNet3 model dir (fetch_models: ${VP_MODELS_DIR}/DeepFilterNet3/DeepFilterNet3) (ChaosEngine/english-dub-chain)",
+   "secret": false,
+   "used_by": [
+    "shared/scripts/english_dub_chain"
+   ],
+   "profiles": [
+    "gpu"
+   ],
+   "verification": "n/a"
+  },
+  {
+   "layer": "env",
+   "id": "ENDUB_WORK_DIR",
+   "kind": "env",
+   "purpose": "dub chain work dir (ChaosEngine/english-dub-chain)",
+   "secret": false,
+   "used_by": [
+    "shared/scripts/english_dub_chain"
+   ],
+   "profiles": [
+    "gpu"
+   ],
+   "verification": "n/a"
+  },
+  {
+   "layer": "env",
+   "id": "ENDUB_HOUSE_STANDARDS",
+   "kind": "env",
+   "purpose": "path to shared/house-standards.json when the chain is copied out of the checkout (ChaosEngine/english-dub-chain)",
+   "secret": false,
+   "used_by": [
+    "shared/scripts/english_dub_chain"
+   ],
+   "profiles": [
+    "gpu"
+   ],
+   "verification": "n/a"
+  },
+  {
+   "layer": "env",
+   "id": "ENDUB_REPO",
+   "kind": "env",
+   "purpose": "repo path for the chain (ChaosEngine/english-dub-chain)",
+   "secret": false,
+   "used_by": [
+    "shared/scripts/english_dub_chain"
+   ],
+   "profiles": [
+    "gpu"
+   ],
+   "verification": "n/a"
+  },
+  {
+   "layer": "env",
+   "id": "ENDUB_SESSION",
+   "kind": "env",
+   "purpose": "GPU session tag for the chain (ChaosEngine/english-dub-chain)",
+   "secret": false,
+   "used_by": [
+    "shared/scripts/english_dub_chain"
+   ],
+   "profiles": [
+    "gpu"
+   ],
+   "verification": "n/a"
+  },
+  {
+   "layer": "env",
+   "id": "CHAOSCUT_NO_AUTO_FETCH",
+   "kind": "env",
+   "purpose": "set to 1 to skip runtime auto-fetch of missing locked weights via fetch_models.py",
+   "secret": false,
+   "used_by": [
+    "shared/scripts/model_autofetch.py",
+    "skills/temporal-denoise/scripts/character_video_denoise.py",
+    "skills/selfie-cam-restore/scripts/selfie_cam_restore.py",
+    "shared/scripts/stream_matte.py"
+   ],
+   "profiles": [
+    "minimal",
+    "gpu"
+   ],
+   "verification": "n/a"
+  },
+  {
+   "layer": "python",
+   "id": "fonttools",
+   "version": "4.69.1",
+   "import_names": [
+    "fontTools"
+   ],
+   "venv": "core",
+   "licence": "MIT",
+   "source": "https://pypi.org/project/fonttools/",
+   "install": {
+    "pip": "fonttools==4.69.1"
+   },
+   "used_by": [
+    "brand-kit-manifest/scripts/brand_typography_check.py",
+    "video-qa-gate/scripts/caption_typography_check.py"
+   ],
+   "profiles": [
+    "minimal",
+    "gpu"
+   ],
+   "required": true,
+   "verification": "verified",
+   "verified_at": "2026-12-14",
+   "verified_by": "Nova (measured A/B on the ROG through gpusched)",
+   "verified_on": "rog-g14-ga401qm (RTX 3060 Laptop 6 GB, driver 595.112.07, Linux Mint 22.3)",
+   "evidence": "docs/setup/ab-records/fonttools-4.69.1-2026-12-14.json; docs/setup/ab-evidence/deps-update-2026-12-14.md; tests/test_typography.py",
+   "ab_record": "fonttools-4.69.1-2026-12-14"
+  },
+  {
+   "layer": "python",
+   "id": "earshot",
+   "version": "1.0.0 (tag v1.0.0, commit 7a7f7c5c70d4a763a1eca4b3666af7c77e313f97)",
+   "import_names": [
+    "earshot"
+   ],
+   "venv": "earshot (own venv, Python 3.12)",
+   "licence": "MIT",
+   "source": "https://github.com/Leonxlnx/earshot",
+   "install": {
+    "other": "bash skills/earshot-sfx/scripts/install_earshot.sh (pins the commit; installed from git, not PyPI)"
+   },
+   "used_by": [
+    "earshot-sfx (realistic foley, UI, whoosh and impact sounds rendered by code; MIT, output is ours)"
+   ],
+   "profiles": [
+    "extras"
+   ],
+   "required": false,
+   "verification": "verified",
+   "verified_at": "2026-12-14",
+   "verified_by": "Nova (install and four-sound smoke test with astats)",
+   "verified_on": "rog-g14-ga401qm (Python 3.12.3, uv venv, CPU)",
+   "evidence": "skills/earshot-sfx/scripts/smoke_test.sh; tests/test_earshot_sfx.py; research/motion-gen-2026-12-12/RESEARCH.md (ADOPT LATER)"
+  },
+  {
+   "layer": "python",
+   "id": "c2pa-python",
+   "version": "0.39.1",
+   "import_names": [
+    "c2pa"
+   ],
+   "licence": "MIT OR Apache-2.0",
+   "source": "https://pypi.org/project/c2pa-python/",
+   "install": {
+    "pip": "c2pa-python==0.39.1"
+   },
+   "venv": "provenance",
+   "profiles": [
+    "extras"
+   ],
+   "required": false,
+   "used_by": [
+    "publish-gate and automatest-launch-video hidden provenance markers (skills/publish-gate/scripts/hidden_markers.py)"
+   ],
+   "verification": "verified",
+   "verified_at": "2026-12-14",
+   "verified_by": "Omar (watermark CRF 23 robustness sweep and C2PA sign/verify on the box)",
+   "verified_on": "box",
+   "evidence": "skills/publish-gate/scripts/hidden_markers.py; tests/test_hidden_markers.py; shared/templates/automatest-launch-video/RUNBOOK.md"
+  },
+  {
+   "layer": "python",
+   "id": "invisible-watermark",
+   "version": "0.2.0",
+   "import_names": [
+    "imwatermark"
+   ],
+   "licence": "MIT",
+   "source": "https://pypi.org/project/invisible-watermark/",
+   "install": {
+    "pip": "invisible-watermark==0.2.0 --no-deps (after torch==2.15.0 CPU wheel)"
+   },
+   "note": "dwtDctSvd scale 72: 19/20 frames decode after a CRF 23 re-encode, 20/20 at delivery, PSNR 36.8; needs torch importable (CPU wheel is enough)",
+   "venv": "provenance",
+   "profiles": [
+    "extras"
+   ],
+   "required": false,
+   "used_by": [
+    "publish-gate and automatest-launch-video hidden provenance markers (skills/publish-gate/scripts/hidden_markers.py)"
+   ],
+   "verification": "verified",
+   "verified_at": "2026-12-14",
+   "verified_by": "Omar (watermark CRF 23 robustness sweep and C2PA sign/verify on the box)",
+   "verified_on": "box",
+   "evidence": "skills/publish-gate/scripts/hidden_markers.py; tests/test_hidden_markers.py; shared/templates/automatest-launch-video/RUNBOOK.md"
+  },
+  {
+   "layer": "python",
+   "id": "PyWavelets",
+   "version": "1.10.0",
+   "import_names": [
+    "pywt"
+   ],
+   "licence": "MIT",
+   "source": "https://pypi.org/project/PyWavelets/",
+   "install": {
+    "pip": "PyWavelets==1.10.0"
+   },
+   "note": "dependency of invisible-watermark (installed explicitly because of --no-deps)",
+   "venv": "provenance",
+   "profiles": [
+    "extras"
+   ],
+   "required": false,
+   "used_by": [
+    "publish-gate and automatest-launch-video hidden provenance markers (skills/publish-gate/scripts/hidden_markers.py)"
+   ],
+   "verification": "verified",
+   "verified_at": "2026-12-14",
+   "verified_by": "Omar (watermark CRF 23 robustness sweep and C2PA sign/verify on the box)",
+   "verified_on": "box",
+   "evidence": "skills/publish-gate/scripts/hidden_markers.py; tests/test_hidden_markers.py; shared/templates/automatest-launch-video/RUNBOOK.md"
+  },
+  {
+   "layer": "python",
+   "id": "arabic-reshaper",
+   "version": "3.0.0",
+   "import_names": [
+    "arabic_reshaper"
+   ],
+   "venv": "extras",
+   "licence": "MIT",
+   "source": "https://pypi.org/project/arabic-reshaper/",
+   "install": {
+    "pip": "arabic-reshaper==3.0.0"
+   },
+   "used_by": [
+    "automatest-video-from-drive make_thumbnail.py (optional fallback when Pillow lacks raqm)"
+   ],
+   "profiles": [
+    "extras"
+   ],
+   "required": false,
+   "verification": "unverified",
+   "verified_at": "2026-12-15",
+   "verified_by": "ChaosEngine (pin recorded, optional fallback)",
+   "verified_on": "none",
+   "evidence": "pinned-from-docs-and-scripts-in-repo-2026-12-15"
+  },
+  {
+   "layer": "python",
+   "id": "python-bidi",
+   "version": "0.6.6",
+   "import_names": [
+    "bidi"
+   ],
+   "venv": "extras",
+   "licence": "LGPL-3.0",
+   "source": "https://pypi.org/project/python-bidi/",
+   "install": {
+    "pip": "python-bidi==0.6.6"
+   },
+   "used_by": [
+    "automatest-video-from-drive make_thumbnail.py (optional fallback when Pillow lacks raqm)"
+   ],
+   "profiles": [
+    "extras"
+   ],
+   "required": false,
+   "verification": "unverified",
+   "verified_at": "2026-12-15",
+   "verified_by": "ChaosEngine (pin recorded, optional fallback)",
+   "verified_on": "none",
+   "evidence": "pinned-from-docs-and-scripts-in-repo-2026-12-15"
+  },
+  {
+   "layer": "python",
+   "id": "spandrel",
+   "version": "0.4.2",
+   "import_names": [
+    "spandrel"
+   ],
+   "venv": "media-gpu",
+   "licence": "MIT",
+   "source": "https://pypi.org/project/spandrel/",
+   "install": {
+    "pip": "spandrel==0.4.2"
+   },
+   "used_by": [
+    "broll-fair-use-sourcing (broll_conform.py --upscale-retro neural-cc0)"
+   ],
+   "profiles": [
+    "extras"
+   ],
+   "required": false,
+   "pin_status": "OPTIONAL: installed in ROG video-ai venv (2026-12-21); opt-in for CC0 PBRify DAT2 V1 retro B-roll pre-pass (#189)",
+   "verification": "verified",
+   "verified_at": "2026-12-21",
+   "verified_by": "ChaosEngine (GPU venv import + neural-cc0 measurement)",
+   "verified_on": "rog-g14-ga401qm",
+   "evidence": "docs/setup/ab-evidence/neural-cc0-2026-12-21.md",
+   "note": "MIT PyTorch model loader (chaiNNer-org/spandrel 0.4.2). Installed in the GPU venv and used for the 2026-12-21 neural-cc0 measurement."
+  },
+  {
+   "layer": "system",
+   "id": "kdenlive",
+   "required": false,
+   "profiles": [
+    "extras"
+   ],
+   "version": "26.12.0 (Flatpak org.kde.kdenlive; melt 7.43.0 on the ROG, MLT >= 7.42.0)",
+   "source": "https://flathub.org/apps/org.kde.kdenlive",
+   "licence": "GPL-3.0-only subprocess; not vendored",
+   "install": {
+    "other": "flatpak install --user flathub org.kde.kdenlive"
+   },
+   "binaries": [
+    "flatpak"
+   ],
+   "used_by": [
+    "shared/scripts/nle_timeline_bridge.py"
+   ],
+   "verification": "verified",
+   "verified_at": "2026-12-21",
+   "verified_by": "ChaosEngine (flatpak info and melt round-trip)",
+   "verified_on": "rog-g14-ga401qm",
+   "evidence": "flatpak info org.kde.kdenlive reports 26.12.0; flatpak run --command=melt reports melt 7.43.0",
+   "note": "Optional desktop fallback. melt is invoked as flatpak run --command=melt org.kde.kdenlive when melt is not on PATH."
+  }
+ ]
+}

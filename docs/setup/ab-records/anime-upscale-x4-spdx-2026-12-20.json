@@ -1,0 +1,82 @@
+{
+ "id": "anime-upscale-x4-spdx-2026-12-20",
+ "candidate": {
+  "id": "libplacebo-ewa-lanczos4sharpest-x4",
+  "pin": {
+   "backend": "ffmpeg vf_libplacebo (LGPL-2.1+) Vulkan upscaler=ewa_lanczos4sharpest:format=rgb24",
+   "training_data": "none (pure mathematical EWA Lanczos 4-tap filter, 0 pretrained weights)"
+  }
+ },
+ "incumbent": {
+  "id": "realesrgan-x4plus-anime-6b",
+  "pin": {
+   "weights": "RealESRGAN_x4plus_anime_6B.pth",
+   "dataset_taint": "DIV2K (academic-only) + Flickr2K (NC research) + OST (ImageNet-derived); xinntao/Real-ESRGAN issues #1015/#1016/#1018"
+  }
+ },
+ "date": "2026-12-20",
+ "method": "blind_perceptual",
+ "blind": true,
+ "answer_key_revealed_after_judging": {
+  "seed": 20261220,
+  "pick_letter": "B",
+  "A": {
+   "label": "ewa_lanczossharp_cas035",
+   "crop_sha256": "5d60f4668d50c5a9e94b78846175bde9568113ea156c88091915f68dd9253ef4"
+  },
+  "B": {
+   "label": "ewa_lanczos4sharpest",
+   "crop_sha256": "969d4bb9473e8a628b29e89f639aff1ad8c842f9c2f40f4e288b2e42aff04b01"
+  }
+ },
+ "metrics": {
+  "pair": "anime-v1-clean-modern.jpg (1280x720) -> 5120x2880 (1024x1024 face/glasses/beard/mouth crop)",
+  "seed": 20261220,
+  "pick_letter": "B",
+  "owner_pick": "B (ewa_lanczos4sharpest vs A: ewa_lanczossharp_cas035)",
+  "candidates": {
+   "ewa_lanczos4sharpest": {
+    "lap_var_face_crop": 53.75,
+    "psnr_vs_legacy_x4_db": 30.02,
+    "roundtrip_area_psnr_vs_orig_db": 41.21,
+    "crop_png_bytes": 1302102,
+    "gpu_vram_mib": 31,
+    "gpu_temp_c": 39
+   },
+   "ewa_lanczossharp_cas035": {
+    "lap_var_face_crop": 49.69,
+    "psnr_vs_legacy_x4_db": 29.62,
+    "roundtrip_area_psnr_vs_orig_db": 39.47,
+    "crop_png_bytes": 1476576,
+    "gpu_vram_mib": 31,
+    "gpu_temp_c": 39
+   }
+  },
+  "reference_only_baselines": {
+   "ffmpeg_lanczos4": {
+    "lap_var_face_crop": 37.83,
+    "psnr_vs_legacy_x4_db": 29.83,
+    "roundtrip_area_psnr_vs_orig_db": 41.67
+   },
+   "legacy_realesrgan_x4": {
+    "lap_var_face_crop": 1284.2,
+    "roundtrip_area_psnr_vs_orig_db": 36.38,
+    "note": "Neural GAN synthesizes vector-flat cel edges (higher Laplacian variance 1284.2 vs natural EWA 53.75) at lower round-trip PSNR vs original (36.38 dB vs 41.21 dB); excluded from default commercial profiles due to DIV2K/Flickr2K/OST academic-dataset taint (#176)."
+   }
+  },
+  "note": "Issue #176 SC-3: High-resolution blind inspection (1024x1024 crop) selected B (ewa_lanczos4sharpest) for smoother flat cel skin tones, cleaner glasses rims, lower JPEG-halo amplification, higher round-trip INTER_AREA fidelity (41.21 dB vs 39.47 dB), and zero training-dataset taint. Both candidates ran via the same gpusched libplacebo Vulkan session (31 MiB used, 39 C)."
+ },
+ "result": "pass",
+ "authorized_by": "Owner (Mohab) explicit 2026-12-20 11:07 instruction delegating visual inspection and selection on the generated 2-way blind A/B crop pack for issue #176 SC-3",
+ "approver": {
+  "name": "Mohab",
+  "role": "owner",
+  "delegated_via": "2026-12-20 11:07 owner approval for #176 SC-3 blind pack inspection and selection"
+ },
+ "evidence_files": [
+  "skills/anime-portrait-talking-rig/scripts/upscale_x4.py",
+  "skills/anime-art-upscale-x4/SKILL.md",
+  "docs/setup/models.lock.json",
+  "tests/test_models_lock_spdx.py"
+ ]
+}

@@ -1,0 +1,63 @@
+{
+ "kit": "../../../skills/brand-kit-manifest/templates/brand-kit.omg.example.json",
+ "samples": [
+  {
+   "id": "bad_tofu",
+   "image": "bad_tofu.png",
+   "line_dir": "rtl",
+   "runs": [
+    {
+     "text": "لعبة",
+     "script": "ar",
+     "font_px": 78,
+     "weight": 800,
+     "fill": [
+      255,
+      255,
+      255
+     ],
+     "box": {
+      "x": 727,
+      "y": 40,
+      "w": 242,
+      "h": 190
+     }
+    },
+    {
+     "text": "Half-Life 2",
+     "script": "latin",
+     "font_px": 82,
+     "weight": 700,
+     "fill": [
+      255,
+      255,
+      255
+     ],
+     "box": {
+      "x": 268,
+      "y": 40,
+      "w": 444,
+      "h": 190
+     }
+    },
+    {
+     "text": "كانت",
+     "script": "ar",
+     "font_px": 78,
+     "weight": 800,
+     "fill": [
+      255,
+      255,
+      255
+     ],
+     "box": {
+      "x": 110,
+      "y": 40,
+      "w": 144,
+      "h": 190
+     }
+    }
+   ]
+  }
+ ]
+}

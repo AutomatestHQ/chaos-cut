@@ -1,0 +1,17 @@
+# Skill QA declaration. Schema: docs/skill-map/QA_SCHEMA.md. Thresholds name house keys only (shared/house-standards.json).
+schema: video-producer/skill-qa/v1
+skill: external-review-triage
+status: active
+items:
+- id: external-review-triage.findings_verified
+  title: Every outside finding verified
+  description: Each claim checked against frames or measurements; accept and reject logged.
+  kind: manual
+  severity: major
+  stage: qa
+  when_any:
+  - outside_review
+  dedupe_key: qa.outside_review
+  manual:
+    how: Read the triage log.
+    evidence: triage log

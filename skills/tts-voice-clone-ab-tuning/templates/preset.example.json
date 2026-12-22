@@ -1,0 +1,13 @@
+{
+  "name": "<preset-name>",
+  "description": "Exact recipe of the owner-approved render. Freeze it; change one field per A/B.",
+  "model": {"repo": "<tts model repo>", "license": "<licence of the WEIGHTS>", "dtype": "bfloat16", "attn_implementation": "sdpa"},
+  "voice": {"mode": "adapter | reference-clip", "adapter": "<path to the chosen LoRA epoch>", "reference_wav_sha256": "<sha256>", "reference_text": "<exact transcript>"},
+  "language": "English",
+  "seed": {"value": 1234, "how": "set immediately before EVERY generate call"},
+  "generation": {"do_sample": true, "temperature": 0.9, "top_k": 50, "top_p": 1.0, "repetition_penalty": 1.05},
+  "decode": {"chunk_size": 60, "left_context_size": 50},
+  "post": {"loudness": "skills/loudness-mastering/scripts/master_linear.sh (house loudness.integrated_lufs / loudness.true_peak_max_dbtp)", "trim": "<rule>"},
+  "versions": {"<package>": "<version>"},
+  "verified": "<re-render reproduced the approved file to max |diff| <= 1 LSB on <date>>"
+}

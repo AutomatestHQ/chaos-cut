@@ -1,0 +1,5 @@
+# Skill QA declaration. Schema: docs/skill-map/QA_SCHEMA.md.
+schema: video-producer/skill-qa/v1
+skill: environment-preparation
+status: active
+none: Machine setup skill; doctor.py and fetch_models.py are the checks, and this skill produces no video.

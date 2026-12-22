@@ -1,0 +1,496 @@
+{
+  "_note": "TEMPLATE. Copy it next to your plates/ and sprites/ folders, replace every placeholder, and set the provenance records truthfully. Never set approved_by_owner or status approved yourself.",
+  "schema_version": "1.1",
+  "id": "example-scene",
+  "name": "Example scene (replace)",
+  "status": "draft",
+  "scope": {
+    "brand": "automatest",
+    "projects": [
+      "Automatest course video or school project name"
+    ]
+  },
+  "canvas": {
+    "delivery_width": 1080,
+    "delivery_height": 1920,
+    "fps": 60,
+    "scene": "dusk skyline"
+  },
+  "loop": {
+    "length_s": 8.0,
+    "seamless": true
+  },
+  "camera": {
+    "amplitude_px": [
+      10.0,
+      6.0
+    ],
+    "seed": 3
+  },
+  "plates": [
+    {
+      "id": "sky",
+      "kind": "sky",
+      "file": "plates/sky.png",
+      "offset": [
+        -12,
+        -12
+      ],
+      "full_bleed": true,
+      "provenance": "fx-plates",
+      "motion": "translate"
+    },
+    {
+      "id": "far",
+      "kind": "far",
+      "file": "plates/far.png",
+      "offset": [
+        -12,
+        -12
+      ],
+      "full_bleed": false,
+      "provenance": "fx-plates",
+      "motion": "translate"
+    },
+    {
+      "id": "mid",
+      "kind": "mid",
+      "file": "plates/mid.png",
+      "offset": [
+        -12,
+        -12
+      ],
+      "full_bleed": false,
+      "provenance": "fx-plates",
+      "motion": "translate"
+    },
+    {
+      "id": "near",
+      "kind": "near",
+      "file": "plates/near.png",
+      "offset": [
+        -12,
+        -12
+      ],
+      "full_bleed": false,
+      "provenance": "fx-plates",
+      "motion": "translate"
+    }
+  ],
+  "sprites": [
+    {
+      "id": "bird",
+      "file": "sprites/bird.png",
+      "cells": 4,
+      "cell_size": [
+        86,
+        86
+      ],
+      "anchor": [
+        0.5,
+        0.5
+      ],
+      "provenance": "fx-sprites"
+    },
+    {
+      "id": "glow",
+      "file": "sprites/glow.png",
+      "cells": 1,
+      "cell_size": [
+        216,
+        216
+      ],
+      "anchor": [
+        0.5,
+        0.5
+      ],
+      "provenance": "fx-sprites"
+    },
+    {
+      "id": "puff",
+      "file": "sprites/puff.png",
+      "cells": 1,
+      "cell_size": [
+        216,
+        216
+      ],
+      "anchor": [
+        0.5,
+        0.5
+      ],
+      "provenance": "fx-sprites"
+    },
+    {
+      "id": "cloud",
+      "file": "sprites/cloud.png",
+      "cells": 1,
+      "cell_size": [
+        432,
+        432
+      ],
+      "anchor": [
+        0.5,
+        0.5
+      ],
+      "provenance": "fx-sprites"
+    },
+    {
+      "id": "mote",
+      "file": "sprites/mote.png",
+      "cells": 1,
+      "cell_size": [
+        21,
+        21
+      ],
+      "anchor": [
+        0.5,
+        0.5
+      ],
+      "provenance": "fx-sprites"
+    },
+    {
+      "id": "tuft",
+      "file": "sprites/tuft.png",
+      "cells": 1,
+      "cell_size": [
+        108,
+        172
+      ],
+      "anchor": [
+        0.5,
+        1.0
+      ],
+      "provenance": "fx-sprites"
+    },
+    {
+      "id": "water",
+      "file": "sprites/water.png",
+      "cells": 1,
+      "cell_size": [
+        270,
+        96
+      ],
+      "anchor": [
+        0.5,
+        0.5
+      ],
+      "provenance": "fx-sprites"
+    }
+  ],
+  "elements": [
+    {
+      "id": "birds1",
+      "kind": "birds",
+      "layer": "far",
+      "sprite": "bird",
+      "seed": 11,
+      "salience": "high",
+      "region": [
+        0,
+        230,
+        1080,
+        192
+      ],
+      "params": {
+        "count": 3,
+        "speed_px_s": [
+          150.0,
+          230.0
+        ],
+        "size_px": [
+          40,
+          60
+        ],
+        "wingbeat_hz": [
+          3.0,
+          4.5
+        ],
+        "wobble_px": 14.0,
+        "direction": "ltr",
+        "spread_s": 1.0
+      },
+      "motion": {
+        "source": "procedural",
+        "generator": "birds"
+      }
+    },
+    {
+      "id": "fire1",
+      "kind": "flicker",
+      "layer": "mid",
+      "sprite": "glow",
+      "seed": 21,
+      "salience": "high",
+      "region": [
+        32,
+        960,
+        151,
+        151
+      ],
+      "params": {
+        "base_opacity": 0.55,
+        "depth": 0.25,
+        "components": 4,
+        "band_hz": [
+          1.5,
+          9.0
+        ],
+        "jitter_px": 2.0
+      },
+      "motion": {
+        "source": "procedural",
+        "generator": "flicker"
+      }
+    },
+    {
+      "id": "smoke1",
+      "kind": "smoke",
+      "layer": "mid",
+      "sprite": "puff",
+      "seed": 31,
+      "salience": "low",
+      "region": [
+        64,
+        729,
+        86,
+        192
+      ],
+      "params": {
+        "count": 6,
+        "rise_px_s": [
+          30.0,
+          60.0
+        ],
+        "wind_px_s": [
+          4.0,
+          16.0
+        ],
+        "life_s": [
+          3.0,
+          8.0
+        ],
+        "size_px": [
+          40,
+          80
+        ],
+        "grow": [
+          1.6,
+          2.6
+        ],
+        "peak_opacity": 0.4,
+        "turbulence_px": 12.0
+      },
+      "motion": {
+        "source": "procedural",
+        "generator": "smoke"
+      }
+    },
+    {
+      "id": "clouds1",
+      "kind": "clouds",
+      "layer": "sky",
+      "sprite": "cloud",
+      "seed": 41,
+      "salience": "low",
+      "region": [
+        0,
+        153,
+        1080,
+        384
+      ],
+      "params": {
+        "count": 3,
+        "wind_px_s": [
+          6.0,
+          14.0
+        ],
+        "life_s": [
+          8.0,
+          8.0
+        ],
+        "size_px": [
+          300,
+          480
+        ],
+        "grow": [
+          1.0,
+          1.1
+        ],
+        "peak_opacity": 0.45,
+        "turbulence_px": 0
+      },
+      "motion": {
+        "source": "procedural",
+        "generator": "clouds"
+      }
+    },
+    {
+      "id": "dust1",
+      "kind": "dust",
+      "layer": "fx",
+      "sprite": "mote",
+      "seed": 51,
+      "salience": "low",
+      "region": [
+        0,
+        576,
+        1080,
+        768
+      ],
+      "params": {
+        "count": 10,
+        "rise_px_s": [
+          2.0,
+          8.0
+        ],
+        "wind_px_s": [
+          -6.0,
+          6.0
+        ],
+        "life_s": [
+          4.0,
+          8.0
+        ],
+        "size_px": [
+          6,
+          12
+        ],
+        "grow": [
+          1.0,
+          1.0
+        ],
+        "peak_opacity": 0.5,
+        "turbulence_px": 10.0
+      },
+      "motion": {
+        "source": "procedural",
+        "generator": "dust"
+      }
+    },
+    {
+      "id": "tuft1",
+      "kind": "sway",
+      "layer": "near",
+      "sprite": "tuft",
+      "seed": 61,
+      "salience": "low",
+      "region": [
+        43,
+        1574,
+        108,
+        172
+      ],
+      "params": {
+        "angle_deg_max": 3.0,
+        "band_hz": [
+          0.25,
+          1.5
+        ]
+      },
+      "motion": {
+        "source": "procedural",
+        "generator": "sway"
+      }
+    },
+    {
+      "id": "water1",
+      "kind": "water",
+      "layer": "near",
+      "sprite": "water",
+      "seed": 71,
+      "salience": "low",
+      "region": [
+        0,
+        1536,
+        1080,
+        96
+      ],
+      "params": {
+        "speed_px_s": [
+          20.0,
+          40.0
+        ],
+        "opacity": 0.5,
+        "shimmer": 0.1,
+        "bob_px": 2.0,
+        "direction": "rtl"
+      },
+      "motion": {
+        "source": "procedural",
+        "generator": "water"
+      }
+    }
+  ],
+  "reserved_zones": [
+    {
+      "name": "character",
+      "rect": [
+        216,
+        480,
+        648,
+        960
+      ],
+      "max_energy_ratio": 1.2
+    },
+    {
+      "name": "captions",
+      "rect": [
+        0,
+        1497,
+        1080,
+        422
+      ],
+      "max_energy_ratio": 1.2
+    }
+  ],
+  "provenance": {
+    "records": [
+      {
+        "id": "fx-plates",
+        "source": "ai_generated",
+        "applies_to": [
+          "sky",
+          "far",
+          "mid",
+          "near"
+        ],
+        "licence": "per the tool terms for this project",
+        "approved_by_owner": false,
+        "tool": "image tool name",
+        "tool_version": "version",
+        "date": "2026-12-12",
+        "terms_url": "https://example.invalid/terms",
+        "terms_checked": "2026-12-12",
+        "prompt_file": "prompts/master.txt",
+        "original_files": [
+          "originals/master.png"
+        ]
+      },
+      {
+        "id": "fx-sprites",
+        "source": "ai_generated",
+        "applies_to": [
+          "bird",
+          "glow",
+          "puff",
+          "cloud",
+          "mote",
+          "tuft",
+          "water"
+        ],
+        "licence": "per the tool terms for this project",
+        "approved_by_owner": false,
+        "tool": "image tool name",
+        "tool_version": "version",
+        "date": "2026-12-12",
+        "terms_url": "https://example.invalid/terms",
+        "terms_checked": "2026-12-12",
+        "prompt_file": "prompts/master.txt",
+        "original_files": [
+          "originals/master.png"
+        ]
+      }
+    ]
+  },
+  "style_profile": "painted"
+}

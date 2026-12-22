@@ -1,0 +1,37 @@
+{
+ "id": "remotion-4.0.550-2026-12-18",
+ "candidate": {
+  "id": "remotion",
+  "pin": {
+   "version": "4.0.550 (@remotion/cli 4.0.550, react 19.3.1, react-dom 19.3.1, typescript 7.0.2, @types/react 19.3.4)"
+  }
+ },
+ "incumbent": {
+  "id": "remotion",
+  "pin": {
+   "version": "4.0.549 (@remotion/cli 4.0.549, react 19.3.1, react-dom 19.3.1, typescript 7.0.2, @types/react 19.3.3)"
+  }
+ },
+ "date": "2026-12-18",
+ "method": "benchmark_regression",
+ "blind": false,
+ "metrics": {
+  "candidate": {
+   "versions": "remotion/@remotion/cli 4.0.550, react/react-dom 19.3.1, @types/react 19.3.4, typescript 7.0.2",
+   "tsc_template": "0 errors (npx tsc --noEmit -p .)"
+  },
+  "incumbent": {
+   "versions": "remotion/@remotion/cli 4.0.549, react/react-dom 19.3.1, @types/react 19.3.3, typescript 7.0.2",
+   "tsc_template": "0 errors"
+  },
+  "diff": "Patch bump passes Remotion template TypeScript compilation cleanly"
+ },
+ "result": "pass",
+ "approver": {
+  "name": "ChaosEngine Mega-PR (Dependabot #118 reconciliation)",
+  "role": "agent"
+ },
+ "evidence_files": [
+  "skills/remotion-vertical-short/templates/package.json"
+ ]
+}

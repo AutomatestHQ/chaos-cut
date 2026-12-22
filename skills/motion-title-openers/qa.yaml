@@ -1,0 +1,103 @@
+# Skill QA declaration. Schema: docs/skill-map/QA_SCHEMA.md. Thresholds name house keys only (shared/house-standards.json); no number is written here.
+schema: video-producer/skill-qa/v1
+skill: motion-title-openers
+status: active
+features:
+  title_opener:
+    description: The video opens with, or changes topic through, an animated title opener (Handjet words that blur in, settle and exit)
+    derive_any:
+    - path: intro.title_opener
+      truthy: true
+items:
+- id: motion-title-openers.source_lint
+  title: Opener source passes the lint before any render
+  description: opener_lint.py finds no per-glyph split without a Latin-only guard, no letter-spacing on Arabic, no font other than the brand title font (brand-kit fonts.title), nothing that is not a pure function of the frame, and no unlogged third-party import. Runs in seconds, before a still or a render exists.
+  kind: mechanical
+  severity: blocker
+  stage: script
+  when_any:
+  - title_opener
+  dedupe_key: opener.source_lint
+  check:
+    script: skill:motion-title-openers/scripts/opener_lint.py
+    args: remotion/src/HandjetTitleOpener.tsx remotion/src/openerMath.ts remotion/src/brandFont.ts --brand-kit remotion/public/brand/brand-kit.json
+    pass: exit code 0 and the last line says PASS
+- id: motion-title-openers.licence_gate
+  title: Borrowed animation code is permissively licensed and logged
+  description: Any animation code copied from a library is MIT, Apache-2.0, BSD, ISC or CC0, has a licence file in its repo, and has a row in the episode licence log with URL, licence, commit and the files copied. GPL, AGPL and unlicensed code are blocked.
+  kind: manual
+  severity: blocker
+  stage: rights
+  when_any:
+  - title_opener
+  dedupe_key: rights.licence_log
+  manual:
+    how: Compare the opener's imports and copied files with the licence log and THIRD_PARTY.md; open the upstream LICENSE file for each.
+    evidence: the licence log rows and the upstream LICENSE URL for each
+- id: motion-title-openers.arabic_joins_still
+  title: Arabic line is joined and in reading order on a 2x crop
+  description: One still at the settle frame with the real strings; letters connected, one baseline, an inline Latin term in reading order inside the RTL line.
+  kind: manual
+  severity: blocker
+  stage: compose
+  when_any:
+  - title_opener
+  when_all:
+  - captions_arabic
+  dedupe_key: text.arabic_joins
+  manual:
+    how: remotion still at the settle frame, crop the Arabic line at 2x and look at the joins and the order.
+    evidence: the 2x crop PNG path
+- id: motion-title-openers.timing_numbers
+  title: Stagger and exit follow the house motion numbers
+  description: Words enter one after another within the house stagger range; the exit is shorter than the entrance by the house ratio; opacity and colour are not sprung.
+  kind: manual
+  severity: major
+  stage: compose
+  when_any:
+  - title_opener
+  thresholds:
+  - key: motion.word_stagger_ms
+    op: between
+    label: word stagger ms
+  - key: motion.exit_to_entrance_ratio
+    op: between
+    label: exit over entrance
+  manual:
+    how: Read the component props (enterFrames, stagger) and scrub the opener frame by frame.
+    evidence: the frame numbers of the first and last word entering and the exit start
+- id: motion-title-openers.frames_safe_flicker
+  title: Frame proof on the opener render
+  description: "opener_frames_check.py on the opener-only render: ink stays inside the safe box on every frame, the plate never flashes, the ink area never shrinks during the entrance, the hold has no jump and is not a dead freeze."
+  kind: mechanical
+  severity: blocker
+  stage: render
+  when_any:
+  - title_opener
+  dedupe_key: opener.frames_proof
+  thresholds:
+  - key: safe_zones_1080x1920.top
+    op: '>='
+    label: ink top margin
+  - key: safe_zones_1080x1920.bottom
+    op: '>='
+    label: ink bottom margin
+  - key: safe_zones_1080x1920.right
+    op: '>='
+    label: ink right margin
+  check:
+    script: skill:motion-title-openers/scripts/opener_frames_check.py
+    args: OPENER.mp4 --report opener_frames.json
+    pass: exit code 0 and the last line says PASS; the report limits are provisional and are listed in the report
+- id: motion-title-openers.gpu_queue
+  title: Test renders went through the watcher queue
+  description: The opener test render ran as a gpusched job with gpuwatch active and llama-coder off, one job at a time.
+  kind: manual
+  severity: major
+  stage: render
+  when_any:
+  - title_opener
+  dedupe_key: gpu.guards
+  manual:
+    how: Read the gpusched job list and the motiongen log for the render.
+    evidence: the log path and the job name

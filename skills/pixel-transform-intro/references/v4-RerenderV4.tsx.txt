@@ -1,0 +1,132 @@
+import React from "react";
+import { AbsoluteFill, Audio, Img, OffthreadVideo, Sequence, interpolate, random, spring, staticFile, useCurrentFrame, useVideoConfig } from "remotion";
+import { ensureFonts, AR_FONT, EN_FONT } from "../components/fonts";
+import caps from "./rr_captions_v4.json";
+import KO from "./rr_keepout.json";
+const ACCENT = "#E11D48", CYAN = "#38BDF8", INK = "#0B0F1A";
+export const COLD = 96, PLATE = 1002, OUTRO = 60, TOTAL = COLD + PLATE + OUTRO;
+// Safe zones: top 180, bottom 420 (y<=1500), right 144 (x<=936). Face y 300-780, chest logo y 1100-1350 -> captions dock y 1370-1490, chips y 190-290.
+type Wd = { w: string; s: number; e: number; hit: boolean; ltr: boolean };
+type Cap = { text: string; s: number; e: number; hit?: boolean; words: Wd[] };
+const C = caps as { lines: Cap[]; punch: number[]; chips: { t: number; en: string }[]; broll: { t: number; src: string; len: number; flip?: boolean; pa: string }[] };
+const sp = (f: number, fps: number, d = 14) => spring({ frame: f, fps, config: { damping: d, stiffness: 180, mass: 0.6 } });
+const Punch: React.FC<{ children: React.ReactNode }> = ({ children }) => {
+  const f = useCurrentFrame(); const { fps } = useVideoConfig();
+  let sc = 1; for (const p of C.punch) { const t = f - p; if (t >= 0 && t < 75) sc = Math.max(sc, 1 + 0.10 * sp(t, fps) - 0.10 * sp(t - 45, fps, 200)); }
+  let dx = 0, dy = 0; for (const p of C.punch) { const t = f - p; if (t >= 0 && t < 8) { const a = 10 * Math.exp(-t / 2.5); dx += (random(`x${f}`) - 0.5) * 2 * a; dy += (random(`y${f}`) - 0.5) * 2 * a; } }
+  return <AbsoluteFill style={{ transform: `translate(${dx}px,${dy}px) scale(${sc})`, transformOrigin: "50% 0%" }}>{children}</AbsoluteFill>;
+};
+const PixelWipe: React.FC<{ len: number; reverse?: boolean; at?: number; box?: number[] | null }> = ({ len, reverse, at = 0, box }) => {
+  const f = useCurrentFrame(); const { fps } = useVideoConfig(); const p = f / len; const cells = []; const ko = box !== undefined ? box : keepout(at + f, fps);
+  for (let r = 0; r < 22; r++) for (let c = 0; c < 12; c++) { const th = random(`w${r}-${c}`); const hit = ko && c * 90 < ko[2] && c * 90 + 91 > ko[0] && r * 87.3 < ko[3] && r * 87.3 + 88.3 > ko[1]; if (!hit && (reverse ? th > p : th < p))
+    cells.push(<div key={`${r}-${c}`} style={{ position: "absolute", left: c * 90, top: r * 87.3, width: 91, height: 88.3, background: (r + c) % 7 === 0 ? ACCENT : INK }} />); }
+  return <AbsoluteFill>{cells}</AbsoluteFill>;
+};
+const Caption: React.FC<{ c: Cap }> = ({ c }) => {
+  const f = useCurrentFrame(); const { fps } = useVideoConfig(); const s = sp(f, fps, 11); const t = c.s + f / fps;
+  const out = interpolate(f, [(c.e - c.s) * fps - 4, (c.e - c.s) * fps], [1, 0], { extrapolateLeft: "clamp", extrapolateRight: "clamp" });
+  return <div style={{ position: "absolute", left: 60, width: 876, top: 1372, height: 120, display: "flex", alignItems: "center", justifyContent: "center" }}>
+    <div dir="rtl" style={{ display: "flex", flexDirection: "row", gap: 18, alignItems: "center", fontFamily: AR_FONT, fontSize: 84, fontWeight: 800, lineHeight: 1.1, unicodeBidi: "isolate",
+      padding: "6px 22px", background: "rgba(11,15,26,0.90)", borderBottom: `6px solid ${ACCENT}`, opacity: out * Math.min(1, s * 1.4), transform: `scale(${0.88 + 0.12 * s})` }}>
+      {c.words.map((w, i) => { const act = t >= w.s - 0.03 && t < (c.words[i + 1]?.s ?? c.e); const past = t >= (c.words[i + 1]?.s ?? c.e);
+        const k = sp(Math.round((t - w.s) * fps), fps, 10);
+        return <span key={i} dir={w.ltr ? "ltr" : "rtl"} style={{ unicodeBidi: "isolate", fontFamily: w.ltr ? EN_FONT : AR_FONT, fontSize: w.ltr ? 44 : 84,
+          color: act ? (w.hit ? "#FFD23F" : "#fff") : past ? "#E5E7EB" : "rgba(255,255,255,0.62)", textShadow: "4px 4px 0 #000",
+          transform: act ? `scale(${1 + 0.14 * k}) translateY(${-6 * k}px)` : "none", display: "inline-block",
+          background: act ? (w.hit ? "rgba(225,29,72,0.85)" : "rgba(56,189,248,0.35)") : "transparent", padding: "0 8px", borderRadius: 4 }}>{w.w}</span>; })}
+    </div></div>;
+};
+const Chip: React.FC<{ en: string }> = ({ en }) => {
+  const f = useCurrentFrame(); const typed = en.slice(0, Math.floor(f * 1.6));
+  const o = interpolate(f, [0, 3, 66, 75], [0, 1, 1, 0], { extrapolateLeft: "clamp", extrapolateRight: "clamp" });
+  return <div style={{ textAlign: "right", opacity: o }}>
+    <span style={{ fontFamily: EN_FONT, fontSize: 34, color: "#fff", background: ACCENT, padding: "14px 20px", boxShadow: `6px 6px 0 ${INK}` }}>{typed}<span style={{ opacity: f % 10 < 5 ? 1 : 0 }}>_</span></span></div>;
+};
+const SPLIT_Y = 1060;
+const KOA = KO as (number[] | null)[];
+export const punchScale = (f: number, fps: number) => { let sc = 1; for (const p of C.punch) { const t = f - p; if (t >= 0 && t < 75) sc = Math.max(sc, 1 + 0.10 * sp(t, fps) - 0.10 * sp(t - 45, fps, 200)); } return sc; };
+export const keepout = (f: number, fps: number) => { const i = Math.max(0, Math.min(KOA.length - 1, f - COLD)); const b = KOA[i]; if (!b || f < COLD - 12) return null;
+  const sc = punchScale(f, fps); const m = (x: number, o: number) => o + (x - o) * sc; return [m(b[0], 540) - 70, m(b[1], 0) - 70, m(b[2], 540) + 70, m(b[3], 0) + 70]; };
+const PresenterSplit: React.FC<{ children: React.ReactNode }> = ({ children }) => {
+  const f = useCurrentFrame() + COLD; const { fps } = useVideoConfig(); const a = splitAmt(f, fps);
+  void a; return <AbsoluteFill>{children}</AbsoluteFill>; };
+const splitAmt = (f: number, fps: number) => { // 0..1 split open amount
+  let m = 0; for (const b of C.broll) { const t = f - b.t; if (t >= -2 && t < b.len + 8) { const i = spring({ frame: t, fps, config: { damping: 16, stiffness: 200 } }); const o = spring({ frame: t - b.len, fps, config: { damping: 200 } }); m = Math.max(m, i - o); } }
+  return Math.max(0, Math.min(1, m)); };
+const SplitPanel: React.FC<{ src: string; len: number; flip?: boolean; pa: string; chip?: string }> = ({ src, len, flip, pa, chip }) => {
+  const f = useCurrentFrame(); const { fps } = useVideoConfig();
+  const i = spring({ frame: f, fps, config: { damping: 16, stiffness: 200 } }); const o = spring({ frame: f - len, fps, config: { damping: 200 } }); const a = i - o;
+  const z = interpolate(f, [0, len], [1.0, 1.08]); const pop = spring({ frame: f - 6, fps, config: { damping: 9, stiffness: 220, mass: 0.5 } });
+  const paFrames = pa.split(","); const pf = paFrames[Math.floor(f / 5) % paFrames.length];
+  return <AbsoluteFill>
+    <div style={{ position: "absolute", left: 0, top: SPLIT_Y + (1 - a) * 900, width: 1080, height: 1920 - SPLIT_Y, overflow: "hidden", background: INK }}>
+      <OffthreadVideo muted src={staticFile(`revamp-rr/broll/${src}`)} style={{ width: 1080, height: 860, objectFit: "cover", transform: `scale(${z}) ${flip ? "scaleX(-1)" : ""}` }} />
+      <AbsoluteFill style={{ backgroundImage: "repeating-linear-gradient(0deg, rgba(0,0,0,0.12) 0 2px, transparent 2px 5px)" }} />
+    </div>
+    {/* pixel-block reveal of the panel (8-bit transition, panel area only) */}
+    {f < 10 && Array.from({ length: 12 * 10 }).map((_, k) => { const c = k % 12, r = Math.floor(k / 12); return random(`pr${k}`) > f / 10 ?
+      <div key={k} style={{ position: "absolute", left: c * 90, top: SPLIT_Y + r * 86, width: 91, height: 87, background: (r + c) % 5 === 0 ? ACCENT : INK }} /> : null; })}
+    <div style={{ position: "absolute", right: 150, top: SPLIT_Y + 26, fontFamily: EN_FONT, fontSize: 20, color: CYAN, opacity: a, textAlign: "right", lineHeight: 1.6,
+      background: "rgba(11,15,26,0.75)", padding: "8px 12px", border: `3px solid ${CYAN}`, backgroundImage: "repeating-linear-gradient(0deg, rgba(56,189,248,0.10) 0 2px, transparent 2px 4px)" }}>
+      SECTOR: EXECUTIVE<br />STATUS: <span style={{ color: ACCENT }}>{f % 16 < 10 ? "LOCKDOWN" : ""}</span></div>
+    {chip && <div style={{ position: "absolute", right: 150, top: SPLIT_Y + 120, opacity: a }}><Chip en={chip} /></div>}
+    {[[40, SPLIT_Y + 18, "lt"], [1080 - 184, SPLIT_Y + 18, "rt"]].map(([x, y, k]) => <div key={k as string} style={{ position: "absolute", left: x as number, top: y as number, width: 26, height: 26,
+      borderTop: `5px solid ${ACCENT}`, borderLeft: k === "lt" ? `5px solid ${ACCENT}` : undefined, borderRight: k === "rt" ? `5px solid ${ACCENT}` : undefined, opacity: a }} />)}
+    <div style={{ position: "absolute", left: 0, top: SPLIT_Y - 3, width: 1080 * a, height: 6, background: ACCENT, boxShadow: `0 0 18px ${ACCENT}` }} />
+    <Img src={staticFile(`revamp-rr/pa/${pf}.png`)} style={{ position: "absolute", left: 70, top: SPLIT_Y + 40, width: 190, imageRendering: "pixelated", transform: `scale(${pop * a})`, transformOrigin: "50% 100%", filter: "drop-shadow(4px 4px 0 #000)" }} />
+  </AbsoluteFill>;
+};
+// v4 cold open = 22:12 prototype energy: spring punch-in + decaying shake + Arabic words popping (caption band, off face/logo) -> 8-bit pixel dissolve -> typed retro title card. Muted picture, no voice at frame 0.
+const KWord: React.FC<{ text: string; at: number; size: number; color?: string; ltr?: boolean; y?: number; end?: number }> = ({ text, at, size, color = "#fff", ltr, y = 1388, end = 9999 }) => {
+  const f = useCurrentFrame(); const { fps } = useVideoConfig();
+  const s = spring({ frame: f - at, fps, config: { damping: 9, stiffness: 220, mass: 0.5 } });
+  const flash = interpolate(f - at, [0, 3, 8], [1, 1, 0], { extrapolateLeft: "clamp", extrapolateRight: "clamp" });
+  if (f < at || f >= end) return null;
+  return <div dir={ltr ? "ltr" : "rtl"} style={{ position: "absolute", left: 60, width: 876, top: y, textAlign: "center", unicodeBidi: "isolate", fontFamily: ltr ? EN_FONT : AR_FONT, fontSize: size, fontWeight: 800, color,
+    transform: `scale(${s}) rotate(${(1 - s) * -6}deg)`, opacity: Math.min(1, s * 1.5), textShadow: `0 0 ${24 * flash}px ${ACCENT}, 6px 6px 0 #000, -2px -2px 0 #000` }}>{text}</div>;
+};
+const ColdOpen: React.FC = () => {
+  const f = useCurrentFrame(); const { fps } = useVideoConfig();
+  const pin = spring({ frame: f - 6, fps, config: { damping: 14, stiffness: 180, mass: 0.6 } }); const scale = 1 + 0.06 * pin;
+  const st = f - 22; const amp = st >= 0 && st < 10 ? 18 * Math.exp(-st / 3) : 0; const dx = (random(`cx${f}`) - 0.5) * 2 * amp, dy = (random(`cy${f}`) - 0.5) * 2 * amp;
+  const typed = "THE BUILDING > ENEMY".slice(0, Math.max(0, Math.floor((f - 52) * 1.1)));
+  const s2 = sp(f - 62, fps, 12); const pa = ["01_idle_calm", "03_talk_subtle", "02_idle_blink", "03_talk_subtle"][Math.floor(f / 5) % 4];
+  return <AbsoluteFill style={{ background: INK }}>
+    {f < 52 && <AbsoluteFill style={{ transform: `translate(${dx}px,${dy}px)` }}>
+      <AbsoluteFill style={{ transform: `scale(${scale})`, transformOrigin: "50% 22%" }}><OffthreadVideo muted startFrom={560} src={staticFile("revamp-rr/composite_v4.mp4")} /></AbsoluteFill>
+      <KWord text="مبنى" at={6} size={104} end={22} />
+      <KWord text="CONTROL" at={22} size={60} ltr color={ACCENT} y={1404} />
+    </AbsoluteFill>}
+    {f >= 40 && f < 52 && (() => { const b = KOA[560 + f]; const m = (x: number, o: number) => o + (x - o) * scale; return <Sequence from={40} layout="none"><PixelWipe len={12} box={b ? [m(b[0], 540) - 12, m(b[1], 422) - 12, m(b[2], 540) + 12, m(b[3], 422) + 12] : [300, 0, 800, 900]} /></Sequence>; })()}
+    {f >= 52 && <AbsoluteFill>
+      <Img src={staticFile("revamp-rr/oldest_house_fbc_brutalist_studio_1080x1920.png")} style={{ width: 1080, height: 1920, opacity: 0.35 }} />
+      <AbsoluteFill style={{ backgroundImage: "repeating-linear-gradient(0deg, rgba(255,255,255,0.05) 0 2px, transparent 2px 6px)" }} />
+      <div style={{ position: "absolute", top: 600, left: 60, width: 876, textAlign: "center", fontFamily: EN_FONT, fontSize: 104, color: ACCENT, textShadow: `6px 6px 0 #000, ${f % 23 < 2 ? -8 : 0}px 0 0 ${CYAN}` }}>CONTROL</div>
+      <div style={{ position: "absolute", top: 760, left: 60, width: 876, textAlign: "center", fontFamily: EN_FONT, fontSize: 38, color: CYAN, lineHeight: 1.5 }}>{typed}<span style={{ opacity: f % 10 < 5 ? 1 : 0 }}>_</span></div>
+      <div dir="rtl" style={{ position: "absolute", top: 880, left: 60, width: 876, textAlign: "center", fontFamily: AR_FONT, fontSize: 104, fontWeight: 800, color: "#FFD23F", opacity: s2, transform: `scale(${0.8 + 0.2 * s2})`, textShadow: "5px 5px 0 #000" }}>مش مجرد مبنى!</div>
+      <Img src={staticFile(`revamp-rr/pa/${pa}.png`)} style={{ position: "absolute", left: 440, top: 1090, width: 200, imageRendering: "pixelated", transform: `scale(${sp(f - 56, fps, 9)})`, transformOrigin: "50% 100%", filter: "drop-shadow(5px 5px 0 #000)" }} />
+    </AbsoluteFill>}
+  </AbsoluteFill>;
+};
+const Outro: React.FC = () => {
+  const f = useCurrentFrame(); const { fps } = useVideoConfig(); const s = sp(f, fps, 10);
+  return <AbsoluteFill style={{ background: INK }}>
+    <Img src={staticFile(`revamp-rr/pa/${f < 24 ? ["03_talk_subtle","01_idle_calm"][Math.floor(f / 4) % 2] : "08_signature_point"}.png`)} style={{ position: "absolute", width: 420, left: 330, top: 560, imageRendering: "pixelated", transform: `scale(${s})` }} />
+    <div style={{ position: "absolute", top: 1040, left: 60, width: 876, textAlign: "center", fontFamily: EN_FONT, fontSize: 150, color: ACCENT, transform: `scale(${s})`, textShadow: "8px 8px 0 #000" }}>OMG</div>
+    <div dir="rtl" style={{ position: "absolute", top: 1240, left: 60, width: 876, textAlign: "center", fontFamily: AR_FONT, fontSize: 64, color: "#fff", opacity: s }}>كل لعبة وراها قصة</div>
+    {/* loop seam: last frames re-open the CONTROL title colour field so the replay cut feels intentional */}
+    <AbsoluteFill style={{ background: INK, opacity: interpolate(f, [OUTRO - 8, OUTRO], [0, 1], { extrapolateLeft: "clamp", extrapolateRight: "clamp" }) }} />
+  </AbsoluteFill>;
+};
+export const RerenderV4: React.FC<{ clean?: boolean }> = ({ clean }) => {
+  ensureFonts(); const f = useCurrentFrame();
+  const fadeOut = interpolate(f, [COLD + PLATE - 8, COLD + PLATE], [1, 0], { extrapolateLeft: "clamp", extrapolateRight: "clamp" });
+  return <AbsoluteFill style={{ background: INK }}>
+    <Sequence durationInFrames={COLD + 6}><ColdOpen /></Sequence>
+    <Sequence from={COLD} durationInFrames={PLATE}><AbsoluteFill style={{ opacity: fadeOut }}><PresenterSplit><Punch><OffthreadVideo muted src={staticFile("revamp-rr/composite_v4.mp4")} /></Punch></PresenterSplit></AbsoluteFill></Sequence>
+    {!clean && <Sequence from={COLD - 6} durationInFrames={12}><PixelWipe len={12} reverse at={COLD - 6} /></Sequence>}
+    {!clean && C.broll.map((b, i) => <Sequence key={`b${i}`} from={b.t} durationInFrames={b.len + 12}><SplitPanel src={b.src} len={b.len} flip={b.flip} pa={b.pa} chip={C.chips[i]?.en} /></Sequence>)}
+    {!clean && C.lines.map((c, i) => <Sequence key={`l${i}`} from={Math.round(c.s * 30)} durationInFrames={Math.max(6, Math.round((c.e - c.s) * 30))}><Caption c={c} /></Sequence>)}
+    <Sequence from={COLD + PLATE}><Outro /></Sequence>
+  </AbsoluteFill>;
+};

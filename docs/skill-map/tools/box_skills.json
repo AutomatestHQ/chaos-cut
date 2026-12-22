@@ -1,0 +1,19 @@
+{
+ "ai-generated-asset-provenance": "1 differ, 2 only in repo",
+ "anime-portrait-talking-rig": "1 differ, 11 only in repo",
+ "avatar-likeness-voice-acceptance": "1 differ",
+ "brand-video-pipeline": "1 differ, 1 only in repo",
+ "broll-fair-use-sourcing": "1 differ, 1 only in repo",
+ "expressive-voice-recording-script": "1 differ, 3 only in repo",
+ "external-review-triage": "1 differ, 1 only in repo",
+ "gpu-job-on-shared-workstation": "1 differ, 4 only in repo",
+ "meaning-first-dub-localization": "1 differ, 4 only in repo",
+ "presenter-matting": "1 differ, 3 only in repo",
+ "remotion-vertical-short": "1 differ, 15 only in repo",
+ "retro-bgm-sfx": "1 differ, 1 only in repo",
+ "tts-voice-clone-ab-tuning": "1 differ, 8 only in repo",
+ "video-delivery-drive-and-publish": "1 differ",
+ "video-qa-gate": "1 differ, 24 only in repo",
+ "voice-cleanup-loudness": "1 differ, 3 only in repo",
+ "word-captions-arabic-english": "1 differ, 7 only in repo"
+}

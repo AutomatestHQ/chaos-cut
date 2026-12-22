@@ -1,0 +1,55 @@
+{
+ "id": "audio-v1-voice-edit-2026-12-19",
+ "candidate": {
+  "id": "v1_voice_edit",
+  "pin": {
+   "pipeline": "podcast_voice_isolator.py --studio-dereverb (WPE off pending #144 rerun 02b): stage1b_spectral_dereverb_48k + MossFormer2_SE_48K + deep-filter --pf -a 24 + build_studio_dereverb_ffmpeg_dsp_chain (adynamicequalizer 310/3.8k/6.6k + gentle -43 dBFS agate=0.0070) + 192 kHz alimiter=0.841395"
+  }
+ },
+ "incumbent": {
+  "id": "v3_cand_A_natural",
+  "pin": {
+   "pipeline": "deep-filter --pf -a 24 (85/15 wet/dry) + adynamicequalizer (no MossFormer2, no stage1b, no agate)"
+  }
+ },
+ "date": "2026-12-19",
+ "method": "blind_perceptual",
+ "blind": true,
+ "metrics": {
+  "pair": "01_audio_natural_vs_v1",
+  "owner_pick": "A (v1_voice_edit)",
+  "candidate_v1_voice_edit": {
+   "i_lufs": -14.0,
+   "lra_lu": 1.9,
+   "tp_dbtp": -2.5,
+   "noise_floor_db": -57.3,
+   "hf2_4k_vs_mid_db": -7.56,
+   "hf4_8k_vs_mid_db": -10.23,
+   "active_to_gap_contrast_db": 41.31,
+   "mod_6_16hz_power": 21.975,
+   "active_drop15_pct": 6.26
+  },
+  "incumbent_v3_cand_A_natural": {
+   "i_lufs": -14.1,
+   "lra_lu": 1.9,
+   "tp_dbtp": -3.7,
+   "noise_floor_db": -47.3,
+   "hf2_4k_vs_mid_db": -10.97,
+   "hf4_8k_vs_mid_db": -14.41,
+   "active_to_gap_contrast_db": 32.37,
+   "mod_6_16hz_power": 7.172,
+   "active_drop15_pct": 0.23
+  },
+  "note": "Issue #149: Owner Mohab picked v1_voice_edit over v3_cand_A_natural on blind A/B (and previously v1 > v2). NARA-WPE stays opt-in/off pending #144 rerun 02b. podcast_atten_lim_db (42) remains scoped solely to the separate podcast chain."
+ },
+ "result": "pass",
+ "approver": {
+  "name": "Mohab",
+  "role": "owner"
+ },
+ "evidence_files": [
+  "shared/house-standards.json",
+  "shared/scripts/podcast_voice_isolator.py",
+  "shared/scripts/episode_dag_runner.py"
+ ]
+}

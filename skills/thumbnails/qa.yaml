@@ -1,0 +1,33 @@
+# Skill QA declaration. Schema: docs/skill-map/QA_SCHEMA.md. Thresholds name house keys only (shared/house-standards.json).
+schema: video-producer/skill-qa/v1
+skill: thumbnails
+status: active
+items:
+- id: thumbnails.legibility_and_cover_frame
+  title: Thumbnail dimensions, legibility, and cover frame
+  description: Long-form custom thumbnail matches the widescreen delivery size and stays readable when scaled down to feed/suggested size; Shorts/Reels cover selects the strongest clear frame (no mid-blink, no mid-word caption, clear of safe zones).
+  kind: manual
+  severity: major
+  stage: qa
+  manual:
+    how: Inspect the exported image file (not the editor preview) at full and feed-thumbnail sizes, or inspect the chosen Short cover frame against framing-safe-zones.
+    evidence: exported thumbnail/cover image file plus downscaled legibility check
+- id: thumbnails.brand_mark_and_hygiene
+  title: Official brand mark integrity and label hygiene
+  description: Official brand mark file is used (never redrawn glyphs) with its file digest logged when present; zero prices, private names, or debug/production labels appear on the thumbnail.
+  kind: manual
+  severity: major
+  stage: rights
+  manual:
+    how: Check logo digest against the brand registry and inspect exported image text for forbidden labels.
+    evidence: recorded logo sha256 line and visual review note on exported image
+- id: thumbnails.post_upload_verified
+  title: Post-upload served thumbnail verified
+  description: After external platform upload (explicit owner yes naming channel and final text required; Private or Unlisted first unless the owner explicitly directs otherwise; Drive delivery unaffected), verify the platform serves the intended custom thumbnail or chosen Short cover frame.
+  kind: manual
+  severity: major
+  stage: deliver
+  dedupe_key: deliver.thumbnail_verified
+  manual:
+    how: Once Unlisted or Public, check long-form maxresdefault HTTP status is OK and inspect the watch page visually; for Private uploads verify inside Studio; confirm Shorts cover displays the selected frame.
+    evidence: HTTP status check line (or Studio screenshot for Private) and watch-page screenshot

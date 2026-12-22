@@ -1,0 +1,216 @@
+# Skill QA declaration. Schema: docs/skill-map/QA_SCHEMA.md. Thresholds name house keys only (shared/house-standards.json, publish_gate.*).
+# Shift-left: items publish_flag_off, publisher_policy, broll_clips and audio_provenance are the ingest-stage gates licence-log and publish-flag-off;
+# the rest run as the final gate rights-final (see skills/publish-gate/references/stage-gates-wiring.json).
+schema: video-producer/skill-qa/v1
+skill: publish-gate
+status: active
+items:
+- id: publish-gate.brand_format
+  title: "Brand and format allowed"
+  description: "OMG publishes Shorts only; Automatest publishes Shorts and long-form; manifest keys present."
+  kind: mechanical
+  severity: blocker
+  stage: plan
+  thresholds:
+  - {key: delivery.short_max_s, op: "<=", label: "OMG Short length cap, seconds"}
+  check:
+    script: skill:publish-gate/scripts/publish_gate.py
+    args: "{manifest} --phase ingest --only structure"
+    pass: "exit code 0 (warnings allowed and listed); exit code 1 fails"
+  source: skills/publish-gate/SKILL.md
+- id: publish-gate.publish_flag_off
+  title: "publish stays false until the owner says yes"
+  description: "The manifest and the plan keep publish false and visibility private or unlisted; true needs the owner's recorded yes naming channel and final text."
+  kind: mechanical
+  severity: blocker
+  stage: plan
+  dedupe_key: deliver.no_publish_without_yes
+  check:
+    script: skill:publish-gate/scripts/publish_gate.py
+    args: "{manifest} --phase ingest --only publish.flag --plan {plan}"
+    pass: "exit code 0 (warnings allowed and listed); exit code 1 fails"
+  source: skills/publish-gate/SKILL.md
+- id: publish-gate.publisher_policy
+  title: "Publisher policy row per game"
+  description: "Every game has a publisher policy row read within the max age; monetisation, individual-creator, commentary and notice rules hold, or the owner recorded an acceptance."
+  kind: mechanical
+  severity: blocker
+  stage: rights
+  thresholds:
+  - {key: publish_gate.policy_max_age_days, op: "<=", label: "policy row max age, days"}
+  check:
+    script: skill:publish-gate/scripts/publish_gate.py
+    args: "{manifest} --phase ingest --only rights.policy"
+    pass: "exit code 0 (warnings allowed and listed); exit code 1 fails"
+  source: skills/publish-gate/SKILL.md
+- id: publish-gate.broll_clips
+  title: "B-roll clips within the cap, sourced, silent"
+  description: "Each B-roll clip is within the house length cap, has a source URL and span, and has its game audio stripped; probed when the file exists."
+  kind: mechanical
+  severity: blocker
+  stage: rights
+  thresholds:
+  - {key: broll.max_clip_s, op: "<=", label: "clip length, seconds"}
+  check:
+    script: skill:publish-gate/scripts/publish_gate.py
+    args: "{manifest} --phase ingest --only rights.broll"
+    pass: "exit code 0 (warnings allowed and listed); exit code 1 fails"
+  source: skills/publish-gate/SKILL.md
+- id: publish-gate.audio_provenance
+  title: "Music, SFX, voice and images have proof"
+  description: "Music and SFX are self-synthesised (script hash) or royalty-free (licence URL and saved copy); CC BY and CC BY-SA images carry credit shown where logged; the third-party flag matches the log; a Short over a minute has no third-party audio."
+  kind: mechanical
+  severity: blocker
+  stage: rights
+  dedupe_key: rights.licence_log
+  thresholds:
+  - {key: publish_gate.claim_block_over_s, op: "<=", label: "Short length above which a claim blocks the video, seconds"}
+  check:
+    script: skill:publish-gate/scripts/publish_gate.py
+    args: "{manifest} --phase pre-delivery --only rights.audio --final {final}"
+    pass: "exit code 0 (warnings allowed and listed); exit code 1 fails"
+  source: skills/publish-gate/SKILL.md
+- id: publish-gate.private_copyright_check
+  title: "Private upload, read YouTube's Checks, owner decides"
+  description: "After delivery the owner uploads Private, reads the Copyright check result in Studio, and records it with evidence; the gate never uploads. A claim on a Short over a minute fails."
+  kind: mechanical
+  severity: blocker
+  stage: rights
+  check:
+    script: skill:publish-gate/scripts/publish_gate.py
+    args: "{manifest} --phase pre-public --only rights.private_check --final {final}"
+    pass: "exit code 0 (warnings allowed and listed); exit code 1 fails"
+  source: skills/publish-gate/SKILL.md
+- id: publish-gate.made_for_kids_owner_field
+  title: "Made-for-kids set by the owner (string 'yes'/'no', Directive #1 for OMG/Automatest)"
+  description: "declarations.made_for_kids.value is string 'yes' or 'no' (booleans fail), decided by the owner with a date; unset fails (Owner Directive #1 sets 'no' for OMG/Automatest, still recorded explicitly; unknown channels have no default)."
+  kind: mechanical
+  severity: blocker
+  stage: deliver
+  check:
+    script: skill:publish-gate/scripts/publish_gate.py
+    args: "{manifest} --only declarations.kids"
+    pass: "exit code 0 (warnings allowed and listed); exit code 1 fails"
+  source: skills/publish-gate/SKILL.md
+- id: publish-gate.ad_suitability
+  title: "Ad-suitability self-check"
+  description: "Five yes or no answers, the first seconds and the thumbnail looked at, a self rating that agrees with the answers."
+  kind: mechanical
+  severity: major
+  stage: deliver
+  thresholds:
+  - {key: publish_gate.ad_check_window_s, op: ">=", label: "first seconds reviewed"}
+  check:
+    script: skill:publish-gate/scripts/publish_gate.py
+    args: "{manifest} --only declarations.ads"
+    pass: "exit code 0 (warnings allowed and listed); exit code 1 fails"
+  source: skills/publish-gate/SKILL.md
+- id: publish-gate.originality
+  title: "Inauthentic and repetitive content risk check"
+  description: "A note of what is new, human inputs, not template-only, clean master, and a comparison with the last videos."
+  kind: mechanical
+  severity: major
+  stage: deliver
+  check:
+    script: skill:publish-gate/scripts/publish_gate.py
+    args: "{manifest} --only declarations.originality"
+    pass: "exit code 0 (warnings allowed and listed); exit code 1 fails"
+  source: skills/publish-gate/SKILL.md
+- id: publish-gate.ai_embedded_provenance
+  title: "AI use is marked invisibly in the delivered file"
+  description: "When a voice clone, AI dub or realistic AI media is used, the final file carries an IPTC digitalSourceType in an XMP box (read back from the file itself, so a later remux that drops it fails)."
+  kind: mechanical
+  severity: blocker
+  stage: deliver
+  check:
+    script: skill:publish-gate/scripts/publish_gate.py
+    args: "{manifest} --only ai.flags,ai.provenance --final {final}"
+    pass: "exit code 0 (warnings allowed and listed); exit code 1 fails"
+  source: skills/publish-gate/SKILL.md
+- id: publish-gate.ai_invisible_only
+  title: "No visible, spoken or written AI disclosure"
+  description: "Owner rule: nothing on screen, nothing spoken, nothing in title, description or pinned comment."
+  kind: mechanical
+  severity: blocker
+  stage: deliver
+  check:
+    script: skill:publish-gate/scripts/publish_gate.py
+    args: "{manifest} --only ai.hygiene"
+    pass: "exit code 0 (warnings allowed and listed); exit code 1 fails"
+  source: skills/publish-gate/SKILL.md
+- id: publish-gate.ai_checkbox_reminder
+  title: "Owner sees the AI-box risk reminder and the choice is recorded"
+  description: "At publish time the owner reads the one-line reminder about the YouTube altered-or-synthetic box (off by default) and the choice is recorded in the manifest."
+  kind: manual
+  severity: major
+  stage: deliver
+  manual:
+    how: "Run the gate with --phase pre-public and show the owner its REMINDER line; record studio_checkbox with decided_by owner, decided_on and reminder_shown true."
+    evidence: "studio_checkbox block of the manifest"
+  source: skills/publish-gate/SKILL.md
+- id: publish-gate.auto_dub_review_first
+  title: "Auto-dub setting recorded; our own reviewed dub track"
+  description: "The channel auto-dub setting is recorded (off or review-first); each shipped dub language has our reviewed dub, translated title and description, and no auto dub in the way."
+  kind: mechanical
+  severity: major
+  stage: deliver
+  thresholds:
+  - {key: publish_gate.dub_duration_tolerance_s, op: "<=", label: "dub length difference, seconds"}
+  check:
+    script: skill:publish-gate/scripts/publish_gate.py
+    args: "{manifest} --only dubbing --final {final}"
+    pass: "exit code 0 (warnings allowed and listed); exit code 1 fails"
+  source: skills/publish-gate/SKILL.md
+- id: publish-gate.flash_screen_whole_video
+  title: "Flash screen on the whole final render"
+  description: "The WCAG 2.3.1 style flash screen runs on every final render, not only backgrounds. It is a screen, not a certificate; an owner waiver turns a fail into a warning."
+  kind: mechanical
+  severity: blocker
+  stage: qa
+  thresholds:
+  - {key: ambient.flash_max_per_second, op: "<=", label: "general flashes per second"}
+  - {key: ambient.flash_house_max_per_second, op: "<=", label: "house limit, flashes per second"}
+  - {key: ambient.flash_area_pct_max, op: "<", label: "area share limit, percent"}
+  check:
+    script: skill:publish-gate/scripts/publish_gate.py
+    args: "{manifest} --only final.flash --final {final}"
+    pass: "exit code 0 (warnings allowed and listed); exit code 1 fails"
+  source: skills/publish-gate/SKILL.md
+- id: publish-gate.sidecar_srt
+  title: "Arabic and English SRT sidecars export and parse"
+  description: "Both sidecars exist, parse, are UTF-8 without BOM, follow the cue rules, hold the right script, and the burned-in language is not default-on."
+  kind: mechanical
+  severity: major
+  stage: captions
+  thresholds:
+  - {key: publish_gate.sidecar.max_chars_per_s, op: "<=", label: "reading speed, chars per second"}
+  - {key: publish_gate.sidecar.max_lines, op: "<=", label: "lines per cue"}
+  - {key: publish_gate.sidecar.max_chars_per_line, op: "<=", label: "characters per line"}
+  - {key: publish_gate.sidecar.cue_s_range, op: "between", label: "cue length, seconds"}
+  check:
+    script: skill:publish-gate/scripts/publish_gate.py
+    args: "{manifest} --only final.sidecars --final {final}"
+    pass: "exit code 0 (warnings allowed and listed); exit code 1 fails"
+  source: skills/publish-gate/SKILL.md
+- id: publish-gate.final_format
+  title: "Final file matches brand, size and length"
+  description: "OMG Short at the house size and length cap; Automatest Short or landscape long-form; audio present; sha256 pinned."
+  kind: mechanical
+  severity: blocker
+  stage: deliver
+  check:
+    script: skill:publish-gate/scripts/publish_gate.py
+    args: "{manifest} --only final.format --final {final}"
+    pass: "exit code 0 (warnings allowed and listed); exit code 1 fails"
+  source: skills/publish-gate/SKILL.md
+- id: publish-gate.drive_change_needs_yes
+  title: "Drive upload and idempotent (Done) rename follow Owner Directive #2 after gates pass"
+  description: "When publish_gate.py and qa_gate.sh pass with zero FAILs, upload final deliverables and debug trace logs to the Drive job folder immediately and apply the idempotent '(Done) ' prefix under Owner Directive #2 (2026-12-18). YouTube upload, publish, or schedule of any visibility still requires the owner's explicit yes."
+  kind: manual
+  severity: blocker
+  stage: deliver
+  dedupe_key: deliver.drive_change_needs_yes
+  manual:
+    how: "Verify publish_gate.py and qa_gate.sh pass with zero FAILs, upload final deliverables and debug trace logs to the Drive job folder, apply the idempotent '(Done) ' prefix, and record standing_directive='owner-directive-2' with renamed_on (or explicit owner_yes) in delivery.done_prefix_rename. Hold any YouTube upload, publish, or schedule until explicit owner yes."
+    evidence: "delivery block of the manifest (standing_directive + renamed_on or owner_yes)"
+  source: skills/publish-gate/SKILL.md

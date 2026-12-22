@@ -1,0 +1,52 @@
+[
+ {
+  "words": [
+   {
+    "word": "ONE",
+    "lang": "en"
+   },
+   {
+    "word": "MORE",
+    "lang": "en"
+   },
+   {
+    "word": "GAME",
+    "lang": "en",
+    "emphasis": true
+   }
+  ]
+ },
+ {
+  "words": [
+   {
+    "word": "لعبة",
+    "lang": "ar"
+   },
+   {
+    "word": "واحدة",
+    "lang": "ar"
+   },
+   {
+    "word": "كمان",
+    "lang": "ar",
+    "emphasis": true
+   }
+  ]
+ },
+ {
+  "words": [
+   {
+    "word": "أحدث",
+    "lang": "ar"
+   },
+   {
+    "word": "SHAFT",
+    "lang": "en"
+   },
+   {
+    "word": "Engine",
+    "lang": "en"
+   }
+  ]
+ }
+]

@@ -1,0 +1,231 @@
+{
+ "schema": "video-producer/publisher-policies/v1",
+ "_doc": "One row per publisher. monetisation is one of allowed, allowed_via_named_method, non_commercial_only, unclear, unknown. A game that is not listed fails the gate until a row is added from the publisher's own page (never from memory). Rows older than house key publish_gate.policy_max_age_days fail the gate until re-read. Not legal advice; the owner decides unclear and non_commercial_only rows.",
+ "publishers": [
+  {
+   "id": "valve",
+   "name": "Valve",
+   "games": [
+    "half-life",
+    "half-life-2",
+    "portal",
+    "counter-strike",
+    "dota-2",
+    "team-fortress-2"
+   ],
+   "policy_url": "https://store.steampowered.com/video_policy",
+   "read_on": "2026-12-12",
+   "monetisation": "allowed",
+   "applies_to": "anyone",
+   "commentary_required": false,
+   "required_notice": null,
+   "summary": "Playthrough and instruction videos are welcome on YouTube. Monetising through the YouTube Partner Program is explicitly allowed. Do not take assets (voice, music, items) and distribute them separately. Use must be non-commercial in the sense that you cannot charge to view or sell the videos. Someone else's music needs its own permission.",
+   "conditions": [
+    "no separate distribution of voice, music or items",
+    "do not charge viewers or sell or license the videos",
+    "third-party music needs the owner's permission",
+    "do not ask Valve to write to YouTube; point to the policy page"
+   ],
+   "verified": "official page read 2026-12-12 (Dota 2 stream policy section not read)"
+  },
+  {
+   "id": "nintendo",
+   "name": "Nintendo",
+   "games": [
+    "super-mario-bros",
+    "super-mario-world",
+    "super-mario-64",
+    "super-mario-odyssey",
+    "donkey-kong",
+    "zelda",
+    "pokemon"
+   ],
+   "policy_url": "https://www.nintendo.co.jp/networkservice_guideline/en/index.html",
+   "read_on": "2026-12-12",
+   "monetisation": "allowed_via_named_method",
+   "named_methods": [
+    "YouTube Partner Program"
+   ],
+   "applies_to": "individual consumers only (Q9: the guidelines do not cover corporate entities)",
+   "commentary_required": true,
+   "required_notice": null,
+   "summary": "Gameplay footage and screenshots may be used with your own creative input and commentary; mere copies are not permitted. Monetise only through the methods Nintendo names (YouTube Partner Program is listed; list subject to updates). Do not sell content that uses Nintendo Game Content. Third-party IP needs its own permission. Do not imply Nintendo affiliation or sponsorship. Not allowed: emulator or circumvention how-tos, data-mined assets, cheating, unreleased content.",
+   "conditions": [
+    "creative input and commentary on every use",
+    "no implication of affiliation or sponsorship",
+    "only post-release content or official promotional material",
+    "individual creator only: the owner must confirm the channel is run as an individual's"
+   ],
+   "verified": "official page read 2026-12-12 (updated 2024-09-02 on the page)",
+   "individual_only": true
+  },
+  {
+   "id": "remedy",
+   "name": "Remedy Entertainment (Control)",
+   "games": [
+    "control",
+    "alan-wake",
+    "alan-wake-2"
+   ],
+   "policy_url": "https://community.remedygames.com/rules-for-fan-content/",
+   "read_on": "2026-12-12",
+   "monetisation": "unclear",
+   "applies_to": "fan content incl. gameplay videos and streams",
+   "commentary_required": false,
+   "required_notice": "This is unofficial fan work not approved or endorsed by Remedy Entertainment Plc or its affiliates.",
+   "summary": "Gameplay videos and streams count as fan content. Rule 1: do not charge money; fan content cannot have a commercial objective. The page does not say whether YouTube ad revenue counts as a commercial objective, so monetisation is unclear. The unofficial-fan-work notice must be clearly displayed in the content.",
+   "conditions": [
+    "show the unofficial fan work note clearly",
+    "no commercial objective (ad revenue question open)",
+    "respectful, lawful use"
+   ],
+   "verified": "official page read 2026-12-12; the monetisation reading is NOT verified, owner decision needed"
+  },
+  {
+   "id": "fromsoftware-bandai-namco",
+   "name": "FromSoftware / Bandai Namco (Dark Souls, Elden Ring)",
+   "games": [
+    "dark-souls",
+    "elden-ring",
+    "sekiro",
+    "bloodborne"
+   ],
+   "policy_url": "https://www.fromsoftware.jp/jp/guidelines_video.html",
+   "read_on": "2026-12-12",
+   "monetisation": "unknown",
+   "applies_to": "the FromSoftware page covers individuals residing in Japan only; corporate and other users must ask separately",
+   "commentary_required": true,
+   "required_notice": null,
+   "summary": "The Japanese guideline allows monetisation through partner programs for individuals living in Japan and requires own commentary or added value. It does not cover a creator outside Japan, and the Bandai Namco Entertainment policy for other regions was not read. Treat as unknown until the owner checks it.",
+   "conditions": [
+    "do not publish a Dark Souls episode until the Bandai Namco policy for the channel's region is read and a row is added"
+   ],
+   "verified": "FromSoftware page read 2026-12-12 (Japanese); Bandai Namco policy NOT read",
+   "individual_only": true
+  },
+  {
+   "id": "rockstar-take-two",
+   "name": "Rockstar Games / Take-Two",
+   "games": [
+    "gta-v",
+    "gta-online",
+    "red-dead-redemption-2"
+   ],
+   "policy_url": "https://support.rockstargames.com/articles/7bNaeoMFTV0iUDGhStTXvz/policy-on-posting-copyrighted-rockstar-games-material",
+   "read_on": "2026-12-12",
+   "monetisation": "non_commercial_only",
+   "applies_to": "anyone",
+   "commentary_required": false,
+   "required_notice": null,
+   "summary": "Take-Two does not object to non-commercial use that does not intentionally spoil the plot; non-commercial means you do not make money through the footage. Takedowns for leaked footage, isolated cutscenes or endings, in-game entertainment shown alone, cheating promotion and unauthorised mods or ports.",
+   "conditions": [
+    "no money made through the footage",
+    "no spoiler-only or isolated cutscene videos",
+    "no pre-release footage"
+   ],
+   "verified": "official page read 2026-12-12"
+  },
+  {
+   "id": "microsoft-xbox",
+   "name": "Microsoft / Xbox Game Studios",
+   "games": [
+    "halo",
+    "forza",
+    "gears-of-war"
+   ],
+   "policy_url": "https://www.xbox.com/en-US/Developers/Rules",
+   "read_on": "2026-12-12",
+   "monetisation": "unclear",
+   "applies_to": "personal use licence; the page is dated January 2015",
+   "commentary_required": false,
+   "required_notice": "Notice text with game name and copyright is required; copy the exact form from the policy page.",
+   "summary": "A personal, non-commercial licence (except as specifically provided) to use Game Content in items you share, with a required notice. The commercial exceptions section was not read in full and the page is old (2015), so monetisation is unclear.",
+   "conditions": [
+    "include the required notice",
+    "personal non-commercial use unless an exception applies"
+   ],
+   "verified": "official page partly read 2026-12-12; exceptions NOT read"
+  },
+  {
+   "id": "sega",
+   "name": "SEGA",
+   "games": [
+    "sonic-the-hedgehog"
+   ],
+   "policy_url": "https://support.sega.com/hc/en-us/articles/360059381533-STREAMING-GUIDELINES",
+   "read_on": "2026-12-13",
+   "monetisation": "allowed_via_named_method",
+   "named_methods": [
+    "YouTube Partner Program"
+   ],
+   "applies_to": "individual users using legitimate SEGA products",
+   "commentary_required": false,
+   "required_notice": null,
+   "summary": "Individual creators may upload gameplay videos and streams to YouTube, Twitch, TikTok, Instagram, and X, and monetise exclusively through official platform partner programs (YouTube Partner Program). Third-party IP (music/likenesses) must be cleared separately. Must not bring disrepute to SEGA brands or titles or violate laws/title-specific guidelines.",
+   "conditions": [
+    "individual users only; monetisation limited to official platform partner programs (YouTube Partner Program)",
+    "clear any third-party IP separately",
+    "no obscene, violent, illegal acts, or disrepute to SEGA brands",
+    "game-specific guidelines prevail if published"
+   ],
+   "verified": "official SEGA Streaming Guidelines read 2026-12-13 via support.sega.com and sega.co.jp",
+   "individual_only": true
+  },
+  {
+   "id": "bandai-namco",
+   "name": "Bandai Namco Entertainment",
+   "games": [
+    "pac-man"
+   ],
+   "policy_url": "https://www.bandainamcoent.co.jp/english/videopolicy/",
+   "read_on": "2026-12-17",
+   "monetisation": "allowed_via_named_method",
+   "named_methods": [
+    "YouTube Partner Program"
+   ],
+   "applies_to": "individuals only, not legal entities",
+   "commentary_required": false,
+   "required_notice": null,
+   "summary": "Individuals may share gameplay videos, screenshots, and stills (including superimposed voice, appearance, or avatar) for non-commercial use. Commercial use is prohibited, except functions officially provided by online platforms that generate revenue (including YouTube Partner Program and Super Chat features) are allowed unless Bandai Namco or a third-party rights holder requests disabling them. Separate game-specific policies prevail.",
+   "conditions": [
+    "individuals only, not legal entities",
+    "monetisation allowed only via official platform revenue functions (YouTube Partner Program, Super Chat)",
+    "clear third-party IP (music/characters) separately",
+    "no endorsement/sponsorship misrepresentation, defamation, or non-gameplay ad objective",
+    "separate game-specific policies prevail if published"
+   ],
+   "verified": "official Bandai Namco Entertainment Video Policy read live 2026-12-17 at bandainamcoent.co.jp/english/videopolicy/",
+   "individual_only": true
+  },
+  {
+   "id": "square-enix",
+   "aliases": [
+    "square"
+   ],
+   "name": "Square Enix (FINAL FANTASY Pixel Remaster I)",
+   "games": [
+    "final-fantasy",
+    "final-fantasy-1"
+   ],
+   "policy_url": "https://finalfantasypixelremaster.square-enix-games.com/en_US/streaming-guidelines",
+   "read_on": "2026-12-19",
+   "monetisation": "allowed_via_named_method",
+   "named_methods": [
+    "YouTube Partner Program"
+   ],
+   "applies_to": "individual users only (corporate entity or company name prohibited); applies to FINAL FANTASY Pixel Remaster I-VI (Square Enix West policy explicitly excludes FINAL FANTASY except FINAL FANTASY XVI)",
+   "commentary_required": false,
+   "required_notice": "\"FINAL FANTASY\" © 1987, 2021, 2023 SQUARE ENIX CO., LTD. All Rights Reserved. LOGO ILLUSTRATION: © 2007 YOSHITAKA AMANO",
+   "summary": "Live-verified Pixel Remaster streaming guidelines allow individual creators to use official site materials, in-game text/screenshots/gameplay footage, and in-game music, with voiceover/commentary permitted. Direct commercial use, corporate/company posting, and viewer paywalls are prohibited, but ad monetisation via official platform-operated programs (YouTube, NicoNico, and similar services) is explicitly allowed. Music-only or movie-scene-only videos, secondary redistribution, and third-party unowned music are excluded; show the per-title copyright notice (short '© Square Enix' only on space-limited platforms like X/Twitter).",
+   "conditions": [
+    "individual users only; use under a corporate entity or company name is prohibited",
+    "monetisation allowed only via platform-operated advertising programs (YouTube Partner Program, NicoNico, and similar)",
+    "no viewer paywall, no direct commercial sale, no music-only or movie-scene-only uploads",
+    "display the verbatim title copyright notice (for FF II-VI use the matching title notice from the policy page)",
+    "third-party unowned music or assets need separate permission; Square Enix West Material Usage Policy (square-enix-games.com/en_US/documents/materialusagepolicy) excludes FINAL FANTASY except FINAL FANTASY XVI"
+   ],
+   "verified": "official FINAL FANTASY Pixel Remaster Streaming Guidelines and Square Enix West Material Usage Policy read live 2026-12-19",
+   "individual_only": true
+  }
+ ]
+}

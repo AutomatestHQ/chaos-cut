@@ -1,0 +1,24 @@
+# Skill QA declaration. Schema: docs/skill-map/QA_SCHEMA.md. Thresholds name house keys only (shared/house-standards.json).
+schema: video-producer/skill-qa/v1
+skill: gpu-job-on-shared-workstation
+status: active
+items:
+- id: gpu-job-on-shared-workstation.guarded_run
+  title: Job ran under the VRAM and thermal guards
+  description: Peak VRAM and temperature stayed under the limits; ROLLBACK.md exists for any changed service.
+  kind: manual
+  severity: major
+  stage: render
+  thresholds:
+  - key: rog.thermal.pause_c
+    op: <=
+    label: pause temp C
+  - key: rog.thermal.abort_c
+    op: <=
+    label: abort temp C
+  when_any:
+  - gpu
+  dedupe_key: gpu.guards
+  manual:
+    how: Read the guard logs.
+    evidence: guard logs

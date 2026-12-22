@@ -1,0 +1,6 @@
+local.env
+profile.local.yaml
+shot-work/
+shot-delivery/
+mc-launch/output/
+mc-launch/node_modules/

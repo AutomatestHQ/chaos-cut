@@ -1,0 +1,175 @@
+# Skill QA declaration. Schema: docs/skill-map/QA_SCHEMA.md (ChaosEngine/skill-tree). Thresholds name house keys only.
+schema: video-producer/skill-qa/v1
+skill: anime-character-package
+status: active
+items:
+- id: anime-character-package.package_valid
+  title: Anime character package passes its validator
+  description: Manifest schema, required layers, registration, PNG format and alpha, canvas, provenance and palette checks.
+  kind: mechanical
+  severity: blocker
+  stage: plan
+  when_any: [anime]
+  thresholds:
+  - {key: anime.package.registration_tol_pct_of_width, op: "<=", label: registration tolerance pct of width}
+  - {key: anime.package.palette_adherence_pct_min, op: ">=", label: palette adherence pct}
+  check:
+    script: skill:anime-character-package/scripts/validate_anime_package.py
+    args: "PACKAGE --strict --for-brand BRAND"
+    pass: exit code 0
+- id: anime-character-package.never_omg
+  title: Anime characters are never used in OMG channel videos
+  description: The package scope or the target brand must not be OMG. Ambient backgrounds for OMG are a separate package.
+  kind: mechanical
+  severity: blocker
+  stage: plan
+  when_any: [anime]
+  check:
+    script: skill:anime-character-package/scripts/validate_anime_package.py
+    args: "PACKAGE --for-brand BRAND"
+    pass: exit code 0 and no scope error
+- id: anime-character-package.timeline_gate
+  title: Acting timeline passes its gate
+  description: Mouth holds and in-betweens, mouth closure in pauses, blink schedule, head step limits, cue coverage and swap-only motion.
+  kind: mechanical
+  severity: blocker
+  stage: compose
+  when_any: [anime]
+  thresholds:
+  - {key: anime.fps, op: "==", label: fps}
+  - {key: anime.mouth_min_hold_frames, op: ">=", label: mouth minimum hold frames}
+  - {key: anime.head_step_max_px, op: "<=", label: head step px}
+  - {key: anime.head_step_max_deg, op: "<=", label: head step deg}
+  - {key: anime.blink_gap_max_s, op: "<=", label: blink gap s}
+  check:
+    script: skill:anime-character-package/scripts/check_anime_timeline.py
+    args: "--timeline timeline.json --package PACKAGE --json"
+    pass: exit code 0
+- id: anime-character-package.mouth_sync
+  title: Mouth closures land on the sound
+  description: Bilabial and labiodental closures (b, m, f and similar) are measured against the waveform; the offset stays within the house limit in milliseconds.
+  kind: manual
+  severity: major
+  stage: compose
+  when_any: [anime]
+  thresholds:
+  - {key: anime.mouth_closure_offset_ms_max, op: "<=", label: closure offset ms}
+  - {key: anime.mouth_sync_offset_ms_range, op: "between", label: sync offset ms}
+  - {key: anime.mouth_sync_corr_min, op: ">=", label: sync correlation}
+  manual:
+    how: Mark the closure frames on b, m and f sounds, compare with the waveform closure, and log the offsets in milliseconds.
+    evidence: offset table per clip and frame grabs at the closures
+- id: anime-character-package.real_motion_60fps
+  title: Real animated frames at 60 fps, no warping or interpolation fakery
+  description: Character motion comes from drawn layers, swaps and rigid transforms at 60 fps. Mesh warps, liquify, AI frame interpolation or morphing, and held or duplicated frames are not allowed.
+  kind: mechanical
+  severity: blocker
+  stage: qa
+  when_any: [anime]
+  thresholds:
+  - {key: anime.fps, op: "==", label: fps}
+  - {key: ambient.qa_motion.duplicate_frame_diff_max, op: "<=", label: duplicate frame difference}
+  - {key: ambient.qa_motion.warp_flow_strain_max, op: "<=", label: flow strain}
+  check:
+    script: skill:ambient-background-package/scripts/check_ambient_render.py
+    args: "CHARACTER_RENDER.mp4 --package BACKGROUND_PACKAGE --json"
+    pass: exit code 0 and no duplicate, fps or warp error (run on the character render over its background; pending a character-only mode)
+  status: pending
+- id: anime-character-package.no_text_in_fframes
+  title: fframes renders no text
+  description: The fframes character render contains no subtitles, captions or text cards; those stay on Remotion or cairo and are composited on top.
+  kind: manual
+  severity: blocker
+  stage: render
+  when_any: [anime]
+  dedupe_key: render.no_text_in_fframes
+  manual:
+    how: Inspect the generated crate and sample frames for text elements, and confirm captions and cards were composited afterwards.
+    evidence: frame grabs before and after compositing
+- id: anime-character-package.owner_approved_art
+  title: Owner approved the character art and its licence log
+  description: The layered sheet was approved by the owner, and every AI-generated asset passed the provenance and licence gate with the terms checked on the day of use.
+  kind: manual
+  severity: blocker
+  stage: rights
+  when_any: [anime]
+  dedupe_key: rights.owner_approved_art
+  manual:
+    how: Show the owner the package contact sheet and record the approval; check the provenance log for each generated asset.
+    evidence: owner approval note, contact sheet and provenance log entries
+- id: anime-character-package.hidden_area_pose_sweep
+  title: No holes or seams at the extreme tilt and nod
+  description: Render the character at the largest tilt and nod the timeline uses, then look for transparent holes in the head or neck, a visible neck seam, or art that peeks out from behind the fringe. Every layer is also reviewed alone on a flat magenta backdrop at 2x, reading the areas that were painted in under other layers. Source LESSONS-langcore-live2d-studio.md 3.15.
+  kind: manual
+  severity: blocker
+  stage: qa
+  when_any: [anime]
+  dedupe_key: anime.hidden_area_pose_sweep
+  manual:
+    how: Render stills at the extreme tilt left and right and the deepest nod, on a magenta background; compare against the neutral pose; open the magenta contact sheet at 2x.
+    evidence: extreme-pose stills on magenta and the 2x magenta contact sheet
+- id: anime-character-package.layer_master_overlap
+  title: Every layer sits on the master where it should
+  description: For each generated or cut layer, the alpha bounding box and the share of its opaque pixels that fall on the master composite are measured against the master. A layer that was zoomed, shifted or rescaled by the generator is regenerated, not warped back. The tolerances become house keys before this item turns mechanical. Source LESSONS-langcore-live2d-studio.md 3.14.
+  kind: manual
+  severity: major
+  stage: plan
+  when_any: [anime]
+  dedupe_key: anime.layer_master_overlap
+  manual:
+    how: For each layer list its alpha bounds and its overlap with the master, flag outliers, and regenerate those layers.
+    evidence: per-layer table of bounds and overlap, with the regenerated layer ids
+- id: anime-character-package.no_fake_alpha
+  title: No painted checkerboard, halo or colour fringe in any layer
+  description: Layers have real transparency. A grey and white checkerboard drawn into an opaque image, a light or coloured halo around the line art, and a lossy-looking fringe from a removed background are all failures. The format check in the validator already rejects a non-PNG container. Source LESSONS-langcore-live2d-studio.md 3.16.
+  kind: manual
+  severity: major
+  stage: plan
+  when_any: [anime]
+  dedupe_key: anime.no_fake_alpha
+  manual:
+    how: View every layer at 4x over a dark and a light backdrop and over magenta; look at the outline edge and at transparent regions.
+    evidence: 4x crops of the worst edge per layer group on dark and light backdrops
+- id: anime-character-package.speech_island_closure
+  title: The mouth is at rest wherever the waveform has no speech
+  description: Independent of the Rhubarb cues and the energy gate, the audio is scanned for speech islands (energy envelope, adaptive noise floor, short stop-gaps merged). Any frame outside an island with a mouth other than rest is listed and explained. Source LESSONS-langcore-live2d-studio.md 3.9.
+  kind: manual
+  severity: major
+  stage: compose
+  when_any: [anime]
+  dedupe_key: anime.speech_island_closure
+  manual:
+    how: Compute the speech islands from the mastered voice with a script of your own, overlay the timeline's mouth track on them, and list every outside frame.
+    evidence: island list, frames outside islands, and the explanation or fix for each
+- id: anime-character-package.left_right_convention
+  title: Left and right layers follow the declared convention
+  description: Any layer that is a left or right part (arm, hair piece, ear) is named by the convention stated in the manifest, and the contact sheet is labelled so the owner can see which side is which. Source LESSONS-langcore-live2d-studio.md 3.18.
+  kind: manual
+  severity: minor
+  stage: plan
+  when_any: [anime]
+  manual:
+    how: Read the convention in the manifest, open the labelled contact sheet, and confirm each left or right layer sits on the side its name says.
+    evidence: labelled contact sheet
+- id: anime-character-package.derivative_licence_scope
+  title: Derived layers keep the scope of their source
+  description: A layer cut from a source image, and every mouth, eye or expression drawn from a reference, carries the licence and the likeness consent scope of that source. A non-commercial or no-derivatives source cannot be used for Automatest or school work, and consent for one use is not consent for another. Source LESSONS-langcore-live2d-studio.md 3.19.
+  kind: manual
+  severity: blocker
+  stage: rights
+  when_any: [anime]
+  dedupe_key: rights.derivative_licence_scope
+  manual:
+    how: For each provenance record, name the source and its licence or consent scope, then confirm the planned use is inside it.
+    evidence: provenance records with source, scope and planned use
+- id: anime-character-package.no_copyleft_or_nc_copy
+  title: Nothing was copied from a copyleft or non-commercial project
+  description: No code, prompt text, numeric table, character art or UI from an AGPL, GPL or non-commercial project is in this repository or in a package. Study notes state ideas in our own words, and anything built from an idea is written from public algorithms and our own spec by someone who did not read the source. Source LESSONS-langcore-live2d-studio.md section 0.
+  kind: manual
+  severity: blocker
+  stage: rights
+  when_any: [anime]
+  dedupe_key: rights.no_copyleft_or_nc_copy
+  manual:
+    how: Search the change for the studied project's names, file names, distinctive identifiers and prompt phrases; confirm the licence note of every cited source; check who implemented what.
+    evidence: search log with empty results, and the implementer note

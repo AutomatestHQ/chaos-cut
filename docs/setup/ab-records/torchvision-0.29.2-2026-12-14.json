@@ -1,0 +1,58 @@
+{
+ "id": "torchvision-0.29.2-2026-12-14",
+ "candidate": {
+  "id": "torchvision",
+  "pin": {
+   "version": "0.29.2"
+  }
+ },
+ "incumbent": {
+  "id": "torchvision",
+  "pin": {
+   "version": "0.21.0"
+  }
+ },
+ "date": "2026-12-14",
+ "method": "benchmark_regression",
+ "blind": false,
+ "metrics": {
+  "candidate": {
+   "stack": "torch 2.15.0+cu132, torchaudio 2.11.1, torchvision 0.29.2, transformers 5.27.1",
+   "ctc_en_wall_s": 3.52,
+   "ctc_ar_wall_s": 11.5,
+   "ctc_en_peak_vram_mib": 1093,
+   "ctc_ar_peak_vram_mib": 2081,
+   "matte_6f_wall_s": 18.13,
+   "matte_peak_vram_mib": 3173
+  },
+  "incumbent": {
+   "stack": "torch 2.6.0+cu124, torchaudio 2.6.0, torchvision 0.21.0, transformers 5.2.0",
+   "ctc_en_wall_s": 3.72,
+   "ctc_ar_wall_s": 13.16,
+   "ctc_en_peak_vram_mib": 1473,
+   "ctc_ar_peak_vram_mib": 2413,
+   "matte_6f_wall_s": 18.71,
+   "matte_peak_vram_mib": 3181
+  },
+  "diff": {
+   "ctc_align_en_157_words_max_drift_ms": 0.0,
+   "ctc_align_ar_81_words_max_drift_ms": 0.0,
+   "matte_alpha_min_psnr_db": 73.64,
+   "matte_alpha_max_mean_abs_diff_of_255": 0.0009,
+   "matte_alpha_max_abs_diff_of_255": 20,
+   "matte_alpha_max_pct_px_diff_gt_2": 0.0065
+  },
+  "notes": "ctc_align.py (torchaudio forced_align, wav2vec2 base en / xlsr-53 ar via transformers) and stream_matte.py (BiRefNet + ViTMatte, 6 presenter frames) on the ROG GPU; same inputs both sides. Arabic CTC ran with --allow-unpinned on both sides (same HF-cache copy; not in the locked root on the ROG). Matte differences are float-level (PSNR >= 73.6 dB, at most 0.0065 % of pixels differ by more than 2/255), not visible. Nano TTS venv not changed (chatterbox-tts 0.1.7 pins torch==2.6.0, torchaudio==2.6.0, transformers==5.2.0)."
+ },
+ "result": "pass",
+ "approver": {
+  "name": "Nova (measured on the ROG)",
+  "role": "agent",
+  "authorized_by": "Mohab, pt176u: update all and synchronize with the repo"
+ },
+ "evidence_files": [
+  "docs/setup/ab-evidence/deps-update-2026-12-14.md",
+  "~/ai/deps-update-2026-12-14/logs/torch_ab.log",
+  "~/ai/deps-update-2026-12-14/logs/mgpu_run.log"
+ ]
+}

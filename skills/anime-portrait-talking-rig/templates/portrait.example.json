@@ -1,0 +1,42 @@
+{
+  "_doc": "Geometry for ONE portrait, in source-image pixels (x right, y down) of the ORIGINAL image (not the x4 upscale). Measure once with scripts/measure_grid.py crops; re-measure for every new portrait or pose. Values below are the reference test portrait (1280x720 front-facing bust, glasses, full beard, flat light background) and only show the shape of the config.",
+  "crop": [363, 0, 560],
+  "mouth": {
+    "lip_line": [[586, 388.6], [592, 390.9], [600, 392.6], [610, 394.6], [620, 395.6], [630, 396.6], [640, 398.2], [645, 398.3], [652, 398.1], [660, 398.1], [670, 397.7], [680, 397.7], [688, 397.5], [692, 396.2], [697, 394.6]],
+    "corners_x": [587.0, 697.0],
+    "center_x": 643.0,
+    "erase_band_x": [584, 700],
+    "keep_outside_x": [586.0, 698.5],
+    "region": [480.0, 810.0, 365.0],
+    "patch": [572.0, 366.0, 146.0, 66.0],
+    "jaw_fade_y": [470, 565]
+  },
+  "prep": {
+    "lip_line": [[589, 389.5], [600, 391], [612, 393], [625, 395.5], [637, 397.5], [645, 397.5], [658, 397], [672, 396.5], [686, 395], [697, 393]],
+    "lip_band_x": [584, 699],
+    "beard_corner_x": 590,
+    "corner_repaint": {"y": [388, 391], "x": [584, 594], "src_row": 392},
+    "eye_boxes": {"L": [544, 258, 614, 292], "R": [684, 260, 754, 296]},
+    "bg_border_px": {"left": 60, "right": 60, "top": 40}
+  },
+  "hair": {"max_y": 208, "fade_y": [188, 206], "edge_band_max_y": 190},
+  "torso": {"shirt_min_y": 380, "shirt_full_y": 545},
+  "head": {
+    "center": [643.0, 275.0],
+    "radii": [165.0, 290.0],
+    "pitch_axis_y": 300.0,
+    "neck_fade_y": [498.0, 538.0],
+    "hair_depth_fade_y": [150.0, 235.0],
+    "nose": [643, 338],
+    "glasses_relief": {"x": [505, 525, 780, 800], "y": [240, 256, 314, 330]},
+    "rigid": {"center": [645, 270], "radii": [185, 255], "fade_y": [500.0, 545.0]},
+    "torso_weight_radii": [190, 265],
+    "yaw_pivot": [643.0, 520.0],
+    "tilt_pivot": [643.0, 470.0]
+  },
+  "eyes": {"skin_rows_y": [200, 320]},
+  "glasses": {"glint_box": [515, 252, 790, 318]},
+  "brows": {"L": [525, 212, 626, 248], "R": [668, 216, 772, 251], "region": [500, 180, 800, 258]},
+  "cheeks": {"region": [530, 318, 760, 392], "centers_x": [588, 700], "center_y": 348, "fade_top_y": [318, 334], "fade_bottom_y": [388, 374]},
+  "qa": {"mouth_box": [560, 730, 350, 450], "head_roi_out": [0, 330, 260, 820], "torso_roi_out": [560, 1080, 0, 1080], "mouth_depth_px": 100.0}
+}

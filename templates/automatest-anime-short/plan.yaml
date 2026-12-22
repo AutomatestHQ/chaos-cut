@@ -1,0 +1,153 @@
+# Automatest voice-generated anime-character Short plan (template automatest-anime-short/v1). Copy this folder to the episode workspace.
+# Every value that starts with FILL must be replaced. Limits come from shared/house-standards.json (cold open, end card, B-roll cap, SFX caps,
+# loudness, safe zones, headroom band, encode, anime fps, thermal). Validate: python3 templates/check_plan.py <this file>
+# Scope: Automatest and school or course projects only. Never OMG videos (no OMG assets, no anime characters in OMG).
+template: automatest-anime-short/v1
+
+# Skills this video uses. Names resolve against the skill tree (docs/skill-map/skills.manifest.json). The QA checklist is
+# BUILT from them: python3 shared/scripts/build_qa_checklist.py --plan THIS_FILE --out-md QA.md --out-json QA.json
+# video-qa-gate is always added. Skills whose items are gated by a feature only add them when the feature holds.
+skills_used:
+  - brand-video-pipeline
+  - automatest-shorts
+  - brand-kit-manifest
+  - shorts-retention-editing
+  - subtitle-asr-draft
+  - tts-voice-clone-ab-tuning
+  - tts-tontaube-english-recipe
+  - tts-best-of-n-take-selection
+  - meaning-first-dub-localization
+  - avatar-likeness-voice-acceptance
+  - voice-cleanup-loudness
+  - anime-portrait-talking-rig
+  - anime-viseme-timing
+  - anime-drawn-mouth-set
+  - anime-motion-expression-timeline
+  - anime-portrait-layer-split
+  - anime-art-upscale-x4
+  - anime-character-package
+  - ambient-background-package
+  - english-dub-chain
+  - text-alignment-gate
+  - pixel-sprite-motion-rule
+  - avatar-pixel-companion
+  - short-cold-open
+  - end-card-stinger
+  - motion-graphics-beats
+  - word-captions-arabic-english
+  - broll-fair-use-sourcing
+  - retro-bgm-sfx
+  - retro-sfx-synth
+  - bgm-vocal-pocket-mix
+  - loudness-mastering
+  - remotion-vertical-short
+  - asset-licences-log
+  - ai-generated-asset-provenance
+  - rog-gpu-session
+  - rog-gpu-watch
+  - gpu-job-on-shared-workstation
+  - rog-fan-control
+  - publish-metadata-preflight
+  - video-delivery-drive-and-publish
+  - external-review-triage
+  - video-qa-gate
+
+# Extra feature tags the plan cannot derive by itself (outside_review, voice_training). Known tags: build_qa_checklist.py --list-features
+features: []
+
+episode:
+  id: FILL episode id
+  working_title: FILL
+  language: FILL en | ar | both
+  source_kind: FILL podcast_segment | script
+  source_ref: FILL podcast episode id and segment, or the script file path
+  source_start_s: FILL      # segment start in the original podcast audio (null for a plain script)
+  source_end_s: FILL
+
+brand:
+  name: Automatest
+  kit: TODO-link brands/automatest/kit/brand-kit.json      # no Automatest kit instance in the repo yet; create from skills/brand-kit-manifest/templates/brand-kit.example.json
+  style_pack: automatest-tech
+
+voice:
+  route: FILL english-dub-chain | arabic-option
+  script_file: FILL path of the line-by-line text that is voiced
+  english_chain:                         # approved chain, see skills/tts-voice-clone-ab-tuning/references/chatterbox-nano-default-voice.md
+    engine: chatterbox-nano              # Turbo was rejected by ear; V is the fallback only if Nano cannot run
+    reference: c09.wav                   # the owner's real English reference
+    room_tone: true
+    denoise: deepfilternet3              # attenuation limit = house key denoise.deepfilternet_atten_lim_db; leave atten_lim_db out
+    device: auto                         # auto | cpu | cuda (auto picks the GPU only when it is free and llama-coder is off)
+    seed: 9999
+    best_of_n: FILL 1 | 6
+  arabic: {option: FILL owner-real-recording | v-fallback | owner-approved-hosted-dub, note: FILL}
+  ai_disclosure: {enabled: true, where: FILL spoken line | on-screen text | description, text: FILL}
+  watermark: {perth: true}
+
+characters:                              # one entry per anime character; art approved by the owner before any final
+  - id: FILL character-a
+    name: FILL
+    package: FILL path of the character package folder (outside the repo)
+    renderer: fframes
+    fps: 60
+    lipsync: drawn_viseme_swap           # drawn mouth shapes on Rhubarb timing; NO neural or AI lip-sync
+    text_in_fframes: false               # names, captions and cards are composited from Remotion or cairo
+    approved_by_owner: false
+    provenance_record: FILL path
+
+background:
+  kind: ambient_living                   # ambient_living | static_card
+  package: FILL path of the ambient background package (TODO-link until the spec merges)
+  fps: 60
+  elements: [FILL birds, FILL fire flicker, FILL smoke]
+  source_still: FILL path of the still the background is built from
+  provenance_record: FILL path
+
+sprite:                                  # optional: a pixel sprite of THIS video's presenter, never Pixel Ahmed
+  use: false
+  character: null
+  mode: null                             # movement | pop_in_out when use is true; never a two-frame loop
+  distinct_frames: null
+
+timing:
+  total_s: FILL
+  cold_open: {start_s: 0.0, duration_s: FILL, voice: false, title_en: FILL, title_ar: FILL}
+  speech: {first_s: FILL, last_s: FILL}
+  beats:
+    - {id: FILL b1, kind: hook, start_s: FILL, end_s: FILL, layout: full, character: FILL character-a, text: FILL spoken words, expression: FILL cue, clip: null}
+  end_card: {start_s: FILL, duration_s: FILL}
+
+captions:
+  renderer: remotion                     # remotion | cairo | libass; text is NEVER rendered in fframes
+  text_source: asr_verbatim
+  alignment_gate: true
+  language_mode: FILL en | ar-primary-en-inline
+  words_json: FILL path
+
+broll:
+  clips: []                              # required: anime Shorts follow the full B-roll formula (owner Mohab, 2026-12-12); every clip: source, licence, muted, duration within the B-roll cap
+
+audio:
+  music: {source: FILL self-synth | royalty-free, name: FILL, licence: FILL, under_voice_lu: null}
+  sfx: []
+  loudness: {}
+
+gpu:
+  session: rog-gpu-session               # every GPU step goes through the session skill
+  fan: render                            # rog-fan-control render preset
+  watcher: FILL rog-gpu-watch | none     # TODO-link until the watcher skill merges
+  llama_coder: "off"                       # stopped and not restarted after GPU jobs
+
+qa:
+  gate: skills/video-qa-gate/scripts/qa_gate.sh
+  anime_gate: FILL path of the anime package validator and timeline check output
+  report: FILL path
+
+publish:
+  status: draft
+  owner_approval_quote: null
+  title: FILL
+  description: FILL
+  hashtags: [FILL]
+  pinned_comment: FILL
+  visibility: unlisted

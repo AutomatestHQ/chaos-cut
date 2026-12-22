@@ -1,0 +1,25 @@
+# Skill QA declaration. Schema: docs/skill-map/QA_SCHEMA.md. Thresholds name house keys only (shared/house-standards.json).
+schema: video-producer/skill-qa/v1
+skill: publish-metadata-preflight
+status: active
+items:
+- id: publish-metadata-preflight.preflight
+  title: Publish metadata preflight
+  description: Title, description, hashtags and pinned comment pass the preflight; text direction right.
+  kind: mechanical
+  severity: blocker
+  stage: deliver
+  check:
+    script: skill:publish-metadata-preflight/scripts/publish_metadata_check.py
+    args: data/publish_metadata.json --rtl --json
+    pass: exit code 0
+- id: publish-metadata-preflight.no_publish
+  title: Nothing posted without an explicit yes
+  description: Visibility stays unlisted or private until the owner says yes in words.
+  kind: manual
+  severity: blocker
+  stage: deliver
+  dedupe_key: deliver.no_publish_without_yes
+  manual:
+    how: Check the status field and quote.
+    evidence: plan fields

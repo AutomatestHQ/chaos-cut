@@ -1,0 +1,80 @@
+{
+ "id": "reveal",
+ "fps": 60,
+ "pacing_gates": false,
+ "excerpt": true,
+ "_note": "8.02 s reveal excerpt (B7b S3 57.82..59.52 + B8a S5 59.52..62.44 + B8b S2 62.44..65.84; B9 loop is its own S4 shot). Full-video presenter-share pacing gates apply to the full timeline, not this standalone reveal excerpt.",
+ "states": [
+  {
+   "id": "B7b",
+   "state": "S3",
+   "world": "automatest",
+   "note": "community network converges",
+   "start_cue": {
+    "word": "something",
+    "occurrence": 1,
+    "offset": 0.0
+   }
+  },
+  {
+   "id": "B8a",
+   "state": "S5",
+   "world": "quantum",
+   "note": "ChaosEngine lockup reveal, flat",
+   "start_cue": {
+    "word": "Chaos",
+    "occurrence": 1,
+    "offset": 0.0
+   }
+  },
+  {
+   "id": "B8b",
+   "state": "S2",
+   "world": "quantum",
+   "note": "portable / provider-neutral / working contract",
+   "start_cue": {
+    "word": "provider",
+    "occurrence": 1,
+    "offset": 0.0
+   }
+  }
+ ],
+ "keywords": [
+  {
+   "text": "community-built",
+   "start_cue": {
+    "word": "something",
+    "occurrence": 1,
+    "offset": 0.0
+   },
+   "end_cue": {
+    "word": "Chaos",
+    "occurrence": 1,
+    "offset": -0.07
+   }
+  },
+  {
+   "text": "for your coding agents",
+   "start_cue": {
+    "word": "working",
+    "occurrence": 1,
+    "offset": 0.0
+   },
+   "end_cue": {
+    "word": "One",
+    "occurrence": 1,
+    "offset": -0.04
+   }
+  }
+ ],
+ "t0_cue": {
+  "word": "something",
+  "occurrence": 1,
+  "offset": 0.0
+ },
+ "t1_cue": {
+  "word": "One",
+  "occurrence": 1,
+  "offset": 0.0
+ }
+}

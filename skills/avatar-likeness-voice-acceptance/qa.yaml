@@ -1,0 +1,17 @@
+# Skill QA declaration. Schema: docs/skill-map/QA_SCHEMA.md. Thresholds name house keys only (shared/house-standards.json).
+schema: video-producer/skill-qa/v1
+skill: avatar-likeness-voice-acceptance
+status: active
+items:
+- id: avatar-likeness-voice-acceptance.blind_acceptance
+  title: Blind likeness and voice acceptance
+  description: Blind A/B against the real voice and face, pronunciation and lip-sync checked.
+  kind: manual
+  severity: blocker
+  stage: voice
+  when_any:
+  - tts_voice
+  dedupe_key: voice.owner_ear
+  manual:
+    how: Run the blind comparison per the skill.
+    evidence: comparison log

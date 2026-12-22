@@ -1,0 +1,185 @@
+# Skill QA declaration. Schema: docs/skill-map/QA_SCHEMA.md (ChaosEngine/skill-tree). Thresholds name house keys only.
+schema: video-producer/skill-qa/v1
+skill: ambient-background-package
+status: active
+items:
+- id: ambient-background-package.package_valid
+  title: Ambient background package passes its validator
+  description: Manifest schema, plates, sprites, provenance, loop, safe zones, reserved zones, scope, motion declarations, style profile, presenter zones, declared blur and subtle caps.
+  kind: mechanical
+  severity: blocker
+  stage: plan
+  when_any: [ambient_background]
+  check:
+    script: skill:ambient-background-package/scripts/validate_ambient_package.py
+    args: "PACKAGE --strict --qa --for-brand BRAND"
+    pass: exit code 0
+- id: ambient-background-package.scope_brand_allowed
+  title: Background scope is OMG, Automatest or school, and no anime character is used in OMG
+  description: Ambient backgrounds are allowed for OMG, Automatest and school projects. Anime characters stay excluded from OMG.
+  kind: mechanical
+  severity: blocker
+  stage: plan
+  when_any: [ambient_background]
+  check:
+    script: skill:ambient-background-package/scripts/validate_ambient_package.py
+    args: "PACKAGE --for-brand BRAND"
+    pass: exit code 0 and no scope error
+- id: ambient-background-package.real_motion_declared
+  title: Every moving element declares real animated frames
+  description: Each element names a sprite frame sequence or a procedural generator of discrete drawn states. Warp, mesh, displacement, liquify, ripple, morph, interpolation, Ken Burns and depth-warp declarations are rejected. Camera drift only translates whole layers.
+  kind: mechanical
+  severity: blocker
+  stage: plan
+  when_any: [ambient_background]
+  check:
+    script: skill:ambient-background-package/scripts/validate_ambient_package.py
+    args: "PACKAGE"
+    pass: exit code 0 and no motion declaration error
+- id: ambient-background-package.true_60fps_real_frames
+  title: True 60 fps with real animated frames
+  description: The render is 60 fps and has no duplicated or held frames beyond what the declared timeline and its animation step allow.
+  kind: mechanical
+  severity: blocker
+  stage: qa
+  when_any: [ambient_background]
+  thresholds:
+  - {key: ambient.fps, op: "==", label: fps}
+  - {key: ambient.qa_motion.duplicate_frame_diff_max, op: "<=", label: duplicate frame difference}
+  - {key: ambient.qa_motion.held_run_tolerance_frames, op: "<=", label: held run tolerance frames}
+  - {key: ambient.qa_motion.stepped_held_run_max_frames, op: "<=", label: longest hold for stepped animation frames}
+  check:
+    script: skill:ambient-background-package/scripts/check_ambient_render.py
+    args: "VIDEO.mp4 --package PACKAGE --json"
+    pass: exit code 0 and no duplicate or fps error
+- id: ambient-background-package.warp_detector
+  title: No warped, rippled or stretched still
+  description: Static regions show no non-rigid local deformation (optical-flow strain, aligned SSIM) and the best affine fit shows no scaling or shear (Ken Burns zoom or stretch used as animation). Declared depth-of-field blur intervals are excluded.
+  kind: mechanical
+  severity: blocker
+  stage: qa
+  when_any: [ambient_background]
+  thresholds:
+  - {key: ambient.qa_motion.warp_flow_strain_max, op: "<=", label: flow strain on static regions}
+  - {key: ambient.qa_motion.warp_static_ssim_min, op: ">=", label: aligned SSIM of static regions}
+  - {key: ambient.qa_motion.affine_scale_dev_max, op: "<=", label: affine scale deviation}
+  - {key: ambient.qa_motion.affine_shear_max, op: "<=", label: affine shear}
+  check:
+    script: skill:ambient-background-package/scripts/check_ambient_render.py
+    args: "VIDEO.mp4 --package PACKAGE --json"
+    pass: exit code 0 and no warp detector error
+- id: ambient-background-package.edge_smear_and_resolution
+  title: No edge smear, resampling blur or upscaling
+  description: Edge acutance of the rendered frames against the sharpest source plate, outside declared blur intervals, and every source plate and sprite at least as large as it is drawn.
+  kind: mechanical
+  severity: blocker
+  stage: qa
+  when_any: [ambient_background]
+  thresholds:
+  - {key: ambient.qa_motion.edge_acutance_ratio_min, op: ">=", label: edge acutance ratio to source plates}
+  - {key: ambient.qa_motion.source_upscale_max, op: "<=", label: source upscale factor}
+  check:
+    script: skill:ambient-background-package/scripts/check_ambient_render.py
+    args: "VIDEO.mp4 --package PACKAGE --json"
+    pass: exit code 0 and no edge smear error
+- id: ambient-background-package.declared_blur
+  title: Depth-of-field blur only when declared, light and eased
+  description: An optional uniform blur of the background layers while a presenter, character, text card or B-roll overlay is in front, declared per foreground interval with eased ramps and under the radius cap. Undeclared blur fails the edge-smear check. For OMG pixel art the blur never touches the foreground sprite or text.
+  kind: mechanical
+  severity: major
+  stage: compose
+  when_any: [ambient_background]
+  thresholds:
+  - {key: ambient.dof_blur.radius_px_max_at_1080w, op: "<=", label: blur radius cap at 1080 wide}
+  - {key: ambient.dof_blur.ramp_s_min, op: ">=", label: ramp shortest s}
+  - {key: ambient.dof_blur.ramp_s_max, op: "<=", label: ramp longest s}
+  check:
+    script: skill:ambient-background-package/scripts/validate_ambient_package.py
+    args: "PACKAGE"
+    pass: exit code 0 and no dof_blur error
+- id: ambient-background-package.subtle_motion_ceiling
+  title: Background motion stays subtle
+  description: Motion energy, speed, element size, count and contrast of moving elements stay under the ceilings, and the background motion stays below its ratio to the foreground or presenter motion.
+  kind: mechanical
+  severity: major
+  stage: qa
+  when_any: [ambient_background]
+  thresholds:
+  - {key: ambient.subtle.motion_energy_ceiling, op: "<=", label: motion energy ceiling}
+  - {key: ambient.subtle.speed_px_per_s_max_at_1080w, op: "<=", label: speed cap px per s}
+  - {key: ambient.subtle.element_size_pct_of_width_max, op: "<=", label: element size pct of width}
+  - {key: ambient.subtle.moving_elements_max, op: "<=", label: moving elements}
+  - {key: ambient.subtle.moving_contrast_ratio_max, op: "<=", label: moving element contrast ratio}
+  - {key: ambient.subtle.foreground_motion_ratio_max, op: "<=", label: background to foreground motion ratio}
+  check:
+    script: skill:ambient-background-package/scripts/check_ambient_render.py
+    args: "VIDEO.mp4 --package PACKAGE --foreground-mask FOREGROUND_MASK.png --json"
+    pass: exit code 0 and no subtle motion error
+- id: ambient-background-package.no_static_seconds_loop_seam_flash
+  title: No static seconds, seamless loop, photosensitivity screen
+  description: Motion energy in every second, loop seam, reserved character and caption zones, and the WCAG 2.3.1 / Harding flash screen.
+  kind: mechanical
+  severity: blocker
+  stage: qa
+  when_any: [ambient_background]
+  thresholds:
+  - {key: ambient.motion_energy_min_per_s, op: ">=", label: motion energy per second}
+  - {key: ambient.zone_energy_ratio_max, op: "<=", label: reserved zone energy ratio}
+  dedupe_key: ambient.loop_and_flash
+  check:
+    script: skill:ambient-background-package/scripts/check_ambient_render.py
+    args: "VIDEO.mp4 --package PACKAGE"
+    pass: exit code 0
+- id: ambient-background-package.omg_pixel_profile
+  title: OMG backgrounds keep the 8-bit pixel look
+  description: Integer pixel grid, limited palette from the OMG brand or the featured game, hard alpha, no rotation, no smooth fades, nearest sampling, stepped animation where declared.
+  kind: mechanical
+  severity: major
+  stage: compose
+  when_all: [ambient_background, brand_omg]
+  thresholds:
+  - {key: ambient.omg_pixel.palette_max_colors, op: "<=", label: palette colours}
+  - {key: ambient.omg_pixel.palette_adherence_pct_min, op: ">=", label: palette adherence pct}
+  - {key: ambient.omg_pixel.partial_alpha_pct_max, op: "<=", label: partial alpha pct}
+  check:
+    script: skill:ambient-background-package/scripts/validate_ambient_package.py
+    args: "PACKAGE --for-brand omg"
+    pass: exit code 0 and no pixel profile error
+- id: ambient-background-package.presenter_composite_zone
+  title: Salient motion stays out of the presenter silhouette, face and headroom
+  description: When the matted presenter is placed on the background, salient moving elements stay out of the dilated silhouette, the face zone and the headroom band above the eye line, and the background stays readable behind the presenter.
+  kind: mechanical
+  severity: major
+  stage: compose
+  when_all: [ambient_background]
+  when_any: [matte, presenter_footage, brand_omg]
+  thresholds:
+  - {key: ambient.presenter.energy_ratio_max, op: "<=", label: motion energy ratio inside the presenter zone}
+  - {key: ambient.presenter.readability_contrast_min, op: ">=", label: readability contrast behind the presenter}
+  - {key: framing.eye_line.target_frac, op: "==", label: eye line fraction}
+  check:
+    script: skill:ambient-background-package/scripts/validate_ambient_package.py
+    args: "PACKAGE"
+    pass: exit code 0 and no presenter zone error
+- id: ambient-background-package.no_text_in_fframes
+  title: fframes renders no text
+  description: The fframes background render contains no subtitles, captions or text cards; those stay on Remotion or cairo and are composited on top.
+  kind: manual
+  severity: blocker
+  stage: render
+  when_any: [ambient_background]
+  dedupe_key: render.no_text_in_fframes
+  manual:
+    how: Inspect the fframes crate and sample frames for any text element, and confirm captions and cards were composited afterwards.
+    evidence: frame grabs of the background render before and after compositing
+- id: ambient-background-package.owner_approved_art
+  title: Owner approved the background art and its licence log
+  description: The plates and sprites were approved by the owner, and every AI-generated asset passed the provenance and licence gate with the terms checked on the day of use.
+  kind: manual
+  severity: blocker
+  stage: rights
+  when_any: [ambient_background]
+  dedupe_key: rights.owner_approved_art
+  manual:
+    how: Show the owner the contact sheet of plates and sprites and record the approval; check the provenance log for each generated asset.
+    evidence: owner approval note and provenance log entries

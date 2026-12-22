@@ -1,0 +1,565 @@
+{
+  "_note": "TEMPLATE. Copy to <package>/character.json and edit every value. Validate with scripts/validate_anime_package.py. Coordinates are CANVAS pixels (origin top-left, y down). See references/SPEC.md.",
+  "schema_version": "1.0",
+  "status": "draft",
+  "character": {
+    "id": "example-host",
+    "name": "Example Host",
+    "display_name": "Example",
+    "role": "presenter",
+    "description": "One sentence: who the character is and what the look is (hair, outfit, signature colour).",
+    "style_refs": [
+      {
+        "label": "Persona 5 UI and character portraits",
+        "note": "mood and colour boldness only; never trace or copy a character"
+      },
+      {
+        "label": "Persona 4 bust portraits",
+        "note": "clean cel shading, big readable eyes"
+      }
+    ],
+    "likeness": {
+      "real_person": true,
+      "consent_note": "The person agreed to this caricature and to publishing it (owner confirms).",
+      "reference_files": [
+        "refs/front.jpg"
+      ]
+    }
+  },
+  "voice": {
+    "language": "ar-EG",
+    "speaker_note": "the presenter's own recorded voice",
+    "phoneme_route": "rhubarb-phonetic"
+  },
+  "canvas": {
+    "width": 2160,
+    "height": 3840,
+    "delivery_width": 1080,
+    "delivery_height": 1920,
+    "supersample": 2
+  },
+  "palette": {
+    "ink": "#140b12",
+    "skin": "#f6d7c3",
+    "skin_shadow": "#dba48e",
+    "hair": "#1d2140",
+    "accent": "#e0101f",
+    "iris": "#3d6fc4",
+    "mouth_in": "#4a0d1c",
+    "teeth": "#fbf7f2",
+    "tongue": "#d9576b",
+    "white": "#ffffff"
+  },
+  "line_art": {
+    "ink_width_px": 13,
+    "note": "ink line weight at canvas scale (about 12 px on a 2160 px wide canvas); the same weight on every layer"
+  },
+  "anchors": {
+    "head_pivot": [
+      1080,
+      2150
+    ],
+    "body_pivot": [
+      1080,
+      3840
+    ],
+    "mouth_center": [
+      1080,
+      1862
+    ],
+    "eyes_center": [
+      1080,
+      1574
+    ],
+    "brows_center": [
+      1080,
+      1420
+    ]
+  },
+  "animation": {
+    "mouth_method": "drawn_viseme_swap",
+    "fps": 60,
+    "renderer": "fframes"
+  },
+  "viseme_map": {
+    "X": "rest",
+    "A": "m",
+    "B": "i",
+    "C": "e",
+    "D": "a",
+    "E": "o",
+    "F": "u",
+    "G": "fv",
+    "H": "e"
+  },
+  "emotions": {
+    "neutral": {
+      "mouths": "neutral",
+      "eyes": "neutral",
+      "brows": "neutral"
+    },
+    "smile": {
+      "mouths": "smile",
+      "eyes": "smile",
+      "brows": "raised"
+    },
+    "shout": {
+      "mouths": "shout",
+      "eyes": "shout",
+      "brows": "furrowed"
+    }
+  },
+  "layers": [
+    {
+      "id": "body.base",
+      "group": "body",
+      "file": "layers/body_base.png",
+      "offset": [
+        216,
+        2150
+      ],
+      "provenance": "sheet-v1"
+    },
+    {
+      "id": "head.base",
+      "group": "head",
+      "file": "layers/head_base.png",
+      "offset": [
+        519,
+        995
+      ],
+      "provenance": "sheet-v1",
+      "pivot": [
+        1080,
+        2150
+      ]
+    },
+    {
+      "id": "hair.back",
+      "group": "hair",
+      "file": "layers/hair_back.png",
+      "offset": [
+        455,
+        919
+      ],
+      "provenance": "sheet-v1",
+      "plane": "back"
+    },
+    {
+      "id": "hair.front",
+      "group": "hair",
+      "file": "layers/hair_front.png",
+      "offset": [
+        519,
+        957
+      ],
+      "provenance": "sheet-v1"
+    },
+    {
+      "id": "hair.piece_l",
+      "group": "hair",
+      "file": "layers/hair_piece_l.png",
+      "offset": [
+        462,
+        1500
+      ],
+      "provenance": "sheet-v1",
+      "pivot": [
+        548,
+        1500
+      ],
+      "sway": {
+        "gain": -0.5,
+        "w": 9.0,
+        "z": 0.35
+      }
+    },
+    {
+      "id": "hair.piece_r",
+      "group": "hair",
+      "file": "layers/hair_piece_r.png",
+      "offset": [
+        1548,
+        1500
+      ],
+      "provenance": "sheet-v1",
+      "pivot": [
+        1612,
+        1500
+      ],
+      "sway": {
+        "gain": 0.5,
+        "w": 9.0,
+        "z": 0.35
+      }
+    },
+    {
+      "id": "brows.neutral",
+      "group": "brows",
+      "file": "layers/brows_neutral.png",
+      "offset": [
+        660,
+        1268
+      ],
+      "provenance": "sheet-v1"
+    },
+    {
+      "id": "brows.raised",
+      "group": "brows",
+      "file": "layers/brows_raised.png",
+      "offset": [
+        660,
+        1268
+      ],
+      "provenance": "sheet-v1"
+    },
+    {
+      "id": "brows.furrowed",
+      "group": "brows",
+      "file": "layers/brows_furrowed.png",
+      "offset": [
+        660,
+        1268
+      ],
+      "provenance": "sheet-v1"
+    },
+    {
+      "id": "eyes.neutral.open",
+      "group": "eyes",
+      "file": "layers/eyes_neutral_open.png",
+      "offset": [
+        604,
+        1382
+      ],
+      "provenance": "sheet-v1"
+    },
+    {
+      "id": "eyes.neutral.half",
+      "group": "eyes",
+      "file": "layers/eyes_neutral_half.png",
+      "offset": [
+        604,
+        1382
+      ],
+      "provenance": "sheet-v1"
+    },
+    {
+      "id": "eyes.neutral.closed",
+      "group": "eyes",
+      "file": "layers/eyes_neutral_closed.png",
+      "offset": [
+        604,
+        1382
+      ],
+      "provenance": "sheet-v1"
+    },
+    {
+      "id": "eyes.neutral.look_left",
+      "group": "eyes",
+      "file": "layers/eyes_neutral_look_left.png",
+      "offset": [
+        604,
+        1382
+      ],
+      "provenance": "sheet-v1"
+    },
+    {
+      "id": "eyes.neutral.look_right",
+      "group": "eyes",
+      "file": "layers/eyes_neutral_look_right.png",
+      "offset": [
+        604,
+        1382
+      ],
+      "provenance": "sheet-v1"
+    },
+    {
+      "id": "eyes.smile.arc",
+      "group": "eyes",
+      "file": "layers/eyes_smile_arc.png",
+      "offset": [
+        604,
+        1382
+      ],
+      "provenance": "sheet-v1"
+    },
+    {
+      "id": "eyes.shout.open",
+      "group": "eyes",
+      "file": "layers/eyes_shout_open.png",
+      "offset": [
+        604,
+        1382
+      ],
+      "provenance": "sheet-v1"
+    },
+    {
+      "id": "mouth.neutral.rest",
+      "group": "mouth",
+      "file": "layers/mouth_neutral_rest.png",
+      "offset": [
+        828,
+        1747
+      ],
+      "provenance": "sheet-v1"
+    },
+    {
+      "id": "mouth.neutral.m",
+      "group": "mouth",
+      "file": "layers/mouth_neutral_m.png",
+      "offset": [
+        828,
+        1747
+      ],
+      "provenance": "sheet-v1"
+    },
+    {
+      "id": "mouth.neutral.i",
+      "group": "mouth",
+      "file": "layers/mouth_neutral_i.png",
+      "offset": [
+        828,
+        1747
+      ],
+      "provenance": "sheet-v1"
+    },
+    {
+      "id": "mouth.neutral.e",
+      "group": "mouth",
+      "file": "layers/mouth_neutral_e.png",
+      "offset": [
+        828,
+        1747
+      ],
+      "provenance": "sheet-v1"
+    },
+    {
+      "id": "mouth.neutral.a",
+      "group": "mouth",
+      "file": "layers/mouth_neutral_a.png",
+      "offset": [
+        828,
+        1747
+      ],
+      "provenance": "sheet-v1"
+    },
+    {
+      "id": "mouth.neutral.o",
+      "group": "mouth",
+      "file": "layers/mouth_neutral_o.png",
+      "offset": [
+        828,
+        1747
+      ],
+      "provenance": "sheet-v1"
+    },
+    {
+      "id": "mouth.neutral.u",
+      "group": "mouth",
+      "file": "layers/mouth_neutral_u.png",
+      "offset": [
+        828,
+        1747
+      ],
+      "provenance": "sheet-v1"
+    },
+    {
+      "id": "mouth.neutral.fv",
+      "group": "mouth",
+      "file": "layers/mouth_neutral_fv.png",
+      "offset": [
+        828,
+        1747
+      ],
+      "provenance": "sheet-v1"
+    },
+    {
+      "id": "mouth.smile.rest",
+      "group": "mouth",
+      "file": "layers/mouth_smile_rest.png",
+      "offset": [
+        828,
+        1747
+      ],
+      "provenance": "sheet-v1"
+    },
+    {
+      "id": "mouth.smile.m",
+      "group": "mouth",
+      "file": "layers/mouth_smile_m.png",
+      "offset": [
+        828,
+        1747
+      ],
+      "provenance": "sheet-v1"
+    },
+    {
+      "id": "mouth.smile.i",
+      "group": "mouth",
+      "file": "layers/mouth_smile_i.png",
+      "offset": [
+        828,
+        1747
+      ],
+      "provenance": "sheet-v1"
+    },
+    {
+      "id": "mouth.smile.e",
+      "group": "mouth",
+      "file": "layers/mouth_smile_e.png",
+      "offset": [
+        828,
+        1747
+      ],
+      "provenance": "sheet-v1"
+    },
+    {
+      "id": "mouth.smile.a",
+      "group": "mouth",
+      "file": "layers/mouth_smile_a.png",
+      "offset": [
+        828,
+        1747
+      ],
+      "provenance": "sheet-v1"
+    },
+    {
+      "id": "mouth.smile.o",
+      "group": "mouth",
+      "file": "layers/mouth_smile_o.png",
+      "offset": [
+        828,
+        1747
+      ],
+      "provenance": "sheet-v1"
+    },
+    {
+      "id": "mouth.smile.u",
+      "group": "mouth",
+      "file": "layers/mouth_smile_u.png",
+      "offset": [
+        828,
+        1747
+      ],
+      "provenance": "sheet-v1"
+    },
+    {
+      "id": "mouth.smile.fv",
+      "group": "mouth",
+      "file": "layers/mouth_smile_fv.png",
+      "offset": [
+        828,
+        1747
+      ],
+      "provenance": "sheet-v1"
+    },
+    {
+      "id": "mouth.shout.rest",
+      "group": "mouth",
+      "file": "layers/mouth_shout_rest.png",
+      "offset": [
+        828,
+        1747
+      ],
+      "provenance": "sheet-v1"
+    },
+    {
+      "id": "mouth.shout.m",
+      "group": "mouth",
+      "file": "layers/mouth_shout_m.png",
+      "offset": [
+        828,
+        1747
+      ],
+      "provenance": "sheet-v1"
+    },
+    {
+      "id": "mouth.shout.i",
+      "group": "mouth",
+      "file": "layers/mouth_shout_i.png",
+      "offset": [
+        828,
+        1747
+      ],
+      "provenance": "sheet-v1"
+    },
+    {
+      "id": "mouth.shout.e",
+      "group": "mouth",
+      "file": "layers/mouth_shout_e.png",
+      "offset": [
+        828,
+        1747
+      ],
+      "provenance": "sheet-v1"
+    },
+    {
+      "id": "mouth.shout.a",
+      "group": "mouth",
+      "file": "layers/mouth_shout_a.png",
+      "offset": [
+        828,
+        1747
+      ],
+      "provenance": "sheet-v1"
+    },
+    {
+      "id": "mouth.shout.o",
+      "group": "mouth",
+      "file": "layers/mouth_shout_o.png",
+      "offset": [
+        828,
+        1747
+      ],
+      "provenance": "sheet-v1"
+    },
+    {
+      "id": "mouth.shout.u",
+      "group": "mouth",
+      "file": "layers/mouth_shout_u.png",
+      "offset": [
+        828,
+        1747
+      ],
+      "provenance": "sheet-v1"
+    },
+    {
+      "id": "mouth.shout.fv",
+      "group": "mouth",
+      "file": "layers/mouth_shout_fv.png",
+      "offset": [
+        828,
+        1747
+      ],
+      "provenance": "sheet-v1"
+    }
+  ],
+  "provenance": {
+    "records": [
+      {
+        "id": "sheet-v1",
+        "source": "ai_generated",
+        "applies_to": [
+          "*"
+        ],
+        "tool": "<image tool name and model>",
+        "tool_version": "<version>",
+        "date": "2026-12-12",
+        "prompt_file": "provenance/prompts-v1.md",
+        "original_files": [
+          "provenance/originals/sheet-v1.png"
+        ],
+        "licence": "<the tool's terms for generated output, quoted>",
+        "terms_url": "<url of the terms page>",
+        "terms_checked": "2026-12-12",
+        "credit_required": false,
+        "c2pa_checked": true,
+        "approved_by_owner": false,
+        "approved_note": "set true only after the owner approves this exact sheet"
+      }
+    ]
+  },
+  "owner_decisions": {
+    "live2d_crilipsync_allowed": "pending"
+  }
+}

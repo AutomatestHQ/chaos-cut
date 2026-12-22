@@ -1,0 +1,14 @@
+# Skill QA declaration. Schema: docs/skill-map/QA_SCHEMA.md. Thresholds name house keys only (shared/house-standards.json).
+schema: video-producer/skill-qa/v1
+skill: video-delivery-drive-and-publish
+status: active
+items:
+- id: video-delivery-drive-and-publish.drive_folder
+  title: Delivered via a Drive folder with a link
+  description: New folder, file and link in the hand-off; public only when the owner asked.
+  kind: manual
+  severity: major
+  stage: deliver
+  manual:
+    how: Open the link logged-out only if public was requested.
+    evidence: folder link

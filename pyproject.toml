@@ -1,0 +1,115 @@
+[build-system]
+requires = ["setuptools>=68.0"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "video-producer"
+version = "4.0.0"
+description = "ChaosCut by Automatest - Commercial-safe 3-mode AI video production engine (OMG Shorts, Automatest Zen Shorts, Automatest 16:9 Studio Training) for 6 GB VRAM Linux workstations."
+readme = "README.md"
+requires-python = ">=3.10"
+license = {text = "Apache-2.0"}
+authors = [
+  {name = "Automatest"},
+  {name = "Mohab Mohie"}
+]
+keywords = ["chaos-cut", "chaoscut", "automatest", "video-production", "remotion", "digital-twin", "lip-sync", "omg"]
+classifiers = [
+  "License :: OSI Approved :: Apache Software License",
+  "Programming Language :: Python :: 3",
+  "Programming Language :: Python :: 3.10",
+  "Programming Language :: Python :: 3.11",
+  "Programming Language :: Python :: 3.12",
+]
+dependencies = [
+  "numpy>=1.24.0",
+]
+
+[project.urls]
+Homepage = "https://www.automatest.org/"
+
+[project.optional-dependencies]
+test = [
+  "fonttools>=4.65.0",
+  "pyyaml>=6.0",
+  "scipy>=1.11.0",
+  "opencv-python-headless>=4.9.0",
+  "pillow>=10.0.0",
+  "soundfile>=0.12.0",
+]
+media = [
+  "fonttools>=4.65.0",
+  "pyyaml>=6.0",
+  "scipy>=1.11.0",
+  "opencv-python-headless>=4.9.0",
+  "pillow>=10.0.0",
+  "pymatting>=1.1.12",
+  "soundfile>=0.12.1",
+  "faster-whisper==1.2.1",  # pinned to the lock (Omar P2)
+  "ctranslate2==4.9.4",  # pinned to the lock; faster-whisper backend (Omar O14)
+  "nara-wpe>=0.0.11",
+]
+
+[tool.setuptools]
+package-dir = {"" = "shared/scripts"}
+py-modules = [
+  "video_producer_ctl",
+  "house_standards",
+  "blind_ab_pack",
+  "remotion_math",
+  "verify_models",
+  "lossy_generation",
+  "restore_and_relight_presenter",
+  "rog_digital_twin_runner",
+  "mediapipe_insightface_swap",
+  "produce_unified_episode",
+  "stream_matte",
+  "shorts_screen_center_gate",
+  "podcast_voice_isolator",
+  "prepare_presenter_matte_v3",
+  "prepare_episode_media",
+  "gdrive_episode_lifecycle",
+  "build_continuous_audio_bus",
+  "enhance_and_matte_presenter",
+  "trim_clean_broll_no_logos",
+  "text_layout",
+  "broadcast_text",
+  "build_qa_checklist",
+  "qa_layer_audit",
+  "sync_official_logos",
+  "generate_cybernetic_zen_bgm",
+  "check_bgm_stems",
+  "validate_episode_pack_completeness",
+  "stage_contract", "production_loop",
+  "cv_bt709",
+  "shift_left_preflight",
+  "rog_preflight",
+  "pipeline_telemetry",
+  "model_autofetch",
+  "ffmpeg_safe",
+  "episode_dag_runner",
+  "worktree_symlink_guard",
+  "tile_planner",
+  "still_ingest_resample",
+  "stage0_preconform",
+  "frame_extract_cache",
+  "beat_cache_splicer",
+  "nle_timeline_bridge",
+  "render_scratch",
+  "frame_stream",
+  "sprite_cutout_repair",
+  "lint_frame_accumulation",
+  "delivery_checklist",
+]
+
+[project.scripts]
+chaos-cut = "produce_unified_episode:main"
+chaos-cut-ctl = "video_producer_ctl:main"
+video-producer-ctl = "video_producer_ctl:main"
+restore-and-relight-presenter = "restore_and_relight_presenter:main"
+rog-digital-twin-runner = "rog_digital_twin_runner:main"
+produce-unified-episode = "produce_unified_episode:main"
+stream-matte = "stream_matte:main"
+gdrive-episode-lifecycle = "gdrive_episode_lifecycle:main"
+generate-cybernetic-zen-bgm = "generate_cybernetic_zen_bgm:main"
+chaos-cut-telemetry = "pipeline_telemetry:main"

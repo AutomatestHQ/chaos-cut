@@ -1,0 +1,39 @@
+# Skill QA declaration. Schema: docs/skill-map/QA_SCHEMA.md. Thresholds name house keys only (shared/house-standards.json).
+schema: video-producer/skill-qa/v1
+skill: end-card-stinger
+status: active
+items:
+- id: end-card-stinger.end_card
+  title: End card long enough and clean
+  description: End card is at least the house length, starts after the last spoken frame, and carries no captions.
+  kind: manual
+  severity: major
+  stage: compose
+  thresholds:
+  - key: qa_thresholds.end_card_min_s
+    op: '>='
+    label: end card s
+  when_any:
+  - short_vertical
+  dedupe_key: compose.end_card
+  manual:
+    how: Check the last seconds on the contact sheet and the timeline.
+    evidence: last-frames grab
+- id: end-card-stinger.animated_plate
+  title: End card uses an animated background (no frozen static still)
+  description: End card renders frameless typography over an animated studio background meeting the minimum frame-to-frame motion threshold instead of a frozen still plate.
+  kind: mechanical
+  severity: blocker
+  stage: compose
+  layer: smoke
+  thresholds:
+  - key: qa_thresholds.background_motion_min_mean_abs_diff
+    op: '>='
+    label: min mean abs pixel diff
+  when_any:
+  - short_vertical
+  source: skills/end-card-stinger/SKILL.md
+  check:
+    script: skill:video-qa-gate/scripts/qa_gate.sh
+    args: '{final}'
+    pass: no_static_plate PASS (exit code 0)

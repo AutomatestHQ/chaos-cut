@@ -1,0 +1,63 @@
+# Skill QA declaration. Schema: docs/skill-map/QA_SCHEMA.md. Thresholds name house keys only (shared/house-standards.json).
+schema: video-producer/skill-qa/v1
+skill: remotion-vertical-short
+status: active
+items:
+- id: remotion-vertical-short.preflight_paired_stills
+  title: Shift-left preflight paired stills, static-plate smoke and VBV probe
+  description: Before Pass 1, render_short.sh --preflight runs export_overlays, safe zones, split seam, brand border-ink check, paired 1-frame contrast/alignment/face-overlap stills, ColdOpen/EndCard motion smoke and a 2 s VBV conform probe.
+  kind: mechanical
+  severity: blocker
+  stage: render
+  layer: smoke
+  source: skills/remotion-vertical-short/SKILL.md
+  check:
+    script: skill:video-qa-gate/scripts/preflight_render.py
+    args: --remotion-dir remotion --comp COMP --out-dir PREFLIGHT_DIR --json
+    pass: exit code 0
+- id: remotion-vertical-short.encode_settings
+  title: Encode settings as house
+  description: Final encode uses the house codec settings and sample rate.
+  kind: manual
+  severity: major
+  stage: render
+  layer: review
+  thresholds:
+  - key: encode.final.crf
+    op: ==
+    label: CRF
+  - key: qa_thresholds.audio_sample_rate_hz
+    op: ==
+    label: audio sample rate Hz
+  dedupe_key: render.encode
+  manual:
+    how: ffprobe and encode log.
+    evidence: ffprobe output
+- id: remotion-vertical-short.lossy_generations
+  title: At most the allowed lossy generations
+  description: Count encodes between the source and the final.
+  kind: manual
+  severity: major
+  stage: render
+  layer: review
+  thresholds:
+  - key: qa_thresholds.max_lossy_generations
+    op: <=
+    label: lossy generations
+  dedupe_key: render.lossy_generations
+  manual:
+    how: Count them in the render log.
+    evidence: generation count in the report
+- id: remotion-vertical-short.one_render_at_a_time
+  title: One render at a time
+  description: No parallel renders on the shared box; Remotion concurrency as house.
+  kind: manual
+  severity: minor
+  stage: render
+  thresholds:
+  - key: encode.remotion_concurrency
+    op: ==
+    label: Remotion concurrency
+  manual:
+    how: Check the process list before and during the render.
+    evidence: process list

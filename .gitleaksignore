@@ -1,0 +1,5 @@
+# False positive (reviewed 2026-12-14, owner decision on PR #43): line 116 of preflight_render.py at a812f14
+# (branch ChaosEngine/shift-left-mega-pr) assigns a variable named key one of two house-standards lookup names,
+# "safe_zones_1920x1080" or "safe_zones_1080x1920" (selected by orientation). It is a dict key name, not a credential.
+# Only this one finding is ignored; no rule is disabled.
+a812f144ae1001a879fb592da9448a36fa5c0d2c:skills/video-qa-gate/scripts/preflight_render.py:generic-api-key:116

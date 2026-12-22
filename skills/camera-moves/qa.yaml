@@ -1,0 +1,225 @@
+# Skill QA declaration. Schema: docs/skill-map/QA_SCHEMA.md (ChaosEngine/skill-tree). Thresholds name house keys only (shared/house-standards.json); no number is written here.
+schema: video-producer/skill-qa/v1
+skill: camera-moves
+status: active
+features:
+  camera_moves:
+    description: The video moves or reframes a plate with the camera-moves skill (punch-in, push-in, pull-out, angle cuts,
+      slides, shake)
+    derive_any:
+    - path: camera.plan
+      nonempty: true
+    - path: camera.use
+      truthy: true
+  mirrored_plate:
+    description: A plate is mirrored horizontally as an angle change
+    derive_any:
+    - path: camera.mirror
+      truthy: true
+items:
+- id: camera-moves.plan_rules
+  title: Camera plan passes the house camera rules
+  kind: mechanical
+  severity: blocker
+  stage: compose
+  description: 'camera_moves.py check on every camera plan: only rigid moves (uniform scale plus translation, no rotation,
+    skew, perspective, blur or warp), ramps slow enough and the right way round, no overlapping scale moves, punch-in and
+    shake within their limits, angle cuts that read as a new angle and are spaced out.'
+  when_any:
+  - camera_moves
+  dedupe_key: camera.plan_rules
+  thresholds:
+  - key: camera.punch_in.amount_max
+    op: <=
+    label: punch-in amount
+  - key: camera.shake.max_frames
+    op: <=
+    label: shake frames
+  - key: camera.shake.amp_px_max
+    op: <=
+    label: shake amplitude px
+  - key: camera.ramp.min_s
+    op: '>='
+    label: shortest ramp s
+  - key: camera.angle_cut.min_scale_ratio
+    op: '>='
+    label: angle cut scale ratio
+  - key: camera.angle_cut.min_hold_s
+    op: '>='
+    label: hold between cuts s
+  check:
+    script: skill:camera-moves/scripts/camera_moves.py
+    args: check CAMERA_PLAN.json
+    pass: exit code 0, no FAIL line
+- id: camera-moves.zoom_limits
+  title: Zoom and effective upscale stay under the cap
+  kind: mechanical
+  severity: blocker
+  stage: compose
+  description: The peak zoom of every presenter shot, spring overshoot included, stays under the zoom cap, and fit scale times
+    zoom never magnifies a plate past the effective-upscale cap. qa-plan emits the zoom_max the video-qa-gate zoom check reads;
+    the cap is judged on the PEAK, never on an extrapolated value.
+  when_any:
+  - camera_moves
+  dedupe_key: camera.zoom_limits
+  thresholds:
+  - key: qa_thresholds.presenter_zoom_max
+    op: <=
+    label: presenter peak zoom
+  - key: camera.effective_upscale_max
+    op: <=
+    label: effective upscale of any plate
+  check:
+    script: skill:camera-moves/scripts/camera_moves.py
+    args: qa-plan CAMERA_PLAN.json
+    pass: zoom_max at or under the cap; merge the fragment into the plan's presenter list so qa_gate.sh zoom passes
+- id: camera-moves.headroom_eye_line_predicted
+  title: Headroom and eye line hold through every move
+  kind: mechanical
+  severity: major
+  stage: compose
+  description: 'Predicted on every frame from the plate geometry (eye and hair-top fractions at scale 1, origin, zoom, slide):
+    the eye line stays in the golden-ratio band and the headroom stays in its band, so a zoom never cuts the hair or sinks
+    the face. The final-frame headroom gate still runs on the render.'
+  when_all:
+  - camera_moves
+  - presenter_footage
+  dedupe_key: camera.headroom_predicted
+  thresholds:
+  - key: framing.eye_line.min_frac
+    op: '>='
+    label: eye line, low edge of the band
+  - key: framing.eye_line.max_frac
+    op: <=
+    label: eye line, high edge of the band
+  - key: framing.headroom.full_frame.min_px
+    op: '>='
+    label: headroom px, low edge
+  - key: framing.headroom.full_frame.max_px
+    op: <=
+    label: headroom px, high edge
+  check:
+    script: skill:camera-moves/scripts/camera_moves.py
+    args: check CAMERA_PLAN.json
+    pass: 'eye_line_band and headroom_band PASS (WARN means plate.geometry is missing: fill it in)'
+- id: camera-moves.rendered_motion_is_real
+  title: Rendered camera is a real rigid move
+  kind: mechanical
+  severity: blocker
+  stage: render
+  description: 'On the plate-only render: every frame is one scale plus translation of frame 0 (a warped, rotated or perspective-faked
+    plate fails), the measured zoom follows the plan, the rendered peak stays under the cap, detail is not smeared mid-move
+    and no frame is repeated while the camera moves.'
+  when_any:
+  - camera_moves
+  dedupe_key: camera.rendered_rigid
+  thresholds:
+  - key: camera.measure.max_rotation_deg
+    op: <=
+    label: rotation deg
+  - key: camera.measure.max_median_error_px
+    op: <=
+    label: median match error px
+  - key: camera.measure.min_inlier_ratio
+    op: '>='
+    label: inlier ratio
+  - key: camera.measure.scale_tol
+    op: <=
+    label: zoom trace tolerance
+  - key: camera.measure.sharpness_min_rel
+    op: '>='
+    label: detail vs warped frame 0
+  - key: camera.measure.dup_frame_max_ratio
+    op: <=
+    label: repeated moving frames
+  check:
+    script: skill:camera-moves/scripts/camera_qa.py
+    args: PLATE_ONLY.mp4 --plan CAMERA_PLAN.json
+    pass: exit code 0
+- id: camera-moves.overlays_stay_outside_the_rig
+  title: Overlays never move with the camera
+  kind: manual
+  severity: blocker
+  stage: compose
+  description: 'Captions, chips, logo, sprite and HUD sit outside the camera rig, so the safe zones never move: nothing in
+    the top, bottom or right keep-out strips at the peak-zoom frame, and no overlay slides or scales with the plate.'
+  when_any:
+  - camera_moves
+  dedupe_key: camera.overlays_outside_rig
+  thresholds:
+  - key: safe_zones_1080x1920.top
+    op: ==
+    label: top safe zone px
+  - key: safe_zones_1080x1920.bottom
+    op: ==
+    label: bottom safe zone px
+  - key: safe_zones_1080x1920.right
+    op: ==
+    label: right safe zone px
+  - key: framing.face_keepout.overlap_px_max
+    op: ==
+    label: face keep-out overlap px
+  manual:
+    how: Grab the frames at the peak-zoom frame, one frame per angle cut and the last frame; draw the safe-zone and face-zone
+      guides (qa_sheets.sh) and confirm every overlay is inside them and identical across those frames.
+    evidence: the grabbed frames with guides, and one sentence per frame
+- id: camera-moves.no_distortion_look
+  title: No stretched, warped or soft look
+  kind: manual
+  severity: major
+  stage: qa
+  description: 'At 2x on the peak-zoom frame and mid-move: faces keep their proportions, straight edges stay straight, no
+    smear or blur appears only while moving, and nothing is visibly upscaled past the cap.'
+  when_any:
+  - camera_moves
+  dedupe_key: camera.no_distortion_look
+  thresholds:
+  - key: camera.effective_upscale_max
+    op: <=
+    label: effective upscale
+  manual:
+    how: Compare frame 0, a mid-move frame and the peak-zoom frame at 2x crops of the face and of a straight edge.
+    evidence: the three 2x crops side by side
+- id: camera-moves.static_ending
+  title: Camera holds still through the ending freeze
+  kind: mechanical
+  severity: major
+  stage: compose
+  description: No scale or slide move is active from the first frame of the ending freeze on (plan static_from_frame).
+  when_any:
+  - camera_moves
+  dedupe_key: camera.static_ending
+  check:
+    script: skill:camera-moves/scripts/camera_moves.py
+    args: check CAMERA_PLAN.json
+    pass: static_ending PASS (WARN means static_from_frame is missing)
+- id: camera-moves.angle_cuts_are_motivated
+  title: Angle cuts land on a sentence or beat
+  kind: manual
+  severity: minor
+  stage: compose
+  description: Each angle cut falls on a sentence boundary or a stressed word, alternates framings instead of repeating one,
+    and the eye line matches across the cut.
+  when_any:
+  - camera_moves
+  dedupe_key: camera.cuts_motivated
+  thresholds:
+  - key: camera.angle_cut.min_hold_s
+    op: '>='
+    label: hold between cuts s
+  manual:
+    how: Play the cuts with the word timings open; each cut time should sit on a word onset or a pause.
+    evidence: list of cut times with the word at each
+- id: camera-moves.mirrored_plate_has_no_text
+  title: A mirrored plate shows no text, logo or HUD
+  kind: manual
+  severity: major
+  stage: broll
+  description: A plate flipped horizontally (a cheap angle change) must contain no readable text, logo, scoreboard or HUD,
+    and no handedness that matters to the story.
+  when_any:
+  - mirrored_plate
+  dedupe_key: camera.mirror_no_text
+  manual:
+    how: Look at three frames of the mirrored clip at 2x for any reversed letters or logos.
+    evidence: the three frames

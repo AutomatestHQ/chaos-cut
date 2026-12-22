@@ -1,0 +1,17 @@
+# Skill QA declaration. Schema: docs/skill-map/QA_SCHEMA.md. Thresholds name house keys only (shared/house-standards.json).
+schema: video-producer/skill-qa/v1
+skill: short-ending-freeze
+status: active
+items:
+- id: short-ending-freeze.no_lookaway
+  title: Ending freeze lands before any look-away
+  description: The frozen last frame is before the presenter looks away.
+  kind: mechanical
+  severity: major
+  stage: compose
+  when_any:
+  - presenter_footage
+  check:
+    script: skill:short-ending-freeze/scripts/lookaway_detect.py
+    args: '{final} --ref-frame N --roi X Y W H'
+    pass: detector reports no look-away before the freeze frame

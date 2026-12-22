@@ -1,0 +1,79 @@
+# Skill QA declaration. Schema: docs/skill-map/QA_SCHEMA.md. Thresholds name house keys only (shared/house-standards.json); no number is written here.
+schema: video-producer/skill-qa/v1
+skill: earshot-sfx
+status: active
+features:
+  earshot_sfx:
+    description: The video uses sounds rendered by earshot through earshot-sfx
+    derive_any:
+    - path: sfx.earshot
+      truthy: true
+items:
+- id: earshot-sfx.wav_valid
+  title: Every earshot WAV is valid, audible, unclipped and at the house sample rate
+  description: earshot_sfx.py check on the rendered files (readable, finite, not silent, not clipped, house sample rate, stem length). Run at render time and again on the files in the project.
+  kind: mechanical
+  severity: blocker
+  stage: compose
+  when_any:
+  - earshot_sfx
+  dedupe_key: audio.sfx_files_valid
+  check:
+    script: skill:earshot-sfx/scripts/earshot_sfx.py
+    args: check public/sfx/*.wav --astats
+    pass: exit code 0 and the last line says PASS
+- id: earshot-sfx.licence_row
+  title: Every earshot sound has a manifest row with the pin and the sha256
+  description: Each file in public/sfx rendered by earshot has a row in sfx.json (source earshot, tool_commit equal to the pin in dependencies.json, sha256 equal to the file, role) and the row is copied to the episode licence log. No credit line is needed.
+  kind: manual
+  severity: blocker
+  stage: rights
+  when_any:
+  - earshot_sfx
+  dedupe_key: rights.music_licence
+  manual:
+    how: Compare sfx.json with the files in public/sfx (sha256sum) and with the pin in docs/setup/dependencies.json.
+    evidence: sfx.json rows and the licence log rows
+- id: earshot-sfx.omg_default_8bit
+  title: OMG keeps the 8-bit kit unless one realistic accent is justified
+  description: For OMG the sounds come from retro-sfx-synth; an earshot sound in an OMG Short has a one-line reason in the plan.
+  kind: manual
+  severity: minor
+  stage: plan
+  when_all:
+  - earshot_sfx
+  - brand_omg
+  manual:
+    how: Compare the cue list sounds with the synth kit names.
+    evidence: the cue list and the reason line
+- id: earshot-sfx.loudness_at_mix
+  title: Master hits the house loudness and earshot sounds sit under the voice
+  description: mix_loudness_check.py on the mastered file; integrated loudness at the house target, true peak at or under the house ceiling, and with stems the SFX p95 under the voice p95 by the house role offset. Individual sounds are never normalised to the target.
+  kind: mechanical
+  severity: blocker
+  stage: render
+  when_any:
+  - earshot_sfx
+  dedupe_key: audio.loudness_master
+  thresholds:
+  - key: loudness.integrated_lufs
+    op: ==
+    label: integrated LUFS
+  - key: loudness.true_peak_max_dbtp
+    op: <=
+    label: true peak dBTP
+  check:
+    script: skill:motion-sfx-transitions/scripts/mix_loudness_check.py
+    args: "{final} --report mix_loudness.json"
+    pass: exit code 0 and the last line says PASS
+- id: earshot-sfx.listen
+  title: A person heard the five busiest SFX moments in the mix
+  description: Numbers do not hear; the five moments with the most sound are listened to (by the owner or a listening tool) for clicks, doubling, harshness and tone against the picture.
+  kind: manual
+  severity: major
+  stage: qa
+  when_any:
+  - earshot_sfx
+  manual:
+    how: List the five cue times with the most energy and listen to each in the final mix.
+    evidence: the five timestamps and a note per moment

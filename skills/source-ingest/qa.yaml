@@ -1,0 +1,89 @@
+# Skill QA declaration. Schema: docs/skill-map/QA_SCHEMA.md. Thresholds name house keys only (shared/house-standards.json, ingest.*).
+# Shift-left: these items are the ingest stage gates "source-probe" (input layer) and "source-level" (metric layer).
+schema: video-producer/skill-qa/v1
+skill: source-ingest
+status: active
+items:
+- id: source-ingest.report_present
+  title: Keep an intake report for every raw take
+  description: intake_report.json and intake_report.md exist for the take, with its sha256, and the original's hash is unchanged after the check.
+  kind: mechanical
+  severity: major
+  stage: plan
+  check:
+    script: skill:source-ingest/scripts/ingest_probe.py
+    args: "TAKE --out-dir INTAKE_DIR"
+    pass: exit code 0 or 1 with both report files written, and original_unchanged passes
+  source: skills/source-ingest/SKILL.md
+- id: source-ingest.source_probe
+  title: Probe the source before any expensive stage
+  description: Codec, display resolution (rotation applied), fps and VFR or CFR, video bitrate, colour range and space, audio sample rate and channels, duration, and messenger recompression signatures. A presenter take below the delivery size fails, with the hint to ask for the original camera file.
+  kind: mechanical
+  severity: blocker
+  stage: plan
+  thresholds:
+  - key: ingest.video.min_short_side_px
+    op: '>='
+    label: display short side px
+  - key: ingest.video.min_long_side_px
+    op: '>='
+    label: display long side px
+  - key: ingest.video.bitrate_fail_bps_1080x1920_30
+    op: '>='
+    label: video bitrate fail floor at delivery size and 30 fps
+  - key: ingest.video.bitrate_warn_bps_1080x1920_30
+    op: '>='
+    label: video bitrate warn floor at delivery size and 30 fps
+  - key: ingest.video.fps_fail_below
+    op: '>='
+    label: lowest fps before fail
+  - key: ingest.audio.sample_rate_hz
+    op: ==
+    label: house audio sample rate
+  dedupe_key: ingest.source_probe
+  check:
+    script: skill:source-ingest/scripts/ingest_probe.py
+    args: "TAKE --out-dir INTAKE_DIR"
+    pass: exit code 0 (warn allowed and listed); exit code 1 fails
+  source: skills/source-ingest/SKILL.md
+- id: source-ingest.source_level
+  title: Check the source audio level and clipping
+  description: Peak and RMS level of the take's audio, and the longest run of clipped samples. Silence or flat-topped clipping fails; peaks very close to full scale or a very quiet recording warn.
+  kind: mechanical
+  severity: major
+  stage: plan
+  thresholds:
+  - key: ingest.audio.peak_warn_dbfs
+    op: <=
+    label: peak warn above dBFS
+  - key: ingest.audio.clip_run_samples_fail
+    op: <
+    label: longest clipped run fail at
+  - key: ingest.audio.silent_peak_dbfs
+    op: '>='
+    label: silent below peak dBFS
+  dedupe_key: ingest.source_level
+  check:
+    script: skill:source-ingest/scripts/ingest_probe.py
+    args: "TAKE --out-dir INTAKE_DIR"
+    pass: audio_clipping and audio_level are not fail
+  source: skills/source-ingest/SKILL.md
+- id: source-ingest.drive_job_identified
+  title: Identify the pending Drive job and flag duplicates
+  description: The take comes from a pending job subfolder (no "(Done) " prefix, matched loosely) that holds a script document. Duplicate folder titles are flagged, not merged. Drive is only read.
+  kind: manual
+  severity: major
+  stage: plan
+  manual:
+    how: Read the Drive job folders section of intake_report.md, made with --listing or --drive-local, and confirm the job is pending, has its script Doc, and is not part of a duplicate pair; if it is, ask the owner which folder is current.
+    evidence: The Drive job folders section of intake_report.md
+  source: skills/source-ingest/references/drive-folder-source.md
+- id: source-ingest.original_requested_on_fail
+  title: Ask for the original when the take fails
+  description: When a take fails as a compressed copy, the presenter is asked for the original camera file. The request is drafted only; the owner sends it.
+  kind: manual
+  severity: minor
+  stage: plan
+  manual:
+    how: Check the hand-off names the failed take and includes the draft request based on references/capture-guide-originals.md.
+    evidence: The draft request in the hand-off

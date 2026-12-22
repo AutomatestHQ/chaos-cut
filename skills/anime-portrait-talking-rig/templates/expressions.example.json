@@ -1,0 +1,15 @@
+{
+  "_doc": "Expression + head timeline. Each cue names a phrase (matched case- and punctuation-insensitively against the word timings) or gives explicit start/end seconds (audio time). expr: smile | see | focus (anything not covered is neutral). lead/hold extend the window (s); amount 0..1. 'nods' lists words that get a nod on top of the loudness-stress nods. 'head' yaw/pitch targets are used ONLY with --motion yaw (opt-in; the owner rejected 2D yaw turns on the reference test).",
+  "default": "neutral",
+  "spring_w": 9.0,
+  "turn_lead": 0.15,
+  "cues": [
+    {"text": "Hi, I'm <name>", "expr": "smile", "amount": 1.0, "lead": 0.5, "hold": 0.35},
+    {"text": "learn <topic>", "expr": "focus", "amount": 1.0, "lead": 0.1, "hold": 0.05},
+    {"text": "from scratch", "expr": "see", "amount": 1.0, "lead": 0.05, "hold": 0.25},
+    {"text": "proud of", "expr": "smile", "amount": 1.0, "lead": 0.55, "hold": 1.2}
+  ],
+  "head": [],
+  "end": {"yaw": 0.0, "pitch": 0.0},
+  "nods": ["learn", "scratch", "proud"]
+}

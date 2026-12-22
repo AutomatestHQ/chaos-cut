@@ -1,0 +1,39 @@
+{
+ "id": "pyyaml-6.0.5-2026-12-18",
+ "candidate": {
+  "id": "pyyaml",
+  "pin": {
+   "version": "6.0.5"
+  }
+ },
+ "incumbent": {
+  "id": "pyyaml",
+  "pin": {
+   "version": "6.0.4"
+  }
+ },
+ "date": "2026-12-18",
+ "method": "benchmark_regression",
+ "blind": false,
+ "metrics": {
+  "candidate": {
+   "version": "6.0.5",
+   "unittest_suite": "71 OK in 12.138s (test_cards, test_skill_router, test_repo_hygiene, test_video_retrospective, test_round9, test_setup_selfcontained)"
+  },
+  "incumbent": {
+   "version": "6.0.4",
+   "unittest_suite": "71 OK"
+  },
+  "diff": "Identical YAML parsing and retro/frontmatter validation behavior"
+ },
+ "result": "pass",
+ "approver": {
+  "name": "ChaosEngine Mega-PR (Dependabot #119 reconciliation)",
+  "role": "agent"
+ },
+ "evidence_files": [
+  "requirements-lock.txt",
+  "tests/test_video_retrospective.py",
+  "tests/test_repo_hygiene.py"
+ ]
+}

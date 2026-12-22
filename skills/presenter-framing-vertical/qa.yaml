@@ -1,0 +1,127 @@
+# Skill QA declaration. Schema: docs/skill-map/QA_SCHEMA.md. Thresholds name house keys only (shared/house-standards.json).
+schema: video-producer/skill-qa/v1
+skill: presenter-framing-vertical
+status: active
+items:
+- id: presenter-framing-vertical.face_keepout
+  title: No overlay touches the face
+  description: Graphics, callouts, sprite and captions stay out of the tracked face box on every frame.
+  kind: mechanical
+  severity: blocker
+  stage: compose
+  thresholds:
+  - key: framing.face_keepout.overlap_px_max
+    op: <=
+    label: overlap px
+  - key: qa_thresholds.face_keepout_diff_px_max
+    op: <=
+    label: pixel-diff px
+  when_any:
+  - presenter_footage
+  dedupe_key: layout.face_keepout
+  check:
+    script: skill:video-qa-gate/scripts/overlay_face_overlap.py
+    args: OVERLAYS.json --alpha ALPHA.mkv --render {final} --clean CLEAN.mp4
+    pass: exit code 0
+- id: presenter-framing-vertical.headroom
+  title: Golden-ratio headroom band
+  description: Eye line inside the band (target 0.382 of the panel), no cut hairline.
+  kind: mechanical
+  severity: major
+  stage: compose
+  thresholds:
+  - key: framing.eye_line.min_frac
+    op: '>='
+    label: eye line low
+  - key: framing.eye_line.target_frac
+    op: ==
+    label: eye line target
+  - key: framing.eye_line.max_frac
+    op: <=
+    label: eye line high
+  when_any:
+  - presenter_footage
+  dedupe_key: layout.headroom
+  check:
+    script: skill:video-qa-gate/scripts/headroom.py
+    args: ALPHA.mkv --size 1080x1920 --video {final} --require-eye-line
+    pass: exit code 0
+- id: presenter-framing-vertical.split_headroom
+  title: Split-panel headroom
+  description: In B-roll split beats the head panel keeps its headroom.
+  kind: mechanical
+  severity: major
+  stage: compose
+  thresholds:
+  - key: framing.split_headroom.min_px_gt
+    op: '>'
+    label: headroom px
+  when_all:
+  - presenter_footage
+  - broll
+  check:
+    script: skill:video-qa-gate/scripts/split_headroom.py
+    args: ALPHA.mkv --panel PANEL --size 1080x1920
+    pass: exit code 0
+- id: presenter-framing-vertical.split_caption_seam
+  title: Split-beat captions straddle the divider seam
+  description: During top/bottom split B-roll beats, caption centers stay within the house seam clearance of splitPanel.bottom so lower gameplay footage stays unobstructed.
+  kind: mechanical
+  severity: blocker
+  stage: compose
+  layer: static
+  thresholds:
+  - key: captions.split_seam_clearance_px_max
+    op: <=
+    label: seam clearance px
+  when_all:
+  - presenter_footage
+  - broll
+  source: skills/presenter-framing-vertical/SKILL.md
+  check:
+    script: skill:video-qa-gate/scripts/qa_gate.sh
+    args: '{final}'
+    pass: split_caption_seam PASS (exit code 0)
+- id: presenter-framing-vertical.zoom_and_jitter
+  title: Punch-in and jitter within limits
+  description: Presenter zoom stays at or under the house maximum; no vertical jitter.
+  kind: manual
+  severity: major
+  stage: compose
+  thresholds:
+  - key: qa_thresholds.presenter_zoom_max
+    op: <=
+    label: zoom factor
+  - key: qa_thresholds.presenter_vertical_jitter_px_max
+    op: <=
+    label: jitter px
+  when_any:
+  - presenter_footage
+  manual:
+    how: Compare the first and the tightest frames; scrub a held beat for wobble.
+    evidence: two frame grabs
+- id: presenter-framing-vertical.safe_zones
+  title: Safe zones respected
+  description: Presenter-frame overlays stay inside the safe zones.
+  kind: manual
+  severity: major
+  stage: compose
+  thresholds:
+  - key: safe_zones_1080x1920.top
+    op: '>='
+    label: top inset px
+  - key: safe_zones_1080x1920.bottom
+    op: '>='
+    label: bottom inset px
+  - key: safe_zones_1080x1920.right
+    op: '>='
+    label: right inset px
+  - key: safe_zones_1080x1920.left
+    op: '>='
+    label: left inset px
+  when_any:
+  - short_vertical
+  dedupe_key: layout.safe_zones
+  manual:
+    how: Contact sheet guides.
+    evidence: guide frame

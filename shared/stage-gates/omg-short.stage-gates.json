@@ -1,0 +1,461 @@
+{
+ "schema": "chaos-engine/stage-gates/v1",
+ "workflow": "omg-short",
+ "work_type": "media",
+ "risks": [
+  {
+   "id": "bad-source",
+   "severity": "blocker"
+  },
+  {
+   "id": "bad-cut",
+   "severity": "blocker"
+  },
+  {
+   "id": "av-sync",
+   "severity": "blocker"
+  },
+  {
+   "id": "caption-wrong",
+   "severity": "major"
+  },
+  {
+   "id": "matte-flicker",
+   "severity": "blocker"
+  },
+  {
+   "id": "bad-alpha",
+   "severity": "major"
+  },
+  {
+   "id": "layout",
+   "severity": "major"
+  },
+  {
+   "id": "loudness",
+   "severity": "major"
+  },
+  {
+   "id": "rights",
+   "severity": "blocker"
+  },
+  {
+   "id": "publish-without-yes",
+   "severity": "blocker"
+  },
+  {
+   "id": "lesson-lost",
+   "severity": "major"
+  }
+ ],
+ "stages": [
+  {
+   "id": "ingest",
+   "cost": "cheap",
+   "gates": [
+    {
+     "id": "source-probe",
+     "layer": "input",
+     "cost_s": 5,
+     "check": {
+      "command": "python3 skill:source-ingest/scripts/ingest_probe.py TAKE --out-dir INTAKE_DIR --role presenter"
+     },
+     "covers": [
+      "bad-source"
+     ],
+     "fix_hint": "Ask Ahmed for the original (Drive or Document), not the WhatsApp copy. Thresholds are provisional (house key ingest.provisional).",
+     "status": "existing"
+    },
+    {
+     "id": "source-level",
+     "layer": "metric",
+     "cost_s": 10,
+     "check": {
+      "command": "python3 skill:source-ingest/scripts/ingest_probe.py TAKE --out-dir INTAKE_DIR --kind audio"
+     },
+     "covers": [
+      "bad-source"
+     ],
+     "fix_hint": "The take is silent or clipped; re-record or ask for the original.",
+     "status": "existing"
+    },
+    {
+     "id": "licence-log",
+     "layer": "static",
+     "cost_s": 5,
+     "check": {
+      "command": "python3 skill:publish-gate/scripts/publish_gate.py MANIFEST --phase ingest --only rights.policy,rights.broll,rights.audio"
+     },
+     "covers": [
+      "rights"
+     ],
+     "fix_hint": "Add the source, licence and span of every clip, track and image to the manifest; add a publisher policy row for any new game.",
+     "status": "existing"
+    },
+    {
+     "id": "publish-flag-off",
+     "layer": "static",
+     "cost_s": 2,
+     "check": {
+      "command": "python3 skill:publish-gate/scripts/publish_gate.py MANIFEST --phase ingest --only publish.flag --plan PLAN"
+     },
+     "covers": [
+      "publish-without-yes"
+     ],
+     "fix_hint": "Set publish to false in the manifest and the plan; publishing needs the owner yes.",
+     "status": "existing"
+    },
+    {
+     "id": "retro-started",
+     "layer": "static",
+     "cost_s": 60,
+     "check": {
+      "manual": {
+       "how": "Copy skills/video-retrospective/templates/retro.template.yaml into the episode at intake; log owner feedback, A/B picks and stage times as they happen, not from memory at the end.",
+       "evidence": "retro.yaml started at intake and kept with the episode."
+      }
+     },
+     "covers": [
+      "lesson-lost"
+     ],
+     "fix_hint": "Start the retro file now from the template; the final retro-filed gate checks it.",
+     "status": "existing"
+    }
+   ]
+  },
+  {
+   "id": "aroll",
+   "cost": "medium",
+   "gates": [
+    {
+     "id": "cut-in-word",
+     "layer": "unit",
+     "cost_s": 20,
+     "check": {
+      "command": "python3 skill:speech-trim/scripts/trim_qa.py --edl EDL --out-audio TRIMMED_WAV --only no_cut_in_word"
+     },
+     "covers": [
+      "bad-cut"
+     ],
+     "fix_hint": "Move the cut into the pause; the report lists joints inside a word.",
+     "status": "existing"
+    },
+    {
+     "id": "av-sync",
+     "layer": "unit",
+     "cost_s": 20,
+     "check": {
+      "command": "python3 skill:speech-trim/scripts/trim_qa.py --edl EDL --out-audio TRIMMED_WAV --only av_sync"
+     },
+     "covers": [
+      "av-sync"
+     ],
+     "fix_hint": "Re-render the trim so audio and video lengths match.",
+     "status": "existing"
+    },
+    {
+     "id": "listen-joints",
+     "layer": "review",
+     "cost_s": 120,
+     "check": {
+      "command": "python3 skill:speech-trim/scripts/review_edl.py show --edl EDL --md EDL_REVIEW_MD"
+     },
+     "covers": [
+      "bad-cut"
+     ],
+     "fix_hint": "A person listens to every joint in the edit-list review before render; re-cut the joints marked fix and listen again.",
+     "status": "existing"
+    }
+   ]
+  },
+  {
+   "id": "captions",
+   "cost": "medium",
+   "gates": [
+    {
+     "id": "words-valid",
+     "layer": "unit",
+     "cost_s": 15,
+     "check": {
+      "command": "python3 skill:transcription/scripts/asr_qa.py"
+     },
+     "covers": [
+      "caption-wrong"
+     ],
+     "fix_hint": "Fix the words JSON the check names before captions are built.",
+     "status": "existing"
+    },
+    {
+     "id": "wer-cer",
+     "layer": "metric",
+     "cost_s": 30,
+     "check": {
+      "command": "python3 skill:transcription/scripts/asr_qa.py"
+     },
+     "covers": [
+      "caption-wrong"
+     ],
+     "fix_hint": "Correct the transcript against the approved script.",
+     "status": "existing"
+    }
+   ]
+  },
+  {
+   "id": "matte",
+   "cost": "expensive",
+   "gates": [
+    {
+     "id": "matte-sample",
+     "layer": "smoke",
+     "cost_s": 60,
+     "when": "before",
+     "check": {
+      "command": "python3 skill:video-matting-flicker-free/scripts/matte_stage_gate.py ALPHA_SAMPLE.mkv SOURCE_SAMPLE.mp4"
+     },
+     "covers": [
+      "matte-flicker",
+      "bad-alpha"
+     ],
+     "fix_hint": "Run matte_stage_gate.py on the 5 s smoke matte before encoding the full take.",
+     "status": "existing"
+    },
+    {
+     "id": "alpha-shimmer",
+     "layer": "metric",
+     "cost_s": 90,
+     "check": {
+      "command": "python3 skill:video-qa-gate/scripts/alpha_shimmer.py ALPHA.mkv SOURCE.mp4"
+     },
+     "covers": [
+      "matte-flicker"
+     ],
+     "fix_hint": "Raise temporal smoothing (matte-temporal-smoothing); the metric names the frames.",
+     "status": "existing"
+    },
+    {
+     "id": "alpha-coverage",
+     "layer": "unit",
+     "cost_s": 30,
+     "check": {
+      "command": "python3 skill:video-qa-gate/scripts/alpha_check.py ALPHA.mkv"
+     },
+     "covers": [
+      "bad-alpha"
+     ],
+     "fix_hint": "Re-run the matte; the presenter share of the frame is too low.",
+     "status": "existing"
+    },
+    {
+     "id": "matte-source-feasibility",
+     "layer": "metric",
+     "cost_s": 25,
+     "check": {
+      "command": "python3 skill:video-matting-flicker-free/scripts/matte_stage_gate.py ALPHA.mkv SOURCE.mp4 --feasibility-out data/source_feasibility.json --window-s SPEECH_S --json"
+     },
+     "covers": [
+      "layout",
+      "bad-alpha"
+     ],
+     "fix_hint": "Inspect top_cropped_spans_s and feasible_split_spans_s in data/source_feasibility.json before authoring storyboard split beats.",
+     "status": "existing"
+    }
+   ]
+  },
+  {
+   "id": "compose",
+   "cost": "medium",
+   "gates": [
+    {
+     "id": "headroom",
+     "layer": "unit",
+     "cost_s": 15,
+     "check": {
+      "command": "python3 skill:video-qa-gate/scripts/headroom.py"
+     },
+     "covers": [
+      "layout"
+     ],
+     "fix_hint": "Move the presenter or caption block out of the safe-zone breach.",
+     "status": "existing"
+    },
+    {
+     "id": "preview-sheet",
+     "layer": "smoke",
+     "cost_s": 60,
+     "check": {
+      "command": "bash skill:video-qa-gate/scripts/preview_sheet.sh"
+     },
+     "covers": [
+      "layout",
+      "matte-flicker"
+     ],
+     "fix_hint": "Fix the frame the contact sheet shows before the full render.",
+     "status": "existing"
+    }
+   ]
+  },
+  {
+   "id": "packaging",
+   "cost": "cheap",
+   "gates": [
+    {
+     "id": "metadata-draft",
+     "layer": "static",
+     "cost_s": 20,
+     "check": {
+      "command": "python3 skill:publish-metadata-preflight/scripts/publish_metadata_check.py data/publish_metadata.json --rtl"
+     },
+     "covers": [
+      "publish-without-yes"
+     ],
+     "fix_hint": "Draft title, description, pinned comment and captions as soon as the plan and script are approved.",
+     "status": "existing"
+    },
+    {
+     "id": "thumbnail-draft",
+     "layer": "static",
+     "cost_s": 20,
+     "check": {
+      "manual": {
+       "how": "Write thumbnail.png candidates from the approved plan, brand kit and a few frames, in parallel with matte and QA.",
+       "evidence": "thumbnail.png exists before the final gate unless the owner scoped it out."
+      }
+     },
+     "covers": [
+      "layout"
+     ],
+     "fix_hint": "Start thumbnail candidates at plan approval and refresh them after the final render.",
+     "status": "existing"
+    },
+    {
+     "id": "cover-draft",
+     "layer": "static",
+     "cost_s": 15,
+     "check": {
+      "manual": {
+       "how": "Pick the cover frame from the approved plan and refresh it after the final render.",
+       "evidence": "cover.png exists before the final gate unless the owner scoped it out."
+      }
+     },
+     "covers": [
+      "layout"
+     ],
+     "fix_hint": "Choose the cover frame at plan approval; delivery_checklist.py fails when it is missing.",
+     "status": "existing"
+    }
+   ]
+  },
+  {
+   "id": "render",
+   "cost": "expensive",
+   "gates": [
+    {
+     "id": "preview-render",
+     "layer": "smoke",
+     "cost_s": 30,
+     "when": "before",
+     "check": {
+      "command": "python3 skill:video-qa-gate/scripts/preflight_render.py --remotion-dir remotion --comp COMP --out-dir PREFLIGHT_DIR"
+     },
+     "covers": [
+      "layout",
+      "caption-wrong",
+      "matte-flicker"
+     ],
+     "fix_hint": "Run render_short.sh --preflight (paired 1-frame stills, static-plate micro-clip smoke, and 2 s VBV conform probe) before Pass 1.",
+     "status": "existing"
+    },
+    {
+     "id": "loudness",
+     "layer": "metric",
+     "cost_s": 20,
+     "check": {
+      "command": "bash skill:loudness-mastering/scripts/measure_loudness.sh"
+     },
+     "covers": [
+      "loudness"
+     ],
+     "fix_hint": "Re-master to the house loudness and true peak.",
+     "status": "existing"
+    },
+    {
+     "id": "cfr",
+     "layer": "unit",
+     "cost_s": 20,
+     "check": {
+      "command": "python3 skill:video-qa-gate/scripts/cfr_check.py"
+     },
+     "covers": [
+      "av-sync"
+     ],
+     "fix_hint": "Re-encode at a constant frame rate.",
+     "status": "existing"
+    }
+   ]
+  }
+ ],
+ "final_gate": {
+  "gates": [
+   {
+    "id": "qa-gate",
+    "layer": "final",
+    "cost_s": 300,
+    "check": {
+     "command": "bash skill:video-qa-gate/scripts/qa_gate.sh"
+    },
+    "covers": [
+     "bad-cut",
+     "av-sync",
+     "caption-wrong",
+     "matte-flicker",
+     "bad-alpha",
+     "layout",
+     "loudness"
+    ],
+    "fix_hint": "Fix the failing item at its own stage and rerun from there.",
+    "status": "existing"
+   },
+   {
+    "id": "metadata-preflight",
+    "layer": "final",
+    "cost_s": 20,
+    "check": {
+     "command": "python3 skill:publish-metadata-preflight/scripts/publish_metadata_check.py"
+    },
+    "covers": [
+     "rights",
+     "publish-without-yes"
+    ],
+    "fix_hint": "Fix the metadata field the preflight names; publish only after the owner says yes.",
+    "status": "existing"
+   },
+   {
+    "id": "rights-final",
+    "layer": "final",
+    "cost_s": 60,
+    "check": {
+     "command": "python3 skill:publish-gate/scripts/publish_gate.py MANIFEST --final FINAL --phase pre-delivery"
+    },
+    "covers": [
+     "rights",
+     "publish-without-yes"
+    ],
+    "fix_hint": "Fix the FAIL line the gate prints, then re-run; once qa_gate.sh and publish_gate.py --phase pre-delivery pass, upload deliverables and debug traces to Drive and apply the idempotent (Done) prefix via gdrive_episode_lifecycle.py complete --owner-asked (Owner Directive #2, 2026-12-18); YouTube upload, publish, or schedule (any visibility) still requires the owner's explicit yes.",
+    "status": "existing"
+   },
+   {
+    "id": "retro-filed",
+    "layer": "final",
+    "cost_s": 900,
+    "check": {
+     "command": "python3 skill:video-retrospective/scripts/retro_check.py RETRO --append"
+    },
+    "covers": [
+     "lesson-lost"
+    ],
+    "fix_hint": "File the learning retrospective: every lesson as a diff to one owner, QA misses as new checks, then apply the diffs in a PR. The video is not done until this passes.",
+    "status": "existing"
+   }
+  ]
+ }
+}

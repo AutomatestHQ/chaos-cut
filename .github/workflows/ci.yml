@@ -1,0 +1,895 @@
+name: CI
+
+on:
+  push:
+    branches:
+      - main
+  pull_request:
+  schedule:
+    - cron: "17 5 * * 1"
+  workflow_dispatch:
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  MEDIA_TEST_REGEX: 'ffmpeg|ffprobe|qa_gate\.sh|render_short\.sh|libx264|rawvideo|build_edit|voice_chain\.sh|master_linear|loudnorm'
+  LAUNCH_VIDEO_FAST_TESTS: 'test_animatic_fixes test_director_gates test_stage_inserts'
+  LAUNCH_VIDEO_MEDIA_TESTS: 'test_build_shot_sh test_inserts_composite test_nvenc_strict_gpu test_presenter_idle test_qa_g2_gates test_reveal_motion'
+  CHAOSCUT_CI_CACHE_DIR: ${{ vars.CHAOSCUT_CI_CACHE_DIR }}
+  CHAOSCUT_RUNNER_ENV: ${{ vars.CHAOSCUT_RUNNER }}
+  CI_CACHE_PY: |
+    import fcntl, hashlib, os, platform, shutil, subprocess, sys, tempfile, time, tomllib
+    from pathlib import Path
+
+    MIN_FREE_BYTES = 5 * 1024 ** 3
+    HARD_MIN_FREE_BYTES = 2 * 1024 ** 3
+    KEEP_PER_PREFIX = 3
+    GRACE_SECONDS = 2 * 3600
+    UV_PIN = "uv==0.13.13"
+
+    def cache_root() -> Path:
+        raw = os.environ.get("CHAOSCUT_CI_CACHE_DIR", "").strip()
+        if raw:
+            root = Path(raw).expanduser()
+        else:
+            xdg = os.environ.get("XDG_CACHE_HOME", "").strip()
+            root = (Path(xdg).expanduser() if xdg else Path.home() / ".cache") / "chaoscut-ci"
+        root.mkdir(parents=True, exist_ok=True)
+        return root
+
+    def prune_dir(base: Path, prefix: str, protect: str, keep: int = KEEP_PER_PREFIX) -> None:
+        if not base.is_dir():
+            return
+        now = time.time()
+        free = shutil.disk_usage(base).free
+        entries = []
+        for p in base.iterdir():
+            if not p.is_dir():
+                continue
+            if p.name.startswith(".") and ".tmp." in p.name:
+                try:
+                    if now - p.stat().st_mtime > GRACE_SECONDS:
+                        shutil.rmtree(p, ignore_errors=True)
+                except OSError:
+                    pass
+                continue
+            if not p.name.startswith(prefix) or p.name == protect:
+                continue
+            ready = p / ".ready"
+            try:
+                mtime = ready.stat().st_mtime if ready.is_file() else p.stat().st_mtime
+            except OSError:
+                continue
+            entries.append((mtime, p))
+        entries.sort(key=lambda item: item[0], reverse=True)
+        for idx, (mtime, p) in enumerate(entries):
+            if now - mtime < GRACE_SECONDS:
+                continue
+            if idx >= keep or free < MIN_FREE_BYTES:
+                shutil.rmtree(p, ignore_errors=True)
+                free = shutil.disk_usage(base).free
+
+    def ensure_disk_headroom(root: Path, protect: str) -> None:
+        if shutil.disk_usage(root).free >= MIN_FREE_BYTES:
+            return
+        for sub, pfx in (
+            (root / "venvs", "static-"),
+            (root / "venvs", "test-"),
+            (root / "venvs", "media-"),
+            (root / "node", "remotion-"),
+            (root / "node", "mc-launch-"),
+        ):
+            prune_dir(sub, pfx, protect, keep=1)
+        if shutil.disk_usage(root).free < HARD_MIN_FREE_BYTES:
+            # Guard shared pip/npm caches with a non-blocking exclusive lock so concurrent jobs never lose active caches.
+            import fcntl
+            lock_p = root / ".shared-cache-prune.lock"
+            with open(lock_p, "a+") as lfh:
+                try:
+                    fcntl.flock(lfh.fileno(), fcntl.LOCK_EX | fcntl.LOCK_NB)
+                except BlockingIOError:
+                    pass
+                else:
+                    shutil.rmtree(root / "pip-cache", ignore_errors=True)
+                    shutil.rmtree(root / "npm-cache", ignore_errors=True)
+        free = shutil.disk_usage(root).free
+        if free < HARD_MIN_FREE_BYTES:
+            raise RuntimeError(f"ENOSPC: only {free // (1024 ** 2)} MiB free in {root}")
+
+    def cmd_clean(names: list[str]) -> None:
+        rt = Path(os.environ["RUNNER_TEMP"]).resolve()
+        for name in names:
+            if not name or "/" in name or name in (".", ".."):
+                raise ValueError(f"Refusing unsafe clean target: {name!r}")
+            target = (rt / name).resolve(strict=False)
+            if target.parent != rt:
+                raise ValueError(f"Refusing clean outside RUNNER_TEMP: {target}")
+            if target.is_symlink() or target.is_file():
+                target.unlink(missing_ok=True)
+            elif target.is_dir():
+                shutil.rmtree(target)
+
+    def venv_hash(profile: str) -> str:
+        h = hashlib.sha256()
+        h.update(f"v1|{profile}|{sys.version_info[:3]}|{platform.machine()}\n".encode())
+        for rel in ("requirements-lock.txt", "pyproject.toml"):
+            h.update(rel.encode() + b"\0" + Path(rel).read_bytes() + b"\0")
+        if profile == "media":
+            h.update((UV_PIN + "\n").encode())
+        return h.hexdigest()
+
+    def build_venv(tmp_dir: Path, profile: str, pip_cache: Path) -> None:
+        subprocess.run([sys.executable, "-m", "venv", str(tmp_dir)], check=True)
+        vpy = str(tmp_dir / "bin" / "python")
+        env = {**os.environ, "PIP_CACHE_DIR": str(pip_cache), "PIP_DISABLE_PIP_VERSION_CHECK": "1"}
+        subprocess.run([vpy, "-m", "pip", "install", "--upgrade", "pip"], check=True, env=env)
+        if profile == "static":
+            subprocess.run([vpy, "-m", "pip", "install", "-c", "requirements-lock.txt", "pyyaml"], check=True, env=env)
+            return
+        pyp = tomllib.loads(Path("pyproject.toml").read_text(encoding="utf-8"))
+        deps = list(pyp["project"].get("dependencies", []))
+        opt = pyp["project"].get("optional-dependencies", {})
+        deps.extend(opt.get("test", []))
+        if profile == "media":
+            deps.extend(opt.get("media", []))
+        dedup = list(dict.fromkeys(deps))
+        subprocess.run([vpy, "-m", "pip", "install", "setuptools", "wheel"], check=True, env=env)
+        subprocess.run([vpy, "-m", "pip", "install", "-c", "requirements-lock.txt", *dedup], check=True, env=env)
+        if profile == "media":
+            subprocess.run([vpy, "-m", "pip", "install", UV_PIN], check=True, env=env)
+
+    def cmd_venv(profile: str, mode: str) -> None:
+        if profile not in ("static", "test", "media"):
+            raise ValueError(f"Unknown venv profile: {profile}")
+        root = cache_root()
+        venvs = root / "venvs"
+        locks = root / "locks"
+        pip_cache = root / "pip-cache"
+        for d in (venvs, locks, pip_cache):
+            d.mkdir(parents=True, exist_ok=True)
+        digest = venv_hash(profile)
+        key = digest[:16]
+        target = venvs / f"{profile}-{key}"
+        lock_path = locks / f"venv-{profile}-{key}.lock"
+        with lock_path.open("w", encoding="utf-8") as lf:
+            fcntl.flock(lf.fileno(), fcntl.LOCK_EX)
+            ready = target / ".ready"
+            if ready.is_file() and ready.read_text(encoding="utf-8").strip() == digest:
+                os.utime(ready, None)
+                print(f"venv cache hit: {target}")
+            else:
+                if target.exists():
+                    shutil.rmtree(target)
+                prune_dir(venvs, f"{profile}-", target.name)
+                ensure_disk_headroom(root, target.name)
+                tmp_dir = Path(tempfile.mkdtemp(prefix=f".{profile}-{key}.tmp.", dir=venvs))
+                try:
+                    # Hold shared lock while reading/writing shared pip-cache so pruner cannot rmtree it mid-install.
+                    prune_lock_p = root / ".shared-cache-prune.lock"
+                    with open(prune_lock_p, "a+") as plf:
+                        fcntl.flock(plf.fileno(), fcntl.LOCK_SH)
+                        build_venv(tmp_dir, profile, pip_cache)
+                    (tmp_dir / ".ready").write_text(digest + "\n", encoding="utf-8")
+                    os.replace(tmp_dir, target)
+                    print(f"venv cache built: {target}")
+                except BaseException:
+                    shutil.rmtree(tmp_dir, ignore_errors=True)
+                    raise
+        gh_path = Path(os.environ["GITHUB_PATH"])
+        if mode != "overlay":
+            with gh_path.open("a", encoding="utf-8") as f:
+                f.write(f"{target / 'bin'}\n")
+            return
+        overlay = Path(os.environ["RUNNER_TEMP"]) / "ci-venv"
+        if overlay.exists():
+            shutil.rmtree(overlay)
+        subprocess.run([sys.executable, "-m", "venv", str(overlay)], check=True)
+        base_site = next((target / "lib").glob("python*/site-packages"))
+        over_site = next((overlay / "lib").glob("python*/site-packages"))
+        (over_site / "chaoscut-shared-deps.pth").write_text(f"{base_site}\n", encoding="utf-8")
+        subprocess.run(
+            [str(overlay / "bin" / "python"), "-m", "pip", "install", "--no-deps", "--no-build-isolation", "--no-index", "-e", "."],
+            check=True,
+        )
+        for tool in ("uv", "uvx"):
+            src = target / "bin" / tool
+            dst = overlay / "bin" / tool
+            if src.exists() and not dst.exists():
+                dst.symlink_to(src)
+        with gh_path.open("a", encoding="utf-8") as f:
+            f.write(f"{overlay / 'bin'}\n")
+
+    def cmd_node(kind: str, work_dir: str) -> None:
+        if kind == "remotion":
+            src_dir = Path("skills/remotion-vertical-short/templates")
+            install_cmd = ["npm", "install", "--no-audit", "--no-fund"]
+        elif kind == "mc-launch":
+            src_dir = Path("shared/templates/automatest-launch-video/mc-launch")
+            install_cmd = ["npm", "ci", "--ignore-scripts", "--no-audit", "--no-fund"]
+        else:
+            raise ValueError(f"Unknown node cache kind: {kind}")
+        node_ver = subprocess.run(["node", "--version"], check=True, capture_output=True, text=True).stdout.strip()
+        h = hashlib.sha256()
+        h.update(f"v1|{kind}|{node_ver}|{platform.machine()}\n".encode())
+        files = ["package.json"]
+        if (src_dir / "package-lock.json").is_file():
+            files.append("package-lock.json")
+        for fn in files:
+            h.update(fn.encode() + b"\0" + (src_dir / fn).read_bytes() + b"\0")
+        digest = h.hexdigest()
+        key = digest[:16]
+        root = cache_root()
+        node_root = root / "node"
+        locks = root / "locks"
+        npm_cache = root / "npm-cache"
+        for d in (node_root, locks, npm_cache):
+            d.mkdir(parents=True, exist_ok=True)
+        target = node_root / f"{kind}-{key}"
+        lock_path = locks / f"node-{kind}-{key}.lock"
+        with lock_path.open("w", encoding="utf-8") as lf:
+            fcntl.flock(lf.fileno(), fcntl.LOCK_EX)
+            ready = target / ".ready"
+            if ready.is_file() and ready.read_text(encoding="utf-8").strip() == digest and (target / "node_modules/.bin/tsc").exists():
+                os.utime(ready, None)
+                print(f"node cache hit: {target}")
+            else:
+                if target.exists():
+                    shutil.rmtree(target)
+                prune_dir(node_root, f"{kind}-", target.name)
+                ensure_disk_headroom(root, target.name)
+                tmp_dir = Path(tempfile.mkdtemp(prefix=f".{kind}-{key}.tmp.", dir=node_root))
+                try:
+                    for fn in files:
+                        shutil.copy2(src_dir / fn, tmp_dir / fn)
+                    env = {**os.environ, "npm_config_cache": str(npm_cache)}
+                    prune_lock_p = root / ".shared-cache-prune.lock"
+                    with open(prune_lock_p, "a+") as plf:
+                        fcntl.flock(plf.fileno(), fcntl.LOCK_SH)
+                        subprocess.run(install_cmd, cwd=tmp_dir, check=True, env=env)
+                    if not (tmp_dir / "node_modules/.bin/tsc").exists():
+                        raise RuntimeError(f"tsc missing after install in {tmp_dir}")
+                    (tmp_dir / ".ready").write_text(digest + "\n", encoding="utf-8")
+                    os.replace(tmp_dir, target)
+                    print(f"node cache built: {target}")
+                except BaseException:
+                    shutil.rmtree(tmp_dir, ignore_errors=True)
+                    raise
+        nm_link = Path(work_dir) / "node_modules"
+        if nm_link.is_symlink() or nm_link.is_file():
+            nm_link.unlink()
+        elif nm_link.is_dir():
+            shutil.rmtree(nm_link)
+        nm_link.symlink_to(target / "node_modules")
+
+    cmd = sys.argv[1]
+    if cmd == "clean":
+        cmd_clean(sys.argv[2:])
+    elif cmd == "venv":
+        cmd_venv(sys.argv[2], sys.argv[3] if len(sys.argv) > 3 else "direct")
+    elif cmd == "node":
+        cmd_node(sys.argv[2], sys.argv[3])
+    else:
+        raise ValueError(f"Unknown command: {cmd}")
+  CPU_MEDIA_MODS_PY: |
+    import os, pathlib, re
+    pat = re.compile(os.environ["MEDIA_TEST_REGEX"])
+    count = int(os.environ.get("SHARD_COUNT", "1"))
+    idx = int(os.environ.get("SHARD_INDEX", "0"))
+    assert count >= 1 and 0 <= idx < count, (idx, count)
+    all_mods = sorted(
+        f"tests.{p.stem}"
+        for p in pathlib.Path("tests").glob("test_*.py")
+        if pat.search(p.read_text(encoding="utf-8", errors="ignore"))
+    )
+    print(" ".join(m for i, m in enumerate(all_mods) if i % count == idx))
+  LV_MEDIA_MODS_PY: |
+    import os, pathlib
+    fast = {f"{m}.py" for m in os.environ["LAUNCH_VIDEO_FAST_TESTS"].split()}
+    media_list = os.environ["LAUNCH_VIDEO_MEDIA_TESTS"].split()
+    media = {f"{m}.py" for m in media_list}
+    actual = {p.name for p in pathlib.Path("shared/templates/automatest-launch-video/tests").glob("test_*.py")}
+    assert not (fast & media), f"overlap: {sorted(fast & media)}"
+    assert fast | media == actual, f"drift: missing={sorted(actual - (fast | media))} extra={sorted((fast | media) - actual)}"
+    count = int(os.environ.get("SHARD_COUNT", "1"))
+    idx = int(os.environ.get("SHARD_INDEX", "0"))
+    assert count >= 1 and 0 <= idx < count, (idx, count)
+    print(" ".join(m for i, m in enumerate(sorted(media_list)) if i % count == idx))
+
+jobs:
+  shift-left-gates:
+    runs-on: ${{ vars.CHAOSCUT_RUNNER || 'ubuntu-latest' }}
+    timeout-minutes: 5
+    outputs:
+      docs_only: ${{ steps.changes.outputs.docs_only }}
+      run_heavy: ${{ steps.changes.outputs.run_heavy }}
+      use_shards: ${{ steps.changes.outputs.use_shards }}
+      shard_count: ${{ steps.changes.outputs.shard_count }}
+      shards: ${{ steps.changes.outputs.shards }}
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          fetch-depth: 0
+
+      - name: Classify changed paths and shard plan
+        id: changes
+        env:
+          EVENT_NAME: ${{ github.event_name }}
+          PR_BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          RAW_SHARD_COUNT: ${{ vars.CI_SHARD_COUNT || '1' }}
+        run: |
+          set -euo pipefail
+          case "$RAW_SHARD_COUNT" in
+            [1-9]|[1-9][0-9]*)
+              SHARD_COUNT="$RAW_SHARD_COUNT"
+              ;;
+            *)
+              echo "Invalid CI_SHARD_COUNT='$RAW_SHARD_COUNT' (must be positive integer)" >&2
+              exit 1
+              ;;
+          esac
+          SHARDS_JSON=$(python3 -c 'import json, sys; print(json.dumps(list(range(int(sys.argv[1])))))' "$SHARD_COUNT")
+          if [ "$SHARD_COUNT" -gt 1 ]; then
+            USE_SHARDS="true"
+          else
+            USE_SHARDS="false"
+          fi
+          DOCS_ONLY="false"
+          RUN_HEAVY="true"
+          if [ "$EVENT_NAME" = "pull_request" ] && [ -n "$PR_BASE_SHA" ] && git cat-file -e "${PR_BASE_SHA}^{commit}" 2>/dev/null; then
+            count=0
+            all_docs=true
+            while IFS= read -r -d '' f; do
+              [ -n "$f" ] || continue
+              count=$((count + 1))
+              case "$f" in
+                docs/setup/dependencies.json|docs/setup/models.lock.json)
+                  all_docs=false
+                  break
+                  ;;
+                *.md|CHANGELOG|CHANGELOG.md|CHANGELOG.txt|CHANGELOG.rst)
+                  ;;
+                *)
+                  all_docs=false
+                  break
+                  ;;
+              esac
+            done < <(git diff --name-only --no-renames -z "${PR_BASE_SHA}...HEAD")
+            if [ "$count" -gt 0 ] && [ "$all_docs" = "true" ]; then
+              DOCS_ONLY="true"
+              RUN_HEAVY="false"
+            fi
+          fi
+          echo "event=$EVENT_NAME docs_only=$DOCS_ONLY run_heavy=$RUN_HEAVY shard_count=$SHARD_COUNT use_shards=$USE_SHARDS shards=$SHARDS_JSON"
+          {
+            echo "docs_only=$DOCS_ONLY"
+            echo "run_heavy=$RUN_HEAVY"
+            echo "use_shards=$USE_SHARDS"
+            echo "shard_count=$SHARD_COUNT"
+            echo "shards=$SHARDS_JSON"
+          } >> "$GITHUB_OUTPUT"
+
+      - name: Set up Python 3.12
+        if: ${{ vars.CHAOSCUT_RUNNER != 'self-hosted' }}
+        uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7
+        with:
+          python-version: "3.12"
+          cache: pip
+
+      - name: Activate cached CI venv (self-hosted)
+        if: ${{ vars.CHAOSCUT_RUNNER == 'self-hosted' }}
+        run: python3 -c "$CI_CACHE_PY" venv static direct
+
+      - name: Install minimal static gate deps
+        if: ${{ vars.CHAOSCUT_RUNNER != 'self-hosted' }}
+        run: python -m pip install -c requirements-lock.txt pyyaml
+
+      - name: Syntax-check every shell script and byte-compile every Python file
+        run: |
+          bash -n shared/scripts/*.sh
+          git ls-files '*.sh' | xargs -r -n1 bash -n
+          git ls-files '*.py' | xargs -r python3 -m py_compile
+
+      - name: Run shift-left consistency preflight and fast contract suites
+        env:
+          VP_AB_BASE: ${{ github.event.pull_request.base.sha || github.event.before }}
+        run: |
+          python3 shared/scripts/shift_left_preflight.py
+          python3 -m unittest tests.test_cards tests.test_skill_router tests.test_no_duplicate_assets tests.test_repo_hygiene tests.test_stage_gates_declaration tests.test_no_qissat_liba tests.test_shift_left_preflight tests.test_avatar_voice_dub_skills tests.test_video_producer_modes tests.test_round9.HouseLiteralsLeaveScripts.test_no_house_literals_in_scripts tests.test_round9.HouseLiteralsLeaveScripts.test_scripts_read_the_house_keys tests.test_round9.HouseLiteralsLeaveScripts.test_podcast_chain_keeps_its_own_dfn_limit tests.test_round9.HouseLiteralsLeaveScripts.test_shell_defaults_come_from_house tests.test_round9.DepsAndReadmeLayout tests.test_round9.VramUnitsDefinedOnce -v
+
+  cpu-tests-fast:
+    needs: [shift-left-gates]
+    runs-on: ${{ vars.CHAOSCUT_RUNNER || 'ubuntu-latest' }}
+    timeout-minutes: 10
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+
+      - name: Set up Python 3.12
+        if: ${{ vars.CHAOSCUT_RUNNER != 'self-hosted' }}
+        uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7
+        with:
+          python-version: "3.12"
+          cache: pip
+
+      - name: Activate cached CI venv overlay (self-hosted)
+        if: ${{ vars.CHAOSCUT_RUNNER == 'self-hosted' }}
+        run: python3 -c "$CI_CACHE_PY" venv test overlay
+
+      - name: Set up Node 24 (template export tests)
+        if: ${{ vars.CHAOSCUT_RUNNER != 'self-hosted' }}
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7
+        with:
+          node-version: "24"
+
+      - name: Install test dependencies
+        if: ${{ vars.CHAOSCUT_RUNNER != 'self-hosted' }}
+        run: python -m pip install --upgrade pip && pip install -c requirements-lock.txt -e ".[test]"
+
+      - name: Run fast pure-unit tests
+        env:
+          REQUIRE_TOOLS: "1"
+          CHAOSCUT_ALLOW_CPU_TESTS: "1"
+        run: |
+          mods=$(python3 -c '
+          import os, pathlib, re
+          pat = re.compile(os.environ["MEDIA_TEST_REGEX"])
+          print(" ".join(f"tests.{p.stem}" for p in sorted(pathlib.Path("tests").glob("test_*.py")) if not pat.search(p.read_text(encoding="utf-8", errors="ignore"))))
+          ')
+          echo "fast modules: $mods"
+          test -n "$mods"
+          python3 -m unittest $mods -v
+          PYTHONPATH=shared/templates/automatest-launch-video/tests python3 -m unittest $LAUNCH_VIDEO_FAST_TESTS -v
+
+      - name: Clean temporary CI artifacts
+        if: always()
+        run: python3 -c "$CI_CACHE_PY" clean ci-venv
+
+  cpu-tests-shards:
+    needs: [shift-left-gates, cpu-tests-fast]
+    if: ${{ success() && needs.shift-left-gates.outputs.run_heavy == 'true' && needs.shift-left-gates.outputs.use_shards == 'true' }}
+    runs-on: ${{ vars.CHAOSCUT_RUNNER || 'ubuntu-latest' }}
+    timeout-minutes: 40
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: ${{ fromJSON(needs.shift-left-gates.outputs.shards) }}
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+
+      - name: Install system FFmpeg
+        if: ${{ vars.CHAOSCUT_RUNNER != 'self-hosted' }}
+        run: sudo apt-get update && sudo apt-get install -y --no-install-recommends ffmpeg
+
+      - name: Set up Python 3.12
+        if: ${{ vars.CHAOSCUT_RUNNER != 'self-hosted' }}
+        uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7
+        with:
+          python-version: "3.12"
+          cache: pip
+
+      - name: Activate cached CI venv overlay (self-hosted)
+        if: ${{ vars.CHAOSCUT_RUNNER == 'self-hosted' }}
+        run: python3 -c "$CI_CACHE_PY" venv test overlay
+
+      - name: Set up Node 24 (caption bidi test)
+        if: ${{ vars.CHAOSCUT_RUNNER != 'self-hosted' }}
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7
+        with:
+          node-version: "24"
+
+      - name: Type-check the Remotion Short templates (tsc --noEmit)
+        if: ${{ matrix.shard == 0 }}
+        run: |
+          set -euo pipefail
+          python3 -c "$CI_CACHE_PY" clean remotion-tsc
+          D="$RUNNER_TEMP/remotion-tsc"
+          mkdir -p "$D/src" "$D/public/brand" "$D/public/data"
+          cp skills/remotion-vertical-short/templates/{package.json,tsconfig.json,remotion.config.ts} "$D/"
+          for f in skills/remotion-vertical-short/templates/*.ts skills/remotion-vertical-short/templates/*.tsx; do
+            case "$f" in *remotion.config.ts) ;; *) cp "$f" "$D/src/";; esac
+          done
+          cp skills/presenter-framing-vertical/templates/*.tsx skills/short-cold-open/templates/ColdOpen.tsx skills/end-card-stinger/templates/EndCard.tsx skills/motion-graphics-beats/templates/Beats.tsx "$D/src/"
+          cp shared/house-standards.json "$D/public/brand/house-standards.json"
+          cp skills/brand-kit-manifest/templates/brand-kit.example.json "$D/public/brand/brand-kit.json"
+          cp skills/remotion-vertical-short/templates/storyboard.example.json "$D/public/data/storyboard.json"
+          echo '{"words": []}' > "$D/public/data/words.json"
+          if [ "$CHAOSCUT_RUNNER_ENV" = "self-hosted" ]; then
+            python3 -c "$CI_CACHE_PY" node remotion "$D"
+            cd "$D" && ./node_modules/.bin/tsc --noEmit -p .
+          else
+            cd "$D" && npm install --no-audit --no-fund && npx tsc --noEmit -p .
+          fi
+
+      - name: Install test dependencies
+        if: ${{ vars.CHAOSCUT_RUNNER != 'self-hosted' }}
+        run: python -m pip install --upgrade pip && pip install -c requirements-lock.txt -e ".[test]"
+
+      - name: Run heavy media CPU unit tests
+        env:
+          REQUIRE_TOOLS: "1"
+          CHAOSCUT_ALLOW_CPU_TESTS: "1"
+          SHARD_COUNT: ${{ needs.shift-left-gates.outputs.shard_count }}
+          SHARD_INDEX: ${{ matrix.shard }}
+        run: |
+          mods=$(python3 -c "$CPU_MEDIA_MODS_PY")
+          echo "media modules (shard ${SHARD_INDEX}/${SHARD_COUNT}): $mods"
+          if [ -z "$mods" ]; then
+            [ "$SHARD_COUNT" -gt 1 ] || { echo "empty media module list"; exit 1; }
+            echo "no modules assigned to shard ${SHARD_INDEX}/${SHARD_COUNT}"
+            exit 0
+          fi
+          python3 -m unittest $mods -v
+
+      - name: QA gate must FAIL the committed bad fixture (black picture + loud tone, no presenter inputs)
+        if: ${{ matrix.shard == 0 }}
+        run: |
+          set +e
+          out=$(bash skills/video-qa-gate/scripts/qa_gate.sh tests/fixtures/bad_black_tone_short.mp4); rc=$?
+          echo "$out"
+          [ "$rc" -ne 0 ] || { echo "gate passed a bad fixture"; exit 1; }
+          grep -q "FAIL black" <<<"$out" && grep -q "FAIL face_keepout (not checked" <<<"$out" && grep -q "FAIL edge_halo (not checked" <<<"$out" && grep -q "FAIL plan (not checked" <<<"$out"
+
+      - name: Smoke-check installed CLI entrypoints
+        if: ${{ matrix.shard == 0 }}
+        run: |
+          chaos-cut-ctl --version
+          chaos-cut-ctl list-modes >/dev/null
+          chaos-cut --version
+          video-producer-ctl --version
+          video-producer-ctl list-modes >/dev/null
+          produce-unified-episode --version
+
+      - name: Clean temporary CI artifacts
+        if: always()
+        run: python3 -c "$CI_CACHE_PY" clean ci-venv remotion-tsc
+
+  cpu-tests:
+    needs: [shift-left-gates, cpu-tests-fast, cpu-tests-shards]
+    if: ${{ !cancelled() && needs.shift-left-gates.result == 'success' && needs.cpu-tests-fast.result == 'success' && needs.shift-left-gates.outputs.run_heavy == 'true' && (needs.shift-left-gates.outputs.use_shards != 'true' || needs.cpu-tests-shards.result != 'skipped') }}
+    runs-on: ${{ vars.CHAOSCUT_RUNNER || 'ubuntu-latest' }}
+    timeout-minutes: 40
+    steps:
+      - name: Verify sharded cpu-tests result
+        if: ${{ needs.shift-left-gates.outputs.use_shards == 'true' }}
+        env:
+          SHARDS_RESULT: ${{ needs.cpu-tests-shards.result }}
+        run: |
+          echo "cpu-tests-shards result: $SHARDS_RESULT"
+          [ "$SHARDS_RESULT" = "success" ]
+
+      - name: Check out repository
+        if: ${{ needs.shift-left-gates.outputs.use_shards != 'true' }}
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+
+      - name: Install system FFmpeg
+        if: ${{ needs.shift-left-gates.outputs.use_shards != 'true' && vars.CHAOSCUT_RUNNER != 'self-hosted' }}
+        run: sudo apt-get update && sudo apt-get install -y --no-install-recommends ffmpeg
+
+      - name: Set up Python 3.12
+        if: ${{ needs.shift-left-gates.outputs.use_shards != 'true' && vars.CHAOSCUT_RUNNER != 'self-hosted' }}
+        uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7
+        with:
+          python-version: "3.12"
+          cache: pip
+
+      - name: Activate cached CI venv overlay (self-hosted)
+        if: ${{ needs.shift-left-gates.outputs.use_shards != 'true' && vars.CHAOSCUT_RUNNER == 'self-hosted' }}
+        run: python3 -c "$CI_CACHE_PY" venv test overlay
+
+      - name: Set up Node 24 (caption bidi test)
+        if: ${{ needs.shift-left-gates.outputs.use_shards != 'true' && vars.CHAOSCUT_RUNNER != 'self-hosted' }}
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7
+        with:
+          node-version: "24"
+
+      - name: Type-check the Remotion Short templates (tsc --noEmit)
+        if: ${{ needs.shift-left-gates.outputs.use_shards != 'true' }}
+        run: |
+          set -euo pipefail
+          python3 -c "$CI_CACHE_PY" clean remotion-tsc
+          D="$RUNNER_TEMP/remotion-tsc"
+          mkdir -p "$D/src" "$D/public/brand" "$D/public/data"
+          cp skills/remotion-vertical-short/templates/{package.json,tsconfig.json,remotion.config.ts} "$D/"
+          for f in skills/remotion-vertical-short/templates/*.ts skills/remotion-vertical-short/templates/*.tsx; do
+            case "$f" in *remotion.config.ts) ;; *) cp "$f" "$D/src/";; esac
+          done
+          cp skills/presenter-framing-vertical/templates/*.tsx skills/short-cold-open/templates/ColdOpen.tsx skills/end-card-stinger/templates/EndCard.tsx skills/motion-graphics-beats/templates/Beats.tsx "$D/src/"
+          cp shared/house-standards.json "$D/public/brand/house-standards.json"
+          cp skills/brand-kit-manifest/templates/brand-kit.example.json "$D/public/brand/brand-kit.json"
+          cp skills/remotion-vertical-short/templates/storyboard.example.json "$D/public/data/storyboard.json"
+          echo '{"words": []}' > "$D/public/data/words.json"
+          if [ "$CHAOSCUT_RUNNER_ENV" = "self-hosted" ]; then
+            python3 -c "$CI_CACHE_PY" node remotion "$D"
+            cd "$D" && ./node_modules/.bin/tsc --noEmit -p .
+          else
+            cd "$D" && npm install --no-audit --no-fund && npx tsc --noEmit -p .
+          fi
+
+      - name: Install test dependencies
+        if: ${{ needs.shift-left-gates.outputs.use_shards != 'true' && vars.CHAOSCUT_RUNNER != 'self-hosted' }}
+        run: python -m pip install --upgrade pip && pip install -c requirements-lock.txt -e ".[test]"
+
+      - name: Run heavy media CPU unit tests
+        if: ${{ needs.shift-left-gates.outputs.use_shards != 'true' }}
+        env:
+          REQUIRE_TOOLS: "1"
+          CHAOSCUT_ALLOW_CPU_TESTS: "1"
+          SHARD_COUNT: "1"
+          SHARD_INDEX: "0"
+        run: |
+          mods=$(python3 -c "$CPU_MEDIA_MODS_PY")
+          echo "media modules: $mods"
+          test -n "$mods"
+          python3 -m unittest $mods -v
+
+      - name: QA gate must FAIL the committed bad fixture (black picture + loud tone, no presenter inputs)
+        if: ${{ needs.shift-left-gates.outputs.use_shards != 'true' }}
+        run: |
+          set +e
+          out=$(bash skills/video-qa-gate/scripts/qa_gate.sh tests/fixtures/bad_black_tone_short.mp4); rc=$?
+          echo "$out"
+          [ "$rc" -ne 0 ] || { echo "gate passed a bad fixture"; exit 1; }
+          grep -q "FAIL black" <<<"$out" && grep -q "FAIL face_keepout (not checked" <<<"$out" && grep -q "FAIL edge_halo (not checked" <<<"$out" && grep -q "FAIL plan (not checked" <<<"$out"
+
+      - name: Smoke-check installed CLI entrypoints
+        if: ${{ needs.shift-left-gates.outputs.use_shards != 'true' }}
+        run: |
+          chaos-cut-ctl --version
+          chaos-cut-ctl list-modes >/dev/null
+          chaos-cut --version
+          video-producer-ctl --version
+          video-producer-ctl list-modes >/dev/null
+          produce-unified-episode --version
+
+      - name: Clean temporary CI artifacts
+        if: ${{ always() && needs.shift-left-gates.outputs.use_shards != 'true' }}
+        run: python3 -c "$CI_CACHE_PY" clean ci-venv remotion-tsc
+
+  launch-video-tests-shards:
+    needs: [shift-left-gates]
+    if: ${{ success() && needs.shift-left-gates.outputs.run_heavy == 'true' && needs.shift-left-gates.outputs.use_shards == 'true' }}
+    runs-on: ${{ vars.CHAOSCUT_RUNNER || 'ubuntu-latest' }}
+    timeout-minutes: 55
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: ${{ fromJSON(needs.shift-left-gates.outputs.shards) }}
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+
+      - name: Install system FFmpeg and fonts
+        if: ${{ vars.CHAOSCUT_RUNNER != 'self-hosted' }}
+        run: sudo apt-get update && sudo apt-get install -y --no-install-recommends ffmpeg fontconfig fonts-dejavu-core
+
+      - name: Set up Python 3.12
+        if: ${{ vars.CHAOSCUT_RUNNER != 'self-hosted' }}
+        uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7
+        with:
+          python-version: "3.12"
+          cache: pip
+
+      - name: Activate cached CI venv overlay (self-hosted)
+        if: ${{ vars.CHAOSCUT_RUNNER == 'self-hosted' }}
+        run: python3 -c "$CI_CACHE_PY" venv test overlay
+
+      - name: Set up Node 24 (Motion Canvas launch-video template)
+        if: ${{ vars.CHAOSCUT_RUNNER != 'self-hosted' }}
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7
+        with:
+          node-version: "24"
+          cache: npm
+          cache-dependency-path: shared/templates/automatest-launch-video/mc-launch/package-lock.json
+
+      - name: Type-check Motion Canvas launch-video template (tsc --noEmit)
+        if: ${{ matrix.shard == 0 }}
+        run: |
+          set -euo pipefail
+          python3 -c "$CI_CACHE_PY" clean mc-launch-tsc
+          D="$RUNNER_TEMP/mc-launch-tsc"
+          mkdir -p "$D/mc-launch"
+          cp shared/templates/automatest-launch-video/brand-kit.json "$D/brand-kit.json"
+          cp shared/templates/automatest-launch-video/mc-launch/package.json shared/templates/automatest-launch-video/mc-launch/package-lock.json shared/templates/automatest-launch-video/mc-launch/tsconfig.json "$D/mc-launch/"
+          cp -r shared/templates/automatest-launch-video/mc-launch/src "$D/mc-launch/"
+          if [ "$CHAOSCUT_RUNNER_ENV" = "self-hosted" ]; then
+            python3 -c "$CI_CACHE_PY" node mc-launch "$D/mc-launch"
+            cd "$D/mc-launch" && ./node_modules/.bin/tsc --noEmit -p .
+          else
+            cd "$D/mc-launch" && npm ci --ignore-scripts --no-audit --no-fund && npx tsc --noEmit -p .
+          fi
+
+      - name: Install test dependencies
+        if: ${{ vars.CHAOSCUT_RUNNER != 'self-hosted' }}
+        run: python -m pip install --upgrade pip && pip install -c requirements-lock.txt -e ".[test]"
+
+      - name: Run launch-video media unit suites
+        env:
+          REQUIRE_TOOLS: "1"
+          CHAOSCUT_ALLOW_CPU_TESTS: "1"
+          SHARD_COUNT: ${{ needs.shift-left-gates.outputs.shard_count }}
+          SHARD_INDEX: ${{ matrix.shard }}
+        run: |
+          mods=$(python3 -c "$LV_MEDIA_MODS_PY")
+          echo "launch-video media modules (shard ${SHARD_INDEX}/${SHARD_COUNT}): $mods"
+          if [ -z "$mods" ]; then
+            [ "$SHARD_COUNT" -gt 1 ] || { echo "empty launch-video media list"; exit 1; }
+            echo "no modules assigned to shard ${SHARD_INDEX}/${SHARD_COUNT}"
+            exit 0
+          fi
+          PYTHONPATH=shared/templates/automatest-launch-video/tests python3 -m unittest $mods -v
+
+      - name: Clean temporary CI artifacts
+        if: always()
+        run: python3 -c "$CI_CACHE_PY" clean ci-venv mc-launch-tsc
+
+  launch-video-tests:
+    needs: [shift-left-gates, launch-video-tests-shards]
+    if: ${{ !cancelled() && needs.shift-left-gates.result == 'success' && needs.shift-left-gates.outputs.run_heavy == 'true' && (needs.shift-left-gates.outputs.use_shards != 'true' || needs.launch-video-tests-shards.result != 'skipped') }}
+    runs-on: ${{ vars.CHAOSCUT_RUNNER || 'ubuntu-latest' }}
+    timeout-minutes: 55
+    steps:
+      - name: Verify sharded launch-video-tests result
+        if: ${{ needs.shift-left-gates.outputs.use_shards == 'true' }}
+        env:
+          SHARDS_RESULT: ${{ needs.launch-video-tests-shards.result }}
+        run: |
+          echo "launch-video-tests-shards result: $SHARDS_RESULT"
+          [ "$SHARDS_RESULT" = "success" ]
+
+      - name: Check out repository
+        if: ${{ needs.shift-left-gates.outputs.use_shards != 'true' }}
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+
+      - name: Install system FFmpeg and fonts
+        if: ${{ needs.shift-left-gates.outputs.use_shards != 'true' && vars.CHAOSCUT_RUNNER != 'self-hosted' }}
+        run: sudo apt-get update && sudo apt-get install -y --no-install-recommends ffmpeg fontconfig fonts-dejavu-core
+
+      - name: Set up Python 3.12
+        if: ${{ needs.shift-left-gates.outputs.use_shards != 'true' && vars.CHAOSCUT_RUNNER != 'self-hosted' }}
+        uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7
+        with:
+          python-version: "3.12"
+          cache: pip
+
+      - name: Activate cached CI venv overlay (self-hosted)
+        if: ${{ needs.shift-left-gates.outputs.use_shards != 'true' && vars.CHAOSCUT_RUNNER == 'self-hosted' }}
+        run: python3 -c "$CI_CACHE_PY" venv test overlay
+
+      - name: Set up Node 24 (Motion Canvas launch-video template)
+        if: ${{ needs.shift-left-gates.outputs.use_shards != 'true' && vars.CHAOSCUT_RUNNER != 'self-hosted' }}
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7
+        with:
+          node-version: "24"
+          cache: npm
+          cache-dependency-path: shared/templates/automatest-launch-video/mc-launch/package-lock.json
+
+      - name: Type-check Motion Canvas launch-video template (tsc --noEmit)
+        if: ${{ needs.shift-left-gates.outputs.use_shards != 'true' }}
+        run: |
+          set -euo pipefail
+          python3 -c "$CI_CACHE_PY" clean mc-launch-tsc
+          D="$RUNNER_TEMP/mc-launch-tsc"
+          mkdir -p "$D/mc-launch"
+          cp shared/templates/automatest-launch-video/brand-kit.json "$D/brand-kit.json"
+          cp shared/templates/automatest-launch-video/mc-launch/package.json shared/templates/automatest-launch-video/mc-launch/package-lock.json shared/templates/automatest-launch-video/mc-launch/tsconfig.json "$D/mc-launch/"
+          cp -r shared/templates/automatest-launch-video/mc-launch/src "$D/mc-launch/"
+          if [ "$CHAOSCUT_RUNNER_ENV" = "self-hosted" ]; then
+            python3 -c "$CI_CACHE_PY" node mc-launch "$D/mc-launch"
+            cd "$D/mc-launch" && ./node_modules/.bin/tsc --noEmit -p .
+          else
+            cd "$D/mc-launch" && npm ci --ignore-scripts --no-audit --no-fund && npx tsc --noEmit -p .
+          fi
+
+      - name: Install test dependencies
+        if: ${{ needs.shift-left-gates.outputs.use_shards != 'true' && vars.CHAOSCUT_RUNNER != 'self-hosted' }}
+        run: python -m pip install --upgrade pip && pip install -c requirements-lock.txt -e ".[test]"
+
+      - name: Run launch-video media unit suites
+        if: ${{ needs.shift-left-gates.outputs.use_shards != 'true' }}
+        env:
+          REQUIRE_TOOLS: "1"
+          CHAOSCUT_ALLOW_CPU_TESTS: "1"
+          SHARD_COUNT: "1"
+          SHARD_INDEX: "0"
+        run: |
+          mods=$(python3 -c "$LV_MEDIA_MODS_PY")
+          echo "launch-video media modules: $mods"
+          test -n "$mods"
+          PYTHONPATH=shared/templates/automatest-launch-video/tests python3 -m unittest $mods -v
+
+      - name: Clean temporary CI artifacts
+        if: ${{ always() && needs.shift-left-gates.outputs.use_shards != 'true' }}
+        run: python3 -c "$CI_CACHE_PY" clean ci-venv mc-launch-tsc
+
+  setup-doctor:
+    needs: [shift-left-gates]
+    runs-on: ${{ vars.CHAOSCUT_RUNNER || 'ubuntu-latest' }}
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          fetch-depth: 0
+      - name: Install system packages (minimal profile, no GPU)
+        if: ${{ vars.CHAOSCUT_RUNNER != 'self-hosted' }}
+        run: sudo apt-get update && sudo apt-get install -y --no-install-recommends ffmpeg fontconfig fonts-dejavu-core jq
+      - if: ${{ vars.CHAOSCUT_RUNNER != 'self-hosted' }}
+        uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7
+        with:
+          python-version: "3.12"
+          cache: pip
+      - name: Activate cached CI venv overlay (self-hosted)
+        if: ${{ vars.CHAOSCUT_RUNNER == 'self-hosted' }}
+        run: python3 -c "$CI_CACHE_PY" venv media overlay
+      - name: Install core venv packages
+        if: ${{ vars.CHAOSCUT_RUNNER != 'self-hosted' }}
+        run: python -m pip install --upgrade pip && pip install -c requirements-lock.txt -e ".[test,media]"
+      - name: Install uv (declared required system tool in docs/setup/dependencies.json)
+        if: ${{ vars.CHAOSCUT_RUNNER != 'self-hosted' }}
+        run: python -m pip install uv==0.13.13
+      - name: Doctor (light; manifests, brand-kit fonts, core tools and imports)
+        run: python3 scripts/setup/doctor.py --light
+      - name: PREREQUISITES.md is generated from the manifests
+        run: python3 scripts/setup/render_prereqs.py --check
+      - name: A/B replacement rule (changed verified pins need a passing ab_record)
+        env:
+          VP_AB_BASE: ${{ github.event.pull_request.base.sha || github.event.before }}
+        run: python3 scripts/setup/check_ab_policy.py
+      - name: Dependency completeness, fetch_models, doctor, verification and A/B tests
+        run: python3 -m unittest tests.test_setup_selfcontained tests.test_setup_verification -v
+      - name: Bootstrap dry run (all profiles, nothing changed)
+        run: bash scripts/setup/bootstrap.sh --dry-run --profile all --skip-models
+      - name: Models lock lists only sha-pinned large files
+        run: python3 scripts/setup/fetch_models.py --list --profile all
+
+      - name: Clean temporary CI artifacts
+        if: always()
+        run: python3 -c "$CI_CACHE_PY" clean ci-venv
+
+  update-check:
+    # Optional and non-blocking: reports newer upstream versions and stale verifications; never changes a lock.
+    if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'
+    runs-on: ${{ vars.CHAOSCUT_RUNNER || 'ubuntu-latest' }}
+    timeout-minutes: 15
+    continue-on-error: true
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+      - if: ${{ vars.CHAOSCUT_RUNNER != 'self-hosted' }}
+        uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7
+        with:
+          python-version: "3.12"
+      - name: Report (markdown + JSON)
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: python3 scripts/setup/check_updates.py --md update-report.md --json update-report.json && cat update-report.md >> "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        with:
+          name: update-report
+          path: |
+            update-report.md
+            update-report.json
+
+  secret-scan:
+    runs-on: ${{ vars.CHAOSCUT_RUNNER || 'ubuntu-latest' }}
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          fetch-depth: 0
+      - name: gitleaks (CLI, pinned and checksum-verified)
+        env:
+          GL_VER: "8.30.1"
+          GL_SHA256: "551f6fc83ea457d62a0d98237cbad105af8d557003051f41f3e7ca7b3f2470eb"  # official gitleaks_8.30.1_checksums.txt, linux_x64
+        run: |
+          base="https://github.com/gitleaks/gitleaks/releases/download/v${GL_VER}"
+          curl -fsSLO --output-dir "$RUNNER_TEMP" "${base}/gitleaks_${GL_VER}_linux_x64.tar.gz"
+          curl -fsSLO --output-dir "$RUNNER_TEMP" "${base}/gitleaks_${GL_VER}_checksums.txt"
+          (cd "$RUNNER_TEMP" && grep " gitleaks_${GL_VER}_linux_x64.tar.gz$" "gitleaks_${GL_VER}_checksums.txt" | sha256sum -c - && echo "${GL_SHA256}  gitleaks_${GL_VER}_linux_x64.tar.gz" | sha256sum -c - && tar xzf "gitleaks_${GL_VER}_linux_x64.tar.gz" gitleaks)
+          "$RUNNER_TEMP/gitleaks" detect --source . --redact --no-banner
+
+      - name: Clean temporary CI artifacts
+        if: always()
+        run: rm -f "$RUNNER_TEMP"/gitleaks*

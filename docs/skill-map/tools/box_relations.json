@@ -1,0 +1,142 @@
+{
+ "ai-generated-asset-provenance": [
+  "SKILL.md-only mirror of the repo skill; SKILL.md has drifted, scripts and references exist only in the repo",
+  "skills/governance/ai-generated-asset-provenance"
+ ],
+ "anime-portrait-talking-rig": [
+  "SKILL.md-only mirror of the repo skill; SKILL.md has drifted, scripts and references exist only in the repo",
+  "skills/animation/anime-portrait-talking-rig"
+ ],
+ "avatar-likeness-voice-acceptance": [
+  "SKILL.md-only mirror of the repo skill; SKILL.md has drifted, scripts and references exist only in the repo",
+  "skills/avatars/avatar-likeness-voice-acceptance"
+ ],
+ "brand-video-pipeline": [
+  "SKILL.md-only mirror of the repo skill; SKILL.md has drifted, scripts and references exist only in the repo",
+  "skills/pipeline/brand-video-pipeline"
+ ],
+ "broll-fair-use-sourcing": [
+  "SKILL.md-only mirror of the repo skill; SKILL.md has drifted, scripts and references exist only in the repo",
+  "skills/pipeline/broll-fair-use-sourcing"
+ ],
+ "expressive-voice-recording-script": [
+  "SKILL.md-only mirror of the repo skill; SKILL.md has drifted, scripts and references exist only in the repo",
+  "skills/voice/expressive-voice-recording-script"
+ ],
+ "external-review-triage": [
+  "SKILL.md-only mirror of the repo skill; SKILL.md has drifted, scripts and references exist only in the repo",
+  "skills/qa/external-review-triage"
+ ],
+ "gpu-job-on-shared-workstation": [
+  "SKILL.md-only mirror of the repo skill; SKILL.md has drifted, scripts and references exist only in the repo",
+  "skills/hardware/gpu-job-on-shared-workstation"
+ ],
+ "meaning-first-dub-localization": [
+  "SKILL.md-only mirror of the repo skill; SKILL.md has drifted, scripts and references exist only in the repo",
+  "skills/voice/meaning-first-dub-localization"
+ ],
+ "presenter-matting": [
+  "SKILL.md-only mirror of the repo skill; SKILL.md has drifted, scripts and references exist only in the repo",
+  "skills/presenter/presenter-matting"
+ ],
+ "remotion-vertical-short": [
+  "SKILL.md-only mirror of the repo skill; SKILL.md has drifted, scripts and references exist only in the repo",
+  "skills/pipeline/remotion-vertical-short"
+ ],
+ "retro-bgm-sfx": [
+  "SKILL.md-only mirror of the repo skill; SKILL.md has drifted, scripts and references exist only in the repo",
+  "skills/audio/retro-bgm-sfx"
+ ],
+ "tts-voice-clone-ab-tuning": [
+  "SKILL.md-only mirror of the repo skill; SKILL.md has drifted, scripts and references exist only in the repo",
+  "skills/voice/tts-voice-clone-ab-tuning"
+ ],
+ "video-delivery-drive-and-publish": [
+  "SKILL.md-only mirror of the repo skill; SKILL.md has drifted, scripts and references exist only in the repo",
+  "skills/delivery/video-delivery-drive-and-publish"
+ ],
+ "video-qa-gate": [
+  "SKILL.md-only mirror of the repo skill; SKILL.md has drifted, scripts and references exist only in the repo",
+  "skills/qa/video-qa-gate"
+ ],
+ "voice-cleanup-loudness": [
+  "SKILL.md-only mirror of the repo skill; SKILL.md has drifted, scripts and references exist only in the repo",
+  "skills/audio/voice-cleanup-loudness"
+ ],
+ "word-captions-arabic-english": [
+  "SKILL.md-only mirror of the repo skill; SKILL.md has drifted, scripts and references exist only in the repo",
+  "skills/captions/word-captions-arabic-english"
+ ],
+ "arabic-rtl-copy-and-render-qa": [
+  "Box-only; video-relevant: Arabic and RTL copy and render QA (the captions skill and cards rely on its rules)",
+  "Proposed: bring into the repo as skills/captions/arabic-rtl-copy-and-render-qa, or keep box-level and link it as external"
+ ],
+ "automatest-voice": [
+  "Box-only; Automatest brand voice for written copy (emails, page replies), not video",
+  "Stay box-level; link from brands/automatest/kit as the written-voice reference"
+ ],
+ "speech-clip-content-qa": [
+  "Box-only; QA of clips cut from recorded speech; referenced (dead) by cards/aspects/captions-ar-en.md",
+  "Proposed: bring into repo as skills/qa/speech-clip-content-qa, or keep box-level and mark the card link as external"
+ ],
+ "social-posting-readback-and-scheduling": [
+  "Box-only; posting readback and scheduler rules (publish side)",
+  "Stay box-level; link from skills/delivery/publish-metadata-preflight as an external prerequisite"
+ ],
+ "bots-brain-contribution": [
+  "Retired 2026-12-21 (bots-brain archived); shared harness lessons route to AutomatestHQ/chaos-engine",
+  "Retired; listed in AUDIT.md for historical provenance only"
+ ],
+ "chaosengine-bot-entry": [
+  "Box-only governance: harness entry and delete guard",
+  "Stay box-level (governance); the entry points to it first"
+ ],
+ "safe-delete-and-backup-verification": [
+  "Box-only governance: delete guard and backup checks",
+  "Stay box-level (governance)"
+ ],
+ "scoped-adversarial-signoff": [
+  "Box-only governance: scoped sign-off and fresh adversarial review",
+  "Stay box-level (governance); video-qa-gate cites the idea"
+ ],
+ "orchestrator-delivery-discipline": [
+  "Box-only governance: orchestration and proof of done",
+  "Stay box-level (governance)"
+ ],
+ "usage-and-context-economy": [
+  "Box-only governance: checkpoints and context economy",
+  "Stay box-level (governance)"
+ ],
+ "privacy-safe-skill-authoring": [
+  "Box-only governance: keeps private data out of skills",
+  "Stay box-level; applies to every skill in this repo"
+ ],
+ "repo-consolidation-with-history": [
+  "Box-only governance: repo merges with history",
+  "Stay box-level (governance)"
+ ],
+ "delegate-via-grok-cli": [
+  "Box-only governance: delegation through Grok CLI",
+  "Stay box-level (governance)"
+ ],
+ "cms-website-live-acceptance": [
+  "Box-only; website work, not video",
+  "Out of scope for the video tree"
+ ],
+ "inbox-reply-hygiene": [
+  "Box-only; inbox replies, not video",
+  "Out of scope for the video tree"
+ ],
+ "job-applications": [
+  "Box-only; job applications, not video",
+  "Out of scope for the video tree"
+ ],
+ "job-lead-triage-and-verification": [
+  "Box-only; job leads, not video",
+  "Out of scope for the video tree"
+ ],
+ "training-deck-design": [
+  "Box-only; slide decks for courses (Automatest), not video",
+  "Out of scope for the video tree; may be linked from brands/automatest/kit"
+ ]
+}

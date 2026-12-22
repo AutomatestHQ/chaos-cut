@@ -1,0 +1,26 @@
+{
+  "schema": "chaoscut.retired_skills.v1",
+  "retired": {
+    "ai-video-restore-relight": {
+      "superseded_by": "presenter-plate-cleanup",
+      "also_see": [
+        "avatar-realistic-digital-twin"
+      ],
+      "retired_date": "2026-12-20",
+      "issue": 180,
+      "reason": "7-line redirect stub retired; restoration/cleanup rules and optics/license references live in presenter-plate-cleanup, avatar-realistic-digital-twin, and cards/aspects/."
+    },
+    "automatest-motion-graphics": {
+      "superseded_by": [
+        "automatest-shorts",
+        "automatest-launch-video"
+      ],
+      "also_see": [
+        "brand-kit-manifest"
+      ],
+      "retired_date": "2026-12-20",
+      "issue": 180,
+      "reason": "Canonical Automatest motion-graphics rules folded into automatest-shorts (9:16 + automatest-anime-short/v1) and automatest-launch-video (16:9 launch/teaching) instead of adding a duplicate fourth Automatest skill folder."
+    }
+  }
+}

@@ -1,0 +1,15 @@
+# Runs claude-animation-skills map-route without GSAP: the template never references it, so the vendor link and the setup check for it are skipped.
+import runpy, sys
+from pathlib import Path
+CA = Path(sys.argv[1]); sys.path.insert(0, str(CA / "kit"))
+import anim
+_link = anim.link
+anim.link = lambda src, dst: None if "gsap" in str(src).lower() else _link(src, dst)
+def check_setup(three):
+    if three and not (anim.KIT / "node_modules" / "three" / "build" / "three.module.js").exists():
+        sys.exit("three.js missing")
+anim.check_setup = check_setup
+html = (CA / "skills/map-route/template.html").read_text(encoding="utf-8")
+assert "gsap" not in html.lower(), "template references GSAP"
+sys.argv = ["build.py", sys.argv[2]]
+runpy.run_path(str(CA / "skills/map-route/build.py"), run_name="__main__")

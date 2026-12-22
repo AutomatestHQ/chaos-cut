@@ -1,0 +1,21 @@
+# Skill QA declaration. Schema: docs/skill-map/QA_SCHEMA.md. Thresholds name house keys only (shared/house-standards.json).
+schema: video-producer/skill-qa/v1
+skill: matte-temporal-smoothing
+status: active
+items:
+- id: matte-temporal-smoothing.edge_shimmer
+  title: Matte edge does not shimmer
+  description: Temporal smoothing left no edge shimmer.
+  kind: mechanical
+  severity: major
+  stage: compose
+  thresholds:
+  - key: qa_thresholds.alpha_edge_shimmer_max
+    op: <=
+    label: edge shimmer
+  when_any:
+  - matte
+  check:
+    script: skill:video-qa-gate/scripts/alpha_shimmer.py
+    args: ALPHA.mkv SOURCE.mp4
+    pass: exit code 0
