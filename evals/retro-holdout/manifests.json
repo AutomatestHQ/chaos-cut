@@ -1,0 +1,70 @@
+{
+  "schema": "chaos-cut/retro-holdout/v1",
+  "description": "Compute-matched 3-way frozen holdout manifest (0 MiB GPU, zero PII) for SKO-CC-E1 SkillOpt/EvalOpt regression gating.",
+  "splits": {
+    "search": [
+      {
+        "id": "fx-lufs-integrated-01",
+        "kind": "audio_metric",
+        "check_id": "integrated_lufs",
+        "house_key": "loudness.integrated_lufs",
+        "measured": -16.2,
+        "expected_pass": false,
+        "locale": "en",
+        "notes": "Synthetic loudness under-target fixture"
+      },
+      {
+        "id": "fx-center-offset-01",
+        "kind": "layout_metric",
+        "check_id": "screen_center_x",
+        "target_px": 540.0,
+        "measured_px": 492.0,
+        "expected_pass": false,
+        "locale": "ar-EG",
+        "notes": "Left-shifted short frame fixture"
+      }
+    ],
+    "selection": [
+      {
+        "id": "fx-true-peak-01",
+        "kind": "audio_metric",
+        "check_id": "true_peak_dbtp",
+        "house_key": "loudness.true_peak_max_dbtp",
+        "measured": -0.8,
+        "expected_pass": false,
+        "locale": "ar-EG",
+        "notes": "Synthetic inter-sample peak clipping fixture"
+      },
+      {
+        "id": "fx-harakat-join-01",
+        "kind": "typography",
+        "check_id": "harakat_cursive_integrity",
+        "sample_text": "بِسْمِ اللهِ مع Docker",
+        "expected_pass": true,
+        "locale": "ar-EG",
+        "notes": "Unbroken grapheme Arabic diacritics + inline Latin"
+      }
+    ],
+    "untouched_holdout": [
+      {
+        "id": "fx-bgm-pocket-01",
+        "kind": "audio_metric",
+        "check_id": "bgm_under_voice_lufs",
+        "house_key": "bgm.under_voice_lufs",
+        "measured": -25.1,
+        "expected_pass": true,
+        "locale": "en",
+        "notes": "Clean ducked BGM fixture"
+      },
+      {
+        "id": "fx-tts-lexicon-01",
+        "kind": "tts_seed",
+        "check_id": "pronunciation_lexicon",
+        "chunk_ids": ["F00", "F01"],
+        "expected_pass": true,
+        "locale": "ar-EG",
+        "notes": "Held-out bilingual chunk ID alignment fixture"
+      }
+    ]
+  }
+}

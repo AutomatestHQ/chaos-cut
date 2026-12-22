@@ -393,6 +393,7 @@ def main() -> int:
     r = sub.add_parser("report")
     r.add_argument("--video", required=True)
     r.add_argument("--json", action="store_true")
+    r.add_argument("--require-trusted-c2pa", action="store_true", help="Exit 1 if C2PA is missing or reports signingCredential.untrusted")
     a = ap.parse_args()
     if a.cmd == "stamp":
         print(json.dumps(stamp(a.inp, a.out, head_s=a.head_s, tail_s=a.tail_s, ingredient=a.ingredient,
@@ -405,8 +406,17 @@ def main() -> int:
         print("signed ->", a.out)
         return 0
     rep = report(a.video)
+    req_trusted = bool(a.require_trusted_c2pa or os.environ.get("CHAOSCUT_REQUIRE_TRUSTED_C2PA", "").strip() == "1")
+    trusted_ok = True
+    if req_trusted:
+        failures = rep.get("c2pa_failures")
+        has_manifest = "c2pa" not in rep and "c2pa_ingredients" in rep
+        if not has_manifest or not isinstance(failures, list) or len(failures) > 0:
+            trusted_ok = False
+        rep["require_trusted_c2pa"] = True
+        rep["trusted_c2pa_ok"] = trusted_ok
     print(json.dumps(rep, indent=1) if a.json else rep)
-    return 0
+    return 0 if trusted_ok else 1
 
 
 if __name__ == "__main__":
