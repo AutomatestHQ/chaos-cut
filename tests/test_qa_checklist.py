@@ -249,8 +249,8 @@ class TemplatePlansTest(unittest.TestCase):
         self.assertNotIn("avatar-pixel-companion.presence_retro", ids)
 
     def test_blank_plans_are_incomplete_not_valid(self) -> None:
-        for p in ("templates/automatest-anime-short/plan.yaml",):
-            self.assertEqual(check_plan.main([str(REPO_ROOT / p)]), 2)
+        for p in ("templates/omg-short/plan.yaml", "templates/automatest-anime-short/plan.yaml"):
+            self.assertEqual(check_plan.main([str(overlay_path(p))]), 2)
             plan = _plan(p)
             self.assertTrue(plan["skills_used"])
             self.assertEqual(len(plan["skills_used"]), len(set(plan["skills_used"])))
@@ -263,8 +263,8 @@ class TemplatePlansTest(unittest.TestCase):
         self.assertTrue(check_plan.validate(omg).errors)
 
     def test_schemas_require_the_same_top_level_keys_as_the_validator(self) -> None:
-        for tpl, d in (("automatest-anime-short/v1", "automatest-anime-short"),):
-            schema = qa.load_json(REPO_ROOT / "templates" / d / "plan.schema.json")
+        for tpl, d in (("omg-short/v1", "omg-short"), ("automatest-anime-short/v1", "automatest-anime-short")):
+            schema = qa.load_json(overlay_path(f"templates/{d}/plan.schema.json"))
             self.assertEqual(set(schema["required"]), set(check_plan.REQUIRED_TOP[tpl]))
             self.assertEqual(schema["properties"]["template"]["const"], tpl)
 
@@ -273,8 +273,8 @@ class TemplatePlansTest(unittest.TestCase):
             self.assertTrue(spec["description"], msg=name)
         schema = qa.load_json(REPO_ROOT / "docs/skill-map/qa.schema.json")
         self.assertEqual(schema["properties"]["schema"]["const"], qa.SCHEMA_ID)
-        for tpl in ("automatest-anime-short",):
-            self.assertTrue((REPO_ROOT / "templates" / tpl / "QA_CHECKLIST.md").read_text().startswith("# QA checklist"))
+        for tpl in ("omg-short", "automatest-anime-short"):
+            self.assertTrue(overlay_path(f"templates/{tpl}/QA_CHECKLIST.md").read_text().startswith("# QA checklist"))
 
 
 if __name__ == "__main__":
