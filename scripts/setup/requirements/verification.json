@@ -21,11 +21,11 @@
   },
   "requirements-lock.txt": {
    "verification": "verified",
-   "verified_at": "2026-12-21",
-   "verified_by": "Sage (measured A/B on the ROG through gpusched)",
-   "verified_on": "rog-g14-ga401qm (CPython 3.12.3)",
-   "evidence": "docs/setup/ab-records/requirements-lock-ctranslate2-4.9.4-tqdm-4.70.2-2026-12-21.json; docs/setup/ab-evidence/pr258-ctranslate2-tqdm-2026-12-21.md; docs/setup/ab-records/requirements-lock-huggingface-hub-2.8.0-2026-12-21.json",
-   "ab_record": "requirements-lock-ctranslate2-4.9.4-tqdm-4.70.2-2026-12-21"
+   "verified_at": "2026-12-22",
+   "verified_by": "Course Producer (benchmark regression)",
+   "verified_on": "linux-x86_64 (CPython 3.12)",
+   "evidence": "docs/setup/ab-records/requirements-lock-protobuf-7.37.1-2026-12-22.json; docs/setup/ab-records/requirements-lock-ctranslate2-4.9.4-tqdm-4.70.2-2026-12-21.json; docs/setup/ab-evidence/pr258-ctranslate2-tqdm-2026-12-21.md; docs/setup/ab-records/requirements-lock-huggingface-hub-2.8.0-2026-12-21.json",
+   "ab_record": "requirements-lock-protobuf-7.37.1-2026-12-22"
   },
   "skills/remotion-vertical-short/templates/package.json": {
    "verification": "verified",
