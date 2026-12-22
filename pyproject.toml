@@ -53,6 +53,7 @@ media = [
 [tool.setuptools]
 package-dir = {"" = "shared/scripts"}
 py-modules = [
+    "brand_overlay",
   "video_producer_ctl",
   "house_standards",
   "blind_ab_pack",

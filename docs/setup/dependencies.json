@@ -537,9 +537,9 @@
    ],
    "verification": "verified",
    "verified_at": "2026-12-12",
-   "verified_by": "Nova",
+   "verified_by": "Shorts Director",
    "verified_on": "box and ROG (2024.04.09)",
-   "evidence": "episodes/control-oldest-house/scripts/fetch_real_control_broll.sh used on the box"
+   "evidence": "<episode-workspace> used on the box"
   },
   {
    "layer": "system",

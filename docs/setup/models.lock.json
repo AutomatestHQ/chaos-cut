@@ -1131,9 +1131,9 @@
     "gpu"
    ],
    "brands": [
-    "omg"
+    "retro"
    ],
-   "role": "OMG English pixel display",
+   "role": "retro English pixel display",
    "target_dir": "${VP_FONTS_DIR}",
    "files": [
     {
@@ -1146,9 +1146,9 @@
    "size": 118204,
    "verification": "verified",
    "verified_at": "2026-12-12",
-   "verified_by": "Nova",
+   "verified_by": "Shorts Director",
    "verified_on": "box (Remotion render of the Control episode)",
-   "evidence": "episodes/control-oldest-house/data/episode_config.json"
+   "evidence": "<episode-workspace>"
   },
   {
    "id": "font-pixelify-sans",

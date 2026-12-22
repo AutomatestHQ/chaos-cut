@@ -98,6 +98,7 @@ video-producer/
 │   ├── test_audio_overprocess_and_dereverb_qa.py
 │   ├── test_audio_scripts_run.py
 │   ├── test_automatest_brand_kit.py
+│   ├── test_brand_overlay.py
 │   ├── test_automatest_video_from_drive.py
 │   ├── test_avatar_voice_dub_skills.py
 │   ├── test_backlog_mega_2026_12_14.py

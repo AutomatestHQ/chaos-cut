@@ -210,7 +210,7 @@ Exact pins: `requirements-lock.txt` (core), `scripts/setup/requirements/dfn3.txt
 
 | Id | Source @ revision | Size | sha256 (largest file) | Verified | Licence | Profiles | Target dir | Role |
 |-|-|-|-|-|-|-|-|-|
-| `font-press-start-2p` (Press Start 2P) | https://raw.githubusercontent.com/google/fonts/97b86ff6f36da243cc5de16185f9e82eebec2970/ofl/pressstart2p/PressStart2P-Regular.ttf | 118 KB | 034c77f1f05ec894... | verified 2026-12-12 | OFL-1.1 | minimal, gpu | `${VP_FONTS_DIR}` | OMG English pixel display |
+| `font-press-start-2p` (Press Start 2P) | https://raw.githubusercontent.com/google/fonts/97b86ff6f36da243cc5de16185f9e82eebec2970/ofl/pressstart2p/PressStart2P-Regular.ttf | 118 KB | 034c77f1f05ec894... | verified 2026-12-12 | OFL-1.1 | minimal, gpu | `${VP_FONTS_DIR}` | retro English pixel display |
 | `font-pixelify-sans` (Pixelify Sans) | https://raw.githubusercontent.com/google/fonts/97b86ff6f36da243cc5de16185f9e82eebec2970/ofl/pixelifysans/PixelifySans%5Bwght%5D.ttf | 79 KB | 9ba86cd010a4de30... | **unverified** (pinned 2026-12-12) | OFL-1.1 | minimal, gpu | `${VP_FONTS_DIR}` | OMG English pixel UI |
 | `font-handjet` (Handjet) | https://raw.githubusercontent.com/google/fonts/97b86ff6f36da243cc5de16185f9e82eebec2970/ofl/handjet/Handjet%5BELGR%2CELSH%2Cwght%5D.ttf | 284 KB | 9262749e8bb0b73e... | verified 2026-12-11 | OFL-1.1 | minimal, gpu | `${VP_FONTS_DIR}` | OMG Arabic pixel primary (connected glyphs) |
 | `font-cairo` (Cairo) | https://raw.githubusercontent.com/google/fonts/97b86ff6f36da243cc5de16185f9e82eebec2970/ofl/cairo/Cairo%5Bslnt%2Cwght%5D.ttf | 600 KB | 667c987182391c91... | **unverified** (pinned 2026-12-12) | OFL-1.1 | minimal, gpu | `${VP_FONTS_DIR}` | Arabic subtitles (connected glyphs) in Remotion compositions |
