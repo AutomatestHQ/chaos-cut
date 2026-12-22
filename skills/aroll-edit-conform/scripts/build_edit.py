@@ -143,6 +143,33 @@ def level_conform_joints(audio, sr, joints_s, seg_bounds_s=None, *, src_floor_db
     }
 
 
+def _load_silero_vad():
+    src_dir = os.path.join(os.path.dirname(os.path.abspath(__file__)), "../../../src")
+    if src_dir not in sys.path:
+        sys.path.insert(0, src_dir)
+    from chaos_cut.audio import silero_onnx_vad
+    return silero_onnx_vad
+
+
+def compute_vad_intervals(mono, sr, onnx_path=None, expected_sha256=None, *, session=None):
+    """Run opt-in CPU-only Silero-VAD v5+ ONNX windowing (0 MiB GPU, zero torchaudio)."""
+    import numpy as np
+    from pathlib import Path
+    vad = _load_silero_vad()
+    arr = np.asarray(mono, dtype=np.float32).reshape(-1)
+    if sr != vad.SAMPLE_RATE and arr.size > 0:
+        from scipy import signal
+        g = math.gcd(int(sr), int(vad.SAMPLE_RATE))
+        arr = signal.resample_poly(arr, int(vad.SAMPLE_RATE) // g, int(sr) // g).astype(np.float32)
+    if session is None:
+        if not onnx_path or not expected_sha256:
+            raise ValueError("--use-silero-vad requires both --silero-onnx and --silero-sha256 (refusing silent stub fallback)")
+        session = vad.load_onnx_session(Path(onnx_path), expected_sha256)
+    raw_iv = vad.speech_intervals(arr, session=session)
+    scale = float(sr) / float(vad.SAMPLE_RATE)
+    return [(int(round(a * scale)), int(round(b * scale))) for a, b in raw_iv]
+
+
 def _atempo(sp):
     if abs(sp - 1) < 1e-6: return ""
     n = max(1, math.ceil(math.log(sp, 2))) if sp > 2 else 1
@@ -155,7 +182,12 @@ def main(argv=None):
     ap.add_argument("--size", default="1080x1920"); ap.add_argument("--fps", type=int, default=30); ap.add_argument("--grade", default="")
     ap.add_argument("--crf", type=int, default=int(re.search(r"crf=(\d+)", str(house_standards.get("encode.remotion_raw.mp4"))).group(1))); ap.add_argument("--dry-run", action="store_true")
     ap.add_argument("--no-level-joints", action="store_true", help="Disable room-tone gain-matching across conform joints")
+    ap.add_argument("--use-silero-vad", action="store_true", help="Opt-in CPU-only Silero-VAD v5+ ONNX interval check (0 MiB GPU)")
+    ap.add_argument("--silero-onnx", default=None, help="Optional path to SHA-256 verified silero_vad.onnx")
+    ap.add_argument("--silero-sha256", default=None, help="Expected SHA-256 hex digest for --silero-onnx")
     a = ap.parse_args(argv)
+    if a.use_silero_vad and (not a.silero_onnx or not a.silero_sha256):
+        ap.error("--use-silero-vad requires both --silero-onnx and --silero-sha256 (refusing silent stub fallback)")
     edl = json.load(open(a.edl, encoding="utf-8"))
     segs = edl["segments"]; w, h = a.size.split("x")
     v, au = [], []
@@ -193,8 +225,16 @@ def main(argv=None):
                 joints_s.append(acc)
             joints_s = joints_s[:-1]
             y_lvl, info = level_conform_joints(y, sr, joints_s, seg_bounds_s, src_floor_db=edl.get("noise_floor_db"))
+            if a.use_silero_vad:
+                mono = y_lvl.mean(axis=1) if y_lvl.ndim == 2 else y_lvl
+                info["silero_vad_intervals"] = len(compute_vad_intervals(mono, sr, a.silero_onnx, a.silero_sha256))
             sf.write(a.out_voice, y_lvl, sr, subtype="PCM_16")
             print("joint_level", json.dumps(info))
+        elif a.use_silero_vad:
+            import soundfile as sf
+            y, sr = sf.read(a.out_voice, always_2d=False)
+            mono = y.mean(axis=1) if y.ndim == 2 else y
+            print("silero_vad_intervals", len(compute_vad_intervals(mono, sr, a.silero_onnx, a.silero_sha256)))
     finally:
         if tmp_voice and os.path.exists(tmp_voice):
             os.unlink(tmp_voice)

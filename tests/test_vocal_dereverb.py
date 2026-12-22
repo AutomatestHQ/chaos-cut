@@ -14,7 +14,9 @@ sys.path.insert(0, str(ROOT / "src"))
 
 from chaos_cut.audio.vocal_dereverb import (
     UnverifiedAudioCheckpointError,
+    VRAM_CAP_MIB,
     assert_commercial_mit_audio_checkpoint,
+    assert_vram_budget,
     hann_overlap_add,
     hann_window,
     process_identity_ola,
@@ -30,15 +32,29 @@ class VocalDereverbTests(unittest.TestCase):
             ckpt.write_bytes(b"not-a-real-weight")
             digest = hashlib.sha256(ckpt.read_bytes()).hexdigest()
             with self.assertRaises(UnverifiedAudioCheckpointError):
-                assert_commercial_mit_audio_checkpoint(ckpt, digest)
+                assert_commercial_mit_audio_checkpoint(ckpt, digest, model_id="silero-vad-onnx")
             onnx = Path(td) / "room.onnx"
             onnx.write_bytes(b"onnx-bytes")
             good = hashlib.sha256(onnx.read_bytes()).hexdigest()
-            assert_commercial_mit_audio_checkpoint(onnx, good, licence="MIT")
+            assert_commercial_mit_audio_checkpoint(onnx, good, licence="MIT", model_id="silero-vad-onnx")
             with self.assertRaises(UnverifiedAudioCheckpointError):
-                assert_commercial_mit_audio_checkpoint(onnx, good, licence="GPL-3.0")
+                assert_commercial_mit_audio_checkpoint(onnx, good, licence="GPL-3.0", model_id="silero-vad-onnx")
             with self.assertRaises(UnverifiedAudioCheckpointError):
-                assert_commercial_mit_audio_checkpoint(onnx, "0" * 64)
+                assert_commercial_mit_audio_checkpoint(onnx, "0" * 64, model_id="silero-vad-onnx")
+            for ext in (".pt", ".pth", ".pkl", ".joblib"):
+                bad = Path(td) / f"room{ext}"
+                bad.write_bytes(b"pickle")
+                with self.assertRaises(UnverifiedAudioCheckpointError):
+                    assert_commercial_mit_audio_checkpoint(bad, hashlib.sha256(bad.read_bytes()).hexdigest(), model_id="silero-vad-onnx")
+            link = Path(td) / "link.onnx"
+            link.symlink_to(onnx)
+            with self.assertRaises(UnverifiedAudioCheckpointError):
+                assert_commercial_mit_audio_checkpoint(link, good, licence="MIT", model_id="silero-vad-onnx")
+            with self.assertRaises(UnverifiedAudioCheckpointError):
+                assert_commercial_mit_audio_checkpoint(onnx, good, licence="MIT", model_id="unlisted-model")
+            assert_vram_budget(VRAM_CAP_MIB)
+            with self.assertRaises(UnverifiedAudioCheckpointError):
+                assert_vram_budget(VRAM_CAP_MIB + 1)
 
     def test_hann_overlap_add_reconstructs_unity_gain(self) -> None:
         n = 1024

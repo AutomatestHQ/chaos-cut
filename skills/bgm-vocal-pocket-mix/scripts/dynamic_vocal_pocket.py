@@ -81,6 +81,49 @@ def compute_syllable_presence_envelope(
     return np.clip(np.interp(x_full, x_coarse, sm), 0.0, 1.0).astype(np.float32)
 
 
+def _silero_vad_mask(
+    voice_mono: np.ndarray,
+    sr: int,
+    onnx_path: Path | None,
+    expected_sha256: str | None,
+    *,
+    session=None,
+) -> np.ndarray:
+    """Opt-in CPU-only Silero-VAD v5+ ONNX smoothed speech gate (0 MiB GPU, zero torchaudio)."""
+    src_dir = str(REPO_ROOT / "src")
+    if src_dir not in sys.path:
+        sys.path.insert(0, src_dir)
+    from chaos_cut.audio import silero_onnx_vad as vad
+
+    arr = np.asarray(voice_mono, dtype=np.float32).reshape(-1)
+    if arr.size == 0:
+        return np.zeros(0, dtype=np.float32)
+    vad_sr = vad.SAMPLE_RATE
+    if sr != vad_sr:
+        g = math.gcd(int(sr), int(vad_sr))
+        arr_16k = signal.resample_poly(arr, int(vad_sr) // g, int(sr) // g).astype(np.float32)
+    else:
+        arr_16k = arr
+    if session is None:
+        if onnx_path is None or not expected_sha256:
+            raise ValueError("--use-silero-vad requires both --silero-onnx and --silero-sha256 (refusing silent stub fallback)")
+        session = vad.load_onnx_session(onnx_path, expected_sha256)
+    intervals = vad.speech_intervals(arr_16k, session=session)
+    mask = np.zeros(arr.size, dtype=np.float32)
+    scale = float(sr) / float(vad_sr)
+    for a, b in intervals:
+        sa = max(0, min(arr.size, int(round(a * scale))))
+        sb = max(sa, min(arr.size, int(round(b * scale))))
+        mask[sa:sb] = 1.0
+    # Smooth hard 0/1 mask with 10 ms Hann kernel to avoid step clicks in the 1.6-3.4 kHz pocket.
+    win = max(3, int(round(0.010 * sr)))
+    if win % 2 == 0:
+        win += 1
+    ker = np.hanning(win).astype(np.float32)
+    ker /= max(1e-8, float(ker.sum()))
+    return np.clip(np.convolve(mask, ker, mode="same"), 0.0, 1.0).astype(np.float32)
+
+
 def apply_dynamic_vocal_pocket_arrays(
     bgm: np.ndarray,
     voice_ref: np.ndarray,
@@ -89,6 +132,10 @@ def apply_dynamic_vocal_pocket_arrays(
     pocket_db: float = -4.5,
     f_low_pocket: float = 1600.0,
     f_high_pocket: float = 3400.0,
+    use_silero_vad: bool = False,
+    silero_onnx: Path | None = None,
+    silero_sha256: str | None = None,
+    vad_session=None,
 ) -> tuple[np.ndarray, dict[str, Any]]:
     """Carve `1.6-3.4 kHz` presence band dynamically on `bgm` using `voice_ref` syllable lookahead envelope."""
     bgm_2d = bgm if bgm.ndim == 2 else bgm[:, None]
@@ -102,6 +149,8 @@ def apply_dynamic_vocal_pocket_arrays(
         v_mono = v_mono[:n_bgm]
 
     env = compute_syllable_presence_envelope(v_mono, sr, lookahead_ms=15.0)
+    if use_silero_vad:
+        env = env * _silero_vad_mask(v_mono, sr, silero_onnx, silero_sha256, session=vad_session)
     nyq = 0.5 * float(sr)
     sos_hpf = signal.butter(2, min(0.45, 90.0 / nyq), btype="highpass", output="sos")
     sos_lpf = signal.butter(2, min(0.96, 11500.0 / nyq), btype="lowpass", output="sos")
@@ -177,6 +226,9 @@ def process_dynamic_vocal_pocket(
     voice_ref: Path,
     target_lufs: float | None = None,
     pocket_db: float | None = None,
+    use_silero_vad: bool = False,
+    silero_onnx: Path | None = None,
+    silero_sha256: str | None = None,
 ) -> dict[str, Any]:
     sr = int(house_standards.get("qa_thresholds.audio_sample_rate_hz"))
     eff_target = float(house_standards.get("bgm.under_voice_lufs")) if target_lufs is None else float(target_lufs)
@@ -184,7 +236,15 @@ def process_dynamic_vocal_pocket(
 
     bgm_arr = _read_any_audio_48k(bgm_in, sr=sr, stereo=True)
     voice_arr = _read_any_audio_48k(voice_ref, sr=sr, stereo=False)
-    carved, metrics = apply_dynamic_vocal_pocket_arrays(bgm_arr, voice_arr, sr, pocket_db=eff_pocket)
+    carved, metrics = apply_dynamic_vocal_pocket_arrays(
+        bgm_arr,
+        voice_arr,
+        sr,
+        pocket_db=eff_pocket,
+        use_silero_vad=use_silero_vad,
+        silero_onnx=silero_onnx,
+        silero_sha256=silero_sha256,
+    )
 
     out_wav.parent.mkdir(parents=True, exist_ok=True)
     with tempfile.NamedTemporaryFile(suffix=".wav", dir=out_wav.parent, delete=True) as pre_tmp:
@@ -212,6 +272,9 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("--voice-ref", type=Path, required=True)
     ap.add_argument("--target-lufs", type=float, default=None)
     ap.add_argument("--pocket-db", type=float, default=None)
+    ap.add_argument("--use-silero-vad", action="store_true", help="Opt-in CPU-only Silero-VAD v5+ ONNX speech gate (0 MiB GPU)")
+    ap.add_argument("--silero-onnx", type=Path, default=None)
+    ap.add_argument("--silero-sha256", default=None)
     args = ap.parse_args(argv)
     if not args.bgm_in.is_file() or not args.voice_ref.is_file():
         print(json.dumps({"ok": False, "error": "bgm_in or --voice-ref not found"}), file=sys.stderr)
@@ -222,6 +285,9 @@ def main(argv: list[str] | None = None) -> int:
         voice_ref=args.voice_ref,
         target_lufs=args.target_lufs,
         pocket_db=args.pocket_db,
+        use_silero_vad=args.use_silero_vad,
+        silero_onnx=args.silero_onnx,
+        silero_sha256=args.silero_sha256,
     )
     print(json.dumps(rep, indent=2))
     return 0

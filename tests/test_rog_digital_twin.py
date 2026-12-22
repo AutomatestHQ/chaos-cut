@@ -22,13 +22,13 @@ import rog_digital_twin_runner as twin  # noqa: E402
 
 
 class TestRogDigitalTwin(unittest.TestCase):
-    def test_spdx_catalog_has_25_approved_and_23_blocked_models(self) -> None:
-        self.assertEqual(len(twin.APPROVED_MODELS), 25)
-        self.assertEqual(len(twin.BLOCKED_MODELS), 23)
+    def test_spdx_catalog_has_24_approved_and_31_blocked_models(self) -> None:
+        self.assertEqual(len(twin.APPROVED_MODELS), 24)
+        self.assertEqual(len(twin.BLOCKED_MODELS), 31)
         code, rep = twin.audit_model_list()
         self.assertEqual(code, 0)
         self.assertTrue(rep["commercialSafe"])
-        self.assertEqual(rep["approvedCount"], 25)
+        self.assertEqual(rep["approvedCount"], 24)
 
         code_new, rep_new = twin.audit_model_list(
             ["nara-wpe", "mossformer2-se-48k", "rhubarb-lip-sync", "libplacebo-cas", "libplacebo-ewa-lanczos", "ewa_lanczos4sharpest"]

@@ -94,6 +94,20 @@ class FakeOnnxSession:
         return prob, state
 
 
+class OnnxVadSession:
+    """Adapter exposing .score(frame, state) over onnxruntime.InferenceSession."""
+
+    def __init__(self, session) -> None:
+        self._session = session
+
+    def score(self, frame: np.ndarray, state: np.ndarray) -> tuple[float, np.ndarray]:
+        inp = np.asarray(frame, dtype=np.float32).reshape(1, CONTEXT + WINDOW)
+        st = np.asarray(state, dtype=np.float32)
+        sr = np.array(SAMPLE_RATE, dtype=np.int64)
+        out, next_state = self._session.run(None, {"input": inp, "state": st, "sr": sr})
+        return float(np.asarray(out).reshape(-1)[0]), np.asarray(next_state, dtype=np.float32)
+
+
 def speech_intervals(pcm: np.ndarray, session=None) -> list[tuple[int, int]]:
     sess = session or FakeOnnxSession()
     state = np.zeros(STATE_SHAPE, dtype=np.float32)
@@ -106,12 +120,13 @@ def speech_intervals(pcm: np.ndarray, session=None) -> list[tuple[int, int]]:
     return hysteresis_intervals(probs)
 
 
-def load_onnx_session(model_path: Path, expected_sha256: str):
+def load_onnx_session(model_path: Path, expected_sha256: str) -> OnnxVadSession:
     digest = sha256_file(model_path)
-    if digest != expected_sha256:
+    if digest != expected_sha256.lower():
         raise ValueError("silero onnx sha256 mismatch")
     import onnxruntime as ort
 
     opts = ort.SessionOptions()
     opts.intra_op_num_threads = 1
-    return ort.InferenceSession(str(model_path), sess_options=opts, providers=["CPUExecutionProvider"])
+    raw = ort.InferenceSession(str(model_path), sess_options=opts, providers=["CPUExecutionProvider"])
+    return OnnxVadSession(raw)

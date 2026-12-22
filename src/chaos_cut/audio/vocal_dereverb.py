@@ -2,12 +2,17 @@
 from __future__ import annotations
 
 import hashlib
+import os
+import re
 from pathlib import Path
 
 import numpy as np
 
 VRAM_CAP_MIB = 3200
-ALLOWED_AUDIO = {
+HEX64_RE = re.compile(r"^[0-9a-fA-F]{64}$")
+ALLOWED_SUFFIXES = frozenset({".onnx"})
+REFUSED_WEIGHT_SUFFIXES = frozenset({".ckpt", ".pth", ".pt", ".ptl", ".pkl", ".pickle", ".joblib", ".dill", ".bin"})
+ALLOWED_AUDIO: dict[str, dict[str, str]] = {
     "silero-vad-onnx": {"licence": "MIT"},
 }
 
@@ -18,19 +23,45 @@ class UnverifiedAudioCheckpointError(ValueError):
 
 def sha256_file(path: Path) -> str:
     h = hashlib.sha256()
-    with path.open("rb") as fh:
+    flags = os.O_RDONLY | getattr(os, "O_NOFOLLOW", 0)
+    try:
+        fd = os.open(str(path), flags)
+    except OSError as exc:
+        raise UnverifiedAudioCheckpointError(f"refused audio checkpoint path: {exc}") from exc
+    with os.fdopen(fd, "rb") as fh:
         for chunk in iter(lambda: fh.read(1 << 16), b""):
             h.update(chunk)
     return h.hexdigest()
 
 
-def assert_commercial_mit_audio_checkpoint(path: Path, expected_sha256: str, *, licence: str = "MIT") -> None:
+def assert_vram_budget(estimated_mib: int | float) -> None:
+    if estimated_mib > VRAM_CAP_MIB:
+        raise UnverifiedAudioCheckpointError(
+            f"vocal_dereverb VRAM estimate {estimated_mib} MiB exceeds cap {VRAM_CAP_MIB} MiB"
+        )
+
+
+def assert_commercial_mit_audio_checkpoint(
+    path: Path,
+    expected_sha256: str,
+    *,
+    licence: str = "MIT",
+    model_id: str,
+) -> None:
     if licence != "MIT":
         raise UnverifiedAudioCheckpointError("only MIT audio checkpoints are allowed")
-    if path.suffix.lower() in {".ckpt", ".pth", ".pt"}:
-        raise UnverifiedAudioCheckpointError("unverified community pickle checkpoints are refused")
+    entry = ALLOWED_AUDIO.get(model_id)
+    if not entry or entry.get("licence") != "MIT":
+        raise UnverifiedAudioCheckpointError(f"audio model_id {model_id!r} is not in MIT allowlist")
+    if path.is_symlink() or not path.is_file() or path.resolve() != path.absolute():
+        raise UnverifiedAudioCheckpointError("audio checkpoint must be a regular non-symlink file")
+    suf = path.suffix.lower()
+    if suf in REFUSED_WEIGHT_SUFFIXES or suf not in ALLOWED_SUFFIXES:
+        raise UnverifiedAudioCheckpointError(f"unverified checkpoint format {suf!r} refused (allowlisted: .onnx)")
+    if not expected_sha256 or not HEX64_RE.fullmatch(expected_sha256):
+        raise UnverifiedAudioCheckpointError("checkpoint sha256 must be a valid 64-hex digest")
     digest = sha256_file(path)
-    if digest != expected_sha256:
+    if digest != expected_sha256.lower():
         raise UnverifiedAudioCheckpointError("checkpoint sha256 mismatch")
 
 

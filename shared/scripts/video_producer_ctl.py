@@ -10,6 +10,7 @@ Subcommands:
 - audit-logos
 - validate-bidi
 - compile-sprite-spec
+- route-beat
 """
 
 from __future__ import annotations
@@ -830,6 +831,9 @@ def main(argv: Sequence[str] | None = None) -> int:
     pvc.add_argument("config_path", type=Path)
     pvc.add_argument("--repo-root", type=Path, default=None)
 
+    prb = sub.add_parser("route-beat")
+    prb.add_argument("--beat-json", required=True)
+
     args = parser.parse_args(argv)
     try:
         if args.cmd == "list-modes":
@@ -869,6 +873,13 @@ def main(argv: Sequence[str] | None = None) -> int:
             code, rep = validate_production_config(cfg, repo_root=args.repo_root)
             print(json.dumps(rep, indent=2, ensure_ascii=False))
             return code
+        if args.cmd == "route-beat":
+            import shot_router
+
+            beat = shot_router._load_beat_arg(args.beat_json)
+            rep = shot_router.route_beat(beat)
+            print(json.dumps(rep, indent=2, ensure_ascii=False))
+            return 0 if rep["ok"] else 2
     except (ValueError, FileNotFoundError, KeyError, json.JSONDecodeError) as exc:
         print(json.dumps({"ok": False, "error": str(exc), "errorType": type(exc).__name__}), file=sys.stderr)
         return 2
