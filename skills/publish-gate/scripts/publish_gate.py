@@ -68,7 +68,7 @@ class Gate:
     OBJECT_KEYS = {"rights", "ai", "declarations", "dubbing", "captions", "delivery", "private_upload_check", "owner_decision", "made_for_kids", "ad_suitability", "originality",
                    "repetition_check", "auto_dub", "embedded_provenance", "audio_watermark", "studio_checkbox", "voice_clone_consent", "reviewed", "owner_override",
                    "done_prefix_rename", "owner_yes", "owner_policy_acceptance"}
-    LIST_KEYS = {"games", "broll_clips", "audio_assets", "notices", "languages", "own_dubs", "sidecars", "methods", "human_inputs"}
+    LIST_KEYS = {"games", "broll_clips", "audio_assets", "notices", "languages", "own_dubs", "sidecars", "methods", "human_inputs", "cloud_media_assets"}
 
     def _normalise(self, node) -> None:
         """A null where the schema wants an object or list means 'unset': treat it as empty so checks fail cleanly instead of crashing."""
@@ -516,8 +516,29 @@ class Gate:
         if self.uses_ai() and (not isinstance(chk, dict) or chk.get("value") != "on"):
             self.add("reminder", "NOTE", REMINDER)
 
+    def _cloud_media_provenance(self) -> None:
+        assets = (self.m.get("ai") or {}).get("cloud_media_assets") or []
+        if not assets:
+            return
+        helper = REPO / "shared/scripts/validate_licences.py"
+        spec = importlib.util.spec_from_file_location("validate_licences", helper)
+        mod = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(mod)
+        problems = []
+        for asset in assets:
+            if isinstance(asset, dict):
+                problems.extend(mod.check_asset(self.root, asset))
+        self.ok(
+            "cloud_c2pa",
+            not problems,
+            "cloud-generated assets keep PROVENANCE.md and the untouched original C2PA ingredient"
+            if not problems else "; ".join(problems),
+            "Keep the original cloud file with its C2PA manifest and write PROVENANCE.md beside it",
+        )
+
     def ai_provenance(self) -> None:
         a = self.m.get("ai", {})
+        self._cloud_media_provenance()
         wm = a.get("audio_watermark")
         if isinstance(wm, dict) and wm.get("used") is True:
             self.ok("wm_licence", bool(wm.get("method")) and bool(wm.get("licence")), f"audio watermark {wm.get('method')} with licence {wm.get('licence')} recorded", "Record method and licence of the watermarker (AudioSeal is MIT, code and weights)")

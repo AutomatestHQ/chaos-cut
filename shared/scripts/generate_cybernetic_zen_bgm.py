@@ -121,15 +121,22 @@ def compile_lyria_prompt(
         f"into subtle glass-marimba arpeggios and resolving cleanly by {duration_s:.1f}s. "
         "Zero snares, zero hi-hats, zero claps, zero vocals, zero harsh saw leads in 1.2-3.8 kHz consonant band."
     )
+    sample_rate_hz = int(house_standards.get("qa_thresholds.audio_sample_rate_hz"))
     return {
         "schemaVersion": "1.0",
         "tier": "tier1-lyria-prompt",
+        "model": "lyria-4",
+        "retired_models": ["lyria-realtime-exp"],
+        "sample_rate_hz": sample_rate_hz,
+        "channels": 2,
+        "instrumental_only": True,
+        "audio_reference_policy": "instrumental-only",
         "archetype": archetype,
         "bpm": tempo,
         "mode": meta["mode"],
         "duration_s": round(float(duration_s), 2),
         "pivot_s": round(pivot, 2),
-        "negative_constraints": ["snares", "hi-hats", "claps", "vocals", "1.2-3.8kHz-saw-leads"],
+        "negative_constraints": ["snares", "hi-hats", "claps", "vocals", "1.2-3.8kHz-saw-leads", "lyria-realtime-exp"],
         "prompt": prompt,
     }
 

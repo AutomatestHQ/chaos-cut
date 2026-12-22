@@ -152,6 +152,7 @@ video-producer/
 │   ├── test_shift_left_preflight.py
 │   ├── test_shift_left_mega.py
 │   ├── test_shorts_screen_center_and_ep2_ep3_gates.py
+│   ├── test_gms_cc_e1_cloud_media_guards.py
 │   ├── test_drift_fixes_65.py
 │   ├── test_drive_lifecycle_54.py
 │   ├── test_english_dub_chain.py
@@ -223,7 +224,13 @@ video-producer/
 │   ├── test_unified_wave_v4_2.py
 │   ├── test_full_gpu_and_arch_mega.py
 │   ├── test_motion_density.py
-│   └── test_retrospective_2026_12_18.py
+│   ├── test_retrospective_2026_12_18.py
+│   ├── test_typst_vello_plates.py
+│   ├── test_exact_otio_bridge.py
+│   ├── test_commercial_safe_ctc_aligner.py
+│   ├── test_matting_vram_and_spdx.py
+│   ├── test_silero_onnx_vad.py
+│   └── test_vocal_dereverb.py
 ```
 
 ## Which Skill To Load
