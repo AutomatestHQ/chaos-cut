@@ -1,6 +1,6 @@
 # Shift-left plan: Swiss-cheese gates for the video pipeline
 
-Adopts the harness contract (ShaftHQ/chaosengine-harness issue #820, PR #821, `harness/references/stage-gates.md`). Owner request: fail fast, fix cheap, layers through the whole workflow, not only a final check.
+Adopts the harness contract (AutomatestHQ/chaos-engine issue #820, PR #821, `harness/references/stage-gates.md`). Owner request: fail fast, fix cheap, layers through the whole workflow, not only a final check.
 
 ## What is in the tree
 

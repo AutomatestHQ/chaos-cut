@@ -13,6 +13,8 @@ from __future__ import annotations
 import os
 from pathlib import Path
 
+import brand_overlay
+
 REPO_ROOT = Path(__file__).resolve().parents[2]
 
 
@@ -21,21 +23,16 @@ def _overlay_roots() -> list[Path]:
     roots: list[Path] = []
     explicit = os.environ.get("CHAOSCUT_BRAND_OVERLAY", "").strip()
     if explicit:
-        p = Path(explicit).expanduser()
-        if p.is_dir():
-            roots.append(p)
+        for cand in brand_overlay.expand_overlay_entry(Path(explicit)):
+            if cand not in roots:
+                roots.append(cand)
     raw = os.environ.get("AUTOMATEST_BRAIN_DIR", "").strip()
     if raw:
-        cand = Path(raw).expanduser() / "brand" / "automatest"
+        cand = (Path(raw).expanduser() / "brand" / "automatest").resolve()
         if cand.is_dir() and cand not in roots:
             roots.append(cand)
-    # CHAOSCUT_BRAND_OVERLAY_PATH: os.pathsep-separated list of overlay directories.
-    for part in os.environ.get("CHAOSCUT_BRAND_OVERLAY_PATH", "").split(os.pathsep):
-        part = part.strip()
-        if not part:
-            continue
-        cand = Path(part).expanduser()
-        if cand.is_dir() and cand not in roots:
+    for cand in brand_overlay.overlay_path_entries():
+        if cand not in roots:
             roots.append(cand)
     return roots
 
@@ -70,12 +67,28 @@ def _candidate_rel_paths(rel: str) -> list[str]:
 
 def overlay_candidate(rel: str) -> Path | None:
     """Return the first existing overlay location for an old in-repo relative path."""
-    cands = _candidate_rel_paths(rel)
+    rel_clean = rel.strip("/")
+    if not rel_clean or ".." in Path(rel_clean).parts:
+        return None
+    cands = _candidate_rel_paths(rel_clean)
     for root in _overlay_roots():
         for c in cands:
             p = root if c == "." else root / c
             if p.exists():
                 return p
+        if rel_clean.startswith("skills/"):
+            tail = rel_clean[len("skills/"):]
+            fcc = root / "from-chaos-cut"
+            if fcc.is_dir() and not fcc.is_symlink():
+                for grp in sorted(fcc.iterdir()):
+                    if grp.is_dir() and not grp.is_symlink() and grp.name != "skills":
+                        p = grp / tail
+                        if p.exists():
+                            return p
+            if root.parent.name == "brand" and not root.parent.is_symlink():
+                brain_skill = root.parent.parent / rel_clean
+                if brain_skill.exists():
+                    return brain_skill
     return None
 
 

@@ -2,7 +2,7 @@ asset,used_in,source,licence,owner_or_author,notes
 voice (chaosengine_announcement_full.wav excerpt 58-68 s),audio,own recording/TTS pipeline approved by the owner,owned,the owner,unchanged; not re-mastered
 anime presenter (layered package from approved v4 portrait),video,Grok Imagine image (content-credentials manifest kept with the original JPEG),owner's generated asset; hidden provenance markers, no visible credit,the owner,no visible credit; C2PA + metadata + invisible watermark
 mouth/brow/eye drawings,video,drawn procedurally (OpenCV/PIL) in this pipeline,owned,Automatest,no AI generation
-ChaosEngine lockup (chaosengine-lockup-dark.svg),S5 reveal,ShaftHQ/chaosengine-harness docs/brand,MIT,ShaftHQ,official file; hash checked; flat
+ChaosEngine lockup (chaosengine-lockup-dark.svg),S5 reveal,AutomatestHQ/chaos-engine docs/brand,MIT,ShaftHQ,official file; hash checked; flat
 IBM Plex Sans,all text,Google Fonts,OFL-1.1,IBM,
 SFX + pad,audio,self-synthesised (sfx.py numpy),owned,Automatest,
 Motion Canvas 3.17.2,renderer,npm,MIT,Motion Canvas contributors,

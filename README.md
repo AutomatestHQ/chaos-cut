@@ -6,7 +6,7 @@
 
 **ChaosCut** by **[Automatest](https://www.automatest.org/)** (formerly *Video Producer*) is a commercial-safe, modular AI video production engine built for **6 GB VRAM Linux Mint workstations** (`<= 4.8 GB` hard stage ceiling on RTX 3060), combining **ffmpeg**, **100% permissive open-source AI** (`MIT`, `Apache-2.0`, `BSD-3-Clause`, `LGPL-2.1+`), **fframes**, **Motion Canvas**, and **Remotion** broadcast compositions.
 
-Part of the **[Automatest](https://www.automatest.org/)** engineering & creator suite alongside **[ChaosEngine](https://github.com/ShaftHQ/chaosengine-harness)**, **[ChaosTerminal](https://github.com/ShaftHQ/chaos-terminal)**, and **[SHAFT Engine](https://github.com/ShaftHQ/SHAFT_ENGINE)**.
+Part of the **[Automatest](https://www.automatest.org/)** engineering & creator suite alongside **[ChaosEngine](https://github.com/AutomatestHQ/chaos-engine)**, **[ChaosControl](https://github.com/AutomatestHQ/chaos-control)**, **[ChaosTerminal](https://github.com/AutomatestHQ/chaos-terminal)**, and **[SHAFT Engine](https://github.com/AutomatestHQ/shaft)**.
 
 ## Setup on a new machine
 
@@ -26,7 +26,7 @@ ChaosCut ships brand-neutral. Production modes are generic output formats; brand
 | **`automatest-shorts`** | `1080x1920` (`9:16`, `30 fps`) | `skills/shorts-producer` + `skills/brand-overlay-loader` | brand details come from the overlay |
 | **`automatest-training`** | `1920x1080` (`16:9`, `30 fps`) | `skills/brand-overlay-loader` | brand details come from the overlay |
 
-Overlay lookup order: `CHAOSCUT_BRAND_OVERLAY` (explicit directory), then `AUTOMATEST_BRAIN_DIR` (private Automatest brain checkout) or `CHAOSCUT_BRAND_OVERLAY_PATH` (one or more overlay directories separated by the OS path separator). With no overlay configured, runs use the neutral `shared/brand/brand.json` defaults.
+Overlay lookup order: `CHAOSCUT_BRAND_OVERLAY` (explicit overlay directory or brain root), then `AUTOMATEST_BRAIN_DIR` (private `AutomatestHQ/automatest-brain` checkout) or `CHAOSCUT_BRAND_OVERLAY_PATH` (one or more `<private-brain>/brand/<slug>` overlay directories or `<private-brain>` roots separated by the OS path separator, shared directly with `AutomatestHQ/chaos-engine`). Run `python3 shared/scripts/brand_overlay.py --status` to inspect active resolution. With no overlay configured, runs stay 100% isolated on the neutral `shared/brand/brand.json` defaults with zero private repo or Google Drive dependencies.
 
 ## Repository Layout
 
