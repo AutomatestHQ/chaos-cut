@@ -753,7 +753,7 @@ class StaticTests(unittest.TestCase):
         for g in w["gates"]:
             for name, rel in re.findall(r"skill:([a-z0-9-]+)/(\S+)", g["check"]["command"]):
                 self.assertTrue((ROOT / "skills" / name / rel).is_file(), g["id"])
-        spec = ROOT / "shared/stage-gates/omg-short.stage-gates.json"
+        spec = ROOT / "shared/stage-gates/vertical-short.stage-gates.json"
         if spec.is_file():
             ids = set()
             d = json.loads(spec.read_text(encoding="utf-8"))

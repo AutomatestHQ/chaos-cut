@@ -1,6 +1,6 @@
 # Speech clip content QA (canonical ChaosCut reference)
 
-Canonical reference for speech-clip selection, dual-transcript ASR verification, and recut gates in `MohabMohie/chaos-cut`. Use with `skills/video-qa-gate` and `skills/word-captions-arabic-english`. Applies whenever short clips are cut from recorded speech and captioned (podcast, course, interview clips) and to any ASR transcript that decides what is published.
+Canonical reference for speech-clip selection, dual-transcript ASR verification, and recut gates in `the upstream repository`. Use with `skills/video-qa-gate` and `skills/word-captions-arabic-english`. Applies whenever short clips are cut from recorded speech and captioned (podcast, course, interview clips) and to any ASR transcript that decides what is published.
 
 1. **Select publishable speech before rendering.** Exclude names, prices, harmful group comparisons and private session data. If the forbidden beat is the point of the clip, DROP the clip rather than forcing a misleading salvage.
 2. **Rescan after every edit.** After any trim or mute, rescan every ready window, not only the edited rows. A redacted caption does not remove spoken private audio.

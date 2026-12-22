@@ -2,10 +2,10 @@
 """input_limited.py decide CHECK --report REPORT.json [--plan PLAN.json] [--gate-output FILE|-]
 
 Decides whether a FAILED presenter framing gate (CHECK = headroom, framing_stability or alpha_vs_render) is INPUT-LIMITED: the source footage cannot satisfy it, so the gate
-reports a non-blocking WARN carrying the measured numbers and shoot feedback instead of a FAIL. Owner rule: Mohab Mohie, 2026-12-13. Thresholds are never changed.
+reports a non-blocking WARN carrying the measured numbers and shoot feedback instead of a FAIL. Owner rule: the owner, 2026-12-13. Thresholds are never changed.
 
 Exit 0 = input-limited (prints the shoot feedback), 1 = not input-limited (prints why: the FAIL stands), so ANY doubt is a FAIL. It is input-limited only when ALL hold:
-  - the report is a source_feasibility.py report (schema omg.source_feasibility.v1) with checks[CHECK].feasible == false (no window of the take, with the allowed reframing, passes);
+  - the report is a source_feasibility.py report (schema retro.source_feasibility.v1) with checks[CHECK].feasible == false (no window of the take, with the allowed reframing, passes);
   - the report's window is at least as long as the longest contiguous presenter window of the plan (the scan asked the question this Short needs answered);
   - the gate's own output shows only the framing failure itself (eye line / headroom frames; vertical jitter; face-box coverage), never a missing frame, a frame-count mismatch,
     a missing presenter or a vertical alpha misalignment: those are our pipeline and always block."""
@@ -15,7 +15,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, os.path.join(HERE, "../../../shared/scripts"))
 import house_standards  # noqa: E402
 
-SCHEMA = "omg.source_feasibility.v1"
+SCHEMA = "retro.source_feasibility.v1"
 CHECKS = ("headroom", "split_headroom", "framing_stability", "alpha_vs_render")
 
 
@@ -142,7 +142,7 @@ def gate_failure_is_framing_only(check, out, report=None, jitter_report=None):
     return False, "unknown check"
 
 
-PIN_SCHEMA = "omg.source_window_pin.v1"
+PIN_SCHEMA = "retro.source_window_pin.v1"
 
 
 def pin_check(report, pin):
@@ -211,7 +211,7 @@ def decide(check, report, plan, gate_out, pin=None, jitter_report=None):
 def main(argv=None):
     ap = argparse.ArgumentParser(description=__doc__.splitlines()[0]); sub = ap.add_subparsers(dest="cmd", required=True)
     d = sub.add_parser("decide"); d.add_argument("check"); d.add_argument("--report", required=True); d.add_argument("--plan"); d.add_argument("--gate-output", default="-")
-    d.add_argument("--pin", help="owner/editorial content pin JSON (schema omg.source_window_pin.v1); default: SOURCE_WINDOW_PIN_JSON")
+    d.add_argument("--pin", help="owner/editorial content pin JSON (schema retro.source_window_pin.v1); default: SOURCE_WINDOW_PIN_JSON")
     d.add_argument("--jitter-json", help="jitter_gate.py JSON report (refuses INPUT-LIMITED waiver on pipeline-injected shake); default: JITTER_GATE_JSON")
     a = ap.parse_args(argv)
     try:

@@ -68,10 +68,10 @@ def _load_transcribe_words():
 class TestEpisodeDagAudioWavAndStrictGpu(unittest.TestCase):
     def _make_minimal_pack(self, root: Path, *, with_master_bus: bool = False) -> tuple[Path, Path]:
         pack = root / "pack"
-        for d in ("assets/backgrounds", "assets/sprites/pixel_ahmed_test", "assets/broll", "audio/bgm", "data", "plan", "remotion"):
+        for d in ("assets/backgrounds", "assets/sprites/pixel_companion_test", "assets/broll", "audio/bgm", "data", "plan", "remotion"):
             (pack / d).mkdir(parents=True, exist_ok=True)
         (pack / "assets/backgrounds/bg.png").write_bytes(b"png")
-        (pack / "assets/sprites/pixel_ahmed_test/manifest.json").write_text('{"frames": ["f0.png"]}', encoding="utf-8")
+        (pack / "assets/sprites/pixel_companion_test/manifest.json").write_text('{"frames": ["f0.png"]}', encoding="utf-8")
         (pack / "assets/broll/clip1.mp4").write_bytes(b"mp4")
         (pack / "audio/bgm/bgm_test.m4a").write_bytes(b"m4a")
         (pack / "data/episode_config.json").write_text(

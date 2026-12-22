@@ -52,15 +52,15 @@ CODE_TOKEN_RE = re.compile(
 )
 
 MODES_REGISTRY: dict[str, dict[str, Any]] = {
-    "omg-shorts": {
-        "modeId": "omg-shorts",
+    "retro-shorts": {
+        "modeId": "retro-shorts",
         "aspectRatio": "9:16",
         "width": 1080,
         "height": 1920,
         "fps": 30,
-        "skills": ["skills/shorts-producer", "skills/omg-shorts"],
+        "skills": ["skills/shorts-producer", "skills/brand-overlay-loader/SKILL.md"],
         "musicStyle": "ost-adaptive-game-score",
-        "companionSprite": "pixel-ahmed",
+        "companionSprite": "pixel_companion",
         "framingModes": ["full_bleed_studio", "crt_arcade_window", "asymmetric_split_60_40_or_52_48", "fullscreen_gameplay_and_era_montage"],
     },
     "automatest-shorts": {
@@ -69,9 +69,9 @@ MODES_REGISTRY: dict[str, dict[str, Any]] = {
         "width": 1080,
         "height": 1920,
         "fps": 30,
-        "skills": ["skills/shorts-producer", "skills/automatest-shorts"],
+        "skills": ["skills/shorts-producer", "skills/brand-overlay-loader/SKILL.md"],
         "musicStyle": "futuristic-zen-automation-meditation",
-        "companionSprite": "robo-mohab",
+        "companionSprite": "pixel-companion",
         "framingModes": ["full_speaker_100", "half_and_half_50_50"],
         "remotionComposition": "shared/remotion/AutomatestShortComposition.tsx",
     },
@@ -81,7 +81,7 @@ MODES_REGISTRY: dict[str, dict[str, Any]] = {
         "width": 1920,
         "height": 1080,
         "fps": 30,
-        "skills": ["skills/automatest-training"],
+        "skills": ["skills/brand-overlay-loader/SKILL.md"],
         "musicStyle": "chapter-transition-zen-stinger-only",
         "companionSprite": None,
         "framingModes": ["studio_keynote", "guided_scope_stage", "fullscreen_live_code_run", "split_compare_clinic"],
@@ -278,7 +278,7 @@ def compose_music_prompt(
             "audioBus": audio_bus,
         }
 
-    if mode == "omg-shorts":
+    if mode == "retro-shorts":
         game = (game_title or "Classic 16-Bit Adventure").strip()
         style = (ost_style or "16-bit SNES/Genesis chiptune-orchestral hybrid score, memorable melodic hook, crisp retro pulse").strip()
         return {
@@ -443,8 +443,8 @@ def plan_beats(
     mode: str = "automatest-shorts",
     fps: int = 30,
 ) -> tuple[int, dict[str, Any]]:
-    if mode not in ("automatest-shorts", "omg-shorts"):
-        raise ValueError("plan-beats supports 9:16 modes: 'automatest-shorts' and 'omg-shorts'")
+    if mode not in ("automatest-shorts", "retro-shorts"):
+        raise ValueError("plan-beats supports 9:16 modes: 'automatest-shorts' and 'retro-shorts'")
 
     planned: list[dict[str, Any]] = []
     cursor_sec = 0.0
@@ -487,7 +487,7 @@ def plan_beats(
             omg_cycle = ("full_bleed_studio", "crt_arcade_window", "asymmetric_split_60_40", "fullscreen_gameplay")
             framing = str(beat.get("omgLayout") or ("full_bleed_studio" if has_stress else omg_cycle[idx % len(omg_cycle)]))
             geometry = {"canvas": [1080, 1920], "faceExclusionY": [210, 890]}
-            caption_html = format_single_span_bdi(text, mode="omg-shorts")
+            caption_html = format_single_span_bdi(text, mode="retro-shorts")
 
         start_frame = int(round(cursor_sec * fps))
         end_sec = cursor_sec + dur
@@ -662,7 +662,7 @@ def compile_sprite_spec(
 ) -> dict[str, Any]:
     if mode == "automatest-training":
         raise ValueError("Mode 'automatest-training' (16:9 Broadcast Studio) strictly forbids pixel sprites.")
-    if mode not in ("automatest-shorts", "omg-shorts"):
+    if mode not in ("automatest-shorts", "retro-shorts"):
         raise ValueError(f"Unsupported sprite mode {mode!r}")
 
     shared_contract = {
@@ -682,8 +682,8 @@ def compile_sprite_spec(
     if mode == "automatest-shorts":
         return {
             "mode": mode,
-            "characterId": "robo-mohab",
-            "displayName": "Robo-Mohab",
+            "characterId": "pixel-companion",
+            "displayName": "pixel companion",
             "speciesStyle": "16-bit brushed-titanium and Automatest-Blue (#0060A8) cybernetic android twin",
             "visorHex": "#FFB547",
             "chassisPrimaryHex": "#0060A8",
@@ -701,8 +701,8 @@ def compile_sprite_spec(
 
     return {
         "mode": mode,
-        "characterId": "pixel-ahmed",
-        "displayName": "Pixel Ahmed",
+        "characterId": "pixel_companion",
+        "displayName": "pixel companion",
         "speciesStyle": "16-bit retro human pixel-art companion twin",
         "presenterMatch": {"outfit": outfit, "glasses": glasses, "beard": beard},
         "states": [
@@ -799,7 +799,7 @@ def main(argv: Sequence[str] | None = None) -> int:
     pm.add_argument("--ost-style", default=None)
 
     pb = sub.add_parser("plan-beats")
-    pb.add_argument("--mode", choices=["automatest-shorts", "omg-shorts"], default="automatest-shorts")
+    pb.add_argument("--mode", choices=["automatest-shorts", "retro-shorts"], default="automatest-shorts")
     pb.add_argument("--beats-json", required=True)
     pb.add_argument("--fps", type=int, default=30)
 

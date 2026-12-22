@@ -1,8 +1,8 @@
 # Video-skill repo study (top-10 ranking + Raycfu reel list), 2026-12-11
 
-> Repo copy of the box study `omg-studio/research/revamp/REPOS.md`; per-repo cited digests stay on the box in `research/revamp/repo-digests/`. Evidence file: allowed to quote raw numbers (tests/test_cards.py ALLOWLIST).
+> Repo copy of the box study `retro-studio/research/revamp/REPOS.md`; per-repo cited digests stay on the box in `research/revamp/repo-digests/`. Evidence file: allowed to quote raw numbers (tests/test_cards.py ALLOWLIST).
 
-Owner request (Mohab, t29u): "research every single skill from these and fold the learned lessons into our workflow"; added scope: the second list in the Facebook reel `https://www.facebook.com/share/r/1Eeayd1AJN/` ("10 free github repos that turn Claude into your video editor", Raycfu, 31 s).
+Owner request (the owner, t29u): "research every single skill from these and fold the learned lessons into our workflow"; added scope: the second list in the Facebook reel `https://www.facebook.com/share/r/1Eeayd1AJN/` ("10 free github repos that turn Claude into your video editor", Raycfu, 31 s).
 
 Method: every repo shallow-cloned to `research/revamp/repos-src/` (read-only reference copies, not vendored). Each repo was read by a dedicated read-only reader pass (README, every SKILL.md, the main reference docs, scripts and templates); the cited digests with file paths and exact numbers are in `research/revamp/repo-digests/<owner>_<repo>.txt` (evidence for every lesson below). I then verified the key claims against the source files and decided adopt / adapt / reject against the house rules in `FINDINGS.md`. Stars and licences read from the GitHub API on 2026-12-11 22:45 (UTC+2). No code was copied from any repo; adopted items are rules and numbers (ideas), credited by repo + path. The reel video and frames are in `research/revamp/reels/` (yt-dlp, no login needed).
 
@@ -26,7 +26,7 @@ Encode A/B, 10 s of the Control v3 re-render plate (`rerender/render/video_plate
 
 Verdict: keep the house encode. CRF 16 buys +0.0007 SSIM (invisible) for +12% size before YouTube re-encodes anyway; the cheaper recipes lose more than they save on a grainless, denoised plate. (libvmaf is not built into the box ffmpeg; SSIM only.)
 
-Not testable with our data: the "voice at frame 0" hook rule that every repo states. No repo cites measured retention for voice-first vs a silent visual cold open, and OpenMontage's own long-form sheet puts the visual hook at 0:00-0:03 and the verbal hook at 0:03-0:08, which is our rule. House rule kept; what we adopted is the compatible part (frame 0 never flat, text + motion hook inside the cold open by 0.5 s). Proper proof needs YouTube Studio "stayed to watch" on A/B uploads, which needs Mohab's yes to publish.
+Not testable with our data: the "voice at frame 0" hook rule that every repo states. No repo cites measured retention for voice-first vs a silent visual cold open, and OpenMontage's own long-form sheet puts the visual hook at 0:00-0:03 and the verbal hook at 0:03-0:08, which is our rule. House rule kept; what we adopted is the compatible part (frame 0 never flat, text + motion hook inside the cold open by 0.5 s). Proper proof needs YouTube Studio "stayed to watch" on A/B uploads, which needs the owner's yes to publish.
 
 ---
 
@@ -99,7 +99,7 @@ Not testable with our data: the "voice at frame 0" hook rule that every repo sta
 - ADOPT: "anti-PPT": one shot one statement, on-screen lines <=5 words, a claim over 6 words is a bug -> callout rule in `explainer-structure` (one focal thing) and caption groups.
 - ADOPT: cold-open menu: in medias res (object already moving at frame 1), "sound first" hit then picture, giant edge-cropped word -> fits our silent-voice cold open (SFX allowed, voice not) -> `retention-editing` frame-0 rule.
 - ADAPT: camera always breathes (+/-4-5% per scene, sine in/out) -> our punch-in cap stays; slow push on holds is allowed inside it.
-- REJECT: GSAP `back.out(1.9-2)` overshoot as default (too cartoony for brand beats; allowed only for Pixel Ahmed gags).
+- REJECT: GSAP `back.out(1.9-2)` overshoot as default (too cartoony for brand beats; allowed only for pixel companion gags).
 
 ### 10. Video Talkcraft - https://github.com/Vincentwei1021/video-talkcraft
 2.8k stars, **PolyForm Noncommercial 1.0.0** -> ideas only.
@@ -154,7 +154,7 @@ Not testable with our data: the "voice at frame 0" hook rule that every repo sta
 3.7k stars, **CC0** list (each entry has its own licence). Index of ~180 repos; used here to resolve the reel names. Candidates worth a later look (not studied in depth this round): `aaksa/facecammaxxing` (text behind head, talking-head), `echris6/motion-video-kit` (independent review loop), `ghost1412/shorts-generator` (speaker-switch reframing).
 
 ## Open / next experiments (not decided)
-- Render at 1440x2560 for upload (mromidev): may raise YouTube's quality tier for Shorts; needs a test upload -> needs Mohab's yes.
+- Render at 1440x2560 for upload (mromidev): may raise YouTube's quality tier for Shorts; needs a test upload -> needs the owner's yes.
 - Whisper anti-hallucination thresholds: WER check on ep01/ep02 before adopting.
 - Voice-at-frame-0 vs silent cold open: only YouTube Studio retention on real uploads can settle it.
 

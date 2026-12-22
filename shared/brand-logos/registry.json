@@ -114,11 +114,11 @@
         "sha256": "401c808d215b28f3a25297084024fddc2f6f86c2761d898a02d03fe03251e7a8"
       }
     },
-    "omg": {
-      "display_name": "One More Game (OMG)",
+    "retro": {
+      "display_name": "the retro gaming channel (retro)",
       "isolated": true,
       "brand_isolation_required": true,
-      "allowed_only_for_brand": "omg",
+      "allowed_only_for_brand": "retro",
       "canonical_brand_kit": "shared/brand/brand.json"
     },
     "chaosterminal": {

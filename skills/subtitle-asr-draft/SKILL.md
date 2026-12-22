@@ -9,7 +9,7 @@ description: Use when transcribing dialect speech (Egyptian Arabic mixed with En
 Feeds `skills/meaning-first-dub-localization` (source text) and the caption render in the mode skills (`shared/scripts/video_producer_ctl.py validate-bidi`).
 
 ## Bake off, then choose
-- Test several ASR models on a real 30 s sample; the owner or a native speaker marks the ground truth. For code-switched dialect speech the best earlier result was a dialect fine-tune (code-switched Whisper-medium); fallback: a large Whisper with a dialect and glossary `initial_prompt`. A generic multilingual ASR auto-detected the wrong language per segment, and on the whole clip silently TRANSLATED instead of transcribing. Evidence: [course-dub-asr-bakeoff-2026-12-06.md](references/course-dub-asr-bakeoff-2026-12-06.md).
+- Test several ASR models on a real 30 s sample; the owner or a native speaker marks the ground truth. For code-switched dialect speech the best earlier result was a dialect fine-tune (code-switched Whisper-medium); fallback: a large Whisper with a dialect and glossary `initial_prompt`. A generic multilingual ASR auto-detected the wrong language per segment, and on the whole clip silently TRANSLATED instead of transcribing. Evidence: [SKILL.md](references/SKILL.md).
 - Prompting helps: large-v3 with a dialect and glossary prompt kept English phrases that the no-prompt run dropped or turned into nonsense.
 - Snap word times to VAD speech (raw end times smear across pauses). Mark uncertain words `[?]`, list each model's reading, ask the owner about the rest. Never guess silently.
 - QA with Whisper on CPU float32 or GPU int8_float16 only: int8 on a busy CPU drops phrases.
@@ -36,9 +36,9 @@ Other candidates on the 2026-12-06 licence check: faster-whisper with large-v3-t
 - Pipeline: dialect ASR draft, human pass (`python3 skills/subtitle-asr-draft/scripts/lint_deviations.py data/deviations.json` to flag imperative hamza slips like `وأفتكر`/`أسمع` -> `وافتكر`/`اسمع` and repeated ad-lib stems like `فاكر...فاكرها`), word times from a separate alignment step, burn in.
 - QA on rendered frames: zoom-crop every overlay and check a shared baseline and spacing, so Latin text does not sit above the Arabic baseline or touch it.
 
-<!-- BEGIN nova-crosslink (added by Nova; additive) -->
+<!-- BEGIN shorts-director-crosslink (added by Shorts Director; additive) -->
 Related: for word-synced burned-in captions normalised to an approved script (onset snap, edit remap, RTL with inline LTR terms), see `skills/word-captions-arabic-english`.
-<!-- END nova-crosslink -->
+<!-- END shorts-director-crosslink -->
 
 ## Standard way of working
 

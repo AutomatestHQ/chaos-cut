@@ -37,7 +37,7 @@ class TestWorkstationGuards(unittest.TestCase):
                 "throttle_thermal_policy": 0,
                 "power_profile": "power-saver",
                 "gpuwatch_service_active": False,
-                "omg_fans_during_jobs_active": True,
+                "fans_during_jobs_active": True,
                 "in_gpusched_job": True,
             },
             which=lambda _: None,
@@ -53,7 +53,7 @@ class TestWorkstationGuards(unittest.TestCase):
             "gpuwatch_service_active": True,
             "gpuwatch_doctor_ok": True,
             "gpusched_action": "run",
-            "omg_fans_during_jobs_active": True,
+            "fans_during_jobs_active": True,
             "in_gpusched_job": True,
         }
         r_ntfs = rog_preflight.check_rog_preflight(

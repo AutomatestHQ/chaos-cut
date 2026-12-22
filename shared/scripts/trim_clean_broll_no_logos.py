@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """
-OMG Formula v6 — B-Roll Logo & Trailer Bumper Sanitizer:
+retro Formula v6 — B-Roll Logo & Trailer Bumper Sanitizer:
 Automatically trims trailer intro/outro logo slates (skips first 3.5s & cuts last 7.0s of trailers),
 splits around black fade-outs (where Xbox / PlayStation / Switch / ESRB end-slates hide, e.g. 0:36 bug),
 strips 100% of original audio (-an), enforces >= 720p uncropped quality, and conforms without cropping.

@@ -17,6 +17,7 @@ SK = ROOT / "skills/anime-character-package"
 sys.path.insert(0, str(SK / "scripts"))
 import make_placeholder_package as mp  # noqa: E402
 import validate_anime_package as vp  # noqa: E402
+from overlay_support import overlay_path  # private brand overlay fallback
 
 STATE = ROOT / ".chaos-engine-state"
 STATE.mkdir(exist_ok=True)
@@ -104,7 +105,7 @@ class TestPlaceholderPackageGate(unittest.TestCase):
         m = _load(pkg)
         m["placeholder"] = True
         m["owner_exemption"] = {
-            "by": "Mohab",
+            "by": "the owner",
             "date": "2026-12-14",
             "note": "Approved temporary shape-only stand-in for layout test.",
         }
@@ -112,7 +113,7 @@ class TestPlaceholderPackageGate(unittest.TestCase):
 
         res = vp.validate(pkg, strict=True, allow_small=True)
         self.assertTrue(res["ok"], res)
-        self.assertEqual(res["info"].get("placeholder_exempted_by"), "Mohab")
+        self.assertEqual(res["info"].get("placeholder_exempted_by"), "the owner")
 
         cli = _run_cli(pkg, "--strict")
         self.assertEqual(cli.returncode, 0, cli.stdout + cli.stderr)
@@ -145,7 +146,7 @@ class TestPlaceholderPackageGate(unittest.TestCase):
         m["layers"][0]["placeholder"] = True
         _save(pkg_layer, m)
         self.assertFalse(vp.validate(pkg_layer, allow_small=True)["ok"])
-        m["owner_exemption"] = {"by": "Mohab", "date": "2026-12-14", "note": "Single layer stand-in."}
+        m["owner_exemption"] = {"by": "the owner", "date": "2026-12-14", "note": "Single layer stand-in."}
         _save(pkg_layer, m)
         self.assertTrue(vp.validate(pkg_layer, strict=True, allow_small=True)["ok"])
 
@@ -158,7 +159,7 @@ class TestPlaceholderPackageGate(unittest.TestCase):
                 _save(pkg, m)
                 res = vp.validate(pkg, allow_small=True)
                 self.assertFalse(res["ok"], f"{field}={value} must fail without exemption")
-                m["owner_exemption"] = {"by": "Mohab", "date": "2026-12-14", "note": "Explicit test exemption."}
+                m["owner_exemption"] = {"by": "the owner", "date": "2026-12-14", "note": "Explicit test exemption."}
                 _save(pkg, m)
                 res_ok = vp.validate(pkg, strict=True, allow_small=True)
                 self.assertTrue(res_ok["ok"], f"{field}={value} should pass with exemption: {res_ok}")
@@ -189,7 +190,7 @@ class TestPlaceholderGeneratorOutputIsRefused(unittest.TestCase):
         self.assertTrue(vp.validate(pkg, allow_small=True, allow_fixture=True)["ok"])
         self.assertEqual(_run_cli(pkg, "--allow-fixture").returncode, 0)
         m = _load(pkg)
-        m["owner_exemption"] = {"by": "Mohab", "date": "2026-12-14", "note": "Approved fixture stand-in (test)."}
+        m["owner_exemption"] = {"by": "the owner", "date": "2026-12-14", "note": "Approved fixture stand-in (test)."}
         _save(pkg, m)
         res = vp.validate(pkg, allow_small=True)
         self.assertTrue(res["ok"], res)
@@ -198,7 +199,7 @@ class TestPlaceholderGeneratorOutputIsRefused(unittest.TestCase):
     def test_exemption_date_must_be_a_real_iso_date(self) -> None:
         pkg = mp.build(self.base / "raw-date", 270, 480, 1)
         m = _load(pkg)
-        m["owner_exemption"] = {"by": "Mohab", "date": "yesterday", "note": "Not a date."}
+        m["owner_exemption"] = {"by": "the owner", "date": "yesterday", "note": "Not a date."}
         _save(pkg, m)
         res = vp.validate(pkg, allow_small=True)
         self.assertFalse(res["ok"], res)
@@ -219,7 +220,7 @@ class TestDriftDocs(unittest.TestCase):
         self.assertNotIn("inside the safe box, in Handjet.", text)
 
     def test_training_skill_notes_launch_video_1080p60(self) -> None:
-        text = (ROOT / "skills/automatest-training/SKILL.md").read_text(encoding="utf-8")
+        text = (overlay_path("skills/automatest-training/SKILL.md")).read_text(encoding="utf-8")
         self.assertIn("30 fps", text)
         self.assertIn("1080p60", text)
         self.assertIn("skills/automatest-launch-video", text)
@@ -236,7 +237,7 @@ class TestDriftDocs(unittest.TestCase):
 
     def _launch_pointer_is_honest(self, text: str) -> None:
         """Until PR #69 puts the skill on main the pointer must say so; once the path exists the note must be gone."""
-        if (ROOT / "skills/automatest-launch-video").exists():
+        if (overlay_path("skills/automatest-launch-video")).exists():
             self.assertNotIn("lands with PR #69", text)
         else:
             self.assertIn("lands with PR #69", text)

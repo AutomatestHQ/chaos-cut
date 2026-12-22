@@ -67,9 +67,9 @@
   "note": "Issue #176 SC-3: High-resolution blind inspection (1024x1024 crop) selected B (ewa_lanczos4sharpest) for smoother flat cel skin tones, cleaner glasses rims, lower JPEG-halo amplification, higher round-trip INTER_AREA fidelity (41.21 dB vs 39.47 dB), and zero training-dataset taint. Both candidates ran via the same gpusched libplacebo Vulkan session (31 MiB used, 39 C)."
  },
  "result": "pass",
- "authorized_by": "Owner (Mohab) explicit 2026-12-20 11:07 instruction delegating visual inspection and selection on the generated 2-way blind A/B crop pack for issue #176 SC-3",
+ "authorized_by": "Owner (the owner) explicit 2026-12-20 11:07 instruction delegating visual inspection and selection on the generated 2-way blind A/B crop pack for issue #176 SC-3",
  "approver": {
-  "name": "Mohab",
+  "name": "the owner",
   "role": "owner",
   "delegated_via": "2026-12-20 11:07 owner approval for #176 SC-3 blind pack inspection and selection"
  },

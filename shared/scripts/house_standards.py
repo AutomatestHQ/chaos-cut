@@ -192,7 +192,7 @@ def resolve_final_encode_args(
 
 
 def vram_limits() -> dict:
-    """VRAM limit in every unit, derived from the single key rog.vram.peak_ceiling_gb (Omar O13)."""
+    """VRAM limit in every unit, derived from the single key rog.vram.peak_ceiling_gb (Course Producer O13)."""
     v = get("rog.vram")
     gb = float(v["peak_ceiling_gb"])
     gate = int(round(gb * float(v["gate_mib_per_gb"])))

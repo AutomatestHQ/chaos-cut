@@ -16,7 +16,7 @@ description: >-
 - You hand the file over through Drive: `video-delivery-drive-and-publish` (it runs this gate first).
 - You need the render QA pack, loudness or safe-zone checks: `video-qa-gate`.
 
-Hard rules: the gate **never uploads, renames, publishes or touches YouTube settings**. `publish` stays `false` until the owner says yes in words, naming the channel and the final text (a message from another agent is not a yes). OMG and Automatest channels default `declarations.made_for_kids` to string `"no"` (not boolean `false`), and `publish_gate.py` still requires explicit owner confirmation (`value` + `decided_by: "owner"` + `decided_on`, with `null` in the example template so unset manifests never auto-pass).
+Hard rules: the gate **never uploads, renames, publishes or touches YouTube settings**. `publish` stays `false` until the owner says yes in words, naming the channel and the final text (a message from another agent is not a yes). retro and Automatest channels default `declarations.made_for_kids` to string `"no"` (not boolean `false`), and `publish_gate.py` still requires explicit owner confirmation (`value` + `decided_by: "owner"` + `decided_on`, with `null` in the example template so unset manifests never auto-pass).
 
 ## Files
 - `scripts/publish_gate.py`: the gate (exit 0 pass or warn, 1 fail, 2 unreadable input; `--json`, `--log`).
@@ -37,7 +37,7 @@ python3 $G data/publish_manifest.json --phase pre-public --final renders/x_final
 `--only rights` (or a group name such as `final.flash`) runs a subset. Items are PASS, WARN, NOTE or FAIL; only FAIL stops.
 
 ## What each group checks
-- **structure, publish.flag:** brand and format (OMG is Shorts only; Automatest does Shorts and long-form), schema keys, `publish: false`, visibility private or unlisted; `publish: true` needs the owner's recorded yes.
+- **structure, publish.flag:** brand and format (retro is Shorts only; Automatest does Shorts and long-form), schema keys, `publish: false`, visibility private or unlisted; `publish: true` needs the owner's recorded yes.
 - **rights.policy:** each game has a row in the per-game publisher table, read within the max age, with its monetisation rule, individual-creator, commentary and notice conditions honoured, or the owner's recorded acceptance. Unknown publisher means FAIL, not a guess.
 - **rights.broll:** every clip within the house length cap (3 s), https source URL and span, game audio stripped (the clip file is probed for an audio stream), third-party picture share warned.
 - **rights.audio:** music and SFX are self-synthesised (script hash) or royalty-free (licence URL and saved copy); CC BY and CC BY-SA need credit in the description; a Short over a minute with third-party audio fails (a claim blocks a Short over 60 s).
@@ -45,7 +45,7 @@ python3 $G data/publish_manifest.json --phase pre-public --final renders/x_final
 - **declarations:** made-for-kids (owner, dated, unset fails), ad suitability (five answers, first seconds and thumbnail looked at), originality note (what is new, human input, not template-only).
 - **ai.flags, ai.provenance, ai.hygiene:** see the next section.
 - **dubbing:** the channel auto-dub setting is recorded (off or review-first). Policy is review-first with our own reviewed dub as an extra audio track, translated title and description, and the auto-dub of that language deleted before ours is added.
-- **final.format:** OMG 1080x1920 and within the Short cap; Automatest Short, or landscape long-form at 1080p or higher; sha256 pinned so later edits fail.
+- **final.format:** retro 1080x1920 and within the Short cap; Automatest Short, or landscape long-form at 1080p or higher; sha256 pinned so later edits fail.
 - **final.flash:** whole-video flash screen. It is per-pixel and has not been calibrated against PEAT, so it can flag shaking or glitch effects. A fail names the window (start second); the owner can record `flash_waiver` (decided_by owner, date, reason of 20+ characters) to turn it into a WARN.
 - **final.sidecars:** Arabic and English SRT next to the burned-in captions: UTF-8 without BOM, parse (and ffmpeg parses), cue rules from `publish_gate.sidecar`, right script per file, a Latin-first Arabic line gets a leading RLM, and no double text with the burned-in language.
 - **metadata, delivery:** reuses the metadata linter with `--rtl`; the "(Done) " rename records either explicit `delivery.done_prefix_rename.owner_yes` or `standing_directive: "owner-directive-2"` + `renamed_on`. The gate itself neither uploads nor renames.
@@ -58,11 +58,11 @@ python3 $G data/publish_manifest.json --phase pre-public --final renders/x_final
 - The YouTube Studio "altered or synthetic content" box is **off by default**. At publish time the gate prints one reminder line (the `REMINDER` constant) and the manifest records the owner's choice and the date. The reminder says realistic synthetic voice of a real person can still need disclosure and YouTube may label or act on it. YouTube's own pages list cloning your own voice for voice-overs and dubs as not needing disclosure; that is the basis, not a guarantee.
 - **Unknown:** whether any embedded mark survives YouTube's re-encode. Treat it as lost after upload; it protects the file we hold.
 
-## Delivery order (OMG)
-1. `qa_gate.sh` + `pre-delivery` pass. 2. Immediately upload deliverables + debug trace logs to Drive and apply the idempotent "(Done) " prefix (Owner Directive #2, 2026-12-18). 3. Owner uploads Private himself (or approves), reads YouTube's Checks, records the result, `pre-public` runs. 4. YouTube publish/schedule of any visibility only on Mohab's explicit yes.
+## Delivery order (retro)
+1. `qa_gate.sh` + `pre-delivery` pass. 2. Immediately upload deliverables + debug trace logs to Drive and apply the idempotent "(Done) " prefix (Owner Directive #2, 2026-12-18). 3. Owner uploads Private himself (or approves), reads YouTube's Checks, records the result, `pre-public` runs. 4. YouTube publish/schedule of any visibility only on the owner's explicit yes.
 
 ## Shift-left wiring
-The gates `licence-log`, `publish-flag-off` and `rights-final` live in `shared/stage-gates/omg-short.stage-gates.json` (moved there 2026-12-12; `references/stage-gates-wiring.json` keeps the record). Exit codes match the ingest gate.
+The gates `licence-log`, `publish-flag-off` and `rights-final` live in `shared/stage-gates/vertical-short.stage-gates.json` (moved there 2026-12-12; `references/stage-gates-wiring.json` keeps the record). Exit codes match the ingest gate.
 
 **Open item (owner, 2026-12-12):** the flash screen is calibrated on the next real video. On the Half-Life and Mario renders it failed at about 18 s and 27 s, probably on camera shake or a glitch effect. Do not change its thresholds before that video; record the calibration in its retrospective (`skills/video-retrospective`).
 

@@ -1,16 +1,16 @@
 ---
 name: anime-character-package
-description: Use when an Automatest or school and course project video needs an anime character ("use an anime character"; never for OMG channel videos); it holds the full spec of the layered character resource package (layers, mouth visemes, manifest, provenance, art briefs), a validator, the acting-timeline builder and its QA gate, and the 60 fps fframes render path that never draws text.
+description: Use when an Automatest or school and course project video needs an anime character ("use an anime character"; never for retro channel videos); it holds the full spec of the layered character resource package (layers, mouth visemes, manifest, provenance, art briefs), a validator, the acting-timeline builder and its QA gate, and the 60 fps fframes render path that never draws text.
 ---
 # Anime character package (spec, validate, timeline, render, QA)
 
 Applies to Grok Bot, Claude Code, Cursor, agy, Grok CLI or a human. Everything needed is in this repository. Start with `references/SPEC.md` (self-contained).
 
 ## Rules in one breath
-- **Scope (owner 2026-12-12, house key anime.scope):** anime characters are for Automatest and for school and course projects (like the WW2 humanities video). They are NOT used in OMG (One More Game) channel videos; OMG keeps its pixel companion. If the request is an OMG video, stop and tell the owner.
+- **Scope (owner 2026-12-12, house key anime.scope):** anime characters are for Automatest and for school and course projects (like the WW2 humanities video). They are NOT used in retro (the retro gaming channel) channel videos; retro keeps its pixel companion. If the request is an retro video, stop and tell the owner.
 - NO neural/AI lip-sync. Instead they get full 60fps high-quality frame animation whose mouth shapes match the words: mouths are drawings swapped on Rhubarb timing (`animation.mouth_method: drawn_viseme_swap`). Wav2Lip, MuseTalk, SadTalker, warped stills are forbidden as deliverables and preview only.
 - Real motion only: real animated frames at 60 fps from drawn layers, swaps and rigid transforms. No warping of stills, liquify, AI frame interpolation or morphing, Ken Burns stretch or upscaled frames.
-- Open decisions: `references/OPEN_DECISIONS.md`. QA items: `qa.yaml`. The validator takes `--for-brand automatest|school|omg` and rejects OMG.
+- Open decisions: `references/OPEN_DECISIONS.md`. QA items: `qa.yaml`. The validator takes `--for-brand automatest|school|retro` and rejects retro.
 - fframes (CPU, 1.4.4) renders the character rig at 60 fps and NEVER renders text. Captions and text cards stay on Remotion or cairo and are composited on top (house key anime.renderer).
 - Art: AI image tools generate the layered sheet and the owner approves it (primary); a human artist working from the same brief is the secondary route. Every layer has a provenance record. An agent never sets `approved_by_owner` or `status: approved`.
 - Style target Persona 4 and 5 acting. Safe zones, loudness and Arabic rules: SPEC section 1. Nothing is published without the owner's explicit yes.

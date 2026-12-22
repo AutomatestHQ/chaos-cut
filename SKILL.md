@@ -1,11 +1,11 @@
 ---
 name: video-producer
 license: Apache-2.0
-description: Use when planning, producing, restoring, captioning, dubbing, mastering or reviewing any video with ChaosCut by Automatest across Mohab's channels (OMG Shorts, Automatest Shorts and courses, dubs, avatars). Single entry point; it routes to one playbook, which loads stage skills only when a stage needs them.
+description: Use when planning, producing, restoring, captioning, dubbing, mastering or reviewing any video with ChaosCut by Automatest across the owner's channels (retro Shorts, Automatest Shorts and courses, dubs, avatars). Single entry point; it routes to one playbook, which loads stage skills only when a stage needs them.
 ---
 # ChaosCut - by Automatest (entry point)
 
-ChaosCut (by Automatest) is the unified portable studio repo for all of Mohab's video work. Quality comes from the repo plus the ChaosEngine harness, not from the agent: follow the playbook and gates exactly, whichever agent or model you are.
+ChaosCut (by Automatest) is the unified portable studio repo for all of the owner's video work. Quality comes from the repo plus the ChaosEngine harness, not from the agent: follow the playbook and gates exactly, whichever agent or model you are.
 
 ## How to start
 1. Run the harness entry (`python3 .chaos-engine/tool.py entry --full`, or the user-level install) and its doctor.
@@ -35,13 +35,13 @@ The repo is self-contained: [docs/setup/INSTALL.md](docs/setup/INSTALL.md) (step
 ## Task Router
 | Output | Level 1 media card | Owner |
 | --- | --- | --- |
-| OMG gaming Short, mode `omg-shorts` (9:16) / OMG long-form story (16:9) | [`cards/media-types/omg-short.md`](cards/media-types/omg-short.md) / [`omg-long-form-story.md`](cards/media-types/omg-long-form-story.md) | Nova |
-| **"Generate a voiceover using my voice to this script"** (English clone, real reference clip, ROG GPU, upload to a new private Drive folder) | [`skills/mohab-voiceover-from-script`](skills/mohab-voiceover-from-script/SKILL.md) | Omar |
-| **"Produce that voiceover into an Automatest video" / "Produce this Automatest video" + a Drive folder** (launch/teaching video or horizontal Short; audio+transcript = anime Mohab, video = footage presenter) | [`skills/automatest-video-from-drive`](skills/automatest-video-from-drive/SKILL.md) (locked formula: `episodes/chaosengine-launch-2026-12-15`) | Omar |
-| Automatest Short, mode `automatest-shorts` (9:16) / course, mode `automatest-training` (16:9) | [`cards/media-types/automatest-short.md`](cards/media-types/automatest-short.md) / [`automatest-course.md`](cards/media-types/automatest-course.md) | Omar |
-| Script or announcement in Mohab's voice, then audio with his approved clone | [`skills/mohab-speaking-style`](skills/mohab-speaking-style/SKILL.md) then [`skills/mohab-voice-narration`](skills/mohab-voice-narration/SKILL.md) | Omar |
-| Dub, translate, voice clone | [`cards/media-types/dub-localization.md`](cards/media-types/dub-localization.md) | Omar / Karim |
-| Avatar: anime/cartoon, digital twin, pixel companion | [`anime`](cards/media-types/avatar-anime-cartoon.md) / [`twin`](cards/media-types/avatar-digital-twin.md) / [`pixel`](cards/media-types/avatar-pixel-companion.md) | Omar / Karim |
+| retro gaming Short, mode `retro-shorts` (9:16) / retro long-form story (16:9) | [`cards/media-types/vertical-short.md`](cards/media-types/vertical-short.md) / [`retro-long-form-story.md`](cards/media-types/long-form-explainer.md) | Shorts Director |
+| **"Generate a voiceover using my voice to this script"** (English clone, real reference clip, ROG GPU, upload to a new private Drive folder) | [`skills/brand-overlay-loader/SKILL.md`](skills/brand-overlay-loader/SKILL.md) | Course Producer |
+| **"Produce that voiceover into an Automatest video" / "Produce this Automatest video" + a Drive folder** (launch/teaching video or horizontal Short; audio+transcript = anime presenter, video = footage presenter) | [`skills/brand-overlay-loader/SKILL.md`](skills/brand-overlay-loader/SKILL.md) (locked formula: `<episode-workspace>`) | Course Producer |
+| Automatest Short, mode `automatest-shorts` (9:16) / course, mode `automatest-training` (16:9) | [`cards/media-types/vertical-short.md`](cards/media-types/vertical-short.md) / [`automatest-course.md`](cards/media-types/long-form-explainer.md) | Course Producer |
+| Script or announcement in the owner's voice, then audio with his approved clone | [`skills/brand-overlay-loader/SKILL.md`](skills/brand-overlay-loader/SKILL.md) then [`skills/brand-overlay-loader/SKILL.md`](skills/brand-overlay-loader/SKILL.md) | Course Producer |
+| Dub, translate, voice clone | [`cards/media-types/dub-localization.md`](cards/media-types/dub-localization.md) | Course Producer / Orchestrator |
+| Avatar: anime/cartoon, digital twin, pixel companion | [`anime`](cards/media-types/avatar-anime-cartoon.md) / [`twin`](cards/media-types/avatar-digital-twin.md) / [`pixel`](cards/media-types/avatar-pixel-companion.md) | Course Producer / Orchestrator |
 | Unbranded Short or long-form | [`cards/media-types/unbranded.md`](cards/media-types/unbranded.md) | shared |
 | One aspect or one skill directly | [`references/house/router.md`](references/house/router.md) | shared |
 
@@ -52,5 +52,5 @@ The repo is self-contained: [docs/setup/INSTALL.md](docs/setup/INSTALL.md) (step
 - Fair-use B-roll only (length: `cards/aspects/broll-licensing.md`); music and SFX royalty-free or self-synthesised.
 - Shared invariants: [`references/house/standard-way-of-working.md`](references/house/standard-way-of-working.md). Engine presets & SPDX matrix: [`references/engine/digital-twin-cinema-and-presets.md`](references/engine/digital-twin-cinema-and-presets.md), [`commercial-license-matrix.md`](references/engine/commercial-license-matrix.md), [`restoration`](references/engine/restoration-and-3pt-relighting.md). Old engine notes: [`references/house/engine-overview.md`](references/house/engine-overview.md).
 - Speaker A-roll denoise: prefer 4-zone `FastDVDnet` (`cards/aspects/denoise.md`) over legacy `fftdnoiz`; missing `models.lock.json` weights auto-fetch with SHA-256 verification.
-- Owners: Nova (OMG), Omar (Automatest, anime rig, voice clone, dub), Karim (dub, voice clone and avatar lessons; merges). General skills are shared; add sections, do not rewrite another owner's rules.
-- Retired/folded skill aliases live in `retired_skills.json` (canonical Automatest motion-graphics rules live in `skills/automatest-shorts/SKILL.md` and `skills/automatest-launch-video/SKILL.md`).
+- Owners: Shorts Director (retro), Course Producer (Automatest, anime rig, voice clone, dub), Orchestrator (dub, voice clone and avatar lessons; merges). General skills are shared; add sections, do not rewrite another owner's rules.
+- Retired/folded skill aliases live in `retired_skills.json` (canonical Automatest motion-graphics rules live in `skills/brand-overlay-loader/SKILL.md` and `skills/brand-overlay-loader/SKILL.md`).

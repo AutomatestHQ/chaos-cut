@@ -29,7 +29,7 @@ class TestGeminiSkillExport(unittest.TestCase):
             self.assertGreaterEqual(report["skills_covered"], 75)
 
             names = {b["name"]: b for b in report["bundles"]}
-            for required in ("video-producer", "automatest-video-from-drive", "mohab-voiceover-from-script"):
+            for required in ("video-producer", "automatest-video-from-drive", "owner-voiceover-from-script"):
                 self.assertIn(required, names)
                 self.assertTrue((out / f"{required}.zip").is_file())
 

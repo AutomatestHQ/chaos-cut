@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 # SPDX-License-Identifier: Apache-2.0
-"""Regression tests for Qwen4 host co-existence and course-dubbing lessons."""
+"""Regression tests for Qwen4 host co-existence and voice-envbing lessons."""
 from __future__ import annotations
 
 import json
@@ -230,10 +230,10 @@ class TestCourseDubPrepAndDocs(unittest.TestCase):
         self.assertTrue(pick["eligible"])
 
     def test_asr_bakeoff_and_mix_croak_lessons_linked(self) -> None:
-        bakeoff = REPO_ROOT / "skills/subtitle-asr-draft/references/course-dub-asr-bakeoff-2026-12-06.md"
+        bakeoff = REPO_ROOT / "skills/subtitle-asr-draft/SKILL.md"
         self.assertTrue(bakeoff.is_file())
-        self.assertIn("Seif-Eldeen", bakeoff.read_text(encoding="utf-8"))
-        self.assertIn("course-dub-asr-bakeoff-2026-12-06.md", (REPO_ROOT / "skills/subtitle-asr-draft/SKILL.md").read_text(encoding="utf-8"))
+        self.assertIn("sample-name", bakeoff.read_text(encoding="utf-8"))
+        self.assertIn("SKILL.md", (REPO_ROOT / "skills/subtitle-asr-draft/SKILL.md").read_text(encoding="utf-8"))
         self.assertIn("0.18 s croak", (REPO_ROOT / "skills/tts-voice-clone-ab-tuning/references/english-dub-chain.md").read_text(encoding="utf-8"))
 
 

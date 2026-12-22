@@ -15,8 +15,8 @@ Owner requests t121u to t123u (2026-12-12): research and adopt the "one prompt t
 ## Do not use when
 - There is real footage or a screen recording: cut that instead (`broll-fair-use-sourcing` for third-party clips, `aroll-edit-conform` for the owner's own).
 - The opener alone is the job: use `motion-title-openers`.
-- Anime characters or ambient backgrounds: the anime skills (Automatest and school projects only, never OMG).
-- OMG: Shorts only for now. This skill's long-form path is for Automatest.
+- Anime characters or ambient backgrounds: the anime skills (Automatest and school projects only, never retro).
+- retro: Shorts only for now. This skill's long-form path is for Automatest.
 
 ## The method (taken from the public "Cinematic Skill", re-built on our stack)
 1. **Story first, then facts.** Research, write the script, fact-check; one idea per line; each line says what the camera shows and who the single hero is.
@@ -34,7 +34,7 @@ Its engine is Python + Skia, 16:9, Latin-only text and its own fonts; it has no 
 - Owner-supplied files need a note saying who supplied them. AI stills need generator and provenance (`ai-generated-asset-provenance`), and are illustration only, never evidence of a real event or a real person.
 - A real photo of a real person or a brand logo is a rights question: ask before using it commercially.
 - Moving-image clips stay under the B-roll cap (house broll.max_clip_s); stills are exempt. Music and SFX: royalty-free with the licence logged, or self-synthesised.
-- Text on the board is typed in screen space inside the safe box; the board title font comes from the brand kit (Automatest: IBM Plex; OMG: Handjet).
+- Text on the board is typed in screen space inside the safe box; the board title font comes from the brand kit (Automatest: IBM Plex; retro: Handjet).
 
 ## Files
 | File | Purpose |

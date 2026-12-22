@@ -17,7 +17,7 @@ description: >-
 
 ## Do not use when
 - You only need to frame or place callouts: use `presenter-framing-vertical`.
-- You need the full 12-stage restoration pipeline (legacy name; no relight stage): see `skills/omg-shorts/references/hd-video-restoration-and-matting.md`.
+- You need the full 12-stage restoration pipeline (legacy name; no relight stage): see `skills/brand-overlay-loader/SKILL.md`.
 
 Inputs: the **conformed** A-roll (`aroll_edit.mp4` from `aroll-edit-conform/scripts/build_edit.py`, already 1080x1920/30 fps), a background PNG at 1080x1920 (brand kit `assets.studioBackground`).
 Outputs: `aroll_studio.mp4` (presenter composited over the background) and optionally `aroll_matte.mp4` (gray alpha) for later use in Remotion.
@@ -35,7 +35,7 @@ The repo's licence audit (`shared/scripts/rog_digital_twin_runner.py audit-licen
 2. Matte with the repo's native streaming worker (no Crafting Apps): `python3 $VP/shared/scripts/stream_matte.py --in work/frames_raw --out work/frames_clean_rgba` (sequential `BiRefNet (batch=1)` -> unload -> `ViTMatte-Small fp16` frame by frame, low RAM and VRAM). Then clean the edge and composite with `skills/matte-temporal-smoothing/scripts/light_wrap.py` (foreground-colour estimation, choke, no coloured rim); rules in `cards/aspects/matting-cutout.md`.
 3. Encode the RGBA frames to the presenter plate Remotion expects (`presenter_relit_rgba.webm`, VP9 with alpha) and, if wanted, a gray matte video at low CRF (<= 12).
 4. If the matting models are unavailable, do **not** silently fall back to RVM: use the zero-ML fast path, or ask the owner.
-This route was not re-run by Nova on the reference episodes (those used RVM on CPU, which is now blocked by owner decision); check the edges on 3 stills before trusting it.
+This route was not re-run by Shorts Director on the reference episodes (those used RVM on CPU, which is now blocked by owner decision); check the edges on 3 stills before trusting it.
 
 ## Quality checks (on frames, not on the log)
 Hair/shoulder edges, hands near the camera, glasses glare, and the first 10 frames. Compare 3 stills at 100% crop. Colour-match by exposure and white balance of the whole foreground only; never tint the edge: no warm, orange or accent rim (card `matting-cutout`).
@@ -53,7 +53,7 @@ Log the matting model(s) and versions in `notes/licences.md` (`asset-licences-lo
 ## Pitfalls
 - Feeding a non-1080x1920 source: upscale/grade before so the matte sees final detail.
 - Running matting before the edit conform: you waste time on cut frames.
-- GPU providers: do not use a shared GPU machine without the owner's approval (see the GPU skills owned by Omar); CPU is enough.
+- GPU providers: do not use a shared GPU machine without the owner's approval (see the GPU skills owned by Course Producer); CPU is enough.
 - Presenter with a branded mascot: the mascot is a Remotion overlay (`remotion-vertical-short`), not part of the matte.
 
 ## QA checklist

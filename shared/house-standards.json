@@ -42,7 +42,7 @@
       -16.0,
       -14.0
     ],
-    "under_voice_note": "relative to the voice: gap = voice LUFS - music LUFS over voiced 400 ms blocks of the delivered stems; under_voice_lufs is the derived absolute value at the -14 master; decided by Nova under Mohab's delegation (research and decide), 2026-12-12; proposal /workspace/omg-studio/research/house-standards-2026-12-12/PROPOSAL.md",
+    "under_voice_note": "relative to the voice: gap = voice LUFS - music LUFS over voiced 400 ms blocks of the delivered stems; under_voice_lufs is the derived absolute value at the -14 master; decided by Shorts Director under the owner's delegation (research and decide), 2026-12-12; proposal /workspace/retro-studio/research/house-standards-2026-12-12/PROPOSAL.md",
     "vocal_pocket_eq": "equalizer=f=2400:width_type=o:width=1.8:g=-4.5",
     "highpass_hz": 120,
     "long_dialogue": {
@@ -183,14 +183,14 @@
       "peak_ceiling_gb": 4.8,
       "gate_mib_per_gb": 993.3333333,
       "guard_margin_mib": 28,
-      "units_note": "Omar O13: one source for the VRAM limit. peak_ceiling_gb (4.8 GB, the owner's limit) is the only stored limit. The nvidia-smi gate in MiB = round(peak_ceiling_gb * gate_mib_per_gb) = 4768 MiB; the guard kill limit = gate - guard_margin_mib = 4740 MiB. gate_mib_per_gb is the conversion between the 4.8 GB ceiling and the 4768 MiB gate the skills already use (the ceiling was 4.85 until 2026-12-14, lowered to the owner's 4.8 with the factor adjusted so the MiB gate and guard did not move); it is defined here once and nowhere else. Scripts read these through house_standards.vram_limits() or house_standards.py vram.",
-      "decided": "existing repo limits, unified 2026-12-12 (Omar O13); no limit changed"
+      "units_note": "Course Producer O13: one source for the VRAM limit. peak_ceiling_gb (4.8 GB, the owner's limit) is the only stored limit. The nvidia-smi gate in MiB = round(peak_ceiling_gb * gate_mib_per_gb) = 4768 MiB; the guard kill limit = gate - guard_margin_mib = 4740 MiB. gate_mib_per_gb is the conversion between the 4.8 GB ceiling and the 4768 MiB gate the skills already use (the ceiling was 4.85 until 2026-12-14, lowered to the owner's 4.8 with the factor adjusted so the MiB gate and guard did not move); it is defined here once and nowhere else. Scripts read these through house_standards.vram_limits() or house_standards.py vram.",
+      "decided": "existing repo limits, unified 2026-12-12 (Course Producer O13); no limit changed"
     },
     "power_profile_during_gpu_jobs": "power-saver; the gpu-watch governor (skills/gpu-watch) may switch to rog.watch.power.gpu_job_profile while a loading lease is active and restores the owner's profile when idle (owner t80u); never performance",
     "measured": "BiRefNet+ViTMatte 90 frames: power-saver 71.2 s, CPU peak 87.8 C; balanced 57.1 s, CPU peak 94.6 C (reboot point 95-96 C)",
     "job_rules": "nice -n 10, CPU threads <= 7, thermal guard per rog.thermal, llama-coder stays off unless the owner asks",
     "decided": "owner 2026-12-11 by test",
-    "fan": "skills/rog-fan-control: render fan preset via fan_session.sh (needs the owner's one-time omg-fan install); stock quiet curve for idle; Balanced for renders only if measured peak with the render preset is <= 88 C",
+    "fan": "skills/rog-fan-control: render fan preset via fan_session.sh (needs the owner's one-time fans-during-jobs install); stock quiet curve for idle; Balanced for renders only if measured peak with the render preset is <= 88 C",
     "thermal": {
       "pause_c": 89,
       "resume_c": 82,
@@ -249,7 +249,7 @@
           "workers_when_shared": 3
         }
       },
-      "decided": "owner t80u 2026-12-12: GPU preferred, a watcher feeds the agent, the agent schedules GPU/CPU lanes and manages fans and energy mode. Interval, history, waits and lease numbers chosen by Nova (defaults, flag to change); fan bands sit under rog.thermal.pause_c; balanced only after a measured render-preset peak (rog.fan rule); performance never automatic (balanced measured 94.6 C CPU, rog.measured).",
+      "decided": "owner t80u 2026-12-12: GPU preferred, a watcher feeds the agent, the agent schedules GPU/CPU lanes and manages fans and energy mode. Interval, history, waits and lease numbers chosen by Shorts Director (defaults, flag to change); fan bands sit under rog.thermal.pause_c; balanced only after a measured render-preset peak (rog.fan rule); performance never automatic (balanced measured 94.6 C CPU, rog.measured).",
       "source": "skills/gpu-watch",
       "protect": {
         "admission": {
@@ -506,13 +506,13 @@
     "end_card_min_s": 1.8,
     "end_card_note": "end-card check: the plan has an end card, it starts at or after the last spoken frame (no caption over it) and lasts at least end_card_min_s (the 54-frame outro at 30 fps)",
     "caption_contrast_note": "caption contrast is measured on the FINAL frames inside each exported caption box at its mid time: WCAG ratio of the text (5th or 95th luma percentile, whichever is farther from the plate) against the plate (median), at least captions.min_contrast_ratio",
-    "alpha_note": "alpha-vs-render check: ALPHA_VIDEO must have the final's frame count, and the presenter must be found on at least alpha_presenter_min_pct of the frames inside the plan's presenter windows (Karim addendum P2)",
+    "alpha_note": "alpha-vs-render check: ALPHA_VIDEO must have the final's frame count, and the presenter must be found on at least alpha_presenter_min_pct of the frames inside the plan's presenter windows (Orchestrator addendum P2)",
     "audio_sample_rate_hz": 48000,
     "audio_bitrate_bps_range": [
       172000,
       212000
     ],
-    "generation_rule": "lossy generations counted from the lossless plate: Remotion raw render (CRF 16 or ProRes) = 1, the single final x264 = 2; any further re-encode fails. Tag: omg_lossy_generations (set by lossy_generation.py in render_short.sh)",
+    "generation_rule": "lossy generations counted from the lossless plate: Remotion raw render (CRF 16 or ProRes) = 1, the single final x264 = 2; any further re-encode fails. Tag: retro_lossy_generations (set by lossy_generation.py in render_short.sh)",
     "decided": "owner 2026-12-11 (FINDINGS section 6: VFR, HDR-transfer and generation-count checks)",
     "edge_halo": {
       "status": "interim threshold set 2026-12-12 WITHOUT a measurement on real takes (post hoc, not tuned to pass v4); FINDINGS 8.11 must confirm or replace it",
@@ -576,11 +576,11 @@
       "vel_deadzone_px": 0.35,
       "default_sigma_frames": 14.0,
       "default_soft_cap_px": 4.0,
-      "source": "issue #150 forensic audit (omg-final-fantasy-saved-square v2: 9.2x 5-15 Hz shake PSD, 2.9x acc RMS, 10x velocity reversals injected by studio_camera_polish.py chasing YuNet boxes); tripod_bg_hp_rms_px_max raised 0.85 -> 1.25 px covering verified 1.1025-1.1572 px tripod phone jitter (docs/setup/ab-records/presenter-tripod-lock-2026-12-19.json)"
+      "source": "issue #150 forensic audit (retro-final-fantasy-saved-square v2: 9.2x 5-15 Hz shake PSD, 2.9x acc RMS, 10x velocity reversals injected by studio_camera_polish.py chasing YuNet boxes); tripod_bg_hp_rms_px_max raised 0.85 -> 1.25 px covering verified 1.1025-1.1572 px tripod phone jitter (docs/setup/ab-records/presenter-tripod-lock-2026-12-19.json)"
     },
     "video_bitrate_bps_max_30fps": 12000000,
     "video_bitrate_bps_max_60fps": 16000000,
-    "video_bitrate_note": "average video stream bit_rate of the delivered file (ffprobe); audio window qa_thresholds.audio_bitrate_bps_range unchanged; decided by Nova under Mohab's delegation (research and decide), 2026-12-12; proposal /workspace/omg-studio/research/house-standards-2026-12-12/PROPOSAL.md",
+    "video_bitrate_note": "average video stream bit_rate of the delivered file (ffprobe); audio window qa_thresholds.audio_bitrate_bps_range unchanged; decided by Shorts Director under the owner's delegation (research and decide), 2026-12-12; proposal /workspace/retro-studio/research/house-standards-2026-12-12/PROPOSAL.md",
     "alpha_align": {
       "face_box_coverage_min": 0.95,
       "top_to_face_bottom_over_face_h_range": [
@@ -588,7 +588,7 @@
         1.42
       ],
       "frames_fail_pct_max": 10,
-      "note": "geometric alpha-vs-render check (Karim round 9 P1-4): YuNet face box on the FINAL must be covered by the alpha (catches sideways shifts of about 40 px or more), and (face-box bottom - alpha top within the face columns) / face-box height must sit in the range (catches vertical shifts of about 80 px or more; measured 1.28 on the ep01 fixture). Frames without a detected face are not judged; if no frame has a face the check reports aligned=unknown and does not fail."
+      "note": "geometric alpha-vs-render check (Orchestrator round 9 P1-4): YuNet face box on the FINAL must be covered by the alpha (catches sideways shifts of about 40 px or more), and (face-box bottom - alpha top within the face columns) / face-box height must sit in the range (catches vertical shifts of about 80 px or more; measured 1.28 on the ep01 fixture). Frames without a detected face are not judged; if no frame has a face the check reports aligned=unknown and does not fail."
     },
     "dub_audio_qa": {
       "hf_cutoff_hz": 6000,
@@ -600,7 +600,7 @@
       "gap_frame_s": 0.02,
       "gap_burst_above_bed_db": 6.0,
       "digital_zero_dbfs": -100.0,
-      "note": "Course-dub audio QA gates ported from course-dub/scripts/glitch.py and noise_verify.py: catch HF clicks (>6 kHz 1 ms RMS vs 41-frame median), non-speech room-tone bursts (> bed median + 6 dB), and digital-zero dropouts (< -100 dBFS)."
+      "note": "Voice-env audio QA gates ported from voice-env/scripts/glitch.py and noise_verify.py: catch HF clicks (>6 kHz 1 ms RMS vs 41-frame median), non-speech room-tone bursts (> bed median + 6 dB), and digital-zero dropouts (< -100 dBFS)."
     },
     "character_detail_retention_min": 0.92
   },
@@ -612,7 +612,7 @@
       "device": "cuda",
       "vram_mib_measured": 2743,
       "free_vram_mib_min": 4147,
-      "free_vram_note": "free_vram_mib_min is a FLOOR set equal to the formula result on the reference 6144 MiB card (6144 - 4740 guard + 2743 model = 4147), so the stored number and the computed threshold agree there; on a larger card the formula is higher and wins, on a smaller one nothing runs under the floor. (Omar P2-9, 2026-12-12.) auto pick uses the GPU only when nvidia-smi can be read AND free VRAM >= max(free_vram_mib_min, total - rog.vram guard + vram_mib_measured), so used + model peak stays under the guard (a fixed 3300 MiB free did not cap the peak: 2844 used + 2743 model = 5587 > 4740 guard). If the query fails (no nvidia-smi, non-zero exit) auto mode picks the CPU. An explicit --device cuda bypasses this check (Omar re-review P1/P2, 2026-12-12)"
+      "free_vram_note": "free_vram_mib_min is a FLOOR set equal to the formula result on the reference 6144 MiB card (6144 - 4740 guard + 2743 model = 4147), so the stored number and the computed threshold agree there; on a larger card the formula is higher and wins, on a smaller one nothing runs under the floor. (Course Producer P2-9, 2026-12-12.) auto pick uses the GPU only when nvidia-smi can be read AND free VRAM >= max(free_vram_mib_min, total - rog.vram guard + vram_mib_measured), so used + model peak stays under the guard (a fixed 3300 MiB free did not cap the peak: 2844 used + 2743 model = 5587 > 4740 guard). If the query fails (no nvidia-smi, non-zero exit) auto mode picks the CPU. An explicit --device cuda bypasses this check (Course Producer re-review P1/P2, 2026-12-12)"
     },
     "cpu_fallback": {
       "model": "medium",
@@ -658,7 +658,7 @@
       "thermal": "built-in check holds at rog.thermal.pause_c (hottest of GPU and CPU Tctl); an unreadable temperature also holds",
       "cpu_temp_required": true,
       "cpu_temp_note": "true = hold when the CPU temperature (k10temp/coretemp hwmon) cannot be read; set false only on a machine whose CPU sensor has another driver name and has been checked by hand",
-      "decided": "owner 2026-12-12 (t80u): GPU is faster and more accurate, do not fall back to CPU; Omar's earlier auto-CPU fallback in asr_profile.py stays for the legacy transcribe_words.py only"
+      "decided": "owner 2026-12-12 (t80u): GPU is faster and more accurate, do not fall back to CPU; the course producer's earlier auto-CPU fallback in asr_profile.py stays for the legacy transcribe_words.py only"
     },
     "qa": {
       "status": "initial thresholds from the two measured episodes and the AGENTS.md word-timing rules; tune after more real runs",
@@ -786,7 +786,7 @@
     "rules": "Every burned-in caption and every text card (character name, chapter or title card, lower third, HUD label) follows one layout. 1) One shared baseline per line, words are never centred one by one. 2) Even word spacing, every word owns a slot of equal padding. 3) The line block is centred by its INK box on the declared axis (the safe-area axis, or the declared left/right edge). 4) Padding is symmetric, left and right, top and bottom, against the plate or card. 5) The highlight changes colour or a pill over the constant slot, never word size, padding, line wrapping or glyph position (0 px active-word shift), and every highlight pill's vertical centre sits co-planar with the line's cap-band centre (never dragged down by descenders). 6) Multi-line blocks are balanced and share one line pitch. 7) Arabic keeps connected glyphs, RTL order and inline LTR terms in one run. 8) Text stays inside the safe zone of its orientation.",
     "scope": "vertical 1080x1920 and horizontal 1920x1080, Shorts, long-form, broadcast and training layouts; the center_offset limit scales with frame width over 1080",
     "measure": "skills/video-qa-gate/scripts/text_alignment.py reads the ink boxes of the rendered frames inside each declared region (and the renderer's text_layout/v1 export where it exists); shared/scripts/text_layout.py is the layout code every Pillow renderer uses",
-    "decided": "owner rule 2026-12-12 (WW2 horizontal render: subtitle words misaligned; 'alignment is important and so is symmetry'); numbers set by Nova under Mohab's delegation, calibrated on the before and after WW2 renders, not yet on other productions",
+    "decided": "owner rule 2026-12-12 (WW2 horizontal render: subtitle words misaligned; 'alignment is important and so is symmetry'); numbers set by Shorts Director under the owner's delegation, calibrated on the before and after WW2 renders, not yet on other productions",
     "mixed_font_rule": "a caption line that mixes Arabic and Latin runs (two fonts of the brand pair) is checked like any line: one shared baseline (baseline_dev_px_max) across both scripts, plus the pair size match in typography.pair",
     "pill_coplanar_dev_px_max": 2
   },
@@ -861,7 +861,7 @@
       "tau_frames": 3
     },
     "rigid_only": "every camera move is one uniform scale about a fixed origin plus a translation of the whole plate; no rotation, skew, perspective, non-uniform scale, lens or displacement warp, or blur on the plate",
-    "status": "interim: punch_in numbers come from the v4 Control render and motion-graphics-beats; effective_upscale_max, ramp.min_s and the angle_cut limits are set by Nova from the owner's no-distortion, no-upscaling-past-the-cap rule and are NOT yet measured on real takes; confirm or replace after the first A/B",
+    "status": "interim: punch_in numbers come from the v4 Control render and motion-graphics-beats; effective_upscale_max, ramp.min_s and the angle_cut limits are set by Shorts Director from the owner's no-distortion, no-upscaling-past-the-cap rule and are NOT yet measured on real takes; confirm or replace after the first A/B",
     "decided": "owner request pt91u (2026-12-12): camera angles, zoom in and zoom out as reusable effects; no warping; no upscaling past the quality cap",
     "source": "skills/camera-moves; v4 Control render (RerenderV4.tsx Punch and ColdOpen); references/house/revamp-quality-findings.md 8.6",
     "measure": {
@@ -894,10 +894,10 @@
     "stray_cells_max": 4,
     "never_over": "the presenter's face box (the dissolve keeps every cell that touches the grown face box clear) and the payoff line",
     "full_frame_only": "a pixel wipe is full frame; a title-area-only re-cover reads as a stray box",
-    "use": "topic shifts and the cold-open to title-card hop only; one effect per beat; style_pack omg-retro-8bit lists it as the 8-bit mosaic dissolve and pixel wipe",
+    "use": "topic shifts and the cold-open to title-card hop only; one effect per beat; style_pack retro-8bit lists it as the 8-bit mosaic dissolve and pixel wipe",
     "status": "measured on the real v4 Control render 2026-12-12 with its real face boxes: forward dissolve (frames 40-51) 1.000 of 1159 predicted cells found, accent pattern 1.000, 0 cells on the face; reverse dissolve (frames 90-101) 0.999 of 1387 cells, accent 0.995; thresholds sit just under those; dissolve_len_frames spans the repo's own variants (10 Beats prototype, 12 v4, 14 outro mosaic)",
     "decided": "owner request pt91u (2026-12-12): the pixel transformation intro of the v4 Control video as a reusable effect",
-    "source": "skills/pixel-transform-intro; omg-studio remotion/src/revamp-proto/RerenderV4.tsx; control_v4_revamp.mp4",
+    "source": "skills/pixel-transform-intro; retro-studio remotion/src/revamp-proto/RerenderV4.tsx; control_v4_revamp.mp4",
     "face_tol": 6,
     "face_std_max": 4,
     "face_note": "face check uses a tight colour match (face_tol, face_std_max) because the v4 plate has flat near-ink dark areas (black shirt) that the loose palette_tol would count as dissolve cells; on the real v4 render 0 cells match inside the face box at tol 6, 27 and 88 at tol 24"
@@ -922,7 +922,7 @@
     "long_form_min_s": 180,
     "same_sample_min_gap_s": 1.5,
     "confidence": "low: house choices, revisit after counting 3-5 reference Shorts",
-    "decided": "decided by Nova under Mohab's delegation (research and decide), 2026-12-12; proposal /workspace/omg-studio/research/house-standards-2026-12-12/PROPOSAL.md"
+    "decided": "decided by Shorts Director under the owner's delegation (research and decide), 2026-12-12; proposal /workspace/retro-studio/research/house-standards-2026-12-12/PROPOSAL.md"
   },
   "explainer": {
     "words_per_s": 2.2,
@@ -960,11 +960,11 @@
     "rule": "A presenter FRAMING gate (headroom and eye line, head-top jitter, face-box coverage of the alpha) that fails because the SOURCE footage cannot satisfy it is reported as WARN INPUT-LIMITED and does not block the exit code. The numbers stay in the output and the output carries shoot feedback. Every threshold is unchanged.",
     "proof_required": "skills/video-qa-gate/scripts/source_feasibility.py scans the whole take at a fixed sample rate with the REAL matte (never a brightness proxy) and shows that no window as long as the Short's presenter run passes the gate, with the person never scaled and a constant upward shift of the crop as the only allowed reframing. The gate reads that report from SOURCE_FEASIBILITY_JSON; without it, or when any window can pass, the fail blocks as before.",
     "never_input_limited": "a fail caused by our own processing: a frame-count mismatch, a presenter missing from the alpha, a vertical alpha misalignment, a face not found, a crash or bad input, a window that could pass, and every other gate",
-    "report_schema": "omg.source_feasibility.v1",
-    "decided": "owner rule 2026-12-13 03:30 (Mohab Mohie): do the best with the footage we have, do not reject a video because of input quality; a fail caused by processing still blocks",
+    "report_schema": "retro.source_feasibility.v1",
+    "decided": "owner rule 2026-12-13 03:30 (the owner): do the best with the footage we have, do not reject a video because of input quality; a fail caused by processing still blocks",
     "tests": "tests/test_input_limited.py (an input-limited fail warns and exits 0; a feasible source, a pipeline fail and a missing report all still fail)",
-    "pinned_window": "When the owner or editor has fixed which source window the edit uses, that window is the input: record the pin (schema omg.source_window_pin.v1: source, start_s, end_s, pinned_by, reason) and scan only that window (source_feasibility.py scan --pin PIN, report scope pinned_window). The gate honours the pinned report only when SOURCE_WINDOW_PIN_JSON records the same pin; otherwise, and when no pin is recorded, the whole-take scan applies. The warning says the window was pinned for content and gives the shoot feedback. Thresholds unchanged; pipeline failures still block.",
-    "pinned_window_decided": "decision 2026-12-13 05:47 (Option B), following owner rule Mohab Mohie 2026-12-13: do the best with what we have, we must not reject based on the quality of the input; the Hollow Knight window at 24.15 s is pinned for content"
+    "pinned_window": "When the owner or editor has fixed which source window the edit uses, that window is the input: record the pin (schema retro.source_window_pin.v1: source, start_s, end_s, pinned_by, reason) and scan only that window (source_feasibility.py scan --pin PIN, report scope pinned_window). The gate honours the pinned report only when SOURCE_WINDOW_PIN_JSON records the same pin; otherwise, and when no pin is recorded, the whole-take scan applies. The warning says the window was pinned for content and gives the shoot feedback. Thresholds unchanged; pipeline failures still block.",
+    "pinned_window_decided": "decision 2026-12-13 05:47 (Option B), following owner rule the owner 2026-12-13: do the best with what we have, we must not reject based on the quality of the input; the Hollow Knight window at 24.15 s is pinned for content"
   },
   "framing": {
     "face_keepout": {
@@ -990,7 +990,7 @@
       "head_and_hair_panel": "top",
       "flat_top_rows": 3,
       "flat_top_width_ratio_max": 0.6,
-      "flat_top_note": "a cut hairline shows as a flat, wide top edge on the FINAL alpha (a round head is narrow at the top). Mean opaque width of the top flat_top_rows rows over the widest head row above flat_top_width_ratio_max = hair cut (Karim addendum P1); 0.6 is a default chosen on synthetic heads, not yet measured on real takes",
+      "flat_top_note": "a cut hairline shows as a flat, wide top edge on the FINAL alpha (a round head is narrow at the top). Mean opaque width of the top flat_top_rows rows over the widest head row above flat_top_width_ratio_max = hair cut (Orchestrator addendum P1); 0.6 is a default chosen on synthetic heads, not yet measured on real takes",
       "panel_pct_min": 4,
       "min_px_gt": 0,
       "decided": "owner rule 2026-12-11 22:52; scope widened to all Shorts 22:55",
@@ -1013,7 +1013,7 @@
       "source_cropped_hair": "RESHOOT_FLAG",
       "measure": "final presenter alpha, alpha >= framing.split_headroom.alpha_thr; panel top to first presenter row; headroom outside [min, max] FAILs; never skip source-cropped frames silently",
       "status": "band: more headroom is NOT better (owner correction 2026-12-12); confidence medium",
-      "decided": "headroom band (golden-ratio eye line) set by Nova under Mohab's 2026-12-12 delegation",
+      "decided": "headroom band (golden-ratio eye line) set by Shorts Director under the owner's 2026-12-12 delegation",
       "min_frac": 0.04,
       "max_frac": 0.23,
       "hair_to_eye_frac_of_panel": {
@@ -1037,7 +1037,7 @@
       "undetected": "a presenter frame where no face is found is reported and counted; more than undetected_pct_max of presenter frames fails (never a silent pass)",
       "undetected_pct_max": 10,
       "sources": "target 1/phi^2 = 0.382 (golden section of the height); min 0.33 = upper rule-of-thirds line (Spahr, Composing the Frame: keep the eye line a third of the way down; SCVO interview framing); max 0.42 = house band around the target, no better-supported max found; eyes roughly halfway between crown and chin (classical facial canon, plasticsurgerykey facial proportions)",
-      "decided": "headroom band (golden-ratio eye line) set by Nova under Mohab's 2026-12-12 delegation"
+      "decided": "headroom band (golden-ratio eye line) set by Shorts Director under the owner's 2026-12-12 delegation"
     },
     "screen_center_1080x1920": {
       "target_cx_px": 540.0,
@@ -1059,13 +1059,13 @@
       ],
       "mindmap_inner_margin_min_px": 36,
       "mindmap_bottom_pair_sep_min_px": 400,
-      "robo_mohab_alcove_px": [
+      "pixel_companion_alcove_px": [
         792,
         1159,
         984,
         1351
       ],
-      "robo_mohab_left_content_max_x_px": 772,
+      "pixel_companion_left_content_max_x_px": 772,
       "local_crosshair_preview_required": true,
       "decided": "owner 2026-12-21 (Ep 2 v2 & Ep 1 v4 symmetric 540,960 screen-center lock)"
     }
@@ -1080,12 +1080,12 @@
     },
     "mascot": {
       "required": true,
-      "source": "brand kit assets.character (OMG: Pixel Ahmed, Automatest: Robo-Mohab)"
+      "source": "brand kit assets.character (retro: pixel companion, Automatest: pixel companion)"
     },
     "style": "the brand kit key style_pack picks the style layer from style_packs; the formula never forks per brand",
     "decided": "owner rules 2026-12-11 22:48 and 22:55",
     "sprite_motion": {
-      "scope": "the pixel-art presenter sprite of a video's own presenter (OMG: Pixel Ahmed; Automatest and other projects: that video's presenter, who may be Mohab or someone else)",
+      "scope": "the pixel-art presenter sprite of a video's own presenter (retro: pixel companion; Automatest and other projects: that video's presenter, who may be the owner or someone else)",
       "optional": "per brand kit: assets.character.required",
       "modes": [
         "pop",
@@ -1108,7 +1108,7 @@
       },
       "banned_two_frame_alternation": {
         "rule": "BANNED: the sprite alternating between 2 frames (A-B-A-B) while on screen: pop up, loop the two frames, pop out",
-        "why": "it looks bad (owner Mohab, 2026-12-12)",
+        "why": "it looks bad (owner the owner, 2026-12-12)",
         "unique_frames": 2,
         "returns_min": 2,
         "pixel_tol": 24,
@@ -1120,14 +1120,14 @@
       "gate": "skills/video-qa-gate/scripts/sprite_motion_check.py (plan sprite entries from export_overlays.ts, plus the rendered sprite pixels)",
       "decided": "owner rule 2026-12-12 (pt75u): the sprite either has good movement or just pops up and pops out",
       "required_style_packs": [
-        "omg-retro-8bit"
+        "retro-8bit"
       ],
-      "required_rule": "the brand kit decides: assets.character.required (true/false). A kit without that key is required only when its style_pack is in required_style_packs (OMG: Pixel Ahmed is required); every other brand treats the sprite as an optional add-on"
+      "required_rule": "the brand kit decides: assets.character.required (true/false). A kit without that key is required only when its style_pack is in required_style_packs (retro: pixel companion is required); every other brand treats the sprite as an optional add-on"
     }
   },
   "style_packs": {
-    "omg-retro-8bit": {
-      "brand": "OMG",
+    "retro-8bit": {
+      "brand": "retro",
       "look": "maximum 8-bit and retro game vibes in every motion graphic and effect",
       "keep_v2_effects": [
         "pixel cold-open title card",
@@ -1240,7 +1240,7 @@
         "depth map 2.5D warps that smear edges",
         "upscaled or low quality frames"
       ],
-      "camera": "camera drift and parallax only translate whole layers, integer pixels for the OMG pixel profile, and never warp them",
+      "camera": "camera drift and parallax only translate whole layers, integer pixels for the retro pixel profile, and never warp them",
       "decided": "owner 2026-12-12"
     },
     "subtle": {
@@ -1252,7 +1252,7 @@
       "foreground_motion_ratio_max": 0.5,
       "note": "backgrounds stay in the background, provisional and A/B calibrated later by the owner"
     },
-    "omg_pixel": {
+    "retro_pixel": {
       "pixel_size_px": [
         2,
         3,
@@ -1312,12 +1312,12 @@
     },
     "scope": {
       "allowed": [
-        "OMG channel videos (One More Game), where the matted presenter is placed on a background that must be alive",
+        "retro channel videos (the retro gaming channel), where the matted presenter is placed on a background that must be alive",
         "Automatest course and marketing videos",
         "school and course projects (the WW2 humanities video is the model)"
       ],
-      "excluded": "none of the brands above, anime characters stay excluded from OMG",
-      "decided": "owner 2026-12-12, OMG added by owner request pt87u"
+      "excluded": "none of the brands above, anime characters stay excluded from retro",
+      "decided": "owner 2026-12-12, retro added by owner request pt87u"
     },
     "renderer": {
       "engine": "fframes 1.4.4 CPU backend",
@@ -1403,7 +1403,7 @@
       "build_doc": "skills/anime-character-package/references/FFRAMES-BUILD.md",
       "decided": "owner 2026-12-12 (reverses the earlier skip-fframes verdict for the anime rig only; Remotion stays for Shorts, captions and text)",
       "measured": "same rig 315 frames 1080x1920 at 60 fps: fframes 3.0 s including encode against cairo 6.7 s, SSIM 0.995 PSNR 42.1 dB between them (research/anime-acting REPORT section 6)",
-      "source": "research/fframe/EVALUATION.md and research/anime-acting/REPORT.md in the omg-studio workspace"
+      "source": "research/fframe/EVALUATION.md and research/anime-acting/REPORT.md in the retro-studio workspace"
     },
     "art_source": {
       "primary": "AI image tools generate the layered sheet and the owner approves it",
@@ -1415,7 +1415,7 @@
         "Automatest course and marketing videos",
         "school and course projects (the WW2 humanities video is the model)"
       ],
-      "excluded": "OMG channel videos (One More Game) never use anime characters",
+      "excluded": "retro channel videos (the retro gaming channel) never use anime characters",
       "decided": "owner 2026-12-12"
     },
     "measured": "agy Cut C: 61-99 % cue time per beat, 75 % overall (7 beats)",
@@ -1439,9 +1439,9 @@
         1.2
       ],
       "baseline_dev_px_max": 2,
-      "weight_style": "same style family per brand: pixel+retro for OMG, tech (clean sans + mono) for Automatest",
+      "weight_style": "same style family per brand: pixel+retro for retro, tech (clean sans + mono) for Automatest",
       "latin_size_ratio": {
-        "omg-retro-8bit": 1.046,
+        "retro-8bit": 1.046,
         "automatest-tech": 1.012,
         "_note": "Latin font px = Arabic font px * ratio, from the fonts' x-height (glyph x top / em): Handjet 0.471 / Pixelify Sans 0.450; IBM Plex Sans Arabic 0.522 / IBM Plex Sans 0.516. A kit may override with fonts.latin_size_ratio."
       },
@@ -1451,7 +1451,7 @@
       }
     },
     "brands": {
-      "omg-retro-8bit": {
+      "retro-8bit": {
         "arabic": "Handjet",
         "latin": "Pixelify Sans",
         "mono": "Pixelify Sans",
@@ -1469,7 +1469,7 @@
       "other": "declared in the brand kit (fonts.arabic, fonts.latin, fonts.mono, fonts.licences)"
     },
     "palette": {
-      "omg": "text colours (captions, highlight, cards) come from a per-video game palette matching the featured game (palette.source = per-video-game, with the game named), falling back to the OMG brand colours (palette.source = brand)",
+      "retro": "text colours (captions, highlight, cards) come from a per-video game palette matching the featured game (palette.source = per-video-game, with the game named), falling back to the retro brand colours (palette.source = brand)",
       "sources": [
         "brand",
         "per-video-game"
@@ -1574,7 +1574,7 @@
       "common.punch_in_scale",
       "breath handling (keep vs -6 dB)"
     ],
-    "source": "research/speech-trim-2026-12-12/RESEARCH.md (Nova, 2026-12-12)"
+    "source": "research/speech-trim-2026-12-12/RESEARCH.md (Shorts Director, 2026-12-12)"
   },
   "ingest": {
     "video": {
@@ -1606,7 +1606,7 @@
     },
     "duration_min_s": 1.0,
     "unmeasured": "first-guess thresholds set 2026-12-12 from the delivery size (delivery.short_width/height), the presenter upscale ceiling (picture.upscale) and the two WhatsApp copies measured on the box (720x1280 HEVC about 2.55 Mbps, audio peaks -0.02 and -0.05 dBFS); replace with numbers from original Drive takes",
-    "decided": "Nova defaults for gap 4 (owner approved the gap item 2026-12-12); thresholds not yet owner-confirmed",
+    "decided": "Shorts Director defaults for gap 4 (owner approved the gap item 2026-12-12); thresholds not yet owner-confirmed",
     "provisional": true,
     "provisional_note": "Thresholds are provisional first guesses (2026-12-12). Promote after two real uses (video-retrospective); the owner confirms before they lock."
   },
@@ -1615,7 +1615,7 @@
     "claim_block_over_s": 60,
     "shorts_platform_max_s": 180,
     "brand_formats": {
-      "OMG": [
+      "retro": [
         "short"
       ],
       "Automatest": [
@@ -1623,7 +1623,7 @@
         "long"
       ]
     },
-    "brand_formats_decided": "owner 2026-12-12: OMG is Shorts-only for now; Automatest does Shorts and long-form",
+    "brand_formats_decided": "owner 2026-12-12: retro is Shorts-only for now; Automatest does Shorts and long-form",
     "policy_max_age_days": 90,
     "ad_check_window_s": 15,
     "ai_disclosure": {
@@ -1635,7 +1635,7 @@
         "http://cv.iptc.org/newscodes/digitalsourcetype/compositeSynthetic"
       ],
       "xmp_mp4_uuid": "BE7ACFCB97A942E89C71999491E3AFAC",
-      "mdta_key": "com.omg.digitalsourcetype",
+      "mdta_key": "com.retro.digitalsourcetype",
       "forbidden_phrases": [
         "ai-generated",
         "ai generated",
@@ -1653,7 +1653,7 @@
         "صوت مستنسخ",
         "صوت مولد"
       ],
-      "decided": "owner (Mohab) 2026-12-12 (t118u): AI disclosure is invisible and inaudible, machine-readable only (embedded provenance, optional inaudible watermark); no on-screen text, no spoken line, nothing in title or description; the YouTube altered-or-synthetic checkbox defaults to OFF; the gate shows a risk reminder at publish time and the owner's choice is recorded in the manifest"
+      "decided": "owner (the owner) 2026-12-12 (t118u): AI disclosure is invisible and inaudible, machine-readable only (embedded provenance, optional inaudible watermark); no on-screen text, no spoken line, nothing in title or description; the YouTube altered-or-synthetic checkbox defaults to OFF; the gate shows a risk reminder at publish time and the owner's choice is recorded in the manifest"
     },
     "hidden_markers": {
       "_doc": "Optional provenance stamp, applied once at delivery by skills/publish-gate/scripts/hidden_markers.py stamp (invisible watermark on the first and last few seconds only, container tags, C2PA). Owner decision 2026-12-15 09:52 (pt167u): keep the mark, no rule, no gate, no thresholds; 'report' is informational and never fails.",
@@ -1743,7 +1743,7 @@
     }
   },
   "post_light": {
-    "_doc": "Presenter relight lock. Owner blind two-way A/B rounds 1-4 on 2026-12-12; evidence in the omg-studio research folder pro-relight-2026-12-12.",
+    "_doc": "Presenter relight lock. Owner blind two-way A/B rounds 1-4 on 2026-12-12; evidence in the retro-studio research folder pro-relight-2026-12-12.",
     "lock": "A0",
     "pipeline": "current post relight (low-frequency gain only) with the BT.709 colour-matrix fix on every RGB and YUV conversion; no added flood, key, fill or rim light",
     "pinned": "2026-12-12",
@@ -1871,7 +1871,7 @@
       "rights_and_brand.logo_min_ssim",
       "rights_and_brand.endscreen_zones_1920x1080"
     ],
-    "decided": "Nova & Karim plan review (issues #61, #62, 2026-12-14); thresholds provisional until two full launch-video renders"
+    "decided": "Shorts Director & Orchestrator plan review (issues #61, #62, 2026-12-14); thresholds provisional until two full launch-video renders"
   },
   "production_loop": {
     "_doc": "Iterative production loop run timing (shared/scripts/production_loop.py check-timing). Background runners are killed at hard_kill; scope each run to one stage within stage_cap and wrap up (write the checkpoint) by wrap_up.",

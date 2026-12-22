@@ -7,7 +7,7 @@ source. Exit 0 = clean, 1 = at least one finding. No dependencies beyond the sta
   python3 opener_lint.py templates/HandjetTitleOpener.tsx [more .ts/.tsx ...] [--brand-kit remotion/public/brand/brand-kit.json] [--json]
 
 The font rule checks the BRAND's title font (brand-kit fonts.title.family, or fonts.arabic in older kits). Without --brand-kit the
-OMG example kit is used (Handjet).
+retro example kit is used (Handjet).
 
 Findings:
   PER_GLYPH_SPLIT   text split into single characters without a nearby 'lang === "en"' guard or an 'RTL-SAFE' comment
@@ -33,7 +33,7 @@ FONT = re.compile(r"fontFamily\s*:\s*([^,}\n]+)")
 IMPORT = re.compile(r"""^\s*import\s+(?:[^'"]+\s+from\s+)?['"]([^'"]+)['"]""", re.M)
 
 
-DEFAULT_KIT = Path(__file__).resolve().parents[2] / "brand-kit-manifest" / "templates" / "brand-kit.omg.example.json"
+DEFAULT_KIT = Path(__file__).resolve().parents[2] / "brand-kit-manifest" / "templates" / "brand-kit.retro.example.json"
 
 
 def title_family(kit_path: Path | None = None) -> str:

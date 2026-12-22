@@ -116,11 +116,11 @@
    "ecapa_max_abs_difference": 0.003,
    "f0_median_difference_hz_max": 0.8
   },
-  "notes": "4 English lines (8.6-9.8 s) rendered with Mohab's reference clip c09.wav, seed 9999, Nano settings and weights revision 71ccd1d0 identical on both sides, same mix / DeepFilterNet3 (24 dB) / levelling chain; the only variable is the Nano venv stack. WER = Whisper large-v3 (faster-whisper, temperature 0) against the script; ECAPA = speechbrain spkrec-ecapa-voxceleb cosine to c09.wav (low absolute scores are the approved Nano clone's baseline, identical on both sides). Metrics screen; the owner's ear decides."
+  "notes": "4 English lines (8.6-9.8 s) rendered with the owner's reference clip c09.wav, seed 9999, Nano settings and weights revision 71ccd1d0 identical on both sides, same mix / DeepFilterNet3 (24 dB) / levelling chain; the only variable is the Nano venv stack. WER = Whisper large-v3 (faster-whisper, temperature 0) against the script; ECAPA = speechbrain spkrec-ecapa-voxceleb cosine to c09.wav (low absolute scores are the approved Nano clone's baseline, identical on both sides). Metrics screen; the owner's ear decides."
  },
  "blind_listening": {
   "pairs": 4,
-  "listener": "Mohab (owner)",
+  "listener": "the owner (owner)",
   "format": "two 48 kHz WAVs per pair, labelled only A and B, loudness-matched (-14 LUFS), new side randomised per pair",
   "owner_words": "My human ears are unable to find the differences",
   "owner_result": "no audible difference (non-inferior)",
@@ -149,20 +149,20 @@
    "If the test fails, do not panic. Read the error message first, then open the screenshot, and compare what you expected with what happened.",
    "Great work. You now have a test that runs on every commit. In the next lesson, we will add a report, so the whole team can see the results."
   ],
-  "drive_folder_id": "1icJr1f698tImOUCGUp5dILiuqo7kn-B1"
+  "drive_folder_id": "EXAMPLE_DRIVE_FOLDER_ID_000000000"
  },
  "result": "pass",
  "non_inferior": true,
  "approver": {
-  "name": "Mohab",
+  "name": "the owner",
   "role": "owner",
-  "authorized_by": "Mohab, pt180u: 'My human ears are unable to find the differences' (owner-judged blind result of no audible difference on 4 pairs; ask: move the Nano venv to the new stack)"
+  "authorized_by": "the owner, pt180u: 'My human ears are unable to find the differences' (owner-judged blind result of no audible difference on 4 pairs; ask: move the Nano venv to the new stack)"
  },
  "evidence_files": [
   "docs/setup/ab-evidence/nano-torch-2.15-blind-2026-12-14.md",
   "docs/setup/ab-evidence/deps-update-2026-12-14.md",
   "~/ai/deps-update-2026-12-14/ab/voice-blind/ (renders, metrics, pairs, KEY.md on the ROG)",
-  "Drive folder 'Voice torch A-B blind test (2026-12-14)' 1icJr1f698tImOUCGUp5dILiuqo7kn-B1"
+  "Drive folder 'Voice torch A-B blind test (2026-12-14)' EXAMPLE_DRIVE_FOLDER_ID_000000000"
  ],
  "primary_record": "nano-venv-torch-2.15-blind-2026-12-14",
  "note": "Same blind listening test and metrics as nano-venv-torch-2.15-blind-2026-12-14; one record per changed lock entry because the policy checks pins per entry."

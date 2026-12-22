@@ -2,11 +2,11 @@
 
 Allows ChaosCut to run brand-neutral out of the box (using shared/brand/brand.json)
 while seamlessly loading private brand kits, assets, and skills from external brain
-repositories (such as automatest-brain or omg-brain) when configured via env vars:
+repositories (such as automatest-brain or retro-brain) when configured via env vars:
 
 - CHAOSCUT_BRAND_OVERLAY: direct path to a brand overlay directory
 - AUTOMATEST_BRAIN_DIR: root of an AutomatestHQ/automatest-brain checkout
-- OMG_BRAIN_DIR: root of an AutomatestHQ/omg-brain checkout
+- OMG_BRAIN_DIR: root of an AutomatestHQ/retro-brain checkout
 """
 
 from __future__ import annotations
@@ -22,6 +22,7 @@ NEUTRAL_BRAND_JSON = REPO_ROOT / "shared" / "brand" / "brand.json"
 _BRAIN_ENV_MAP = {
     "automatest": ("AUTOMATEST_BRAIN_DIR", Path("brand") / "automatest"),
     "omg": ("OMG_BRAIN_DIR", Path("brand") / "omg"),
+    "retro": ("OMG_BRAIN_DIR", Path("brand") / "omg"),
 }
 
 

@@ -2,7 +2,7 @@ import React from "react";
 import { Img, interpolate, spring, staticFile, useCurrentFrame, useVideoConfig } from "remotion";
 
 /**
- * OMG Formula v6 — Minimalistic, Smooth, Cool/Dry-Humor Pixel Ahmed Choreography:
+ * retro Formula v6 — Minimalistic, Smooth, Cool/Dry-Humor pixel companion Choreography:
  * - NO frantic 2-frame ping-pong loops!
  * - Plays a multi-frame micro-acting sequence ONCE smoothly (`playOnceFrames` at 6 fps),
  *   then settles into a calm, cool final pose with subtle 0.5 Hz 2px breathing,

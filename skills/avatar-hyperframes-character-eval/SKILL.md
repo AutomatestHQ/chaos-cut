@@ -4,7 +4,7 @@ description: Use when a 2D character explainer (character plus cards, captions a
 ---
 # HyperFrames 2D character explainer: evaluation (2026-12-04)
 
-Family (c) neighbour: `skills/avatar-pixel-companion` (owned by Nova and Omar). Acceptance: `skills/avatar-likeness-voice-acceptance`.
+Family (c) neighbour: `skills/avatar-pixel-companion` (owned by Shorts Director and Course Producer). Acceptance: `skills/avatar-likeness-voice-acceptance`.
 
 ## Use when
 - You want a simple 2D character with a two-mouth amplitude flap, cards and captions over a cloned-voice clip, built as HTML/CSS/JS (GSAP) and rendered frame by frame in Chrome to MP4.

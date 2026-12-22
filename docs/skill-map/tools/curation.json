@@ -1,5 +1,5 @@
 {
- "_doc": "Hand-curated metadata for docs/skill-map. category = target folder under skills/ (or brands/). stage = pipeline stages (plan, script, voice, aroll, broll, captions, compose, render, qa, deliver) or x for cross-cutting. brands: generic, omg, automatest. status: existing, redirect-stub, stub-to-card.",
+ "_doc": "Hand-curated metadata for docs/skill-map. category = target folder under skills/ (or brands/). stage = pipeline stages (plan, script, voice, aroll, broll, captions, compose, render, qa, deliver) or x for cross-cutting. brands: generic, retro, automatest. status: existing, redirect-stub, stub-to-card.",
  "categories": {
   "pipeline": "Orchestration and the edit/compose/render stages of a Short",
   "audio": "Voice cleanup, music, SFX, mix and loudness mastering",
@@ -10,7 +10,7 @@
   "avatars": "Realistic twin family and avatar acceptance",
   "qa": "Mechanical gates, review triage",
   "hardware": "ROG GPU, thermal and fan management",
-  "brands": "Brand playbooks and brand kits (OMG, Automatest)",
+  "brands": "Brand playbooks and brand kits (retro, Automatest)",
   "delivery": "Drive hand-off and publish metadata preflight",
   "governance": "Provenance, licences, and the box-level governance skills"
  },
@@ -261,7 +261,7 @@
    "A/B test; blind test; owner ear",
    "existing"
   ],
-  "tts-tontaube-english-recipe": [
+  "tts-english-clone-english-recipe": [
    "voice",
    [
     "voice"
@@ -269,8 +269,8 @@
    [
     "generic"
    ],
-   "English narration in the owner's cloned voice with the Tontaube TTS; benchmark anchor",
-   "Tontaube; English narration recipe",
+   "English narration in the owner's cloned voice with the English-clone TTS; benchmark anchor",
+   "English-clone; English narration recipe",
    "existing"
   ],
   "voice-clone-lora-training": [
@@ -512,11 +512,11 @@
     "compose"
    ],
    [
-    "omg",
+    "retro",
     "automatest"
    ],
-   "Pixel sprite of the presenter (Pixel Ahmed, Robo-Mohab) beside the speaker",
-   "pixel sprite; mascot; Pixel Ahmed; Robo-Mohab",
+   "Pixel sprite of the presenter (pixel companion, pixel companion) beside the speaker",
+   "pixel sprite; mascot; pixel companion; pixel companion",
    "existing"
   ],
   "avatar-hyperframes-character-eval": [
@@ -651,7 +651,7 @@
    "VRAM guard; shared workstation; ROLLBACK",
    "existing"
   ],
-  "omg-shorts": [
+  "retro-shorts": [
    "brands",
    [
     "plan",
@@ -660,10 +660,10 @@
     "qa"
    ],
    [
-    "omg"
+    "retro"
    ],
-   "OMG (One More Game) brand playbook, episode lessons and owner gates",
-   "OMG Short; Pixel Ahmed; One More Game",
+   "retro (the retro gaming channel) brand playbook, episode lessons and owner gates",
+   "retro Short; pixel companion; the retro gaming channel",
    "existing"
   ],
   "automatest-shorts": [
@@ -677,7 +677,7 @@
     "automatest"
    ],
    "Automatest Zen-Automation Short brand playbook",
-   "Automatest Short; Robo-Mohab",
+   "Automatest Short; pixel companion",
    "existing"
   ],
   "automatest-training": [
@@ -766,7 +766,7 @@
    [
     "automatest"
    ],
-   "Layered anime character resource package: spec, validator, timeline, fframes render (never OMG)",
+   "Layered anime character resource package: spec, validator, timeline, fframes render (never retro)",
    "anime character; Persona style; layered package; fframes",
    "pending",
    "ChaosEngine/anime-pkg-spec",
@@ -836,11 +836,11 @@
     "qa"
    ],
    [
-    "omg",
+    "retro",
     "automatest"
    ],
-   "Sprite motion rule: smooth real movement or clean pop in/hold/pop out, never a two-frame loop; Pixel Ahmed required in OMG, optional elsewhere",
-   "sprite motion; Pixel Ahmed; two-frame loop",
+   "Sprite motion rule: smooth real movement or clean pop in/hold/pop out, never a two-frame loop; pixel companion required in retro, optional elsewhere",
+   "sprite motion; pixel companion; two-frame loop",
    "pending-TODO-link",
    "ChaosEngine/sprite-motion",
    "skills/avatar-pixel-companion/SKILL.md (rule) plus a check script, path TBD by that branch"

@@ -2,9 +2,9 @@
 
 Status: study note, 2026-12-12. Nothing here is a decision. The owner and the team decide; this file only says what the repo teaches us and what we propose to do with it.
 
-- **Repo studied:** https://github.com/Misakago/langcore-live2d-studio ("LangCore Live2D Studio"), commit `bc93059e61fbc7b8ca698be0c8dbc2439612ee06`, cloned to `research/langcore-live2d-studio/` in the omg-studio workspace (not in this repository).
+- **Repo studied:** https://github.com/Misakago/langcore-live2d-studio ("LangCore Live2D Studio"), commit `bc93059e61fbc7b8ca698be0c8dbc2439612ee06`, cloned to `research/langcore-live2d-studio/` in the retro-studio workspace (not in this repository).
 - **What it is:** a browser-native, zero-SDK WebGL2 2.5D character studio. A character is one design sheet cut into 47 layers; a Live2D-style engine deforms those layers (mesh warps), runs pendulum physics on hair and accessories, tracks the user's face locally (MediaPipe, 52 ARKit blendshapes) and drives the mouth from text and audio. It also ships an AI-agent skill that rebuilds a character from a design sheet, and a batch script that splits finished art into layers with an image-generation model. The project is two days old (first commit 2026-12-10, 131 commits at the studied commit), so details move fast.
-- **Scope reminder (house key `anime.scope`):** anime characters are for Automatest and school or course projects only, never OMG, and are not in production use yet. Nothing below changes that.
+- **Scope reminder (house key `anime.scope`):** anime characters are for Automatest and school or course projects only, never retro, and are not in production use yet. Nothing below changes that.
 
 ## 0. Licence and the do-not-copy rule (read first)
 
@@ -192,7 +192,7 @@ Verdict key: adopt / A/B / reject / clean-room (see section 0). "Evidence" links
 | C8 | WebGL2 browser runtime | fframes for anime and ambient only, never text; GPU only through the gate | Not adopted. Nothing here touches fframes or text. |
 | C9 | Live camera tracking, a person's face as input | Real-person likeness needs the person's consent note | Consent note + lock entry + gate before any capture (3.10). |
 
-No lesson conflicts with: anime for Automatest and school only (nothing here adds OMG use), the B-roll formula for anime Shorts, Arabic rendering, or the safe zones.
+No lesson conflicts with: anime for Automatest and school only (nothing here adds retro use), the B-roll formula for anime Shorts, Arabic rendering, or the safe zones.
 
 ## 5. Lock entries any adopted item would need
 Nothing in this study is adopted as a pinned tool, model or font yet, so I added no lock entries. If the owner approves an A/B that leads to one, each of these needs a lock (`verification`, `verified_at`, `verified_by`, `verified_on`, `evidence`; replacing a verified pin needs a passing blind A/B):

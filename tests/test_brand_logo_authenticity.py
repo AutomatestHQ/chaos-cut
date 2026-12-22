@@ -18,6 +18,7 @@ from pathlib import Path
 
 from PIL import Image
 import yaml
+from overlay_support import overlay_path  # private brand overlay fallback
 
 REPO_ROOT = Path(__file__).resolve().parents[1]
 REGISTRY_PATH = REPO_ROOT / "shared" / "brand-logos" / "registry.json"
@@ -36,7 +37,7 @@ def _make_valid_pack(root: Path, *, aspect: str = "16:9", include_shaft: bool = 
     (pack / "plan").mkdir(parents=True)
 
     shutil.copy2(
-        REPO_ROOT / "shared" / "brand-logos" / "first-party" / "automatest" / "wordmark-clean.png",
+        overlay_path("shared/brand-logos/first-party/automatest/wordmark-clean.png"),
         pack / "brand" / "automatest" / "wordmark-clean.png",
     )
     shutil.copy2(

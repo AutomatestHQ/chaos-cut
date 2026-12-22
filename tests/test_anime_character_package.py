@@ -81,7 +81,7 @@ class TestSpecAndHouseKeys(unittest.TestCase):
     def test_owner_rules_are_in_spec_skill_card_and_agents(self):
         spec = (SK / "references/SPEC.md").read_text(encoding="utf-8")
         for needle in ("NO neural/AI lip-sync", "drawn_viseme_swap", "never renders subtitles or any other text", "Live2D", "pending", "Persona 4 and Persona 5",
-                       "Safe zones", "Mohab", "provenance", "AI image tools", "human artist", "## 13. Art generation brief", "## 14. Art brief, human artist route",
+                       "Safe zones", "the owner", "provenance", "AI image tools", "human artist", "## 13. Art generation brief", "## 14. Art brief, human artist route",
                        "never publish", "Never present a render as final"):
             self.assertIn(needle.lower(), spec.lower(), needle)
         for f in ("skills/anime-character-package/SKILL.md", "cards/aspects/character-animation.md", "AGENTS.md", "skills/anime-character-package/references/FFRAMES-BUILD.md"):

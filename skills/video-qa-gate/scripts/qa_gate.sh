@@ -16,9 +16,9 @@
 #                              matte_flicker.py at 540x960 (edge flicker, flash frames, holes, face alpha, room fog; house qa_thresholds.matte_flicker)
 #   PLAN_JSON also drives the zoom and end-card checks; CAPTIONS_JSON the caption contrast check (caption_contrast.py)
 #   TEXT_REGIONS_JSON [TEXT_LAYOUT_JSON] [TEXT_ALIGN_ANNOTATE=dir]  caption and text-card alignment/symmetry on the final frames (text_alignment.py)
-#   SOURCE_PLATE=a_roll.mkv  must be CFR; GEN_REQUIRED=1 enforces the omg_lossy_generations tag
+#   SOURCE_PLATE=a_roll.mkv  must be CFR; GEN_REQUIRED=1 enforces the retro_lossy_generations tag
 # Always: black / freeze / silence stretches over the house limits fail.
-# Always: the FINAL file must be constant frame rate, and its omg_lossy_generations tag (if present) must not exceed the house maximum.
+# Always: the FINAL file must be constant frame rate, and its retro_lossy_generations tag (if present) must not exceed the house maximum.
 set -uo pipefail
 usage() { echo "Usage: qa_gate.sh FINAL.mp4 [W=1080] [H=1920] [FPS=30] [LUFS] [LUFS_TOL=1.0] [TP_MAX] [MAX_SEC=60]" >&2; }
 case "${1:-}" in
@@ -42,7 +42,7 @@ case ":$PATH:" in *":$(dirname "$VP_PYTHON"):"*) ;; *) _vp_dir="$(dirname "$VP_P
 hs(){ local v; if ! v=$("$VP_PYTHON" "$HS" get "$1"); then echo "FAIL house_key ($1 missing from shared/house-standards.json)" >&2; kill -TERM $$; fi; echo "$v"; }
 F=$1; W=${2:-$(hs delivery.short_width)}; H=${3:-$(hs delivery.short_height)}; FPS=${4:-$(hs delivery.short_fps)}; LU=${5:-$(hs loudness.integrated_lufs)}; TOL=${6:-$(hs qa_thresholds.loudness_tol_lu)}; TPM=${7:-$(hs loudness.true_peak_max_dbtp)}; MAXS=${8:-$(hs delivery.short_max_s)}
 PROFILE=${QA_PROFILE:-short}   # short = every Short/TikTok with a presenter (all presenter gates REQUIRED); generic = no presenter
-case "$PROFILE" in short|generic) ;; *) echo "FAIL profile (QA_PROFILE=$PROFILE is not short or generic: a typo must not skip the presenter gates)" >&2; exit 2;; esac   # Karim round 9 P1-2
+case "$PROFILE" in short|generic) ;; *) echo "FAIL profile (QA_PROFILE=$PROFILE is not short or generic: a typo must not skip the presenter gates)" >&2; exit 2;; esac   # Orchestrator round 9 P1-2
 [[ -f "$F" ]] || { echo "FAIL file (not found: $F)" >&2; exit 2; }
 fail=0; chk(){ if [ "$2" = ok ]; then [ -n "${3:-}" ] && echo "PASS $1 ($3)" || echo "PASS $1"; else echo "FAIL $1 ($3)"; fail=1; fi; }
 if [[ -f "${F}.preflight_skipped.json" ]]; then
@@ -286,8 +286,8 @@ stage_4_plan() {
 import json,math,sys; p=json.load(open(sys.argv[1])); n=len([b for b in p.get('broll',[]) if b.get('src')]); need=math.ceil(float(sys.argv[2])*float(p['duration_s'])/38.0)
 print(f'{n} clips, need {need}'); sys.exit(0 if n>=need else 1)" "$PLAN_JSON" "$(hs shorts_formula.broll.min_clips_per_38s)"
     # presenter sprite: required or optional comes from the brand kit (plan.sprite.required, exported by export_overlays.ts; BRAND_KIT overrides).
-    # OMG (style_pack in shorts_formula.sprite_motion.required_style_packs) requires Pixel Ahmed; other brands: optional add-on.
-    py mascot "no presenter sprite although the brand kit requires it (OMG: Pixel Ahmed)" "$VP_PYTHON" -c "
+    # retro (style_pack in shorts_formula.sprite_motion.required_style_packs) requires pixel companion; other brands: optional add-on.
+    py mascot "no presenter sprite although the brand kit requires it (retro: pixel companion)" "$VP_PYTHON" -c "
 import json,sys; p=json.load(open(sys.argv[1])); sp=p.get('sprite'); kit=sys.argv[3]
 if kit:
   k=json.load(open(kit)); c=(k.get('assets') or {}).get('character') or {}
@@ -883,8 +883,8 @@ stage_10_cfr_gen() {
   elif [ "${GEN_REQUIRED:-}" = 1 ] || { [ -z "${GEN_REQUIRED:-}" ] && [ "$PROFILE" = short ]; }; then
     _w=$(plan_waiver lossy_generations || true)
     if [ -n "$_w" ]; then echo "WAIVED lossy_generations: $_w"
-    else chk lossy_generations bad "no omg_lossy_generations tag on the final (tag render or declare waivers.lossy_generations.reason in plan)"; fi
-  else echo "NOTE lossy_generations unknown (no omg_lossy_generations tag); set GEN_REQUIRED=1 to enforce"; fi
+    else chk lossy_generations bad "no retro_lossy_generations tag on the final (tag render or declare waivers.lossy_generations.reason in plan)"; fi
+  else echo "NOTE lossy_generations unknown (no retro_lossy_generations tag); set GEN_REQUIRED=1 to enforce"; fi
 }
 
 STAGES=(

@@ -114,11 +114,11 @@ items:
       the title card.'
     evidence: timeline excerpt with the words
 - id: pixel-transform-intro.sprite_on_title_card
-  title: OMG title card carries Pixel Ahmed with real frames
+  title: retro title card carries pixel companion with real frames
   kind: manual
   severity: major
   stage: compose
-  description: For OMG the title card pops the pixel sprite with real frame animation (no two-frame loop); other brands may
+  description: For retro the title card pops the pixel sprite with real frame animation (no two-frame loop); other brands may
     omit it.
   when_all:
   - pixel_intro
@@ -132,7 +132,7 @@ items:
   kind: manual
   severity: minor
   stage: compose
-  description: Ink and accent are the brand kit's own colours (the v4 colours are the OMG defaults); an Automatest video does
+  description: Ink and accent are the brand kit's own colours (the v4 colours are the retro defaults); an Automatest video does
     not use the retro dissolve unless the owner asked for it.
   when_any:
   - pixel_intro

@@ -10,7 +10,7 @@ The current flat-sounding clone's weak spots, the domain lexicon, the target lin
 ## Outputs
 A 12-15 min recording script with emotion blocks and recording instructions.
 
-Filled-in course example: `skills/automatest-training/references/en-expressive-recording-script-v2.md`.
+Filled-in course example: `skills/brand-overlay-loader/SKILL.md`.
 
 Why: after tuning the model (`tts-voice-clone-ab-tuning`), the remaining gap was flatness. More tricks (emotion-matched references, voice conversion) did not add expression. The fix is training data that already has it: the person reading lines with real questions, jokes, warnings and praise.
 
@@ -33,10 +33,10 @@ Why: after tuning the model (`tts-voice-clone-ab-tuning`), the remaining gap was
 - Retrain, then run a blind A/B against the current favourite (`tts-voice-clone-ab-tuning`).
 
 ## In video-producer (sync 2026-12-11)
-- Single source of truth: `MohabMohie/chaos-cut` `skills/expressive-voice-recording-script/SKILL.md`.
-- Names in backticks such as `video-qa-gate`, `voice-cleanup-loudness`, `word-captions-arabic-english` and `presenter-matting` refer to the general QA, loudness, caption and matting references maintained in this repo by Nova. Loudness target everywhere: -14 LUFS (house key loudness.integrated_lufs) (see the loudness reference).
+- Single source of truth: `the upstream repository` `skills/expressive-voice-recording-script/SKILL.md`.
+- Names in backticks such as `video-qa-gate`, `voice-cleanup-loudness`, `word-captions-arabic-english` and `presenter-matting` refer to the general QA, loudness, caption and matting references maintained in this repo by Shorts Director. Loudness target everywhere: -14 LUFS (house key loudness.integrated_lufs) (see the loudness reference).
 - Licences: check every new tool against `references/commercial-license-matrix.md` and `references/avatar-voice-dub-license-addendum.md`.
-- The filled-in Automatest course script (v2, 154 lines, about 12.5 min of speech in 5 takes) is `skills/automatest-training/references/en-expressive-recording-script-v2.md`.
+- The filled-in Automatest course script (v2, 154 lines, about 12.5 min of speech in 5 takes) is `skills/brand-overlay-loader/SKILL.md`.
 
 ## Standard way of working
 

@@ -1,6 +1,6 @@
 # ROLLBACK (everything is under ~/ai/voice/english-dub-chain unless noted)
 
-Created 2026-12-12 by Omar. No sudo, no system packages, no config of agy/Grok/GEMINI_API_KEY touched, nothing started permanently, port 8080 and llama-coder untouched.
+Created 2026-12-12 by Course Producer. No sudo, no system packages, no config of agy/Grok/GEMINI_API_KEY touched, nothing started permanently, port 8080 and llama-coder untouched.
 
 ## Full removal (reversible by re-running install_envs.sh + fetch_nano_weights.py)
     rm -rf ~/ai/voice/english-dub-chain          # ~9.6 GB, includes both venvs, weights, src, archive, outputs
@@ -16,8 +16,8 @@ The HF cache for this chain lives inside models/hf (HF_HOME is set by the script
 ## Provenance of what was copied from the box
 transfer/cb-work-bundle.tgz sha256 3e49473a2d5dab8526147036e1442c0ac8bf661b84aace75b9d222b3312a3685
 transfer/dfn3-checkpoint.tgz sha256 e89a3bf22b664fc2ef95b91e98573469cd88350495b6903bcd7ee6efc330ded8
-Excluded on purpose: Turbo weights, Turbo takes (cbt/), dfn-venv, hf cache (re-downloaded at the pinned revision, 10/10 sha256 match), src (re-cloned at ab55923c), assets.tgz (already on this ROG as ~/course-dub/cb-transfer/assets.tgz, identical sha256 37b12f41...).
-The box copy of cb-work (under the shared box workspace) is still present until Mohab pastes a delete-guard code.
+Excluded on purpose: Turbo weights, Turbo takes (cbt/), dfn-venv, hf cache (re-downloaded at the pinned revision, 10/10 sha256 match), src (re-cloned at ab55923c), assets.tgz (already on this ROG as ~/voice-env/cb-transfer/assets.tgz, identical sha256 37b12f41...).
+The box copy of cb-work (under the shared box workspace) is still present until the owner pastes a delete-guard code.
 
 Repo note: this is the ROG copy of ROLLBACK.md (read 2026-12-12). Removal is a delete: run the delete guard first and get the owner's code. The repo copy of the scripts is removed with git revert, not by deleting the install.
 

@@ -24,6 +24,7 @@ if str(SCRIPTS_DIR) not in sys.path:
 import enhance_and_matte_presenter as emp  # noqa: E402
 import rog_digital_twin_runner as twin  # noqa: E402
 import stream_matte as sm  # noqa: E402
+from overlay_support import overlay_path  # private brand overlay fallback
 
 
 def _make_fake_bin_without_nvidia(root: Path) -> str:
@@ -117,7 +118,7 @@ class TestGpuStrictAux134(unittest.TestCase):
             self.assertIn("gpuwatch.service is not active", res_allow.stdout)
 
     def test_fetch_omg_intro_stinger_syntax_print_ytdlp_and_no_hardcoded_x264(self) -> None:
-        script = REPO_ROOT / "shared/scripts/01_fetch_omg_intro_stinger.sh"
+        script = overlay_path("shared/scripts/01_fetch_omg_intro_stinger.sh")
         res_syn = subprocess.run(["bash", "-n", str(script)], capture_output=True, text=True)
         self.assertEqual(res_syn.returncode, 0, res_syn.stderr)
 
@@ -576,10 +577,10 @@ class TestGpuStrictAux134(unittest.TestCase):
         self.assertIn("fontFamily: LATIN_FONT, fontWeight: 700", end_tsx)
         self.assertIn('margin: "0 12px"', end_tsx)
 
-    def test_anime_mohab_v4final2_render_avatar_and_check_ghost_134(self) -> None:
+    def test_anime_presenter_v4final2_render_avatar_and_check_ghost_134(self) -> None:
         import hashlib
 
-        pkg_root = REPO_ROOT / "shared/characters/anime-mohab-v4final2"
+        pkg_root = overlay_path("shared/characters/anime-presenter-v4")
         ra_p = pkg_root / "scripts/render_avatar.py"
         cg_p = pkg_root / "scripts/check_ghost.py"
         man_p = pkg_root / "MANIFEST.sha256"

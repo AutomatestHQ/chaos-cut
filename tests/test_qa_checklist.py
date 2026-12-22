@@ -13,6 +13,7 @@ import yaml
 REPO_ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(REPO_ROOT / "shared/scripts"))
 import build_qa_checklist as qa  # noqa: E402
+from overlay_support import overlay_path  # private brand overlay fallback
 
 HOUSE = qa.load_json(qa.HOUSE_PATH)
 REGISTRY = qa.load_registry()
@@ -29,7 +30,8 @@ check_plan = _load_check_plan()
 
 
 def _plan(path: str) -> dict:
-    return yaml.safe_load((REPO_ROOT / path).read_text(encoding="utf-8"))
+    target = overlay_path(path) if path.startswith("templates/omg-short/") else REPO_ROOT / path
+    return yaml.safe_load(target.read_text(encoding="utf-8"))
 
 
 def _ids(res: dict) -> set[str]:
@@ -42,7 +44,7 @@ def _build_plan(plan: dict, skills: list[str] | None = None) -> dict:
 
 MIXED_SPRITE_PLAN = {
     "template": "omg-short/v1", "brand": {"name": "OMG"}, "episode": {"raw_take": "x.mp4"},
-    "sprite": {"required": True, "character": "Pixel Ahmed", "mode": "movement"},
+    "sprite": {"required": True, "character": "Pixel Companion", "mode": "movement"},
     "captions": {"language_mode": "ar-primary-en-inline"}, "features": [],
 }
 PLAIN_PLAN = {
@@ -119,14 +121,14 @@ class DeclarationsTest(unittest.TestCase):
 class BuilderTest(unittest.TestCase):
     def test_sprite_and_mixed_script_captions_get_their_items(self) -> None:
         ids = _ids(_build_plan(MIXED_SPRITE_PLAN, SPRITE_AND_TYPOGRAPHY))
-        for want in ("avatar-pixel-companion.motion", "avatar-pixel-companion.presence_omg",
+        for want in ("avatar-pixel-companion.motion", "avatar-pixel-companion.presence_retro",
                      "word-captions-arabic-english.inline_ltr_terms", "word-captions-arabic-english.arabic_connected_glyphs"):
             self.assertIn(want, ids)
 
     def test_video_without_sprite_or_mixed_script_does_not(self) -> None:
         res = _build_plan(PLAIN_PLAN, SPRITE_AND_TYPOGRAPHY)
         ids = _ids(res)
-        for unwanted in ("avatar-pixel-companion.motion", "avatar-pixel-companion.presence_omg", "avatar-pixel-companion.crisp_pixels",
+        for unwanted in ("avatar-pixel-companion.motion", "avatar-pixel-companion.presence_retro", "avatar-pixel-companion.crisp_pixels",
                          "word-captions-arabic-english.inline_ltr_terms", "word-captions-arabic-english.arabic_connected_glyphs"):
             self.assertNotIn(unwanted, ids)
         self.assertIn("word-captions-arabic-english.legibility", ids)  # unconditional captions items stay
@@ -135,7 +137,7 @@ class BuilderTest(unittest.TestCase):
         plan = dict(PLAIN_PLAN, sprite={"use": True, "character": "Guest", "mode": "pop_in_out"})
         ids = _ids(_build_plan(plan, SPRITE_AND_TYPOGRAPHY))
         self.assertIn("avatar-pixel-companion.motion", ids)
-        self.assertNotIn("avatar-pixel-companion.presence_omg", ids)  # OMG-only
+        self.assertNotIn("avatar-pixel-companion.presence_retro", ids)  # OMG-only
         self.assertNotIn("word-captions-arabic-english.inline_ltr_terms", ids)
 
     def test_base_gate_is_always_included(self) -> None:
@@ -203,7 +205,7 @@ class BuilderTest(unittest.TestCase):
     def test_cli_builds_markdown_and_json(self) -> None:
         with tempfile.TemporaryDirectory() as td:
             md, js = Path(td) / "qa.md", Path(td) / "qa.json"
-            rc = qa.main(["--plan", str(REPO_ROOT / "templates/omg-short/plan.example.yaml"), "--out-md", str(md), "--out-json", str(js)])
+            rc = qa.main(["--plan", str(overlay_path("templates/omg-short/plan.example.yaml")), "--out-md", str(md), "--out-json", str(js)])
             self.assertEqual(rc, 0)
             data = json.loads(js.read_text())
             self.assertEqual(data["schema"], qa.OUT_SCHEMA_ID)
@@ -223,7 +225,7 @@ class TemplatePlansTest(unittest.TestCase):
         for plan in (omg, at):
             self.assertEqual(check_plan.validate(plan).errors, [])
         omg_ids, at_ids = _ids(_build_plan(omg)), _ids(_build_plan(at))
-        self.assertIn("avatar-pixel-companion.presence_omg", omg_ids)      # OMG: sprite required
+        self.assertIn("avatar-pixel-companion.presence_retro", omg_ids)      # OMG: sprite required
         self.assertIn("word-captions-arabic-english.inline_ltr_terms", omg_ids)
         self.assertIn("presenter-matting.edge_halo", omg_ids)              # plan declares features: [matte]
         self.assertNotIn("anime-portrait-talking-rig.drawn_mouth_only", omg_ids)
@@ -240,7 +242,7 @@ class TemplatePlansTest(unittest.TestCase):
         self.assertEqual(check_plan.validate(at).errors, [])
         ids = _ids(_build_plan(at))
         self.assertIn("avatar-pixel-companion.motion", ids)
-        self.assertNotIn("avatar-pixel-companion.presence_omg", ids)
+        self.assertNotIn("avatar-pixel-companion.presence_retro", ids)
 
     def test_blank_plans_are_incomplete_not_valid(self) -> None:
         for p in ("templates/omg-short/plan.yaml", "templates/automatest-anime-short/plan.yaml"):

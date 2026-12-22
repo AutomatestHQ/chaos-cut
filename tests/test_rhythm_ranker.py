@@ -16,7 +16,9 @@ import numpy as np
 import soundfile as sf
 
 REPO_ROOT = Path(__file__).resolve().parents[1]
-sys.path.insert(0, str(REPO_ROOT / "skills/automatest-bgm-composer/scripts"))
+from overlay_support import overlay_dir_or_repo  # private brand overlay fallback
+
+sys.path.insert(0, str(overlay_dir_or_repo("skills/automatest-bgm-composer/scripts")))
 sys.path.insert(0, str(REPO_ROOT / "skills/retro-bgm-sfx/scripts"))
 sys.path.insert(0, str(REPO_ROOT / "skills/motion-sfx-transitions/scripts"))
 

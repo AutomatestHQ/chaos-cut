@@ -3,9 +3,9 @@
 """
 ChaosCut by Automatest - Unified Single-Entrypoint Studio Orchestrator (native stack only) (`produce_unified_episode.py`, v4.0.0)
 
-Unifies the standard way of working across `MohabMohie/video-producer` under one canonical 7-stage DAG:
+Unifies the standard way of working across `the upstream repository` under one canonical 7-stage DAG:
   Stage 1 (`PreflightRawLock`)     - Hard-blocks any previously rendered `v1` draft/output (`pipeline_rendered=true`,
-                                     `OMG - *`, `prev_v1*`, `raw_render*`, or `output/` path); enforces raw camera input!
+                                     `retro - *`, `prev_v1*`, `raw_render*`, or `output/` path); enforces raw camera input!
   Stage 2 (`SharedPodcastAudio`)   - Runs the 10-stage 48 kHz Podcast Voice Isolation & De-Reverb chain ONCE from raw footage
                                      (`0%` dry room bleed) + continuous master at the house loudness / true-peak targets, `-26.5 LUFS` BGM bus.
   Stage 3 (`BackendAdapterOptical`)- Native stack only (owner decision 2026-12-11: the ArtCraft Crafting Apps are removed from the workflow;
@@ -15,7 +15,7 @@ Unifies the standard way of working across `MohabMohie/video-producer` under one
                                      bottom-anchored / desk-ledge transforms (`0.0px` floating chest gap across all 4 modes!).
   Stage 5 (`SharedRemotionUI`)     - Renders identical Remotion composition (`toneMapped={false}`, zero `drop-shadow`,
                                      no added grain (REVAMP), `<bdi>` RTL Arabic) into:
-                                     `OMG - <Topic> Short (v2 native).mp4`.
+                                     `retro - <Topic> Short (v2 native).mp4`.
   Stage 6 (`StudioMaster18PointQC`)- Verifies zero outer-halo glow, zero floating torso gap, house loudness / true-peak targets,
                                      and zero unmentioned third-party/developer logos.
 """
@@ -50,9 +50,10 @@ import podcast_voice_isolator as podcast_dsp
 import house_standards  # noqa: E402
 import prepare_presenter_matte_v3 as matte_v3
 import worktree_symlink_guard  # noqa: E402
+import brand_overlay_paths  # noqa: E402  (episode packs may live in a private brand overlay)
 
 FORBIDDEN_DRAFT_NAME_PATTERNS: tuple[re.Pattern[str], ...] = (
-    re.compile(r"^omg\s*-", re.I),
+    re.compile(r"^retro\s*-", re.I),
     re.compile(r"v\d+\s*(final|artcraft|native|draft)", re.I),
     re.compile(r"(prev_v\d+|raw_render|presenter_relit|presenter_cutout)", re.I),
 )
@@ -411,7 +412,7 @@ def build_unified_v2_execution_plan(
     repo_root: Path = REPO_ROOT,
     conform_only: bool = False,
 ) -> dict[str, Any]:
-    ep_cfg_path = repo_root / "episodes" / episode_slug / "data/episode_config.json"
+    ep_cfg_path = brand_overlay_paths.episode_pack_dir(episode_slug, repo_root) / "data/episode_config.json"
     if not ep_cfg_path.is_file():
         ep_cfg_path = workdir / "episode/data/episode_config.json"
     cfg = json.loads(ep_cfg_path.read_text(encoding="utf-8"))
@@ -424,7 +425,7 @@ def build_unified_v2_execution_plan(
     stacks_to_run = ["native"]
     outputs: dict[str, dict[str, str]] = {}
     for st in stacks_to_run:
-        final_stem = f"OMG - {topic} Short ({version_label} {st})"
+        final_stem = f"retro - {topic} Short ({version_label} {st})"
         outputs[st] = {
             "presenterProRes4444": str(workdir / f"public/assets/presenter_{version_label}_{st}_4444.mov"),
             "bboxJson": str(workdir / f"public/assets/presenter_{version_label}_{st}_bbox.json"),
@@ -492,7 +493,7 @@ def build_unified_v2_execution_plan(
     return plan
 
 
-MODES = ["omg-shorts", "automatest-shorts", "automatest-training", "other-shorts", "other-longform"]
+MODES = ["retro-shorts", "automatest-shorts", "automatest-training", "other-shorts", "other-longform"]
 
 
 def check_mode_stack(mode: str, stack: str) -> None:

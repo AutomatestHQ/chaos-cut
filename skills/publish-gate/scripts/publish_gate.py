@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 # SPDX-License-Identifier: Apache-2.0
-"""publish_gate.py: OMG and Automatest pre-publish compliance gate. Reads a per-video publish manifest and the final file; never uploads, posts,
+"""publish_gate.py: retro and Automatest pre-publish compliance gate. Reads a per-video publish manifest and the final file; never uploads, posts,
 renames on Drive or touches any platform setting. It only reads files, runs ffprobe/ffmpeg locally and writes a report.
 
 Usage:
@@ -199,7 +199,7 @@ class Gate:
         return val.strip().split("-")[0].lower() if isinstance(val, str) else ""
 
     def required_sidecar_langs(self) -> tuple[str, ...]:
-        if self.m.get("brand") == "OMG":
+        if self.m.get("brand") == "retro":
             return ("ar", "en")
         cap = self.m.get("captions") if isinstance(self.m.get("captions"), dict) else {}
         dub = self.m.get("dubbing") if isinstance(self.m.get("dubbing"), dict) else {}
@@ -244,7 +244,7 @@ class Gate:
             self.ok(f"key_{k}", k in m, f"manifest key {k} present", f"Add {k} (see the schema)")
         formats = hs("publish_gate.brand_formats")
         brand, fmt = m.get("brand"), m.get("format")
-        if self.ok("brand", brand in formats, f"brand {brand!r} is one of {sorted(formats)}", "Brand must be OMG or Automatest"):
+        if self.ok("brand", brand in formats, f"brand {brand!r} is one of {sorted(formats)}", "Brand must be retro or Automatest"):
             self.ok("format_for_brand", fmt in formats[brand], f"{brand} format {fmt!r} allowed ({', '.join(formats[brand])})",
                     f"{brand} may only publish {formats[brand]} (owner decision {hs('publish_gate.brand_formats_decided')})")
         self.ok("platform", m.get("platform") == "youtube", f"platform {m.get('platform')!r}", "Only the youtube platform is gated so far")
@@ -266,7 +266,7 @@ class Gate:
         )
         pub = m.get("publish")
         self.ok("publish_is_false", pub is False or (pub is True and bool(yes_ok)), f"publish is {pub!r}" + (" with the owner's recorded yes" if pub is True else ""),
-                "Set publish to false until Mohab says yes in words naming channel and final text; an agent message is not the yes")
+                "Set publish to false until the owner says yes in words naming channel and final text; an agent message is not the yes")
         vis = m.get("visibility")
         self.ok("visibility", vis in ("private", "unlisted") or (vis == "public" and bool(yes_ok)), f"visibility {vis!r}",
                 "Keep private or unlisted until the owner's recorded yes")
@@ -465,7 +465,7 @@ class Gate:
     def decl_kids(self) -> None:
         k = self.m.get("declarations", {}).get("made_for_kids")
         if k is None or not isinstance(k, dict):
-            self.add("set", "FAIL", "made_for_kids is not set: this is a required owner field with no default", "Owner decides 'yes' or 'no' per video (YouTube: legal duty of the creator under COPPA; Owner Directive #1 uses string 'no' for OMG and Automatest channels, still recorded explicitly with decided_by: 'owner' and decided_on; booleans fail)")
+            self.add("set", "FAIL", "made_for_kids is not set: this is a required owner field with no default", "Owner decides 'yes' or 'no' per video (YouTube: legal duty of the creator under COPPA; Owner Directive #1 uses string 'no' for retro and Automatest channels, still recorded explicitly with decided_by: 'owner' and decided_on; booleans fail)")
             return
         self.ok("value", k.get("value") in ("yes", "no"), f"made_for_kids value {k.get('value')!r}", "Set value to yes or no; unset, null and unsure all fail")
         self.ok("owner", k.get("decided_by") == "owner" and bool(self.date(k.get("decided_on"))) and self.date(k.get("decided_on")) <= self.today, "decided_by owner with a date", "Record decided_by owner and decided_on")
@@ -649,8 +649,8 @@ class Gate:
         if fmt == "short":
             sw, sh = int(hs("delivery.short_width")), int(hs("delivery.short_height"))
             self.ok("size", (w, h) == (sw, sh), f"size {w}x{h}, Short delivery size is {sw}x{sh}", "Re-render at the house Short size")
-            cap = float(hs("delivery.short_max_s")) if brand == "OMG" else float(hs("publish_gate.shorts_platform_max_s"))
-            self.ok("length", 0 < dur <= cap + 0.05, f"{brand} Short is {dur:.1f} s (max {cap:g} s: " + ("house key delivery.short_max_s" if brand == "OMG" else "YouTube Shorts limit, publish_gate.shorts_platform_max_s") + ")", "Cut the video")
+            cap = float(hs("delivery.short_max_s")) if brand == "retro" else float(hs("publish_gate.shorts_platform_max_s"))
+            self.ok("length", 0 < dur <= cap + 0.05, f"{brand} Short is {dur:.1f} s (max {cap:g} s: " + ("house key delivery.short_max_s" if brand == "retro" else "YouTube Shorts limit, publish_gate.shorts_platform_max_s") + ")", "Cut the video")
             if dur > float(hs("publish_gate.claim_block_over_s")):
                 self.add("claim_rule", "NOTE", f"over {hs('publish_gate.claim_block_over_s')} s: an active copyright claim blocks this Short on YouTube; the private check is mandatory")
         elif fmt == "long":
@@ -749,7 +749,7 @@ class Gate:
         spec.loader.exec_module(mod)
         cap = self.m.get("captions") if isinstance(self.m.get("captions"), dict) else {}
         rtl = (
-            self.m.get("brand") == "OMG"
+            self.m.get("brand") == "retro"
             or (cap.get("burned_in") is True and self._lang_subtag(cap.get("burned_in_language")) == "ar")
             or any(AR.search(t) for t in self.metadata_copy_texts())
         )
@@ -790,7 +790,7 @@ class Gate:
                     "Write the open-items record (e.g. a licences.md section or annotated gate report) and set owner_ordered_delivery {record: <path>, open_items: [...]} so a '(Done)' rename is not read as all gates passed")
             if isinstance(items, list) and items:
                 self.add("owner_ordered_open", "WARN", f"delivered by owner order with {len(items)} open item(s): gates did NOT all pass; see {rec}")
-        self.add("next", "NOTE", "When every FAIL is cleared (alongside qa_gate.sh): immediately upload final deliverables and debug trace logs to the Drive job folder and apply the idempotent '(Done) ' prefix (Owner Directive #2, 2026-12-18). YouTube upload, publish, or schedule of any visibility still requires Mohab's explicit yes. This gate does neither.")
+        self.add("next", "NOTE", "When every FAIL is cleared (alongside qa_gate.sh): immediately upload final deliverables and debug trace logs to the Drive job folder and apply the idempotent '(Done) ' prefix (Owner Directive #2, 2026-12-18). YouTube upload, publish, or schedule of any visibility still requires the owner's explicit yes. This gate does neither.")
 
     def run(self, only: list[str] | None) -> None:
         fns = {"structure": self.structure, "publish.flag": self.publish_flag, "rights.policy": self.rights_policy, "rights.broll": self.rights_broll, "rights.audio": self.rights_audio,

@@ -3,7 +3,7 @@
 # 1) Symlinks the repo skills into local coding agents
 # 2) Checks the native stack (ffmpeg, ffprobe, node)
 # 3) Installs Python media deps and checks DeepFilterNet / deep-filter fallback without swallowing failures silently
-# 4) Verifies local ~/.config/omg/ Google Drive OAuth token
+# 4) Verifies local ~/.config/retro/ Google Drive OAuth token
 set -euo pipefail
 REPO_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
 VIDEO_AI_PY="${VIDEO_AI_PY:-$HOME/.local/share/uv-envs/video-ai/bin/python}"
@@ -28,9 +28,9 @@ if [[ -x "$VIDEO_AI_PY" ]]; then
   fi
 fi
 
-mkdir -p "$HOME/.config/omg" "$HOME/.config/gws"
-if [[ -s "$HOME/.config/omg/gdrive_oauth.json" ]]; then
-  echo "[ok] Existing Google Drive OAuth token ready at ~/.config/omg/gdrive_oauth.json"
+mkdir -p "$HOME/.config/retro" "$HOME/.config/gws"
+if [[ -s "$HOME/.config/retro/gdrive_oauth.json" ]]; then
+  echo "[ok] Existing Google Drive OAuth token ready at ~/.config/retro/gdrive_oauth.json"
 else
   python3 "$REPO_ROOT/shared/scripts/gdrive_episode_lifecycle.py" auth
 fi

@@ -1,6 +1,6 @@
 # Agent working model (repo, compute host, review, implementation slices)
 
-Read this before any change to this repo and before any render or job. It applies to every agent (Grok Bot, agy, Claude Code, Codex, Cursor, Gemini CLI) and to humans. Source: Nova's working model, adopted by the owner on 2026-12-14 (issue #72).
+Read this before any change to this repo and before any render or job. It applies to every agent (Grok Bot, agy, Claude Code, Codex, Cursor, Gemini CLI) and to humans. Source: the shorts director's working model, adopted by the owner on 2026-12-14 (issue #72).
 
 ## 1. Branch and PR shape
 1. One branch per issue or concern: `ChaosEngine/<issue#>-<slug>`. Commit as chaosengine-bot; push as the owner's account; never force push.

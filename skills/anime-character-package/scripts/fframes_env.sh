@@ -2,7 +2,7 @@
 # Source this before building or running an fframes crate:  source skills/anime-character-package/scripts/fframes_env.sh
 # FFRAMES_HOME is the folder that holds the self-contained toolchain (see references/FFRAMES-BUILD.md for what must be in it and how to
 # rebuild it). Nothing is installed system-wide.
-FFRAMES_HOME=${FFRAMES_HOME:-/workspace/omg-studio/research/fframe}
+FFRAMES_HOME=${FFRAMES_HOME:-/workspace/retro-studio/research/fframe}
 export FFRAMES_HOME
 export RUSTUP_HOME=$FFRAMES_HOME/.rustup CARGO_HOME=$FFRAMES_HOME/.cargo-home CARGO_TARGET_DIR=$FFRAMES_HOME/target
 export LIBCLANG_PATH=$(echo "$FFRAMES_HOME"/.venv-clang/lib/python3*/site-packages/clang/native)

@@ -13,6 +13,7 @@ sys.path.insert(0, str(ROOT / "tests"))
 sys.path.insert(0, str(ROOT / "shared/scripts"))
 import house_standards  # noqa: E402
 import test_cards as tc  # noqa: E402
+from overlay_support import overlay_path  # private brand overlay fallback
 
 SCRIPT_EXT = (".py", ".sh", ".ts", ".tsx", ".mjs", ".js")
 # Extra spellings of house numbers that the doc patterns miss in code (defaults, loudnorm args, bare -14).
@@ -22,7 +23,7 @@ SCRIPT_EXTRA_PATTERNS = {
     "encode.final": r"crf[\"'\s]*[:=]?[\s\"']*18\b",
     "denoise.deepfilternet_atten_lim_db": r"atten\w*[\"'\s,:=]+24(\.0)?\b|\b24(\.0)?\b.{0,20}atten",
     "bgm.under_voice_lufs": r"(?<![\w.])-25(\.0)?(?![\d])(?=.*LUFS)|(?:LUFS|TARGET_LUFS).*(?<![\w.])-25(\.0)?(?![\d])",
-    # Karim round 9 P2: sample rate, AAC bitrate and the Remotion intermediate CRF were still literal in scripts
+    # Orchestrator round 9 P2: sample rate, AAC bitrate and the Remotion intermediate CRF were still literal in scripts
     "qa_thresholds.audio_sample_rate_hz": r"(?<![\d\w.])48000(?![\d])",
     "encode.final.audio": r"(?<![\w.])192k\b",
     "encode.remotion_raw.mp4": r"crf[= ]16\b",
@@ -95,7 +96,7 @@ class HouseLiteralsLeaveScripts(unittest.TestCase):
 
 
 class VramUnitsDefinedOnce(unittest.TestCase):
-    """Omar O13: 4.8 GB, the 4768 MiB gate and the 4740 MiB guard come from one house key."""
+    """Course Producer O13: 4.8 GB, the 4768 MiB gate and the 4740 MiB guard come from one house key."""
 
     def test_mib_values_are_derived_from_the_single_gb_key(self) -> None:
         v = house_standards.vram_limits()
@@ -120,7 +121,7 @@ class VramUnitsDefinedOnce(unittest.TestCase):
         self.assertEqual(schema["properties"]["peakVramCeilingGb"]["maximum"], house_standards.vram_limits()["peak_ceiling_gb"])
 
 class DepsAndReadmeLayout(unittest.TestCase):
-    """Omar O14: ctranslate2 declared and pinned to the lock; README layout lists cards/ and every test file."""
+    """Course Producer O14: ctranslate2 declared and pinned to the lock; README layout lists cards/ and every test file."""
 
     def test_ctranslate2_is_declared_and_matches_the_lock(self) -> None:
         py = (ROOT / "pyproject.toml").read_text(encoding="utf-8")
@@ -156,7 +157,7 @@ class AnimeNoNeuralLipSyncO12(unittest.TestCase):
         for f in ("references/digital-twin-cinema-and-presets.md", "skills/omg-shorts/references/digital-twin-cinema-and-active-pill.md",
                   "skills/presenter-plate-cleanup/references/digital-twin-lipsync-and-cinema-optics.md",
                   "references/engine/digital-twin-cinema-and-presets.md"):
-            lines = [l for l in (ROOT / f).read_text(encoding="utf-8").splitlines() if "Pass 2" in l or l.startswith("   - **Photo-to-Video")]
+            lines = [l for l in (overlay_path(f) if f.startswith("skills/omg-shorts/") else ROOT / f).read_text(encoding="utf-8").splitlines() if "Pass 2" in l or l.startswith("   - **Photo-to-Video")]
             self.assertTrue(any("not for anime characters (owner 2026-12-12)" in l for l in lines), f)
 
 if __name__ == "__main__":

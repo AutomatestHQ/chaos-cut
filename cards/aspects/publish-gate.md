@@ -3,7 +3,7 @@ name: publish-gate
 description: >-
   Use when a final render must pass rights, declaration, invisible AI disclosure, dubbing, flash and SRT-sidecar checks before Drive delivery, the "(Done) " folder rename, a Private upload or publishing, and when you need the numbers those checks use.
 owns: [publish_gate.claim_block_over_s, publish_gate.shorts_platform_max_s, publish_gate.brand_formats, publish_gate.policy_max_age_days, publish_gate.ad_check_window_s, publish_gate.ai_disclosure, publish_gate.auto_dub_policy, publish_gate.auto_dub_states_allowed, publish_gate.dub_duration_tolerance_s, publish_gate.originality_note_min_chars, publish_gate.third_party_picture_share_warn, publish_gate.flash_decode_fps, publish_gate.audio_provenance_allowed, publish_gate.asset_provenance_decided, publish_gate.provisional, publish_gate.evidence, publish_gate.brand_formats_decided, publish_gate.hidden_markers]
-owner: Nova
+owner: Shorts Director
 ---
 # Aspect card: publish-gate
 
@@ -18,7 +18,7 @@ The ONLY place this aspect's rules and numbers live. Numbers are read from `shar
 | --- | --- |
 | `publish_gate.claim_block_over_s` | Short length above which an active copyright claim blocks the video, seconds |
 | `publish_gate.shorts_platform_max_s` | longest vertical video YouTube treats as a Short, seconds |
-| `publish_gate.brand_formats` | formats each brand may publish (OMG Shorts only; Automatest Shorts and long-form) |
+| `publish_gate.brand_formats` | formats each brand may publish (retro Shorts only; Automatest Shorts and long-form) |
 | `publish_gate.brand_formats_decided` | owner decision text for the brand formats |
 | `publish_gate.policy_max_age_days` | publisher policy row maximum age, days |
 | `publish_gate.ad_check_window_s` | first seconds of the video reviewed for ad suitability |

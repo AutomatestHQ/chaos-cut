@@ -82,7 +82,7 @@ class TestW1RogPreflightAndCliGuards(unittest.TestCase):
             "throttle_thermal_policy": 2,
             "power_profile": "power-saver",
             "gpuwatch_service_active": True,
-            "omg_fans_during_jobs_active": False,
+            "fans_during_jobs_active": False,
             "in_gpusched_job": False,
             "gpuwatch_doctor_ok": True,
             "gpusched_action": "run",
@@ -97,7 +97,7 @@ class TestW1RogPreflightAndCliGuards(unittest.TestCase):
             "throttle_thermal_policy": 2,
             "power_profile": "power-saver",
             "gpuwatch_service_active": True,
-            "omg_fans_during_jobs_active": True,
+            "fans_during_jobs_active": True,
             "in_gpusched_job": True,
             "gpuwatch_doctor_ok": True,
             "gpusched_action": "run",
@@ -119,7 +119,7 @@ class TestW1RogPreflightAndCliGuards(unittest.TestCase):
             dmi.write_text("ROG Zephyrus G14 GA401QM\n", encoding="utf-8")
             r = rog_preflight.check_rog_preflight(
                 sys_root=sys_root,
-                mock={"gpuwatch_service_active": True, "gpuwatch_doctor_ok": True, "gpusched_action": "run", "omg_fans_during_jobs_active": False, "power_profile": "balanced"},
+                mock={"gpuwatch_service_active": True, "gpuwatch_doctor_ok": True, "gpusched_action": "run", "fans_during_jobs_active": False, "power_profile": "balanced"},
                 which=lambda _: None,
             )
             self.assertTrue(r["is_rog"])

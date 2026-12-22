@@ -89,7 +89,7 @@ def motion_gate(video: str, pkg: Path, m: dict, foreground_mask: str | None = No
     rep["duplicates"] = di
     res += r
     ex = blur_active(m, len(frames), fps)
-    wi, r = mq.warp_check(frames, exclude=ex if ex.any() else None, stepped=step > 1 or am.style_of(m) == "omg-pixel")
+    wi, r = mq.warp_check(frames, exclude=ex if ex.any() else None, stepped=step > 1 or am.style_of(m) == "retro-pixel")
     rep["warp"] = wi
     res += r
     src = mq.source_acutance_of_plates(pkg, m)

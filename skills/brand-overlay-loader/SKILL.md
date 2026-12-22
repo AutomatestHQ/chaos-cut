@@ -20,5 +20,5 @@ ChaosCut ships brand-neutral by default so the public repository never embeds pr
 ## Loading Behavior (`shared/scripts/brand_overlay.py`)
 1. If `CHAOSCUT_BRAND_OVERLAY` is set and exists, load `brand-kit.json` (or `brand.json`), logos, characters, skills, and cards from that directory.
 2. Otherwise, if `brand_id` is `automatest` and `AUTOMATEST_BRAIN_DIR` is set, resolve `$AUTOMATEST_BRAIN_DIR/brand/automatest`.
-3. Otherwise, if `brand_id` is `omg` and `OMG_BRAIN_DIR` is set, resolve `$OMG_BRAIN_DIR/brand/omg`.
+3. Otherwise, if `brand_id` is `retro` and `OMG_BRAIN_DIR` is set, resolve `$OMG_BRAIN_DIR/brand/omg`.
 4. If no overlay is configured, fall back cleanly to `shared/brand/brand.json` (neutral placeholder defaults). Runs without an overlay still succeed with zero private dependencies.

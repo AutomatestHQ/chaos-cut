@@ -19,13 +19,18 @@ SKILL_DIR = Path(__file__).resolve().parents[1]
 CONTRACT_YAML = SKILL_DIR / "required-inputs.yaml"
 DEFAULT_REGISTRY = REPO_ROOT / "shared/brand-logos/registry.json"
 BRAND_KIT_TEMPLATES = {
-    "omg": REPO_ROOT / "skills/brand-kit-manifest/templates/brand-kit.omg.example.json",
+    "retro": REPO_ROOT / "skills/brand-kit-manifest/templates/brand-kit.retro.example.json",
     "automatest": REPO_ROOT / "skills/brand-kit-manifest/templates/brand-kit.automatest.example.json",
 }
+import sys as _sys
+if str(REPO_ROOT / "shared/scripts") not in _sys.path:
+    _sys.path.insert(0, str(REPO_ROOT / "shared/scripts"))
+import brand_overlay_paths  # noqa: E402  (brand templates may live in a private overlay)
 PLAN_TEMPLATE_EXAMPLES = (
-    REPO_ROOT / "templates/omg-short/plan.example.yaml",
+    brand_overlay_paths.legacy_path("templates/omg-short/plan.example.yaml", REPO_ROOT),
     REPO_ROOT / "templates/automatest-anime-short/plan.example.yaml",
 )
+
 
 for _p in (REPO_ROOT / "shared/scripts", REPO_ROOT / "skills/video-qa-gate/scripts"):
     if str(_p) not in sys.path:
@@ -306,6 +311,9 @@ def _sha256_file(path: Path) -> str:
 def _registry_logo_path(registry_path: Path, rel: str) -> Path | None:
     raw = Path(str(rel).strip())
     cand = raw if raw.is_absolute() else registry_path.parent / raw
+    if not raw.is_absolute() and not cand.is_file():
+        import brand_overlay_paths
+        cand = brand_overlay_paths.registry_logo_path(registry_path, str(raw))
     if cand.is_file() and cand.stat().st_size > 0:
         return cand
     return None
@@ -392,7 +400,7 @@ def check_game_logo_registry_and_provenance(
             continue
         seen.add(slug)
 
-        # Allow explicit first-party channel logo (e.g. OMG for non-game Backlog episodes)
+        # Allow explicit first-party channel logo (e.g. retro for non-game Backlog episodes)
         if info.get("use_channel_logo") and slug in known_first:
             continue
 
@@ -888,7 +896,7 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("--pack-dir", type=Path, required=True)
     ap.add_argument("--stage", choices=("pre-render", "qa", "pre-delivery", "all"), default="pre-render")
     ap.add_argument("--generate", action="store_true", help="Generate missing plan.yaml / brand-kit.json when source inputs exist")
-    ap.add_argument("--brand", help="Optional brand hint (omg, automatest) when generating missing files")
+    ap.add_argument("--brand", help="Optional brand hint (retro, automatest) when generating missing files")
     ap.add_argument("--registry", type=Path, default=DEFAULT_REGISTRY)
     ap.add_argument("--measured-speech-s", type=float, default=None)
     ap.add_argument("--json", action="store_true")

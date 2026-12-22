@@ -12,6 +12,7 @@ from pathlib import Path
 
 import numpy as np
 from PIL import Image, ImageDraw
+from overlay_support import overlay_path  # private brand overlay fallback
 
 REPO_ROOT = Path(__file__).resolve().parents[1]
 SKILL_DIR = REPO_ROOT / "skills/anime-drawn-mouth-set"
@@ -44,7 +45,7 @@ class TestAnimeMouthStandard66And59(unittest.TestCase):
         self.assertIn("https://", doc)
         self.assertIn("Preston Blair", doc)
         self.assertIn("kuchipaku", doc.lower())
-        self.assertIn("shared/characters/anime-mohab-v4final2", doc)
+        self.assertIn("shared/characters/anime-presenter-v4", doc)
         self.assertNotIn("\u2014", doc)
         # Schemas parse as valid JSON
         t_schema = json.loads((SKILL_DIR / "schemas/mouth-timing-v1.schema.json").read_text(encoding="utf-8"))
@@ -147,7 +148,7 @@ class TestAnimeMouthStandard66And59(unittest.TestCase):
 
     def test_first_adopter_v4final2_timing_conforms_to_schema(self) -> None:
         v4_timing = json.loads(
-            (REPO_ROOT / "shared/characters/anime-mohab-v4final2/mouths/mouth_timing.json").read_text(encoding="utf-8")
+            (overlay_path("shared/characters/anime-presenter-v4/mouths/mouth_timing.json")).read_text(encoding="utf-8")
         )
         self.assertEqual(timing_mod.validate_config(v4_timing), [])
 

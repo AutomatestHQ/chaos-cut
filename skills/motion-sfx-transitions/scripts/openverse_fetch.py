@@ -22,7 +22,7 @@ from datetime import date
 from pathlib import Path
 
 API = "https://api.openverse.org/v1/audio/"
-UA = "video-producer-motiongen/1.0 (https://github.com/MohabMohie/video-producer; owner-run, low volume)"
+UA = "video-producer-motiongen/1.0 (https://github.com/the upstream repository; owner-run, low volume)"
 ALLOWED = {"cc0", "pdm", "by"}
 MAX_S = 6.0   # an SFX longer than this is a bed or a song, not a transition sound
 

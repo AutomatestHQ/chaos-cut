@@ -1,6 +1,6 @@
 {
  "schema": "chaos-engine/stage-gates/v1",
- "workflow": "omg-short",
+ "workflow": "retro-short",
  "work_type": "media",
  "risks": [
   {
@@ -63,7 +63,7 @@
      "covers": [
       "bad-source"
      ],
-     "fix_hint": "Ask Ahmed for the original (Drive or Document), not the WhatsApp copy. Thresholds are provisional (house key ingest.provisional).",
+     "fix_hint": "Ask the presenter for the original (Drive or Document), not the WhatsApp copy. Thresholds are provisional (house key ingest.provisional).",
      "status": "existing"
     },
     {

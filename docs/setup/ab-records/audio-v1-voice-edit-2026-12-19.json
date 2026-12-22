@@ -40,11 +40,11 @@
    "mod_6_16hz_power": 7.172,
    "active_drop15_pct": 0.23
   },
-  "note": "Issue #149: Owner Mohab picked v1_voice_edit over v3_cand_A_natural on blind A/B (and previously v1 > v2). NARA-WPE stays opt-in/off pending #144 rerun 02b. podcast_atten_lim_db (42) remains scoped solely to the separate podcast chain."
+  "note": "Issue #149: Owner the owner picked v1_voice_edit over v3_cand_A_natural on blind A/B (and previously v1 > v2). NARA-WPE stays opt-in/off pending #144 rerun 02b. podcast_atten_lim_db (42) remains scoped solely to the separate podcast chain."
  },
  "result": "pass",
  "approver": {
-  "name": "Mohab",
+  "name": "the owner",
   "role": "owner"
  },
  "evidence_files": [

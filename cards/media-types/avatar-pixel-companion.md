@@ -1,8 +1,8 @@
 ---
 name: avatar-pixel-companion
 description: >-
-  Use when a small acting pixel sprite companion (Pixel Ahmed, Robo-Mohab) is needed.
-owner: Omar (moved, not changed)
+  Use when a small acting pixel sprite companion (pixel companion, pixel companion) is needed.
+owner: Course Producer (moved, not changed)
 ---
 # Media card: avatar-pixel-companion
 
@@ -17,4 +17,4 @@ Ordered links only; rules live in the aspect cards. Overrides below are the only
 ## Overrides
 | Aspect | Override | Why |
 | --- | --- | --- |
-| Placement | mascot only on full-screen B-roll and comedy/reaction beats | existing OMG rule |
+| Placement | mascot only on full-screen B-roll and comedy/reaction beats | existing retro rule |

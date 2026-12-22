@@ -3,7 +3,7 @@ name: denoise
 description: >-
   Use when phone or webcam footage shows noise, speckle or boiling skin and walls: temporal denoise on the full frame before matting, grading or sharpening; no added grain.
 owns: [picture.temporal_denoise_vf, picture.temporal_denoise_dark_take_sigma, picture.grain, picture.deband_vf, picture.deband_rule, picture.video_denoise, picture.character_video_denoise]
-owner: Nova
+owner: Shorts Director
 ---
 # Aspect card: denoise
 

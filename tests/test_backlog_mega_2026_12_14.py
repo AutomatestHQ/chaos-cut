@@ -161,7 +161,7 @@ class TestBrandIsolationAndBgmAndPackIssue48(unittest.TestCase):
                 json.dumps(
                     {
                         "brand": {"name": "Automatest", "shortName": "Automatest"},
-                        "forbidden_cross_brand": ["pixel_ahmed", "omg"],
+                        "forbidden_cross_brand": ["pixel_companion", "omg"],
                         "colors": {"primary": "#0060A8"},
                     }
                 ),
@@ -179,7 +179,7 @@ class TestBrandIsolationAndBgmAndPackIssue48(unittest.TestCase):
             self.assertEqual(rc_strict, 1)
 
             bad_kit = Path(td) / "bad-kit.json"
-            bad_kit.write_text(json.dumps({"brand": {"name": "Automatest"}, "mascot": "pixel_ahmed"}), encoding="utf-8")
+            bad_kit.write_text(json.dumps({"brand": {"name": "Automatest"}, "mascot": "pixel_companion"}), encoding="utf-8")
             with contextlib.redirect_stdout(io.StringIO()):
                 rc_bad = bic.main(["--allow", "automatest", str(bad_kit)])
             self.assertEqual(rc_bad, 1)
@@ -205,16 +205,16 @@ class TestBrandIsolationAndBgmAndPackIssue48(unittest.TestCase):
             pack = Path(td) / "ep"
             (pack / "audio").mkdir(parents=True)
             _write_pcm_wav(pack / "audio/glass_and_gravity.wav", 2, sr=48000)
-            _write_rgba_png(pack / "characters/anime-mohab/layers/base.png", (2160, 3840))
-            (pack / "characters/anime-mohab/manifest.json").write_text(json.dumps({"supersample": 2}), encoding="utf-8")
-            (pack / "characters/pixel-mohab").mkdir(parents=True)
-            (pack / "characters/pixel-mohab/manifest.json").write_text(json.dumps({"strip_frames": 6}), encoding="utf-8")
+            _write_rgba_png(pack / "characters/anime-presenter/layers/base.png", (2160, 3840))
+            (pack / "characters/anime-presenter/manifest.json").write_text(json.dumps({"supersample": 2}), encoding="utf-8")
+            (pack / "characters/pixel-owner").mkdir(parents=True)
+            (pack / "characters/pixel-owner/manifest.json").write_text(json.dumps({"strip_frames": 6}), encoding="utf-8")
 
             ok = pack_val.validate_pack(pack)
             self.assertTrue(ok["ok"], ok["errors"])
 
             (pack / "notes.md").write_text("bad ref: watermarked_img_1234.jpg", encoding="utf-8")
-            (pack / "characters/pixel-mohab/manifest.json").write_text(json.dumps({"strip_frames": 2}), encoding="utf-8")
+            (pack / "characters/pixel-owner/manifest.json").write_text(json.dumps({"strip_frames": 2}), encoding="utf-8")
             (pack / "avatar_prompt.json").write_text(json.dumps({"prompt": "an android mascot"}), encoding="utf-8")
             (pack / "legacy_all_in_one_v1.zip").write_bytes(b"zip")
             bad = pack_val.validate_pack(pack)

@@ -3,7 +3,7 @@ name: colour-correction
 description: >-
   Use when a presenter or B-roll plate needs its technical correction before any look: CFR conform, phone-HDR tone-map, BT.709 tags, white balance on skin and face exposure.
 owns: [picture.conform_vf, picture.hdr_tonemap_vf, picture.grade_balance_vf, picture.face_luma_target_8bit]
-owner: Nova
+owner: Shorts Director
 ---
 # Aspect card: colour-correction
 

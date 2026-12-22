@@ -8,11 +8,11 @@ Brand kit typography validator (owner 2026-12-12, house typography.*):
   - fonts.arabic really shapes Arabic: Arabic letters plus the joined (initial/medial/final) presentation forms, and the
     init/medi/fina GSUB features.
   - fonts.latin covers Latin letters and digits; fonts.mono covers Latin letters and digits.
-  - palette.source is brand or per-video-game (per-video-game names the game); OMG may use a per-video game palette that
+  - palette.source is brand or per-video-game (per-video-game names the game); retro may use a per-video game palette that
     falls back to the brand colours.
   - contrast: text, highlight and card colours against the plate reach typography.palette.min_contrast_ratio, or an outline
     colour reaches outline_min_contrast_ratio against both the text colour and the plate.
-  - brand defaults: an OMG kit (style_pack omg-retro-8bit) uses the pixel pair, an Automatest kit the tech pair, unless the
+  - brand defaults: an retro kit (style_pack retro-8bit) uses the pixel pair, an Automatest kit the tech pair, unless the
     kit records an owner override in fonts.override_note.
 Exit 0 pass, 1 FAIL, 2 bad input."""
 import argparse, json, os, sys

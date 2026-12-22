@@ -49,6 +49,7 @@ import gdrive_episode_lifecycle as gdl  # noqa: E402
 import produce_unified_episode as pue  # noqa: E402
 import stream_matte  # noqa: E402
 import validate_episode_pack_completeness as vepc  # noqa: E402
+from overlay_support import overlay_path  # private brand overlay fallback
 
 
 class TestUnifiedWaveV42(unittest.TestCase):
@@ -359,12 +360,12 @@ class TestUnifiedWaveV42(unittest.TestCase):
         self.assertEqual(p_metrics["lookaheadMs"], 15.0)
 
     def test_item8_gdrive_agent_doc_guard_sonic_pack_and_run_pack_flock(self) -> None:
-        for blocked in ("AGENTS.md", "AGENTS", "PROMPT.md", "ROG_IMPLEMENTATION_PROMPT.md", "OMG - Pac-Man.debug_report.md"):
+        for blocked in ("AGENTS.md", "AGENTS", "PROMPT.md", "ROG_IMPLEMENTATION_PROMPT.md", "retro - Pac-Man.debug_report.md"):
             self.assertTrue(gdl.is_non_script_agent_or_prompt_doc(blocked), msg=blocked)
         for allowed_script in ("سكريبت حلقة باك مان", "script_ar", "Episode Script"):
             self.assertFalse(gdl.is_non_script_agent_or_prompt_doc(allowed_script), msg=allowed_script)
 
-        sonic_rep = vepc.validate_pack(REPO_ROOT / "episodes/sonic-why-blue")
+        sonic_rep = vepc.validate_pack(overlay_path("episodes/sonic-why-blue"))
         self.assertTrue(sonic_rep["ok"], msg=f"sonic-why-blue failed validation: {sonic_rep['errors']}")
 
         with tempfile.TemporaryDirectory() as td:
@@ -377,7 +378,7 @@ class TestUnifiedWaveV42(unittest.TestCase):
 
             rc = pue.main([
                 "run-pack",
-                "--pack", str(REPO_ROOT / "episodes/sonic-why-blue"),
+                "--pack", str(overlay_path("episodes/sonic-why-blue")),
                 "--workdir", str(tdir / "work_sonic"),
                 "--lock-file", str(lock_file),
                 "--dry-run",
@@ -427,7 +428,7 @@ class TestUnifiedWaveV42(unittest.TestCase):
         with tempfile.TemporaryDirectory() as td:
             d = Path(td)
             pack = d / "pack"
-            shutil.copytree(REPO_ROOT / "episodes/sonic-why-blue", pack)
+            shutil.copytree(overlay_path("episodes/sonic-why-blue"), pack)
             raw_mp4 = d / "take.mp4"
             raw_mp4.write_bytes(b"fake")
 

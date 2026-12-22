@@ -24,7 +24,7 @@ Replaces non-commercial `InsightFace buffalo_l` (`det_10g.onnx` + `2d106det.onnx
 
 See `references/rog-workstation-preflight-and-twin-bootstrap.md` for measured thermal/fan-curve tuning (`powerprofilesctl set power-saver`, `asus_custom_fan_curve`), `llama-coder.service` stop/restore, `gh` HTTPS cloning, ephemeral `uvx --from yt-dlp yt-dlp`, and `uv venv --seed` MediaPipe verification.
 
-## Owner verdict and routing note (added 2026-12-11, Omar)
+## Owner verdict and routing note (added 2026-12-11, Course Producer)
 
 - This is avatar family (a), `skills/avatar-realistic-digital-twin`. It is the owner's choice per deliverable, not the default.
 - Recorded verdict: MuseTalk-style mouth repaint on the owner's real footage looked very poor and was rejected. Do not run Pass 2 for a deliverable unless the owner explicitly chose this route.

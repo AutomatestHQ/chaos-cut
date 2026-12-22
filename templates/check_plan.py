@@ -7,7 +7,7 @@ Exit 0 = no errors (warnings may print), 1 = at least one error, 2 = the plan st
 
 Numbers are never written here: every limit is read from shared/house-standards.json. The plan holds only
 episode-specific values (timings, clip ids, names). Two templates are supported (the "template" field):
-omg-short/v1 and automatest-anime-short/v1. Stdlib plus PyYAML only; it never renders or publishes anything.
+retro-short/v1 and automatest-anime-short/v1. Stdlib plus PyYAML only; it never renders or publishes anything.
 """
 from __future__ import annotations
 
@@ -22,7 +22,7 @@ import build_qa_checklist as qa  # noqa: E402  (the QA checklist builder; one so
 HOUSE = json.loads((ROOT / "shared/house-standards.json").read_text(encoding="utf-8"))
 
 REQUIRED_TOP = {
-    "omg-short/v1": ["template", "skills_used", "features", "episode", "brand", "timing", "sprite", "captions", "broll", "audio", "render", "qa", "publish"],
+    "retro-short/v1": ["template", "skills_used", "features", "episode", "brand", "timing", "sprite", "captions", "broll", "audio", "render", "qa", "publish"],
     "automatest-anime-short/v1": ["template", "skills_used", "features", "episode", "brand", "voice", "characters", "background", "sprite", "timing", "captions", "broll", "audio", "gpu", "qa", "publish"],
 }
 MUSIC_SOURCES = {"self-synth", "royalty-free"}
@@ -124,8 +124,8 @@ def check_timing(plan: dict, r: Report) -> None:
     if len(used) + 1e-9 < math.floor(need):
         msg = f"only {len(used)} B-roll clips in {total} s; the house formula expects about {need:.0f} (shorts_formula.broll.min_clips_per_38s)"
         if plan.get("template") == "automatest-anime-short/v1":
-            # Owner decision (Mohab, 2026-12-12): anime Shorts follow the full B-roll formula. No exemption.
-            r.err(msg + "; anime Shorts follow the full B-roll formula (owner Mohab, 2026-12-12)")
+            # Owner decision (the owner, 2026-12-12): anime Shorts follow the full B-roll formula. No exemption.
+            r.err(msg + "; anime Shorts follow the full B-roll formula (owner the owner, 2026-12-12)")
         else:
             r.warn(msg)
 
@@ -182,12 +182,12 @@ def check_audio(plan: dict, r: Report) -> None:
 def check_sprite(plan: dict, r: Report, brand: str) -> None:
     sp = plan.get("sprite") or {}
     used = sp.get("use", sp.get("required", False))
-    if brand == "OMG":
-        if sp.get("required") is not True or sp.get("character") != "Pixel Ahmed":
-            r.err("OMG: Pixel Ahmed is required (sprite.required: true, sprite.character: Pixel Ahmed)")
+    if brand == "retro":
+        if sp.get("required") is not True or sp.get("character") != "pixel companion":
+            r.err("retro: pixel companion is required (sprite.required: true, sprite.character: pixel companion)")
         used = True
-    elif sp.get("character") == "Pixel Ahmed":
-        r.err("Pixel Ahmed is the OMG mascot; other brands use a sprite of their own presenter (brand isolation)")
+    elif sp.get("character") == "pixel companion":
+        r.err("pixel companion is the retro mascot; other brands use a sprite of their own presenter (brand isolation)")
     if not used:
         return
     if sp.get("mode") not in SPRITE_MODES:
@@ -296,17 +296,17 @@ def check_common(plan: dict, r: Report) -> None:
 
 
 def check_omg(plan: dict, r: Report) -> None:
-    if get(plan, "brand.name") != "OMG":
-        r.err("brand.name must be OMG")
+    if get(plan, "brand.name") != "retro":
+        r.err("brand.name must be retro")
     if "characters" in plan or "anime" in plan:
-        r.err("anime characters are never used in OMG videos")
-    check_sprite(plan, r, "OMG")
+        r.err("anime characters are never used in retro videos")
+    check_sprite(plan, r, "retro")
     check_common(plan, r)
 
 
 def check_automatest(plan: dict, r: Report) -> None:
     if get(plan, "brand.name") != "Automatest":
-        r.err("brand.name must be Automatest (no OMG assets)")
+        r.err("brand.name must be Automatest (no retro assets)")
     v = plan.get("voice") or {}
     if v.get("route") == "english-dub-chain":
         c = v.get("english_chain") or {}
@@ -388,7 +388,7 @@ def validate(plan: dict) -> Report:
             r.err(f"missing top-level key: {k}")
     if r.errors:
         return r
-    (check_omg if tpl.startswith("omg") else check_automatest)(plan, r)
+    (check_omg if tpl.startswith("retro") else check_automatest)(plan, r)
     check_qa_skills(plan, r)
     return r
 

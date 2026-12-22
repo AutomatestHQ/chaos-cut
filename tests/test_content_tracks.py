@@ -15,14 +15,14 @@ import produce_unified_episode as pue  # noqa: E402
 
 class TestContentTracks(unittest.TestCase):
     def test_only_the_native_stack_exists(self) -> None:
-        for mode in ("omg-shorts", "automatest-shorts"):
+        for mode in ("retro-shorts", "automatest-shorts"):
             for stack in ("artcraft", "both"):
                 err = io.StringIO()
                 with contextlib.redirect_stderr(err):
                     rc = pue.main(["doctor", "--mode", mode, "--stack", stack])
                 self.assertEqual(rc, 2)
                 self.assertIn("only the native stack exists", err.getvalue())
-        pue.check_mode_stack("omg-shorts", "native")
+        pue.check_mode_stack("retro-shorts", "native")
         pue.check_mode_stack("automatest-shorts", "native")
 
 
@@ -45,8 +45,8 @@ class TestBrandIsolation(unittest.TestCase):
     def test_omg_or_automatest_leak_fails(self) -> None:
         import json, tempfile
         base = json.loads((REPO_ROOT / "skills/brand-kit-manifest/templates/brand-kit.example.json").read_text(encoding="utf-8"))
-        for brand, patch in (("OMG", {"brand": {"name": "One More Game"}}), ("Automatest", {"colors": {"primary": "#0060A8"}}),
-                             ("OMG", {"assets": {"character": {"dir": "sprites/pixel_ahmed"}}})):
+        for brand, patch in (("OMG", {"brand": {"name": "Retro Gaming"}}), ("Automatest", {"colors": {"primary": "#0060A8"}}),
+                             ("OMG", {"assets": {"character": {"dir": "sprites/pixel_companion"}}})):
             kit = {**base, **patch}
             with tempfile.TemporaryDirectory(dir=REPO_ROOT / "tests") as d:
                 f = Path(d) / "kit.json"; f.write_text(json.dumps(kit), encoding="utf-8")

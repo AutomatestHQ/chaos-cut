@@ -186,7 +186,7 @@ def flat_tops(path, thr, rows, ratio_max, keep):
             continue
         top, widths = ys[0], m.sum(axis=1)
         # head width = the first width peak below the top (the skull), NOT the widest row within 40 % of the figure:
-        # shoulders inside that window kept the ratio under the limit for deep cuts (Karim round 9 P1-6)
+        # shoulders inside that window kept the ratio under the limit for deep cuts (Orchestrator round 9 P1-6)
         prof = widths[top:].astype(float)
         k = max(1, rows)
         sm = np.convolve(prof, np.ones(k) / k, mode="same") if prof.size >= k else prof

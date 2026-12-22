@@ -1,9 +1,9 @@
 ---
 name: thermal-gpu-session
 description: >-
-  Use when running a GPU or heavy CPU job on the owner's ROG: VRAM gate, one model at a time, resident service stop/restore, power profile, thermal watch.
+  Use when running a GPU or heavy CPU job on the GPU workstation: VRAM gate, one model at a time, resident service stop/restore, power profile, thermal watch.
 owns: [rog]
-owner: Omar (moved, not changed)
+owner: Course Producer (moved, not changed)
 ---
 # Aspect card: thermal-gpu-session
 
@@ -54,15 +54,15 @@ Folded from `skills/rog-fan-control` (fan worker, 2026-12-11; the skill is now a
 - The CPU boosts until its thermal limit, so better cooling mostly buys clocks; peak stays near the limit under Balanced (measured 94.6 C, reboot at 95-96 C). A fan change alone is not a reason to switch to Balanced.
 
 **Steps**
-1. One-time, by the owner (sudo): `sudo bash skills/rog-fan-control/scripts/install-omg-fan.sh` installs two root-owned files only (`/usr/local/sbin/omg-fan` and a one-line `/etc/sudoers.d/omg-fan`, `visudo -cf` checked), nothing at boot. Undo with `--uninstall`.
-2. Run with fans: `bash skills/rog-fan-control/scripts/fan_session.sh --fan render --name NAME -- <cmd>` (`--profile balanced` only for the measured test). It switches the profile, applies the preset, runs the job under `thermal_watch.sh` (house `rog.thermal` thresholds), logs 2 s samples, and restores stock fans and the previous profile on exit, INT, TERM and job end. `omg-fan` arms a root dead-man (default 7200 s, max 14400) that restores stock if the wrapper dies. Without the helper it warns and runs on stock fans.
-3. Presets (`sudo -n omg-fan status|stock|full|render [--ttl S]`): `render` = every point at or above the firmware curve, CPU fan 100 % from 75 C, GPU fan 55 % from 44 C and 100 % from 60 C GPU temp (also covers CPU-only jobs); `full` = both fans at full speed (loudest; fallback if `render` cannot enable); `stock` = firmware control. Idle stays on stock.
+1. One-time, by the owner (sudo): `sudo bash skills/rog-fan-control/scripts/install-fans-during-jobs.sh` installs two root-owned files only (`/usr/local/sbin/fans-during-jobs` and a one-line `/etc/sudoers.d/fans-during-jobs`, `visudo -cf` checked), nothing at boot. Undo with `--uninstall`.
+2. Run with fans: `bash skills/rog-fan-control/scripts/fan_session.sh --fan render --name NAME -- <cmd>` (`--profile balanced` only for the measured test). It switches the profile, applies the preset, runs the job under `thermal_watch.sh` (house `rog.thermal` thresholds), logs 2 s samples, and restores stock fans and the previous profile on exit, INT, TERM and job end. `fans-during-jobs` arms a root dead-man (default 7200 s, max 14400) that restores stock if the wrapper dies. Without the helper it warns and runs on stock fans.
+3. Presets (`sudo -n fans-during-jobs status|stock|full|render [--ttl S]`): `render` = every point at or above the firmware curve, CPU fan 100 % from 75 C, GPU fan 55 % from 44 C and 100 % from 60 C GPU temp (also covers CPU-only jobs); `full` = both fans at full speed (loudest; fallback if `render` cannot enable); `stock` = firmware control. Idle stays on stock.
 4. Measure before trusting a preset: `bash skills/rog-fan-control/scripts/fan_bench.sh -p power-saver -m "stock render full stock"` (same load, same start temperature, ABBA); the Balanced test (`-p balanced -m "stock render"`) only if the power-saver run showed at least 4 C lower peak. It aborts at 92 C.
 5. Decision: follow `rog.fan` (Balanced for renders only if the measured peak with `render` stays within the key's limit; otherwise power-saver). Record new measurements in `shared/house-standards.json` (`rog.fan_measured`), not here.
 
-**Trade-offs and rollback:** noise is the main cost; fan wear is minor; more airflow collects dust faster (blow out the vents every few months); do not use `render` on battery. Rollback: `sudo -n omg-fan stock` or `--uninstall`; fans return to firmware control after any reboot.
+**Trade-offs and rollback:** noise is the main cost; fan wear is minor; more airflow collects dust faster (blow out the vents every few months); do not use `render` on battery. Rollback: `sudo -n fans-during-jobs stock` or `--uninstall`; fans return to firmware control after any reboot.
 
-**Install note:** the owner asked for and approved the `omg-fan` install himself (2026-12-11). It adds one passwordless sudoers line for `/usr/local/sbin/omg-fan` only. Since 22:49 Cairo `omg-fan stock` re-applies the original firmware curve with a 0-RPM failsafe, so the wrapper restoring `stock` on exit is correct. Dated hardware status lives in the ops log, not in this card.
+**Install note:** the owner asked for and approved the `fans-during-jobs` install himself (2026-12-11). It adds one passwordless sudoers line for `/usr/local/sbin/fans-during-jobs` only. Since 22:49 Cairo `fans-during-jobs stock` re-applies the original firmware curve with a 0-RPM failsafe, so the wrapper restoring `stock` on exit is correct. Dated hardware status lives in the ops log, not in this card.
 
 ## Do not use when
 - Box (CPU-only) jobs.
@@ -73,7 +73,7 @@ Folded from `skills/rog-fan-control` (fan worker, 2026-12-11; the skill is now a
 - [ ] power profile switched only by the gpu-watch governor (owner t80u): `rog.watch.power` rules, restored when idle, never `never_auto` profiles
 
 ## Level 3 detail (scripts, templates, field lessons)
-- `skills/rog-fan-control` (stub; scripts `omg-fan`, `fan_session.sh`, `fan_bench.sh`, `fanlog.sh`, `install-omg-fan.sh`, `load_gpu.py`)
+- `skills/rog-fan-control` (stub; scripts `fans-during-jobs`, `fan_session.sh`, `fan_bench.sh`, `fanlog.sh`, `install-fans-during-jobs.sh`, `load_gpu.py`)
 - `skills/rog-gpu-session`
-- `skills/gpu-job-on-shared-workstation/references/qwen4-host-coexistence.md`: Qwen4 `llama-coder` tuning, swap/page-cache safety, `StartLimitBurst`, and `course-dub` CPU thermal `97 C` abort findings
+- `skills/gpu-job-on-shared-workstation/references/qwen4-host-coexistence.md`: Qwen4 `llama-coder` tuning, swap/page-cache safety, `StartLimitBurst`, and `voice-env` CPU thermal `97 C` abort findings
 - `skills/gpu-watch` (watcher, scheduler, governor; device profiles; INSTALL.md)

@@ -1,8 +1,9 @@
-"""Round 6 (Karim + Omar review of e03ed08): caption bidi order, render wiring, no fallback numbers, hygiene, garble."""
+"""Round 6 (Orchestrator + Course Producer review of e03ed08): caption bidi order, render wiring, no fallback numbers, hygiene, garble."""
 from __future__ import annotations
 
 import json, os, re, shutil, subprocess, sys, tempfile, unittest
 from pathlib import Path
+from overlay_support import overlay_path  # private brand overlay fallback
 
 ROOT = Path(__file__).resolve().parents[1]
 TPL = ROOT / "skills/remotion-vertical-short/templates"
@@ -107,7 +108,7 @@ class Round6(unittest.TestCase):
         rd = lambda f: (ROOT / f).read_text(encoding="utf-8")
         self.assertNotIn("LightCraft", rd("skills/shorts-producer/SKILL.md"))
         self.assertNotIn("-16 LUFS", rd("skills/meaning-first-dub-localization/SKILL.md"))
-        self.assertNotRegex(rd("skills/omg-shorts/references/remotion-ffmpeg-and-qc-rules.md"), r"--crf=6|-crf 13")
+        self.assertNotRegex(overlay_path("skills/omg-shorts/references/remotion-ffmpeg-and-qc-rules.md").read_text(encoding="utf-8"), r"--crf=6|-crf 13")
         self.assertNotIn("temporal grain", rd("shared/scripts/restore_and_relight_presenter.py"))
         self.assertIn("shorts-formula.md", rd("references/house/router.md"))
         self.assertIn("Math.floor(sec * FPS", rd("skills/remotion-vertical-short/templates/theme.ts"))

@@ -1,13 +1,13 @@
 #!/usr/bin/env bash
-# install-omg-fan-update.sh: OWNER ONLY, needs sudo (agents never run sudo and never see the password).
-# Updates an ALREADY installed /usr/local/sbin/omg-fan to the repo copy, with a dated backup, then verifies.
+# install-fans-during-jobs-update.sh: OWNER ONLY, needs sudo (agents never run sudo and never see the password).
+# Updates an ALREADY installed /usr/local/sbin/fans-during-jobs to the repo copy, with a dated backup, then verifies.
 # Run from the repo root:
-#   P=skills/rog-fan-control/scripts; B=/usr/local/sbin/omg-fan.bak-$(date +%F); sudo cp -a /usr/local/sbin/omg-fan "$B" && sudo install -m 0755 -o root -g root $P/omg-fan /usr/local/sbin/omg-fan && diff -q /usr/local/sbin/omg-fan $P/omg-fan && echo INSTALLED
-# (the line Mohab ran on 2026-12-13 03:52 Cairo, generalised: source is the repo copy, backup name carries today's date)
-# First install on a machine without omg-fan: use install-omg-fan.sh instead (it also writes the sudoers line).
+#   P=skills/rog-fan-control/scripts; B=/usr/local/sbin/fans-during-jobs.bak-$(date +%F); sudo cp -a /usr/local/sbin/fans-during-jobs "$B" && sudo install -m 0755 -o root -g root $P/fans-during-jobs /usr/local/sbin/fans-during-jobs && diff -q /usr/local/sbin/fans-during-jobs $P/fans-during-jobs && echo INSTALLED
+# (the line the owner ran on 2026-12-13 03:52 Cairo, generalised: source is the repo copy, backup name carries today's date)
+# First install on a machine without fans-during-jobs: use install-fans-during-jobs.sh instead (it also writes the sudoers line).
 # Does not touch /etc/sudoers.d, systemd units or the running fan mode. Nothing is deleted.
 set -eu
-D=$(cd "$(dirname "$0")" && pwd); SRC=$D/omg-fan; DST=/usr/local/sbin/omg-fan
+D=$(cd "$(dirname "$0")" && pwd); SRC=$D/fans-during-jobs; DST=/usr/local/sbin/fans-during-jobs
 bash -n "$SRC"
 if [ "${1:-}" = "--dry-run" ]; then
   echo "would back up $DST to $DST.bak-$(date +%F) (if it exists) and install $SRC"; diff -q "$DST" "$SRC" || true; exit 0

@@ -351,16 +351,16 @@ class TestRuntimeSpeedupsAndTelemetryUpload(unittest.TestCase):
             wdir = Path(td) / "ep_work"
             out_dir = wdir / "output"
             out_dir.mkdir(parents=True)
-            final_mp4 = out_dir / "OMG - Pac-Man Short (v2 final).mp4"
+            final_mp4 = out_dir / "retro - Pac-Man Short (v2 final).mp4"
             final_mp4.write_bytes(b"mp4")
             qa_png = out_dir / "qa_contact_sheet.png"
             qa_png.write_bytes(b"png")
-            qa_txt = out_dir / "OMG - Pac-Man Short (v2 final).qa.txt"
+            qa_txt = out_dir / "retro - Pac-Man Short (v2 final).qa.txt"
             qa_txt.write_text("PASS container\nPASS loudness\nWARN headroom (INPUT-LIMITED)\n", encoding="utf-8")
 
             rep_path = pt.default_report_path_for_output(final_mp4, episode_slug="pacman-how-born")
             rec = pt.PipelineTelemetryRecorder(
-                rep_path, episode_slug="pacman-how-born", final_output=str(final_mp4), run_config={"mode": "omg-shorts"}
+                rep_path, episode_slug="pacman-how-born", final_output=str(final_mp4), run_config={"mode": "retro-shorts"}
             )
             rec.record_stage("audio_studio_dereverb", duration_s=14.2, backend="spectral+dfn3", settings={"atten_db": 24})
             rec.record_stage("video_fastdvdnet_4zone", duration_s=92.5, backend="fastdvdnet-masked", frames=1200)

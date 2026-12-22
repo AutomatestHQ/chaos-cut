@@ -34,7 +34,7 @@ CRAFTING_DOC_ALLOW = {
     "cards/aspects/post-light.md",
     "skills/video-retrospective/log/LESSONS_LOG.md",
     "references/house/engine-overview.md",
-    "skills/omg-shorts/references/field-tested-overrides.md",
+    "skills/brand-overlay-loader/SKILL.md",
 }
 
 REALESRGAN_FACE_RE = re.compile(
@@ -50,7 +50,7 @@ CRF19_DOC_ALLOW = {
     "cards/aspects/encoding-delivery.md",
     "CHANGELOG.md",
     "skills/remotion-vertical-short/references/box-and-ffmpeg-facts.md",
-    "skills/omg-shorts/references/field-tested-overrides.md",
+    "skills/brand-overlay-loader/SKILL.md",
     "skills/video-retrospective/log/LESSONS_LOG.md",
     "skills/video-retrospective/log/METRICS_TREND.md",
 }
@@ -143,7 +143,7 @@ def run_preflight() -> list[str]:
             vp_name_matches.append(rel)
         if "lookup_skills(" in txt:
             errors.append(f"{rel}: uses non-portable Gemini lookup_skills() syntax")
-        if rel == "skills/automatest-training/SKILL.md" and "## Pixel presenter sprite" in txt:
+        if rel == "skills/brand-overlay-loader/SKILL.md" and "## Pixel presenter sprite" in txt:
             errors.append(f"{rel}: contains contradictory vertical Pixel presenter sprite block")
     if vp_name_matches != ["SKILL.md"]:
         errors.append(f"name: video-producer must resolve uniquely to SKILL.md, got {vp_name_matches}")

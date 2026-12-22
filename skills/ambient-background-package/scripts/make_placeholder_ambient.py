@@ -187,7 +187,7 @@ def main(argv=None) -> int:
     ap.add_argument("--width", type=int, default=1080)
     ap.add_argument("--height", type=int, default=1920)
     ap.add_argument("--loop", type=float, default=8.0)
-    ap.add_argument("--brand", default="school", choices=["omg", "automatest", "school"])
+    ap.add_argument("--brand", default="school", choices=["retro", "automatest", "school"])
     a = ap.parse_args(argv)
     build(Path(a.out), a.width, a.height, a.loop, a.brand)
     print(f"placeholder ambient package written to {a.out}")

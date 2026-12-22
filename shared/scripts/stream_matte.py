@@ -10,7 +10,7 @@ Usage:
   Direct video mode (eliminates 3,600 temporary PNG disk writes):
                    stream_matte.py --in-video take_cfr.mkv --alpha-out take_alpha.mkv [--batch-size 1] [--device auto|cpu|cuda:0]
 
-Device rule (Omar re-review P1-2): "auto" means CUDA and nothing else. With no CUDA GPU it REFUSES (exit 2) instead of falling back to the CPU, which would run for hours
+Device rule (Course Producer re-review P1-2): "auto" means CUDA and nothing else. With no CUDA GPU it REFUSES (exit 2) instead of falling back to the CPU, which would run for hours
 without anyone noticing; pass --device cpu explicitly to accept the CPU. Both models load at the git revision pinned in docs/setup/models.lock.json (never the moving main branch;
 BiRefNet runs repo code via trust_remote_code, so the revision also pins that code).
 """

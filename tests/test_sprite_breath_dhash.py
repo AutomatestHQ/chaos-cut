@@ -11,6 +11,7 @@ SCRIPTS = Path(__file__).resolve().parents[1] / "skills/avatar-pixel-companion/s
 sys.path.insert(0, str(SCRIPTS))
 
 import sprite_breath_dhash as sbd  # noqa: E402
+from overlay_support import overlay_path  # private brand overlay fallback
 
 
 def _make_character(h: int = 32, w: int = 24) -> np.ndarray:
@@ -127,13 +128,13 @@ class BreathWarpTests(unittest.TestCase):
         self.assertTrue(np.array_equal(warped_inset2[8:36], inset2[8:36]))
         self.assertFalse(np.array_equal(warped_inset2[36:50], inset2[36:50]))
 
-    def test_shipped_pixel_ahmed_idle_locks_chin_and_neck(self) -> None:
+    def test_shipped_pixel_companion_idle_locks_chin_and_neck(self) -> None:
         root = Path(__file__).resolve().parents[1]
         frames = (
-            root / "episodes/control-oldest-house/assets/sprites/pixel_ahmed_control/frames/01_idle_calm.png",
-            root / "episodes/control-oldest-house/assets/sprites/pixel_ahmed_control/frames/02_idle_blink.png",
-            root / "episodes/sonic-why-blue/assets/sprites/pixel_ahmed_sonic/frames/01_idle_calm.png",
-            root / "episodes/sonic-why-blue/assets/sprites/pixel_ahmed_sonic/frames/02_idle_blink.png",
+            overlay_path("episodes/control-oldest-house/assets/sprites/pixel_companion_control/frames/01_idle_calm.png"),
+            overlay_path("episodes/control-oldest-house/assets/sprites/pixel_companion_control/frames/02_idle_blink.png"),
+            overlay_path("episodes/sonic-why-blue/assets/sprites/pixel_companion_sonic/frames/01_idle_calm.png"),
+            overlay_path("episodes/sonic-why-blue/assets/sprites/pixel_companion_sonic/frames/02_idle_blink.png"),
         )
         from PIL import Image
 

@@ -21,6 +21,7 @@ sys.path.insert(0, str(REPO_ROOT / "scripts/setup"))
 
 import doctor  # noqa: E402
 import gdrive_episode_lifecycle as lifecycle  # noqa: E402
+from overlay_support import overlay_path  # private brand overlay fallback
 
 
 class _FakeDriveClient:
@@ -429,8 +430,8 @@ class TestDriveDocsMatchCode(unittest.TestCase):
             push.assert_not_called()
 
     def test_docs_reflect_opt_in_purge_and_explicit_ask_push(self) -> None:
-        ref_doc = (REPO_ROOT / "skills/omg-shorts/references/cloud-drive-lifecycle.md").read_text(encoding="utf-8")
-        skill_doc = (REPO_ROOT / "skills/omg-shorts/SKILL.md").read_text(encoding="utf-8")
+        ref_doc = (overlay_path("skills/omg-shorts/references/cloud-drive-lifecycle.md")).read_text(encoding="utf-8")
+        skill_doc = (overlay_path("skills/omg-shorts/SKILL.md")).read_text(encoding="utf-8")
         for label, txt in (("cloud-drive-lifecycle.md", ref_doc), ("SKILL.md", skill_doc)):
             self.assertIn("--purge-packages", txt, label)
             self.assertIn("read-only by default", txt.lower(), label)
@@ -447,7 +448,7 @@ class TestDriveDocsMatchCode(unittest.TestCase):
         bt = chr(96)
         spans = 0
         for rel in ("skills/omg-shorts/references/cloud-drive-lifecycle.md", "skills/omg-shorts/SKILL.md"):
-            txt = (REPO_ROOT / rel).read_text(encoding="utf-8")
+            txt = overlay_path(rel).read_text(encoding="utf-8")
             for span in re.findall(bt + "([^" + bt + "]*gdrive_episode_lifecycle" + r"\.py [^" + bt + "]*)" + bt, txt):
                 writes = re.search(r"lifecycle\.py (push|complete|purge-packages)\b", span) or (
                     re.search(r"lifecycle\.py pull\b", span) and "--purge-packages" in span)
@@ -535,7 +536,7 @@ class TestDriveTraceLogsAndIdempotentDonePrefix(unittest.TestCase):
         fake = _FakeDriveClient({
             self.EP_ID: [
                 {"id": "raw-1", "name": "raw_take.mp4", "mimeType": "video/mp4"},
-                {"id": "old-mp4", "name": "OMG - Test Short (v1 final).mp4", "mimeType": "video/mp4"},
+                {"id": "old-mp4", "name": "retro - Test Short (v1 final).mp4", "mimeType": "video/mp4"},
                 {"id": "old-log", "name": "render.log", "mimeType": "text/plain"},
                 {"id": "old-jsonl", "name": "events.jsonl", "mimeType": "application/json"},
                 {"id": "old-trace", "name": "run.trace.json", "mimeType": "application/json"},
@@ -547,7 +548,7 @@ class TestDriveTraceLogsAndIdempotentDonePrefix(unittest.TestCase):
             logs_dir = wdir / "logs"
             out_dir.mkdir(parents=True)
             logs_dir.mkdir(parents=True)
-            (out_dir / "OMG - Test Short (v1 final).mp4").write_bytes(b"mp4-v2")
+            (out_dir / "retro - Test Short (v1 final).mp4").write_bytes(b"mp4-v2")
             (out_dir / "raw_leak.mp4").write_bytes(b"raw")
             (out_dir / "render.log").write_text("iter 2 log\n", encoding="utf-8")
             (logs_dir / "events.jsonl").write_text('{"iter": 2}\n', encoding="utf-8")
@@ -560,14 +561,14 @@ class TestDriveTraceLogsAndIdempotentDonePrefix(unittest.TestCase):
                 )
             uploaded_set = set(res_push["uploaded"])
             self.assertEqual(uploaded_set, {"render.log", "events.jsonl", "run.trace.json", "detail.trace.log"})
-            self.assertEqual(res_push["skippedExisting"], ["OMG - Test Short (v1 final).mp4"])
+            self.assertEqual(res_push["skippedExisting"], ["retro - Test Short (v1 final).mp4"])
             self.assertNotIn("raw_leak.mp4", uploaded_set)
 
             # complete_episode_workspace uploads/updates deliverables + all trace logs and prefixes (Done)
             fake.uploads.clear()
             comp_res = lifecycle.complete_episode_workspace(fake, self.EP_ID, wdir, dry_run=False)
             comp_uploaded = set(comp_res["uploaded"])
-            self.assertIn("OMG - Test Short (v1 final).mp4", comp_uploaded)
+            self.assertIn("retro - Test Short (v1 final).mp4", comp_uploaded)
             self.assertIn("render.log", comp_uploaded)
             self.assertIn("events.jsonl", comp_uploaded)
             self.assertIn("run.trace.json", comp_uploaded)
@@ -596,7 +597,7 @@ class TestDriveTraceLogsAndIdempotentDonePrefix(unittest.TestCase):
         self.assertIn("debug trace logs", deliv_doc.lower())
         self.assertIn("immediately", deliv_doc.lower())
 
-        omg_doc = (REPO_ROOT / "skills/omg-shorts/SKILL.md").read_text(encoding="utf-8")
+        omg_doc = (overlay_path("skills/omg-shorts/SKILL.md")).read_text(encoding="utf-8")
         self.assertIn("debug trace logs", omg_doc.lower())
         self.assertIn("immediately", omg_doc.lower())
 

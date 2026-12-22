@@ -2,7 +2,7 @@
 # SPDX-License-Identifier: Apache-2.0
 """Extra manifest rules for ambient background packages (library used by validate_ambient_package.py).
 
-Covers: scope brands (OMG, Automatest, school), real-motion declarations (no distortion or warp), the OMG pixel style profile,
+Covers: scope brands (retro, Automatest, school), real-motion declarations (no distortion or warp), the retro pixel style profile,
 the presenter composite zones (silhouette, face, headroom with the eye line), declared depth-of-field blur, subtle-motion caps and
 minimum source resolution. Every number comes from shared/house-standards.json.
 """
@@ -19,7 +19,7 @@ sys.path.insert(0, str(HERE))
 import ambient_motion as am  # noqa: E402
 
 hs = am.hs
-BRANDS = ("omg", "automatest", "school")
+BRANDS = ("retro", "automatest", "school")
 BANNED_WORDS = ("distort", "warp", "mesh", "displacement", "liquify", "ripple", "morph", "interpolat", "ken_burns", "kenburns", "depth_warp", "stretch", "smear")
 MOTION_SOURCES = ("sprite_frames", "procedural")
 GENERATORS = ("birds", "flicker", "smoke", "clouds", "dust", "sway", "water")
@@ -40,16 +40,16 @@ def check_scope(m: dict, E, W_, for_brand: str | None = None) -> None:
     sc = m.get("scope", {})
     brand = sc.get("brand")
     if brand is None:  # legacy v1.0 manifest
-        E("scope.brand is missing: set omg, automatest or school (ambient backgrounds are allowed for all three, house key ambient.scope)")
+        E("scope.brand is missing: set retro, automatest or school (ambient backgrounds are allowed for all three, house key ambient.scope)")
         return
     if brand not in BRANDS:
         E(f"scope.brand {brand!r} is not one of {list(BRANDS)}")
     if for_brand and brand and for_brand != brand:
         E(f"--for-brand {for_brand} but the manifest says scope.brand {brand}")
-    if brand == "omg" and m.get("style_profile", "painted") != "omg-pixel":
-        W_(f"OMG background without the OMG pixel style profile: set style_profile omg-pixel unless the owner asked for another look")
-    if brand != "omg" and m.get("style_profile") == "omg-pixel":
-        W_("style_profile omg-pixel on a non-OMG brand: confirm the owner wants the OMG pixel look here")
+    if brand == "retro" and m.get("style_profile", "painted") != "retro-pixel":
+        W_(f"retro background without the retro pixel style profile: set style_profile retro-pixel unless the owner asked for another look")
+    if brand != "retro" and m.get("style_profile") == "retro-pixel":
+        W_("style_profile retro-pixel on a non-retro brand: confirm the owner wants the retro pixel look here")
 
 
 # ------------------------------------------------------------------ real motion declarations
@@ -112,26 +112,26 @@ def block_uniform_pct(img: Image.Image, P: int) -> float:
 
 
 def check_pixel_profile(pkg: Path, m: dict, E, W_) -> None:
-    if m.get("style_profile", "painted") != "omg-pixel":
+    if m.get("style_profile", "painted") != "retro-pixel":
         if m.get("pixel"):
-            W_("pixel settings given but style_profile is not omg-pixel")
+            W_("pixel settings given but style_profile is not retro-pixel")
         return
     px = m.get("pixel")
     if not px:
-        E("style_profile omg-pixel needs the pixel block (pixel_size, palette_source, palette)")
+        E("style_profile retro-pixel needs the pixel block (pixel_size, palette_source, palette)")
         return
     P = int(px["pixel_size"])
-    if P not in hs("ambient.omg_pixel.pixel_size_px"):
-        E(f"pixel.pixel_size {P} is not an allowed pixel size (house key ambient.omg_pixel.pixel_size_px)")
+    if P not in hs("ambient.retro_pixel.pixel_size_px"):
+        E(f"pixel.pixel_size {P} is not an allowed pixel size (house key ambient.retro_pixel.pixel_size_px)")
     pal = px["palette"]
-    if len(pal) > hs("ambient.omg_pixel.palette_max_colors"):
-        E(f"palette has {len(pal)} colours, more than {hs('ambient.omg_pixel.palette_max_colors')} (house key ambient.omg_pixel.palette_max_colors)")
+    if len(pal) > hs("ambient.retro_pixel.palette_max_colors"):
+        E(f"palette has {len(pal)} colours, more than {hs('ambient.retro_pixel.palette_max_colors')} (house key ambient.retro_pixel.palette_max_colors)")
     if px["palette_source"] == "game" and not px.get("game"):
         E("pixel.palette_source is game but pixel.game (the featured game) is missing")
-    if px.get("stepped_fps") and px["stepped_fps"] not in hs("ambient.omg_pixel.stepped_fps_allowed"):
-        E(f"pixel.stepped_fps {px['stepped_fps']} is not allowed (house key ambient.omg_pixel.stepped_fps_allowed)")
-    amin = float(hs("ambient.omg_pixel.palette_adherence_pct_min"))
-    pmax = float(hs("ambient.omg_pixel.partial_alpha_pct_max"))
+    if px.get("stepped_fps") and px["stepped_fps"] not in hs("ambient.retro_pixel.stepped_fps_allowed"):
+        E(f"pixel.stepped_fps {px['stepped_fps']} is not allowed (house key ambient.retro_pixel.stepped_fps_allowed)")
+    amin = float(hs("ambient.retro_pixel.palette_adherence_pct_min"))
+    pmax = float(hs("ambient.retro_pixel.partial_alpha_pct_max"))
     for a in list(m.get("plates", [])) + list(m.get("sprites", [])):
         f = Path(pkg) / a["file"]
         if not f.is_file():
@@ -139,9 +139,9 @@ def check_pixel_profile(pkg: Path, m: dict, E, W_) -> None:
         im = Image.open(f)
         adh, partial = palette_stats(im, pal)
         if adh < amin:
-            E(f"{a['id']}: only {adh:.1f} percent of pixels are in the declared palette (need {amin}, house key ambient.omg_pixel.palette_adherence_pct_min)")
+            E(f"{a['id']}: only {adh:.1f} percent of pixels are in the declared palette (need {amin}, house key ambient.retro_pixel.palette_adherence_pct_min)")
         if partial > pmax:
-            E(f"{a['id']}: {partial:.2f} percent of pixels have partial alpha (soft edges or blur break the pixel look; max {pmax}, house key ambient.omg_pixel.partial_alpha_pct_max)")
+            E(f"{a['id']}: {partial:.2f} percent of pixels have partial alpha (soft edges or blur break the pixel look; max {pmax}, house key ambient.retro_pixel.partial_alpha_pct_max)")
         bu = block_uniform_pct(im, P)
         if bu < 99.0:
             E(f"{a['id']}: only {bu:.1f} percent of {P}x{P} pixel blocks are uniform (art is not on the {P} px pixel grid, or was smoothed or upscaled)")
@@ -208,8 +208,8 @@ def presenter_zones(pkg: Path, m: dict) -> dict | None:
 def check_presenter(pkg: Path, m: dict, E, W_) -> None:
     pc = m.get("presenter_composite")
     if not pc:
-        if m.get("scope", {}).get("brand") == "omg":
-            W_("OMG package without presenter_composite: add it when the matted presenter is placed on this background")
+        if m.get("scope", {}).get("brand") == "retro":
+            W_("retro package without presenter_composite: add it when the matted presenter is placed on this background")
         return
     f = Path(pkg) / pc["silhouette_mask"]
     if not f.is_file():

@@ -19,7 +19,7 @@
   "avatars": "Realistic twin family and avatar acceptance",
   "qa": "Mechanical gates, review triage",
   "hardware": "ROG GPU, thermal and fan management",
-  "brands": "Brand playbooks and brand kits (OMG, Automatest)",
+  "brands": "Brand playbooks and brand kits (retro, Automatest)",
   "delivery": "Drive hand-off and publish metadata preflight",
   "governance": "Provenance, licences, and the box-level governance skills"
  },
@@ -381,7 +381,7 @@
   },
   {
    "name": "automatest-shorts",
-   "path": "skills/automatest-shorts",
+   "path": "skills/brand-overlay-loader/SKILL.md",
    "target_path": "brands/automatest/automatest-shorts",
    "category": "brands",
    "stages": [
@@ -396,7 +396,7 @@
    "purpose": "Automatest Zen-Automation Short brand playbook",
    "triggers": [
     "Automatest Short",
-    "Robo-Mohab"
+    "pixel companion"
    ],
    "depends_on": [
     "anime-portrait-talking-rig"
@@ -418,7 +418,7 @@
   },
   {
    "name": "automatest-training",
-   "path": "skills/automatest-training",
+   "path": "skills/brand-overlay-loader/SKILL.md",
    "target_path": "brands/automatest/automatest-training",
    "category": "brands",
    "stages": [
@@ -535,16 +535,16 @@
     "compose"
    ],
    "brands": [
-    "omg",
+    "retro",
     "automatest"
    ],
    "status": "existing",
-   "purpose": "Pixel sprite of the presenter (Pixel Ahmed, Robo-Mohab) beside the speaker",
+   "purpose": "Pixel sprite of the presenter (pixel companion, pixel companion) beside the speaker",
    "triggers": [
     "pixel sprite",
     "mascot",
-    "Pixel Ahmed",
-    "Robo-Mohab"
+    "pixel companion",
+    "pixel companion"
    ],
    "depends_on": [
     "anime-portrait-talking-rig",
@@ -553,7 +553,7 @@
    ],
    "brand_leaks": [
     "automatest-shorts",
-    "omg-shorts"
+    "retro-shorts"
    ],
    "uses_cards": [],
    "uses_shared": [
@@ -775,7 +775,7 @@
    ],
    "depends_on": [],
    "brand_leaks": [
-    "omg-shorts"
+    "retro-shorts"
    ],
    "uses_cards": [
     "framing-safe-zones",
@@ -1206,9 +1206,9 @@
    }
   },
   {
-   "name": "omg-shorts",
-   "path": "skills/omg-shorts",
-   "target_path": "brands/omg/omg-shorts",
+   "name": "retro-shorts",
+   "path": "skills/brand-overlay-loader/SKILL.md",
+   "target_path": "brands/retro/retro-shorts",
    "category": "brands",
    "stages": [
     "plan",
@@ -1217,14 +1217,14 @@
     "qa"
    ],
    "brands": [
-    "omg"
+    "retro"
    ],
    "status": "existing",
-   "purpose": "OMG (One More Game) brand playbook, episode lessons and owner gates",
+   "purpose": "retro (the retro gaming channel) brand playbook, episode lessons and owner gates",
    "triggers": [
-    "OMG Short",
-    "Pixel Ahmed",
-    "One More Game"
+    "retro Short",
+    "pixel companion",
+    "the retro gaming channel"
    ],
    "depends_on": [
     "ai-generated-asset-provenance",
@@ -1340,7 +1340,7 @@
     "matte-temporal-smoothing"
    ],
    "brand_leaks": [
-    "omg-shorts"
+    "retro-shorts"
    ],
    "uses_cards": [
     "matting-cutout"
@@ -1703,7 +1703,7 @@
     "avatar-realistic-musetalk-rejected"
    ],
    "brand_leaks": [
-    "omg-shorts"
+    "retro-shorts"
    ],
    "uses_cards": [
     "colour-grading"
@@ -1894,9 +1894,9 @@
    }
   },
   {
-   "name": "tts-tontaube-english-recipe",
-   "path": "skills/tts-tontaube-english-recipe",
-   "target_path": "skills/voice/tts-tontaube-english-recipe",
+   "name": "tts-english-clone-english-recipe",
+   "path": "skills/tts-voice-clone-ab-tuning/SKILL.md",
+   "target_path": "skills/voice/tts-english-clone-english-recipe",
    "category": "voice",
    "stages": [
     "voice"
@@ -1905,9 +1905,9 @@
     "generic"
    ],
    "status": "existing",
-   "purpose": "English narration in the owner's cloned voice with the Tontaube TTS; benchmark anchor",
+   "purpose": "English narration in the owner's cloned voice with the English-clone TTS; benchmark anchor",
    "triggers": [
-    "Tontaube",
+    "English-clone",
     "English narration recipe"
    ],
    "depends_on": [
@@ -2162,7 +2162,7 @@
    "brands": [
     "automatest"
    ],
-   "purpose": "Layered anime character resource package: spec, validator, timeline, fframes render (never OMG)",
+   "purpose": "Layered anime character resource package: spec, validator, timeline, fframes render (never retro)",
    "triggers": [
     "anime character",
     "Persona style",
@@ -2259,13 +2259,13 @@
     "qa"
    ],
    "brands": [
-    "omg",
+    "retro",
     "automatest"
    ],
-   "purpose": "Sprite motion rule: smooth real movement or clean pop in/hold/pop out, never a two-frame loop; Pixel Ahmed required in OMG, optional elsewhere",
+   "purpose": "Sprite motion rule: smooth real movement or clean pop in/hold/pop out, never a two-frame loop; pixel companion required in retro, optional elsewhere",
    "triggers": [
     "sprite motion",
-    "Pixel Ahmed",
+    "pixel companion",
     "two-frame loop"
    ],
    "status": "pending-TODO-link",
@@ -2545,7 +2545,7 @@
   },
   {
    "name": "automatest-course",
-   "path": "cards/media-types/automatest-course.md",
+   "path": "cards/media-types/long-form-explainer.md",
    "kind": "media-types",
    "owns": [],
    "links_skills": [
@@ -2554,7 +2554,7 @@
   },
   {
    "name": "automatest-short",
-   "path": "cards/media-types/automatest-short.md",
+   "path": "cards/media-types/vertical-short.md",
    "kind": "media-types",
    "owns": [],
    "links_skills": [
@@ -2612,22 +2612,22 @@
    ]
   },
   {
-   "name": "omg-long-form-story",
-   "path": "cards/media-types/omg-long-form-story.md",
+   "name": "retro-long-form-story",
+   "path": "cards/media-types/long-form-explainer.md",
    "kind": "media-types",
    "owns": [],
    "links_skills": [
-    "omg-shorts"
+    "retro-shorts"
    ]
   },
   {
-   "name": "omg-short",
-   "path": "cards/media-types/omg-short.md",
+   "name": "retro-short",
+   "path": "cards/media-types/vertical-short.md",
    "kind": "media-types",
    "owns": [],
    "links_skills": [
     "brand-kit-manifest",
-    "omg-shorts",
+    "retro-shorts",
     "video-delivery-drive-and-publish"
    ]
   },

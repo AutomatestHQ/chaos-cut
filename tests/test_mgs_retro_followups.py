@@ -120,7 +120,7 @@ class TestFollowups(unittest.TestCase):
         sys.path.insert(0, str(ROOT / "skills/video-qa-gate/scripts"))
         import sprite_motion_check
         from PIL import Image
-        frames = list((ROOT / "episodes").glob("*/assets/sprites/pixel_ahmed_*/frames/*.png"))
+        frames = list((ROOT / "episodes").glob("*/assets/sprites/pixel_companion_*/frames/*.png"))
         self.assertTrue(frames)
         for path in frames:
             bad, _ = sprite_motion_check.check_sprite_assets([str(path)])

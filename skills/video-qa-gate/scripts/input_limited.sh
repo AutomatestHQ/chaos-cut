@@ -1,4 +1,4 @@
-# input_limited.sh: sourced by qa_gate.sh (and the tests). Owner rule (Mohab Mohie, 2026-12-13): a presenter FRAMING gate that fails because the source footage cannot satisfy it is
+# input_limited.sh: sourced by qa_gate.sh (and the tests). Owner rule (the owner, 2026-12-13): a presenter FRAMING gate that fails because the source footage cannot satisfy it is
 # a non-blocking WARN INPUT-LIMITED, never a FAIL, but only when SOURCE_FEASIBILITY_JSON (source_feasibility.py) proves no window of the take can pass (input_limited.py decide).
 # A fail caused by our own processing, or one with no proof, stays a FAIL. Thresholds are unchanged; the measured numbers and the shoot feedback are printed.
 # needs: chk(), HERE, PLAN_JSON (optional), SOURCE_FEASIBILITY_JSON (optional)

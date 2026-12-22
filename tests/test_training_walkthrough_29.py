@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import unittest
 from pathlib import Path
+from overlay_support import overlay_path  # private brand overlay fallback
 
 ROOT = Path(__file__).resolve().parents[1]
 
@@ -26,7 +27,7 @@ class TestTrainingWalkthrough29(unittest.TestCase):
             self.assertIn(needle, src)
 
     def test_skill_documents_playwright_and_generic_gate(self) -> None:
-        doc = (ROOT / "skills/automatest-training/SKILL.md").read_text(encoding="utf-8")
+        doc = (overlay_path("skills/automatest-training/SKILL.md")).read_text(encoding="utf-8")
         for needle in (
             "focusBoxes[]",
             "addInitScript",

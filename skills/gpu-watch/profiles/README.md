@@ -13,7 +13,7 @@
 | `sensors.fan_map` | fan name -> the sensors it cools (`cpu`, `gpu`, `nvme`), so the fan-failure rule ignores a fan that idles at 0 RPM by design; absent = the literal rule (any fan at 0 RPM while any temperature is above `rog.watch.protect.abort.fan_zero_temp_c`) |
 | `sensors.require` | sensors that must be readable (`cpu_util`, `ram`, `cpu_temp`, `gpu_util`, `gpu_temp`, `nvme_temp`, `fans`); absent = what detection found on this machine; an unreadable required sensor holds new jobs |
 | `protect` | optional overrides of single `rog.watch.protect` keys for this device |
-| `fan_control` | `kind`: `omg-fan` (root preset helper through `sudo -n`), `none`, or `auto` with `prefer`; an unusable kind resolves to `none` with the reason |
+| `fan_control` | `kind`: `fans-during-jobs` (root preset helper through `sudo -n`), `none`, or `auto` with `prefer`; an unusable kind resolves to `none` with the reason |
 | `power_control` | `kind`: `powerprofilesctl`, `asusctl`, `none`, or `auto` with `prefer` |
 | `governor` | false = never touch fans or profiles on this device |
 

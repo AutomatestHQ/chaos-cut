@@ -108,10 +108,10 @@ def check_rog_preflight(
         else:
             gpuwatch_active = False
 
-    fans_svc_active = m.get("omg_fans_during_jobs_active")
+    fans_svc_active = m.get("fans_during_jobs_active")
     if fans_svc_active is None:
         if which("systemctl"):
-            rc, out, _ = _run_cmd(["systemctl", "--user", "is-active", "omg-fans-during-jobs.service"], run=run)
+            rc, out, _ = _run_cmd(["systemctl", "--user", "is-active", "retro-fans-during-jobs.service"], run=run)
             fans_svc_active = (rc == 0 and out.strip() == "active")
         else:
             fans_svc_active = False
@@ -187,10 +187,10 @@ def check_rog_preflight(
         if not house_gov and not (fans_svc_active and in_gpusched_job):
             errors.append(
                 "ROG GA401QM is in quiet thermal policy (throttle_thermal_policy=2) with "
-                f"governor.enabled={house_gov}, omg_fans_during_jobs={fans_svc_active}, in_gpusched_job={in_gpusched_job}"
+                f"governor.enabled={house_gov}, fans_during_jobs={fans_svc_active}, in_gpusched_job={in_gpusched_job}"
             )
             fix_next.append(
-                "Route heavy render/matte through 'gpusched run --name <job> ...' (with omg-fans-during-jobs.service active) "
+                "Route heavy render/matte through 'gpusched run --name <job> ...' (with retro-fans-during-jobs.service active) "
                 "or 'bash skills/rog-fan-control/scripts/fan_session.sh --fan render --name <job> -- <cmd>'"
             )
         elif not in_gpusched_job and gpuwatch_active:
@@ -206,7 +206,7 @@ def check_rog_preflight(
         "power_profile": power_profile,
         "throttle_thermal_policy": throttle_val,
         "gpuwatch_service_active": bool(gpuwatch_active),
-        "omg_fans_during_jobs_active": bool(fans_svc_active),
+        "fans_during_jobs_active": bool(fans_svc_active),
         "in_gpusched_job": in_gpusched_job,
         "gpuwatch_doctor_ok": doctor_ok,
         "gpusched_action": sched_action,

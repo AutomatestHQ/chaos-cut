@@ -3,7 +3,7 @@ name: camera-moves
 description: >-
   Use when a Short needs camera work on a plate: push-in, pull-out, zoom in or out, spring punch-in, angle cuts between framings, a slide or an impact shake, with only real rigid motion and the zoom, upscale, eye-line and headroom limits kept.
 owns: [camera]
-owner: Nova
+owner: Shorts Director
 ---
 # Aspect card: camera-moves
 

@@ -7,12 +7,12 @@ status: active
 items:
 - id: publish-gate.brand_format
   title: "Brand and format allowed"
-  description: "OMG publishes Shorts only; Automatest publishes Shorts and long-form; manifest keys present."
+  description: "retro publishes Shorts only; Automatest publishes Shorts and long-form; manifest keys present."
   kind: mechanical
   severity: blocker
   stage: plan
   thresholds:
-  - {key: delivery.short_max_s, op: "<=", label: "OMG Short length cap, seconds"}
+  - {key: delivery.short_max_s, op: "<=", label: "retro Short length cap, seconds"}
   check:
     script: skill:publish-gate/scripts/publish_gate.py
     args: "{manifest} --phase ingest --only structure"
@@ -82,8 +82,8 @@ items:
     pass: "exit code 0 (warnings allowed and listed); exit code 1 fails"
   source: skills/publish-gate/SKILL.md
 - id: publish-gate.made_for_kids_owner_field
-  title: "Made-for-kids set by the owner (string 'yes'/'no', Directive #1 for OMG/Automatest)"
-  description: "declarations.made_for_kids.value is string 'yes' or 'no' (booleans fail), decided by the owner with a date; unset fails (Owner Directive #1 sets 'no' for OMG/Automatest, still recorded explicitly; unknown channels have no default)."
+  title: "Made-for-kids set by the owner (string 'yes'/'no', Directive #1 for retro/Automatest)"
+  description: "declarations.made_for_kids.value is string 'yes' or 'no' (booleans fail), decided by the owner with a date; unset fails (Owner Directive #1 sets 'no' for retro/Automatest, still recorded explicitly; unknown channels have no default)."
   kind: mechanical
   severity: blocker
   stage: deliver
@@ -194,7 +194,7 @@ items:
   source: skills/publish-gate/SKILL.md
 - id: publish-gate.final_format
   title: "Final file matches brand, size and length"
-  description: "OMG Short at the house size and length cap; Automatest Short or landscape long-form; audio present; sha256 pinned."
+  description: "retro Short at the house size and length cap; Automatest Short or landscape long-form; audio present; sha256 pinned."
   kind: mechanical
   severity: blocker
   stage: deliver

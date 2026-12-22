@@ -18,7 +18,7 @@
  "metrics": {},
  "result": "pass | fail | exempt",
  "approver": {
-  "name": "Mohab",
+  "name": "the owner",
   "role": "owner"
  },
  "cve": "only for security_exemption",

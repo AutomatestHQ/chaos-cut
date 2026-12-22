@@ -23,6 +23,7 @@ import check_bgm_stems  # noqa: E402
 import generate_cybernetic_zen_bgm as bgm  # noqa: E402
 import house_standards  # noqa: E402
 import validate_episode_pack_completeness as pack_val  # noqa: E402
+from overlay_support import overlay_path  # private brand overlay fallback
 
 HAS_FFMPEG = shutil.which("ffmpeg") is not None
 HAS_FFPROBE = shutil.which("ffprobe") is not None
@@ -80,7 +81,7 @@ def _write_rgba_png(path: Path, size: tuple[int, int]) -> None:
 
 class TestCheckBgmStemsItem11(unittest.TestCase):
     def test_qa_yaml_uses_real_stem_checker_not_dry_run(self) -> None:
-        qa_text = (REPO_ROOT / "skills/automatest-bgm-composer/qa.yaml").read_text(encoding="utf-8")
+        qa_text = (overlay_path("skills/automatest-bgm-composer/qa.yaml")).read_text(encoding="utf-8")
         self.assertIn("shared/scripts/check_bgm_stems.py", qa_text)
         self.assertNotIn("--dry-run", qa_text)
 
@@ -317,7 +318,7 @@ class TestDurationsCodecChordsAndDocsItems14To17And19(unittest.TestCase):
 
     def test_architects_horizon_uses_cmaj9_am11_everywhere(self) -> None:
         src = (REPO_ROOT / "shared/scripts/generate_cybernetic_zen_bgm.py").read_text(encoding="utf-8")
-        skill = (REPO_ROOT / "skills/automatest-bgm-composer/SKILL.md").read_text(encoding="utf-8")
+        skill = (overlay_path("skills/automatest-bgm-composer/SKILL.md")).read_text(encoding="utf-8")
         self.assertEqual(bgm.ARCHETYPE_META["architects-horizon"]["mode"], "Cmaj9 / Am11")
         self.assertIn("architects-horizon` (75 BPM, Cmaj9 / Am11)", src)
         self.assertIn("architects-horizon` (75 BPM, Cmaj9 / Am11)", skill)
@@ -329,7 +330,7 @@ class TestDurationsCodecChordsAndDocsItems14To17And19(unittest.TestCase):
         self.assertEqual(chords[1][0] % 12, 9)
 
     def test_skill_doc_has_workstation_gpusched_note_and_house_has_captions_note(self) -> None:
-        skill = (REPO_ROOT / "skills/automatest-bgm-composer/SKILL.md").read_text(encoding="utf-8")
+        skill = (overlay_path("skills/automatest-bgm-composer/SKILL.md")).read_text(encoding="utf-8")
         self.assertIn("gpusched", skill)
         self.assertIn("~/ai/", skill)
         self.assertIn("agent box", skill)

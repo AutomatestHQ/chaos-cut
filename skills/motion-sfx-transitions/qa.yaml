@@ -22,8 +22,8 @@ items:
     how: Read sfx.json against the files in public/sfx; open each source URL once.
     evidence: sfx.json and the episode licence log rows
 - id: motion-sfx-transitions.omg_default_synth
-  title: OMG uses the self-synthesised kit unless nothing fits
-  description: For OMG the sounds come from retro-sfx-synth; an Openverse sound in an OMG Short has a one-line reason in the plan.
+  title: retro uses the self-synthesised kit unless nothing fits
+  description: For retro the sounds come from retro-sfx-synth; an Openverse sound in an retro Short has a one-line reason in the plan.
   kind: manual
   severity: minor
   stage: plan

@@ -16,8 +16,8 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE); sys.path.insert(0, os.path.join(HERE, "../../../shared/scripts"))
 import house_standards  # noqa: E402
 
-SCHEMA = "omg.source_feasibility.v1"
-PIN_SCHEMA = "omg.source_window_pin.v1"
+SCHEMA = "retro.source_feasibility.v1"
+PIN_SCHEMA = "retro.source_window_pin.v1"
 W, H = 1080, 1920
 
 
@@ -197,7 +197,7 @@ def main(argv=None):
     sc = sub.add_parser("scan"); sc.add_argument("--plate", required=True); sc.add_argument("--alpha", required=True); sc.add_argument("--window-s", type=float, required=True)
     sc.add_argument("--out", required=True); sc.add_argument("--source", default=""); sc.add_argument("--panel-h", type=float, default=1060.0); sc.add_argument("--series-out")
     sc.add_argument("--sample-fps", "--fps", dest="sample_fps", type=float, default=None, help="sampling fps (e.g. 10 or native 30); default uses source native fps")
-    sc.add_argument("--pin", help="owner/editorial content pin JSON (schema omg.source_window_pin.v1): scan only the pinned source window")
+    sc.add_argument("--pin", help="owner/editorial content pin JSON (schema retro.source_window_pin.v1): scan only the pinned source window")
     se = sub.add_parser("series", help="same scan from a saved --series-out file (no video decode)")
     se.add_argument("--series", required=True); se.add_argument("--fps", type=float, required=True); se.add_argument("--window-s", type=float, required=True)
     se.add_argument("--out", required=True); se.add_argument("--source", default=""); se.add_argument("--panel-h", type=float, default=1060.0); se.add_argument("--pin")
@@ -225,7 +225,7 @@ def main(argv=None):
            "thresholds": {k: v for k, v in bands(a.panel_h).items()}, "checks": checks,
            "top_cropped_spans_s": top_cropped_spans, "feasible_split_spans_s": feasible_split_spans,
            "feedback": feedback(checks, eye, top, a.panel_h),
-           "owner_rule": "Mohab Mohie, 2026-12-13: a framing fail the source footage cannot satisfy is reported INPUT-LIMITED, not blocked; thresholds unchanged"}
+           "owner_rule": "the owner, 2026-12-13: a framing fail the source footage cannot satisfy is reported INPUT-LIMITED, not blocked; thresholds unchanged"}
     if pin is not None:
         rep["scope"] = "pinned_window"
         rep["pinned_window"] = {k: pin[k] for k in ("source", "start_s", "end_s", "pinned_by", "reason", "decided") if k in pin}
