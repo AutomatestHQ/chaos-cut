@@ -232,8 +232,8 @@ class TestCourseDubPrepAndDocs(unittest.TestCase):
     def test_asr_bakeoff_and_mix_croak_lessons_linked(self) -> None:
         bakeoff = REPO_ROOT / "skills/subtitle-asr-draft/SKILL.md"
         self.assertTrue(bakeoff.is_file())
-        self.assertIn("sample-name", bakeoff.read_text(encoding="utf-8"))
-        self.assertIn("SKILL.md", (REPO_ROOT / "skills/subtitle-asr-draft/SKILL.md").read_text(encoding="utf-8"))
+        self.assertIn("Whisper", bakeoff.read_text(encoding="utf-8"))
+        self.assertIn("private brand overlay", (REPO_ROOT / "skills/subtitle-asr-draft/SKILL.md").read_text(encoding="utf-8"))
         self.assertIn("0.18 s croak", (REPO_ROOT / "skills/tts-voice-clone-ab-tuning/references/english-dub-chain.md").read_text(encoding="utf-8"))
 
 

@@ -40,7 +40,7 @@ items:
   stage: plan
   when_any:
   - sprite
-  - brand_omg
+  - brand_retro
   manual:
     how: Read assets.character in the brand kit and compare with the plan sprite block.
     evidence: brand kit excerpt and plan.sprite

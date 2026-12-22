@@ -222,7 +222,7 @@ class TestCards(unittest.TestCase):
         kit = json.loads((ROOT / "skills/brand-kit-manifest/templates/brand-kit.example.json").read_text(encoding="utf-8"))
         self.assertIn(kit["style_pack"], packs)
         # every short media card links the shared formula and the framing card; none restates the rules or numbers
-        for name in ("omg-short", "automatest-short", "unbranded"):
+        for name in ("vertical-short", "unbranded"):
             card = (ROOT / f"cards/media-types/{name}.md").read_text(encoding="utf-8")
             self.assertIn("../aspects/shorts-formula.md", card, name)
             self.assertIn("../aspects/framing-safe-zones.md", card, name)

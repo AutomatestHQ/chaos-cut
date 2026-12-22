@@ -94,6 +94,7 @@ def _make_valid_pack(root: Path, *, aspect: str = "16:9", include_shaft: bool = 
 
 class TestBrandLogoAuthenticity(unittest.TestCase):
     def test_sync_official_logos_verify_passes(self) -> None:
+        overlay_path('shared/brand-logos/first-party/automatest/wordmark-clean.png')
         res = subprocess.run(
             [sys.executable, str(SYNC_SCRIPT), "--registry", str(REGISTRY_PATH), "--verify", "--json"],
             capture_output=True,

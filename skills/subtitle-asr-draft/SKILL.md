@@ -9,7 +9,7 @@ description: Use when transcribing dialect speech (Egyptian Arabic mixed with En
 Feeds `skills/meaning-first-dub-localization` (source text) and the caption render in the mode skills (`shared/scripts/video_producer_ctl.py validate-bidi`).
 
 ## Bake off, then choose
-- Test several ASR models on a real 30 s sample; the owner or a native speaker marks the ground truth. For code-switched dialect speech the best earlier result was a dialect fine-tune (code-switched Whisper-medium); fallback: a large Whisper with a dialect and glossary `initial_prompt`. A generic multilingual ASR auto-detected the wrong language per segment, and on the whole clip silently TRANSLATED instead of transcribing. Evidence: [SKILL.md](references/SKILL.md).
+- Test several ASR models on a real 30 s sample; the owner or a native speaker marks the ground truth. For code-switched dialect speech the best earlier result was a dialect fine-tune (code-switched Whisper-medium); fallback: a large Whisper with a dialect and glossary `initial_prompt`. A generic multilingual ASR auto-detected the wrong language per segment, and on the whole clip silently TRANSLATED instead of transcribing. (Dialect ASR bakeoff notes live in the private brand overlay.)
 - Prompting helps: large-v3 with a dialect and glossary prompt kept English phrases that the no-prompt run dropped or turned into nonsense.
 - Snap word times to VAD speech (raw end times smear across pauses). Mark uncertain words `[?]`, list each model's reading, ask the owner about the rest. Never guess silently.
 - QA with Whisper on CPU float32 or GPU int8_float16 only: int8 on a busy CPU drops phrases.

@@ -13,6 +13,8 @@ import zlib
 from pathlib import Path
 
 REPO_ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(REPO_ROOT / 'tests'))
+from overlay_support import overlay_dir_or_repo, overlay_path  # noqa: E402
 KIT_PATH = overlay_dir_or_repo("shared/brand/automatest/brand-kit.json")
 REGISTRY_PATH = REPO_ROOT / "shared" / "brand-logos" / "registry.json"
 CHECK_SCRIPT = REPO_ROOT / "skills" / "brand-kit-manifest" / "scripts" / "logo_usage_check.py"
@@ -20,7 +22,6 @@ ISOLATION_SCRIPT = REPO_ROOT / "skills" / "brand-kit-manifest" / "scripts" / "br
 
 sys.path.insert(0, str(REPO_ROOT / "shared" / "scripts"))
 import house_standards  # noqa: E402
-from overlay_support import overlay_dir_or_repo, overlay_path  # private brand overlay fallback
 
 
 def _scratch_tempdir() -> tempfile.TemporaryDirectory[str]:

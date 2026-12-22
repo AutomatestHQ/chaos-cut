@@ -2,4 +2,4 @@
 schema: video-producer/skill-qa/v1
 skill: brand-overlay-loader
 status: active
-items: "none: routing and overlay lookup only; brand checks live in brand-kit-manifest."
+none: routing and overlay lookup only; brand checks live in brand-kit-manifest.

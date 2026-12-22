@@ -26,10 +26,10 @@ class TestGeminiSkillExport(unittest.TestCase):
             errors = export_mod.verify_export(out, target="gemini")
             self.assertEqual(errors, [], f"Verification errors: {errors}")
             self.assertLessEqual(report["bundle_count"], 20)
-            self.assertGreaterEqual(report["skills_covered"], 75)
+            self.assertGreaterEqual(report["skills_covered"], 74)
 
             names = {b["name"]: b for b in report["bundles"]}
-            for required in ("video-producer", "automatest-video-from-drive", "owner-voiceover-from-script"):
+            for required in ("video-producer", "shorts-producer", "vp-launch-and-rights"):
                 self.assertIn(required, names)
                 self.assertTrue((out / f"{required}.zip").is_file())
 

@@ -3,7 +3,7 @@ schema: video-producer/skill-qa/v1
 skill: avatar-pixel-companion
 status: active
 items:
-- id: avatar-pixel-companion.presence_omg
+- id: avatar-pixel-companion.presence_retro
   title: pixel companion is on screen
   description: pixel companion appears on every planned sprite beat, in his dock, outside the face box.
   kind: manual
@@ -11,7 +11,7 @@ items:
   stage: compose
   when_all:
   - sprite
-  - brand_omg
+  - brand_retro
   dedupe_key: sprite.presence
   manual:
     how: Check each sprite beat on the contact sheet.

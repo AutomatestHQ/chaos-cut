@@ -16,6 +16,8 @@ import numpy as np
 import soundfile as sf
 
 REPO_ROOT = Path(__file__).resolve().parents[1]
+if str(REPO_ROOT / 'tests') not in sys.path:
+    sys.path.insert(0, str(REPO_ROOT / 'tests'))
 from overlay_support import overlay_dir_or_repo  # private brand overlay fallback
 
 sys.path.insert(0, str(overlay_dir_or_repo("skills/automatest-bgm-composer/scripts")))
@@ -23,8 +25,14 @@ sys.path.insert(0, str(REPO_ROOT / "skills/retro-bgm-sfx/scripts"))
 sys.path.insert(0, str(REPO_ROOT / "skills/motion-sfx-transitions/scripts"))
 
 import find_hit_sync  # noqa: E402
-import music_cut  # noqa: E402
-import rhythm_ranker  # noqa: E402
+try:
+    import music_cut  # noqa: E402
+except ModuleNotFoundError:
+    music_cut = None
+try:
+    import rhythm_ranker  # noqa: E402
+except ModuleNotFoundError:
+    rhythm_ranker = None
 
 SR = 48000
 
@@ -84,6 +92,7 @@ def _sfx_hit(sr: int = SR, dur_s: float = 0.18) -> np.ndarray:
     return np.clip(sig * env, -0.95, 0.95)
 
 
+@unittest.skipIf(rhythm_ranker is None, 'private brand overlay skills/automatest-bgm-composer not available')
 class TestRhythmRanker(unittest.TestCase):
     def test_120_bpm_click_track_drift_under_half_beat_over_25s(self) -> None:
         true_bpm = 120.0
@@ -182,6 +191,7 @@ class TestRhythmRanker(unittest.TestCase):
         self.assertLess(float(np.max(osc_audio)), 1.2)
 
 
+@unittest.skipIf(music_cut is None, 'private brand overlay skills/automatest-bgm-composer not available')
 class TestMusicCut(unittest.TestCase):
     def test_28ms_equal_power_downbeat_cut_click_free(self) -> None:
         t = np.arange(8 * SR, dtype=np.float64) / SR

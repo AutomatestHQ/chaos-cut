@@ -12,6 +12,8 @@ import tempfile
 import types
 import unittest
 from pathlib import Path
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from overlay_support import overlay_path
 from unittest import mock
 
 import numpy as np
@@ -112,6 +114,7 @@ class TestUnifiedV3ZeroGlowFramingPodcastVoice(unittest.TestCase):
         self.assertNotIn("volume=0.15[dry]", sh)
 
     def test_unified_v2_plan_is_native_only(self) -> None:
+        overlay_path('episodes/control-oldest-house')
         with tempfile.TemporaryDirectory() as td:
             plan = unified.build_unified_v2_execution_plan("control-oldest-house", Path(td), stack="native", version_label="v2")
             self.assertEqual(plan["stacksExecuted"], ["native"])
@@ -145,6 +148,7 @@ class TestUnifiedV3ZeroGlowFramingPodcastVoice(unittest.TestCase):
         self.assertLessEqual(abs(pure_gr - tinted_gr), 1.0)
 
     def test_unified_episode_defaults_to_native_stack(self) -> None:
+        overlay_path('episodes/control-oldest-house')
         with tempfile.TemporaryDirectory() as td:
             default_plan = unified.build_unified_v2_execution_plan("control-oldest-house", Path(td))
             self.assertEqual(default_plan["requestedStack"], "native")

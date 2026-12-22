@@ -136,7 +136,7 @@ items:
   kind: mechanical
   severity: major
   stage: compose
-  when_all: [ambient_background, brand_omg]
+  when_all: [ambient_background, brand_retro]
   thresholds:
   - {key: ambient.retro_pixel.palette_max_colors, op: "<=", label: palette colours}
   - {key: ambient.retro_pixel.palette_adherence_pct_min, op: ">=", label: palette adherence pct}
@@ -152,7 +152,7 @@ items:
   severity: major
   stage: compose
   when_all: [ambient_background]
-  when_any: [matte, presenter_footage, brand_omg]
+  when_any: [matte, presenter_footage, brand_retro]
   thresholds:
   - {key: ambient.presenter.energy_ratio_max, op: "<=", label: motion energy ratio inside the presenter zone}
   - {key: ambient.presenter.readability_contrast_min, op: ">=", label: readability contrast behind the presenter}

@@ -95,7 +95,7 @@ class TestSpecAndHouseKeys(unittest.TestCase):
     def test_scope_is_automatest_and_school_only_never_omg(self):
         for f in ("skills/anime-character-package/SKILL.md", "skills/anime-character-package/references/SPEC.md", "AGENTS.md", "references/house/router.md"):
             t = (ROOT / f).read_text(encoding="utf-8")
-            self.assertRegex(t, r"(?i)never (for )?OMG|NOT for OMG|never OMG|not used in OMG", f)
+            self.assertRegex(t, r"(?i)never (for )?retro|NOT for retro|never retro|not used in retro", f)
             self.assertIn("Automatest", t, f)
         scope = house_standards.get("anime.scope")
         self.assertIn("never", scope["excluded"])

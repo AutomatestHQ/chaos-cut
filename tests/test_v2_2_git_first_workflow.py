@@ -9,6 +9,8 @@ import sys
 import tempfile
 import unittest
 from pathlib import Path
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from overlay_support import overlay_path
 from unittest import mock
 from PIL import Image, ImageDraw
 
@@ -73,6 +75,7 @@ class TestFormulaV9PrivateGitWorkflow(unittest.TestCase):
         self.assertEqual(spec["body"], {"trashed": True})
 
     def test_git_episode_overlay_stages_control_pack(self) -> None:
+        overlay_path('episodes/control-oldest-house')
         with tempfile.TemporaryDirectory() as td:
             res = lifecycle.overlay_git_episode_workspace(Path(td), REPO_ROOT, episode_slug="control-oldest-house")
             self.assertTrue((Path(td) / "episode/data/episode_config.json").is_file())

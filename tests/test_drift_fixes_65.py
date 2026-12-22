@@ -228,6 +228,7 @@ class TestDriftDocs(unittest.TestCase):
         self._launch_pointer_is_honest(text)
 
     def test_video_producer_router_row_notes_launch_mode(self) -> None:
+        overlay_path("skills/automatest-training/SKILL.md")
         text = (ROOT / "references/house/router.md").read_text(encoding="utf-8")
         row = next(ln for ln in text.splitlines() if "skills/automatest-training" in ln)
         self.assertIn("30 fps", row)

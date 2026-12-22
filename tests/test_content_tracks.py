@@ -45,8 +45,8 @@ class TestBrandIsolation(unittest.TestCase):
     def test_omg_or_automatest_leak_fails(self) -> None:
         import json, tempfile
         base = json.loads((REPO_ROOT / "skills/brand-kit-manifest/templates/brand-kit.example.json").read_text(encoding="utf-8"))
-        for brand, patch in (("OMG", {"brand": {"name": "Retro Gaming"}}), ("Automatest", {"colors": {"primary": "#0060A8"}}),
-                             ("OMG", {"assets": {"character": {"dir": "sprites/pixel_companion"}}})):
+        for brand, patch in (("retro", {"brand": {"name": "Retro Gaming"}}), ("Automatest", {"colors": {"primary": "#0060A8"}}),
+                             ("retro", {"assets": {"character": {"dir": "sprites/retro-logo"}}})):
             kit = {**base, **patch}
             with tempfile.TemporaryDirectory(dir=REPO_ROOT / "tests") as d:
                 f = Path(d) / "kit.json"; f.write_text(json.dumps(kit), encoding="utf-8")

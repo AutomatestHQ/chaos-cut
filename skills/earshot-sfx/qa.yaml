@@ -42,7 +42,7 @@ items:
   stage: plan
   when_all:
   - earshot_sfx
-  - brand_omg
+  - brand_retro
   manual:
     how: Compare the cue list sounds with the synth kit names.
     evidence: the cue list and the reason line

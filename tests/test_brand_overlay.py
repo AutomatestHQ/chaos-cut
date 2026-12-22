@@ -5,7 +5,11 @@ from __future__ import annotations
 import json
 from pathlib import Path
 
-from shared.scripts import brand_overlay
+import sys
+_SCRIPTS = str(Path(__file__).resolve().parents[1] / 'shared' / 'scripts')
+if _SCRIPTS not in sys.path:
+    sys.path.insert(0, _SCRIPTS)
+import brand_overlay  # noqa: E402
 
 
 def test_neutral_default_loads_without_overlay(monkeypatch):

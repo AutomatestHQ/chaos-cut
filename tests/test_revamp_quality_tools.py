@@ -402,7 +402,7 @@ class RevampQualityTools(unittest.TestCase):
     def _tag(self, n):
         out = self.tmp / f"gen{n}.mp4"
         if not out.exists():
-            ff("-i", str(self.clean), "-c", "copy", "-metadata", f"comment=omg_lossy_generations={n}", str(out))
+            ff("-i", str(self.clean), "-c", "copy", "-metadata", f"comment=retro_lossy_generations={n}", str(out))
         return out
 
     def test_vq_target_cheek_chroma_and_selfie_restore_qa_wiring(self):

@@ -12,6 +12,9 @@ from pathlib import Path
 
 import numpy as np
 from PIL import Image, ImageDraw
+import sys as _sys
+if str(Path(__file__).resolve().parent) not in _sys.path:
+    _sys.path.insert(0, str(Path(__file__).resolve().parent))
 from overlay_support import overlay_path  # private brand overlay fallback
 
 REPO_ROOT = Path(__file__).resolve().parents[1]
@@ -45,7 +48,7 @@ class TestAnimeMouthStandard66And59(unittest.TestCase):
         self.assertIn("https://", doc)
         self.assertIn("Preston Blair", doc)
         self.assertIn("kuchipaku", doc.lower())
-        self.assertIn("shared/characters/anime-presenter-v4", doc)
+        self.assertIn("<brand-overlay>/characters/<anime-presenter>", doc)
         self.assertNotIn("\u2014", doc)
         # Schemas parse as valid JSON
         t_schema = json.loads((SKILL_DIR / "schemas/mouth-timing-v1.schema.json").read_text(encoding="utf-8"))

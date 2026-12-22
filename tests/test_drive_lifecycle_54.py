@@ -246,7 +246,7 @@ class TestDrivePullSafety(unittest.TestCase):
             with mock.patch.object(lifecycle, "resolve_access_token", return_value="fake-tok"), \
                  mock.patch.object(lifecycle, "DriveClient", return_value=fake), \
                  contextlib.redirect_stdout(out):
-                rc = lifecycle.main(["pull", self.EP_ID, "--workdir", str(wdir), "--omg-root", self.ROOT_ID, "--dry-run"])
+                rc = lifecycle.main(["pull", self.EP_ID, "--workdir", str(wdir), "--retro-root", self.ROOT_ID, "--dry-run"])
             self.assertEqual(rc, 0)
             payload = json.loads(out.getvalue())
             self.assertTrue(payload["dryRun"])
@@ -264,7 +264,7 @@ class TestDrivePullSafety(unittest.TestCase):
                  mock.patch.object(lifecycle, "DriveClient", return_value=fake), \
                  contextlib.redirect_stdout(out_purge):
                 rc2 = lifecycle.main(
-                    ["pull", self.EP_ID, "--workdir", str(wdir), "--omg-root", self.ROOT_ID, "--purge-packages", "--dry-run"]
+                    ["pull", self.EP_ID, "--workdir", str(wdir), "--retro-root", self.ROOT_ID, "--purge-packages", "--dry-run"]
                 )
             self.assertEqual(rc2, 0)
             payload2 = json.loads(out_purge.getvalue())

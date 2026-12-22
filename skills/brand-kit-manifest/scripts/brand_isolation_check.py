@@ -18,7 +18,7 @@ from typing import Any
 import yaml
 
 MARKERS = {
-    "retro": [r"one\s*more\s*game", r"\bOMG\b", r"pixel[\s_-]*presenter", r"retro[_-](studio|logo|intro|outro|stinger)", r"#?onemoregame"],
+    "retro": [r"retro[\s_-]*gaming", r"retro[_-](studio|logo|intro|outro|stinger)", r"\bretro-channel\b"],
     "Automatest": [r"automatest", r"robo[\s_-]*owner", r"zen\s*shorts?"],
 }
 SIGNATURE_COLOURS = {"retro": {"#FFD54F", "#26C6DA", "#E52521", "#43B047", "#2D7B8E"}, "Automatest": {"#0060A8", "#00263F", "#FFB547", "#FFD08A"}}

@@ -30,7 +30,7 @@ description: Use when one still portrait must be split once into rig layers (fig
 Whole rig: `skills/anime-portrait-talking-rig`. Next steps: `skills/anime-viseme-timing`, `skills/anime-drawn-mouth-set`.
 
 ## Locked character archive
-The approved anime presenter package (v4final2, locked 2026-12-14; transparent masters) with its rebuild-and-verify scripts, gates, MANIFEST and PROVENANCE is in [<brand-overlay>/characters/<anime-presenter>](../../<brand-overlay>/characters/<anime-presenter>). Binaries: download this zip [anime-presenter-avatar-v4final2-2026-12-14-1820.zip](https://drive.google.com/file/d/1aHXNZTIHwHVh8cEnTLR5ndHYaoSBHl4G/view) (private Drive, owner account only), verify the sha256 `e61ae6e9f565a86c7ad54081ff75ff085b075f4d35f3fa095f4f7c0528148aaf`, unzip, run rebuild.sh (see that README).
+The approved anime presenter package (v4final2, locked 2026-12-14; transparent masters) with its rebuild-and-verify scripts, gates, MANIFEST and PROVENANCE is in [<brand-overlay>/characters/<anime-presenter>](../../<brand-overlay>/characters/<anime-presenter>). Binaries: download this zip [anime-presenter-avatar-v4final2-2026-12-14-1820.zip](https://drive.google.com/file/d/EXAMPLE_DRIVE_FILE_ID_000000000/view) (private Drive, owner account only), verify the sha256 `e61ae6e9f565a86c7ad54081ff75ff085b075f4d35f3fa095f4f7c0528148aaf`, unzip, run rebuild.sh (see that README).
 
 ## Standard way of working
 
