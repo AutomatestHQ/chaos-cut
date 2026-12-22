@@ -2,18 +2,26 @@
 
 from __future__ import annotations
 
+import contextlib
+import io
 import json
+import os
+import sys
+import tempfile
+import unittest
 from pathlib import Path
 
-import sys
-_SCRIPTS = str(Path(__file__).resolve().parents[1] / 'shared' / 'scripts')
+_SCRIPTS = str(Path(__file__).resolve().parents[1] / "shared" / "scripts")
 if _SCRIPTS not in sys.path:
     sys.path.insert(0, _SCRIPTS)
 import brand_overlay  # noqa: E402
+import brand_overlay_paths  # noqa: E402
+
+_ENV_VARS = ("CHAOSCUT_BRAND_OVERLAY", "AUTOMATEST_BRAIN_DIR", "CHAOSCUT_BRAND_OVERLAY_PATH")
 
 
 def test_neutral_default_loads_without_overlay(monkeypatch):
-    for var in ("CHAOSCUT_BRAND_OVERLAY", "AUTOMATEST_BRAIN_DIR", "CHAOSCUT_BRAND_OVERLAY_PATH"):
+    for var in _ENV_VARS:
         monkeypatch.delenv(var, raising=False)
 
     assert brand_overlay.resolve_overlay_dir("automatest") is None
@@ -42,7 +50,7 @@ def test_explicit_overlay_env_takes_precedence(monkeypatch, tmp_path: Path):
 
 
 def test_brain_dir_env_resolution(monkeypatch, tmp_path: Path):
-    for var in ("CHAOSCUT_BRAND_OVERLAY", "AUTOMATEST_BRAIN_DIR", "CHAOSCUT_BRAND_OVERLAY_PATH"):
+    for var in _ENV_VARS:
         monkeypatch.delenv(var, raising=False)
 
     retro_root = tmp_path / "retro-brain"
@@ -61,8 +69,7 @@ def test_brain_dir_env_resolution(monkeypatch, tmp_path: Path):
 
 
 def test_overlay_path_list_picks_matching_brand(monkeypatch, tmp_path: Path):
-    import os
-    for var in ("CHAOSCUT_BRAND_OVERLAY", "AUTOMATEST_BRAIN_DIR", "CHAOSCUT_BRAND_OVERLAY_PATH"):
+    for var in _ENV_VARS:
         monkeypatch.delenv(var, raising=False)
     first = tmp_path / "overlays" / "school"
     second = tmp_path / "overlays" / "retro"
@@ -77,3 +84,86 @@ def test_overlay_path_list_picks_matching_brand(monkeypatch, tmp_path: Path):
     assert brand_overlay.resolve_overlay_dir("school") == first.resolve()
     assert brand_overlay.resolve_overlay_dir("automatest") is None
     assert brand_overlay.resolve_overlay_dir() == first.resolve()
+
+
+class TestBrandOverlayUnittest(unittest.TestCase):
+    """Unittest coverage so `python3 -m unittest tests.test_brand_overlay` executes in CI."""
+
+    def setUp(self) -> None:
+        self._saved = {k: os.environ.get(k) for k in _ENV_VARS}
+        for k in _ENV_VARS:
+            os.environ.pop(k, None)
+
+    def tearDown(self) -> None:
+        for k, v in self._saved.items():
+            if v is None:
+                os.environ.pop(k, None)
+            else:
+                os.environ[k] = v
+
+    def test_unconfigured_stays_neutral_even_with_sibling_brains(self) -> None:
+        with tempfile.TemporaryDirectory() as td:
+            ws = Path(td)
+            fake_cc = ws / "chaos-cut"
+            fake_cc.mkdir()
+            sib_overlay = ws / "alpha-brain" / "brand" / "automatest"
+            sib_overlay.mkdir(parents=True)
+            (sib_overlay / "brand-kit.json").write_text(
+                json.dumps({"brand": {"id": "automatest", "name": "Private"}}),
+                encoding="utf-8",
+            )
+            self.assertIsNone(brand_overlay.resolve_overlay_dir("automatest"))
+            status = brand_overlay.overlay_status("automatest", repo_root=fake_cc)
+            self.assertFalse(status["active"])
+            self.assertEqual(status["mode"], "neutral-default")
+            self.assertIn(str(sib_overlay.resolve()), status["sibling_candidates"])
+            self.assertIn("CHAOSCUT_BRAND_OVERLAY_PATH=", status["suggested_export"])
+
+    def test_brain_roots_auto_expand_and_resolve_nested_paths(self) -> None:
+        with tempfile.TemporaryDirectory() as td:
+            ws = Path(td)
+            ab_root = ws / "automatest-brain"
+            ab_ov = ab_root / "brand" / "automatest"
+            (ab_ov / "skills" / "automatest-shorts").mkdir(parents=True)
+            (ab_root / "skills" / "14-owner-rules").mkdir(parents=True)
+            (ab_ov / "brand-kit.json").write_text(
+                json.dumps({"brand": {"id": "automatest", "name": "Automatest"}}),
+                encoding="utf-8",
+            )
+            (ab_ov / "skills" / "automatest-shorts" / "SKILL.md").write_text("---\nname: automatest-shorts\n---\n", encoding="utf-8")
+            (ab_root / "skills" / "14-owner-rules" / "SKILL.md").write_text("---\nname: automatest-owner-rules\n---\n", encoding="utf-8")
+
+            retro_root = ws / "retro-brain"
+            retro_ov = retro_root / "brand" / "retro"
+            (retro_ov / "from-chaos-cut" / "fan-control" / "rog-fan-control").mkdir(parents=True)
+            (retro_ov / "brand.json").write_text(
+                json.dumps({"brandName": "Retro Channel", "shortName": "OMG"}),
+                encoding="utf-8",
+            )
+            fan_skill = retro_ov / "from-chaos-cut" / "fan-control" / "rog-fan-control" / "SKILL.md"
+            fan_skill.write_text("---\nname: rog-fan-control\n---\n", encoding="utf-8")
+
+            os.environ["CHAOSCUT_BRAND_OVERLAY_PATH"] = os.pathsep.join([str(ab_root), str(retro_root)])
+            self.assertEqual(brand_overlay.resolve_overlay_dir("automatest"), ab_ov.resolve())
+            self.assertEqual(brand_overlay.resolve_overlay_dir("omg"), retro_ov.resolve())
+            self.assertEqual(brand_overlay.resolve_overlay_dir("retro"), retro_ov.resolve())
+            self.assertEqual(
+                brand_overlay_paths.legacy_path("skills/rog-fan-control/SKILL.md", repo_root=ws / "empty-cc"),
+                fan_skill.resolve(),
+            )
+            self.assertEqual(
+                brand_overlay_paths.legacy_path("skills/14-owner-rules/SKILL.md", repo_root=ws / "empty-cc"),
+                (ab_root / "skills" / "14-owner-rules" / "SKILL.md").resolve(),
+            )
+
+            buf = io.StringIO()
+            with contextlib.redirect_stdout(buf):
+                rc = brand_overlay.main(["--status", "--brand", "omg"])
+            self.assertEqual(rc, 0)
+            payload = json.loads(buf.getvalue())
+            self.assertTrue(payload["active"])
+            self.assertEqual(payload["brand_name"], "Retro Channel")
+
+
+if __name__ == "__main__":
+    unittest.main()

@@ -247,7 +247,7 @@ def compose_music_prompt(
         raise ValueError(f"Unknown mode {mode!r}")
 
     audio_bus = {
-        "exportFlags": f"-vn -ar {int(house_standards.get("qa_thresholds.audio_sample_rate_hz"))} -ac 2",
+        "exportFlags": f"-vn -ar {int(house_standards.get('qa_thresholds.audio_sample_rate_hz'))} -ac 2",
         "speechTargetLufs": float(house_standards.get("loudness.integrated_lufs")),
         "truePeakMaxDbtp": float(house_standards.get("loudness.true_peak_max_dbtp")),
         "bgmDuckedLufs": float(house_standards.get("bgm.under_voice_lufs")) if mode != "automatest-training" else -32.0,
