@@ -23,6 +23,7 @@ One formula for every Short and TikTok with a presenter (retro, Automatest, unbr
 | `shorts_formula.mascot` | the mascot or sprite equivalent is mandatory |
 | `shorts_formula.style` | how the brand style is chosen |
 | `shorts_formula.sprite_motion` | presenter sprite: whose it is, required per brand kit (retro required), modes pop/animated, minimum distinct frames, banned 2-frame alternation |
+| `shorts_formula.rapid_catalog` | rapid-catalog (`N`-in-`40s`) archetype: symmetric 2-column progressive index, odd-`N` centering, pre-cue `"Notice the ___"` pill, demo stage clearing the companion alcove, companion allowlist, HB1..HB6 bans |
 
 ## Rules
 - **B-roll density:** at least Control v2's level (`shorts_formula.broll`), always real clips that obey the `broll-licensing` card. No filler.

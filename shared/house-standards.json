@@ -1123,6 +1123,79 @@
         "retro-8bit"
       ],
       "required_rule": "the brand kit decides: assets.character.required (true/false). A kit without that key is required only when its style_pack is in required_style_packs (retro: pixel companion is required); every other brand treats the sprite as an optional add-on"
+    },
+    "rapid_catalog": {
+      "canvas_w_px": 1080,
+      "canvas_h_px": 1920,
+      "canvas_center_px": [
+        540.0,
+        960.0
+      ],
+      "center_tol_px": 2.0,
+      "index_x_range_px": [
+        108,
+        972
+      ],
+      "index_top_y_px": 340,
+      "row_height_px": 84,
+      "row_gap_px": 18,
+      "center_gutter_px": 48,
+      "item_count_min": 5,
+      "item_count_max": 12,
+      "default_duration_s": 40.0,
+      "odd_n_rule": "center_last_row_on_540",
+      "active_color_hex": "#FFD08A",
+      "inactive_alpha": 0.42,
+      "fps": 30,
+      "cursor_settle_frames": 6,
+      "cursor_offsets_px": [
+        -28,
+        18,
+        24,
+        -16
+      ],
+      "notice_pill": {
+        "lead_ms": 180,
+        "max_words": 7,
+        "min_contrast_ratio": 7.0,
+        "fg_hex": "#FFF8E7",
+        "bg_hex": "#111827"
+      },
+      "demo_stage_x_range_px": [
+        108,
+        768
+      ],
+      "demo_stage_y_range_px": [
+        1080,
+        1360
+      ],
+      "demo_stage_right_edge_max_px": 772,
+      "companion_alcove_box_px": [
+        792,
+        1159,
+        984,
+        1366
+      ],
+      "_alcove_note": "Issue #13 rapid-catalog vertical envelope extends 15 px lower than framing.screen_center_1080x1920.pixel_companion_alcove_px (1351) to reserve stop_guard shadow margin.",
+      "companion_entrance_frames": 6,
+      "allowed_companions": [
+        "pixel-companion-hd-v1",
+        "pixel-companion-chibi-v1"
+      ],
+      "tombstoned_companions": [
+        "legacy_companion_v0"
+      ],
+      "caption_max_words": 8,
+      "caption_max_width_px": 848,
+      "stinger_residue_max_luma": 3,
+      "hard_bans": [
+        "HB1_NO_RED_STOPWATCH_CHROME",
+        "HB2_NO_LETTERBOXED_16X9",
+        "HB3_COPLANAR_STATIONARY_CAPTIONS",
+        "HB4_NO_EPISODE_NUMBERING_OR_LEGACY_V0",
+        "HB5_NO_U2014_EM_DASH",
+        "HB6_NO_NEW_ROUND_STINGER_RESIDUE"
+      ]
     }
   },
   "style_packs": {

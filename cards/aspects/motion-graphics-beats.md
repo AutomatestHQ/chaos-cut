@@ -73,3 +73,4 @@ cp skills/motion-graphics-beats/templates/Beats.tsx remotion/src/   # imports ./
 ## Level 3 detail (scripts, templates, field lessons)
 - `skills/motion-graphics-beats/templates/Beats.tsx`
 - `skills/retro-sfx-synth`
+- Rapid-catalog (`N`-in-`40s`) 9:16 archetype (owned by `shorts-formula` card, keys `shorts_formula.rapid_catalog`): `shared/scripts/rapid_catalog_layout.py` and `shared/scripts/shorts_screen_center_gate.py --check-rapid-catalog` (companion packages resolved via `$CHAOSCUT_BRAND_OVERLAY_PATH`).
