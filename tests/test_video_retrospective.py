@@ -206,6 +206,16 @@ class TestSkillOptRetroProposeDiff(unittest.TestCase):
         self.assertTrue(any("episode(s)" in e for e in s1["errors"]))
         self.assertTrue(any("loo_ablation_passed" in e for e in s1["errors"]))
 
+        # Bare string support_episodes must not split into characters to defeat promote_after_real_uses.
+        str_ep = rpd.propose_retro_diffs(
+            [{"op": "ADD", "target": "skills/video-qa-gate/SKILL.md", "diff": "+x", "support_episodes": "e1", "loo_ablation_passed": True}],
+            manifest=manifest,
+            before_results=before,
+            after_results=after,
+        )
+        self.assertFalse(str_ep["ok"])
+        self.assertTrue(any("support_episodes must be a list" in e for e in str_ep["errors"]))
+
         # Tainted origin / prompt-injection / empty split / duplicate ID / missing results / multi-target / bad house key fail closed
         bad_taint = rpd.propose_retro_diffs(
             [

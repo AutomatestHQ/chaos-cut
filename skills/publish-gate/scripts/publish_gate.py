@@ -660,7 +660,7 @@ class Gate:
             code = str(entry.get("code") or "").strip().lower()
             if not code.endswith(pass_suffixes):
                 return False
-            scrubbed = code.replace(".notrevoked", "")
+            scrubbed = code.removesuffix(".notrevoked")
             return not any(tok in scrubbed for tok in bad_tokens)
 
         if failures:

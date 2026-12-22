@@ -381,9 +381,13 @@ def report(video: str) -> dict:
         if not isinstance(am, dict) or not isinstance(am.get("failure"), list):
             raise ValueError("missing validation_results.activeManifest.failure list")
         failures = list(am["failure"])
-        for delta in vr.get("ingredientDeltas") or [] if isinstance(vr.get("ingredientDeltas"), list) else []:
-            if isinstance(delta, dict) and isinstance(delta.get("failure"), list):
-                failures.extend(delta["failure"])
+        deltas = vr.get("ingredientDeltas")
+        if deltas is not None and not isinstance(deltas, list):
+            raise ValueError("validation_results.ingredientDeltas must be a list")
+        for delta in deltas or []:
+            if not isinstance(delta, dict) or (delta.get("failure") is not None and not isinstance(delta.get("failure"), list)):
+                raise ValueError("ingredientDeltas entry malformed")
+            failures.extend(delta.get("failure") or [])
         rep["c2pa_ingredients"] = [i.get("title") or "" for i in m.get("ingredients", []) if isinstance(i, dict)]
         rep["c2pa_failures"] = [f["code"] if isinstance(f, dict) and "code" in f else str(f) for f in failures]
     except Exception as e:
