@@ -2,7 +2,7 @@
 name: avatar-digital-twin
 description: >-
   Use when a realistic digital twin of a real person must perform new speech (owner's explicit choice per deliverable).
-owner: Omar / Karim (moved; Mohab's rule added)
+owner: Course Producer / Orchestrator (moved; the owner's rule added)
 ---
 # Media card: avatar-digital-twin
 
@@ -24,6 +24,6 @@ Ordered links only; rules live in the aspect cards. Overrides below are the only
 ## Overrides
 | Aspect | Override | Why |
 | --- | --- | --- |
-| Deliverable | full-face and head performance generation (expressions, head motion, eyes, jaw together) | Mohab 2026-12-11 |
-| Do not use / acceptance | NO mouth-warp lip-sync as the final look (Wav2Lip/MuseTalk-style patch warping); `--mode musetalk` = non-deliverable | Mohab 2026-12-11 |
+| Deliverable | full-face and head performance generation (expressions, head motion, eyes, jaw together) | the owner 2026-12-11 |
+| Do not use / acceptance | NO mouth-warp lip-sync as the final look (Wav2Lip/MuseTalk-style patch warping); `--mode musetalk` = non-deliverable | the owner 2026-12-11 |
 | Default | owner's choice per deliverable, never the default | existing owner verdict |

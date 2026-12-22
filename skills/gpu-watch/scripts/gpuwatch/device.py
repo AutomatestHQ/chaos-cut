@@ -117,12 +117,12 @@ def detect(root: str = "/", which=shutil.which, run=subprocess.run, nvml_ok=None
     except Exception:
         gpu["pynvml"] = False
     helpers = {}
-    omg = "/usr/local/sbin/omg-fan"
-    if (Path(root) / omg.lstrip("/")).exists() and which("sudo"):
+    retro = "/usr/local/sbin/fans-during-jobs"
+    if (Path(root) / retro.lstrip("/")).exists() and which("sudo"):
         try:
-            helpers["omg-fan"] = run(["sudo", "-n", omg, "status"], capture_output=True, text=True, timeout=10).returncode == 0
+            helpers["fans-during-jobs"] = run(["sudo", "-n", retro, "status"], capture_output=True, text=True, timeout=10).returncode == 0
         except (OSError, subprocess.SubprocessError):
-            helpers["omg-fan"] = False
+            helpers["fans-during-jobs"] = False
     ps = Path(root) / "sys/class/power_supply"
     return {
         "dmi": {"vendor": _read(dmi / "sys_vendor"), "product": _read(dmi / "product_name")},
@@ -199,8 +199,8 @@ def resolve(profile: dict, caps: dict, data: dict | None = None) -> dict:
     nvme = sensors.get("nvme") or ([{"hwmon": "nvme", "label": "Composite"}] if caps.get("nvme") else [])
 
     def fan_ok(k):
-        if k == "omg-fan":
-            return (bool(caps["fan_helpers"].get("omg-fan")), "omg-fan helper not usable through sudo -n (one-time owner install)")
+        if k == "fans-during-jobs":
+            return (bool(caps["fan_helpers"].get("fans-during-jobs")), "fans-during-jobs helper not usable through sudo -n (one-time owner install)")
         return (False, f"unknown fan controller {k}")
 
     def power_ok(k):

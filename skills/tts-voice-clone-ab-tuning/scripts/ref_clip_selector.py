@@ -39,8 +39,8 @@ _ENGINE_REF_METADATA: dict[str, dict[str, Any]] = {
         "max_ref_seconds": 15.0,
         "ref_strategy": "icl_reference_clip",
     },
-    "tontaube": {
-        "engine_id": "tontaube",
+    "english-clone": {
+        "engine_id": "english-clone",
         "max_ref_seconds": 26.0,
         "ref_strategy": "trimmed_clean_take",
     },

@@ -13,7 +13,7 @@
     "mode": {
       "type": "string",
       "enum": [
-        "omg-shorts",
+        "retro-shorts",
         "automatest-shorts",
         "automatest-training"
       ]

@@ -3,7 +3,7 @@ name: lighting-capture
 description: >-
   Use when a presenter is about to shoot on a phone or webcam, or footage arrives noisy, flat-lit or with mixed colour temperature: send the capture brief; relight in post only as low-frequency gain.
 owns: [ingest, post_light]
-owner: Nova
+owner: Shorts Director
 ---
 # Aspect card: lighting-capture
 
@@ -26,7 +26,7 @@ The ONLY place this aspect's rules and numbers live. Numbers are read from `shar
 - **Sound:** soft room, mic 20-30 cm from the mouth, 10 s of room silence first.
 - **No relight app:** EffectCraft and the other ArtCraft Crafting Apps are removed (owner decision 2026-12-11). Relight is low-frequency gain with ffmpeg (`eq`, `curves`) as described here; no rim light. No coloured rim (see `matting-cutout`).
 - **Post relight:** low-frequency gain only, at most 6 %; no fake Fresnel rim on a noisy plate. Sources [19][20][21] in the findings.
-- **Light-gain lock (2026-12-12):** the A0 low-frequency light gain is pinned (`post_light.lock`): the current low-frequency gain with the BT.709 colour-matrix fix, no added flood light and no added shadows. The owner picked it in a blind two-way A/B over the flood arm; directional key, fill and rim rigs were rejected because they added shadows on the face. Replace the pin only after another blind two-way A/B (`post_light.replace_rule`). Evidence: omg-studio research folder `pro-relight-2026-12-12`.
+- **Light-gain lock (2026-12-12):** the A0 low-frequency light gain is pinned (`post_light.lock`): the current low-frequency gain with the BT.709 colour-matrix fix, no added flood light and no added shadows. The owner picked it in a blind two-way A/B over the flood arm; directional key, fill and rim rigs were rejected because they added shadows on the face. Replace the pin only after another blind two-way A/B (`post_light.replace_rule`). Evidence: retro-studio research folder `pro-relight-2026-12-12`.
 
 ## Commands
 ```bash

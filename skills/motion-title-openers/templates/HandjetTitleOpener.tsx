@@ -1,4 +1,4 @@
-// Animated title opener (own code) in the brand title font (brand-kit fonts.title; Handjet for OMG). Words enter with a blur-in, rise and settle, then breathe slowly; the exit is
+// Animated title opener (own code) in the brand title font (brand-kit fonts.title; Handjet for retro). Words enter with a blur-in, rise and settle, then breathe slowly; the exit is
 // shorter than the entrance. Arabic is animated per WORD, never per glyph: splitting a cursive word into spans breaks the
 // joins (reproduced in cinetic's BlurSweep, which splits per letter and is Latin-only). Per-letter reveal is available for
 // Latin words only. Inline Latin terms in an Arabic line keep one LTR run (bidiRuns). Everything is a pure function of the frame

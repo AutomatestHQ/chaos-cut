@@ -2,7 +2,7 @@
 # SPDX-License-Identifier: Apache-2.0
 """character_video_denoise.py — Character-Aware 4-Zone Neural (`FastDVDnet` MIT) & Motion-Compensated Video Denoiser.
 
-Upstream ChaosCut (`MohabMohie/chaos-cut`) Level-3 engine for
+Upstream ChaosCut (`the upstream repository`) Level-3 engine for
 `skills/temporal-denoise/scripts/character_video_denoise.py` (aspect owner: `cards/aspects/denoise.md`).
 
 Solves the uniform-denoise failure mode documented in `references/house/revamp-quality-findings.md` §8.10

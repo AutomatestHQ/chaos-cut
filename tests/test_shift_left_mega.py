@@ -222,7 +222,7 @@ class TestIssue36PassCache(unittest.TestCase):
 
 class TestIssue37BorderInkCollisionAndContrast(unittest.TestCase):
     def test_brand_kit_border_ink_collision_rejected_and_distinct_accepted(self) -> None:
-        base_kit = json.loads((REPO_ROOT / "skills/brand-kit-manifest/templates/brand-kit.omg.example.json").read_text())
+        base_kit = json.loads((REPO_ROOT / "skills/brand-kit-manifest/templates/brand-kit.retro.example.json").read_text())
         bad_err, _ = brand_typo.check_caption_border_collision({**base_kit, "colors": {**base_kit["colors"], "line": "#FCE030"}})
         self.assertTrue(bad_err, "yellowish border matching gold ink must fail collision check")
         ok_err, _ = brand_typo.check_caption_border_collision(base_kit)
@@ -266,7 +266,7 @@ class TestIssue37BorderInkCollisionAndContrast(unittest.TestCase):
             max_idx = max(max(g) for g in sb.get("groups", [[0, 0]])) + 1
             words = [{"word": f"w{i}", "start": 0.2 * i, "end": 0.2 * i + 0.18, "lang": "en"} for i in range(max_idx)]
             (rd / "public/data/words.json").write_text(json.dumps({"words": words}))
-            shutil.copy(REPO_ROOT / "skills/brand-kit-manifest/templates/brand-kit.omg.example.json", rd / "public/brand/brand-kit.json")
+            shutil.copy(REPO_ROOT / "skills/brand-kit-manifest/templates/brand-kit.retro.example.json", rd / "public/brand/brand-kit.json")
             shutil.copy(REPO_ROOT / "shared/house-standards.json", rd / "public/brand/house-standards.json")
             proc = subprocess.run(["node", "--experimental-strip-types", str(T / "export_overlays.ts"), str(rd), str(Path(t) / "out")], capture_output=True, text=True)
             self.assertEqual(proc.returncode, 0, proc.stderr)
@@ -278,7 +278,7 @@ class TestIssue37BorderInkCollisionAndContrast(unittest.TestCase):
 
 class TestIssue39MatteGateSchemaAndWiring(unittest.TestCase):
     def test_stage_gates_matte_sample_and_preview_render_are_existing(self) -> None:
-        spec = json.loads((REPO_ROOT / "shared/stage-gates/omg-short.stage-gates.json").read_text())
+        spec = json.loads((REPO_ROOT / "shared/stage-gates/vertical-short.stage-gates.json").read_text())
         by_id = {g["id"]: g for s in spec["stages"] for g in s["gates"]}
         self.assertEqual(by_id["matte-sample"]["status"], "existing")
         self.assertIn("matte_stage_gate.py", by_id["matte-sample"]["check"]["command"])

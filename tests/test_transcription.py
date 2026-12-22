@@ -804,7 +804,7 @@ class Verification(unittest.TestCase):
 
 
 class KarimFixes(unittest.TestCase):
-    """Review by Karim of 82c3a09: NaN, decision typos, content ids, surviving mutants, watcher env typo, literals, spoken_vs_script."""
+    """Review by Orchestrator of 82c3a09: NaN, decision typos, content ids, surviving mutants, watcher env typo, literals, spoken_vs_script."""
     QA = house_standards.get("asr.qa")
 
     @staticmethod

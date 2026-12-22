@@ -10,6 +10,8 @@ import sys
 import tempfile
 import unittest
 from pathlib import Path
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from overlay_support import overlay_path
 
 import numpy as np
 from PIL import Image
@@ -56,7 +58,7 @@ class TestEpisodePackContract(unittest.TestCase):
 
             pack = Path(td) / "ep1"
             pack.mkdir()
-            (pack / "episode.json").write_text(json.dumps({"id": "ep1", "title": "Test", "brand": "omg"}), encoding="utf-8")
+            (pack / "episode.json").write_text(json.dumps({"id": "ep1", "title": "Test", "brand": "retro"}), encoding="utf-8")
             (pack / "words.json").write_text(json.dumps({"words": [{"word": "hi", "start": 0.0, "end": 18.4}]}), encoding="utf-8")
             (pack / "licences.md").write_text("# Licences\n- BGM: self-made\n", encoding="utf-8")
             rep_ok = pc.validate_pack(pack, stage="pre-render", generate=True)
@@ -67,7 +69,7 @@ class TestEpisodePackContract(unittest.TestCase):
             # review finding 6: a kit copied from the brand template still carries placeholders and must fail closed
             self.assertFalse(rep_ok["ok"])
             self.assertTrue(any("template placeholders" in f for f in rep_ok["fails"]), rep_ok["fails"])
-            (pack / "remotion/public/brand/brand-kit.json").write_text(json.dumps({"brand": "omg", "palette": {"bg": "x"}, "fonts": {"c": "y"}}), encoding="utf-8")
+            (pack / "remotion/public/brand/brand-kit.json").write_text(json.dumps({"brand": "retro", "palette": {"bg": "x"}, "fonts": {"c": "y"}}), encoding="utf-8")
             rep_missing_inh = pc.validate_pack(pack, stage="pre-render")
             self.assertFalse(rep_missing_inh["ok"])
             self.assertTrue(any("inherited_open_items" in f for f in rep_missing_inh["fails"]), rep_missing_inh["fails"])
@@ -86,6 +88,7 @@ class TestEpisodePackContract(unittest.TestCase):
             self.assertTrue(rep_filled["ok"], rep_filled["fails"])
 
     def test_shared_registry_defines_games_map_schema_with_only_verified_entries(self) -> None:
+        overlay_path('shared/brand-logos/games/metal-gear-solid')
         reg = json.loads(REGISTRY_JSON.read_text(encoding="utf-8"))
         self.assertIn("games", reg)
         self.assertIsInstance(reg["games"], dict)

@@ -21,7 +21,7 @@
  "blind": true,
  "metrics": {
   "pair": "02b_v1_locked_vs_v1_plus_wpe",
-  "drive_folder_id": "1tPXW6IWYPJ5qN7Jz5FqobShPjsaC-HJ8",
+  "drive_folder_id": "EXAMPLE_DRIVE_FOLDER_ID_000000000",
   "owner_verdict": "i honestly love both. let's pick the one with better numbers.",
   "numeric_winner": "B (v1_locked_nowpe) — wins 16/16 metrics plus 0.0 s extra WPE CPU time",
   "raw_baseline": {
@@ -111,7 +111,7 @@
  },
  "result": "pass",
  "approver": {
-  "name": "Mohab",
+  "name": "the owner",
   "role": "owner"
  },
  "evidence_files": [

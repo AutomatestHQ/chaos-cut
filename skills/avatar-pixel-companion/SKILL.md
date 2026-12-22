@@ -1,51 +1,51 @@
 ---
 name: avatar-pixel-companion
-description: Use when a Short needs the presenter's 16-bit pixel-art mini-character (Robo-Mohab for Automatest Shorts, Pixel Ahmed for OMG) acting beside the speaker in one-shot sprite states, not lip-sync.
+description: Use when a Short needs the presenter's 16-bit pixel-art mini-character (pixel companion for Automatest Shorts, pixel companion for retro) acting beside the speaker in one-shot sprite states, not lip-sync.
 ---
-# Avatar family (c): pixel companion (Robo-Mohab / Pixel Ahmed)
+# Avatar family (c): pixel companion (pixel companion / pixel companion)
 
 ## Use when
 - A 9:16 Short wants a small companion character that reacts (idle scan, explain, probe, easter eggs, signature point) in a 220x220 dock.
-- Automatest Shorts (`Robo-Mohab`) or OMG Shorts (`Pixel Ahmed`, owned by Nova's OMG skills).
+- Automatest Shorts (`pixel companion`) or retro Shorts (`pixel companion`, owned by the shorts director's retro skills).
 
 ## Don't use when
 - 16:9 `automatest-training` lectures: the controller refuses sprites there by design.
 - The character must speak with mouth shapes: use family (b) anime rig, or (a) only if the owner chose it.
 
 ## Inputs
-- A raw presenter frame for outfit, glasses and beard silhouette; the mode (`automatest-shorts` or `omg-shorts`).
+- A raw presenter frame for outfit, glasses and beard silhouette; the mode (`automatest-shorts` or `retro-shorts`).
 
 ## Outputs
 - A sprite spec JSON (states, frame counts, palette, keying predicate, dock size) and, once drawn, chroma-keyed sprite frames placed by the Remotion composition.
 
 ## Steps
 1. `python3 shared/scripts/video_producer_ctl.py compile-sprite-spec --mode automatest-shorts --outfit "..." --glasses "..." --beard "..."` and keep its JSON.
-2. Draw or generate 8 to 12 frames per state on pure `#FF00FF`, 420x420 canvas, matching the presenter's silhouette (Robo-Mohab: titanium + Automatest Blue `#0060A8`, `#FFB547` visor).
-3. Key with connected-component exterior flood-fill (closing interior holes against background bleed) plus glow unmixing, boundary magenta despill (no `#FF00FF` fringe pixels), single opaque foreground component (zero severed islands), consistent foot baseline (`<= 2 px` drift), and optional 16-bit palette quantization (`ambient.omg_pixel.palette_max_colors`). Verify consecutive animation frames with `skills/video-qa-gate/scripts/sprite_motion_check.py --public-dir ...` (`IoU >= 0.75`, `RGB diff <= 35%`, `centroid jump <= 12 px`, `bbox delta <= 20 px`).
+2. Draw or generate 8 to 12 frames per state on pure `#FF00FF`, 420x420 canvas, matching the presenter's silhouette (pixel companion: titanium + Automatest Blue `#0060A8`, `#FFB547` visor).
+3. Key with connected-component exterior flood-fill (closing interior holes against background bleed) plus glow unmixing, boundary magenta despill (no `#FF00FF` fringe pixels), single opaque foreground component (zero severed islands), consistent foot baseline (`<= 2 px` drift), and optional 16-bit palette quantization (`ambient.retro_pixel.palette_max_colors`). Verify consecutive animation frames with `skills/video-qa-gate/scripts/sprite_motion_check.py --public-dir ...` (`IoU >= 0.75`, `RGB diff <= 35%`, `centroid jump <= 12 px`, `bbox delta <= 20 px`).
 4. Play each state once at 6 fps, then settle into 0.5 Hz 2 px breathing, a blink every 3.2 s and a visor or glasses glint. Never 2-frame ping-pong loops.
 5. Place in the 220x220 dock (`shared/remotion/AutomatestShortComposition.tsx`), clear of the face zone and captions.
 6. One-shot hit reactions use `scripts/pixelfx_act.py`: seeded `draw(t, seed)`, separate color and light buffers, 12 fps pose holds, and an `.act` timing record.
 
 ## Detail references
-`skills/automatest-shorts/SKILL.md` (Robo-Mohab), `skills/shorts-producer/SKILL.md`, `skills/omg-shorts/references/brand-palette-and-framing.md` (Pixel Ahmed, Nova), `shared/remotion-template/AnimatedPixelCharacter.tsx`.
+`skills/brand-overlay-loader/SKILL.md` (pixel companion), `skills/shorts-producer/SKILL.md`, `skills/brand-overlay-loader/SKILL.md` (pixel companion, Shorts Director), `shared/remotion-template/AnimatedPixelCharacter.tsx`.
 
 ## The three avatar families
 | Family | Skill | Use for |
 | :--- | :--- | :--- |
 | (a) Realistic digital twin | `skills/avatar-realistic-digital-twin` | photoreal footage or a real photo that must talk |
 | (b) Anime avatar | `skills/anime-portrait-talking-rig` | an illustrated portrait of the presenter that talks (approved v4) |
-| (c) Pixel companion | `skills/avatar-pixel-companion` | a 16-bit sprite mini-presenter (Robo-Mohab, Pixel Ahmed) that acts, not lip-syncs |
+| (c) Pixel companion | `skills/avatar-pixel-companion` | a 16-bit sprite mini-presenter (pixel companion, pixel companion) that acts, not lip-syncs |
 
 ## Standard way of working
 
 Shared invariants for every mode: [references/house/standard-way-of-working.md](../../references/house/standard-way-of-working.md). House numbers: [shared/house-standards.json](../../shared/house-standards.json).
 
-## Pixel presenter sprite: required or optional, and how it may move (owner Mohab, 2026-12-12)
+## Pixel presenter sprite: required or optional, and how it may move (owner the owner, 2026-12-12)
 
 Numbers live in `shared/house-standards.json`, key `shorts_formula.sprite_motion` (owner card `cards/aspects/shorts-formula.md`).
 
-- **Whose sprite:** the pixel-art sprite of **this video's own presenter**. In OMG that is **Pixel Ahmed**. In Automatest and other projects it is that video's presenter, who may be Mohab or someone else, not Ahmed. The brand kit names it in `assets.character` (`name`, `presenter`, `dir`, `states`, optional `cycles`).
-- **Required or optional:** the brand kit decides with `assets.character.required`. **OMG: required**, Pixel Ahmed must appear in every OMG video, and the QA gate fails a plan without it. **Automatest and other projects: optional add-on**, decided per video. A kit without the key is required only for the style packs in `shorts_formula.sprite_motion.required_style_packs`.
+- **Whose sprite:** the pixel-art sprite of **this video's own presenter**. In retro that is **pixel companion**. In Automatest and other projects it is that video's presenter, who may be the owner or someone else, not the presenter. The brand kit names it in `assets.character` (`name`, `presenter`, `dir`, `states`, optional `cycles`).
+- **Required or optional:** the brand kit decides with `assets.character.required`. **retro: required**, pixel companion must appear in every retro video, and the QA gate fails a plan without it. **Automatest and other projects: optional add-on**, decided per video. A kit without the key is required only for the style packs in `shorts_formula.sprite_motion.required_style_packs`.
 - **Exactly two allowed modes** (every brand), set per shot with `pixelMotion.mode`:
   - `pop` (static pop): an animated entrance (scale with overshoot, or a stepped pixel-step reveal, optional SFX), then **one** still pose (a subtle whole-sprite bob is OK while the pose stays the same), then a pop out.
   - `animated`: real movement (walk, run, jump, wave, talk) with at least `shorts_formula.sprite_motion.animated.min_unique_frames` distinct drawings per cycle and sensible holds at the pixel-art cycle rate (`cycle_fps_default`, at most `cycle_fps_max`).

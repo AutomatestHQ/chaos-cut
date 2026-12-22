@@ -37,7 +37,7 @@ Hooks, tags, pinned-comment debate bait and platform conventions: `social-postin
 
 ## QA checklist
 - [ ] Metadata lint all PASS; open lint items shown to the owner.
-- [ ] `publish-gate` exits 0 for this video (`declarations.made_for_kids.value` defaults to string `"no"` (not boolean `false`) on OMG and Automatest channels and still requires explicit owner confirmation in `publish_manifest.json`; AI-box choice recorded).
+- [ ] `publish-gate` exits 0 for this video (`declarations.made_for_kids.value` defaults to string `"no"` (not boolean `false`) on retro and Automatest channels and still requires explicit owner confirmation in `publish_manifest.json`; AI-box choice recorded).
 - [ ] Nothing published; the publish yes (channel + final text + visibility) is still pending, or recorded with date.
 
 ## Standard way of working

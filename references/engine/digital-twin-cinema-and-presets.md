@@ -8,7 +8,7 @@
 | :--- | :--- | :--- | :--- |
 | `course-lecture-16x9` | `1920x1080`, `30 fps` | Udemy / YouTube technical courses (native or AI-dubbed lip-sync PiP / intro) | `-16.0` to -14 LUFS` (house key loudness.integrated_lufs), `TP <= -1.5 dBTP (house key loudness.true_peak_max_dbtp), clean `.srt`/`.vtt` + optional PiP presenter |
 | `presenter-reel-9x16` | `1080x1920`, `30 fps` | Tech / business Reels, TikToks & Shorts with Digital Twin presenter + Cinema B-roll | -14 LUFS (house key loudness.integrated_lufs), `LRA 3.0-4.5 LU`, `ActivePillCaption.tsx` frosted `#FFD54F` active-word pill |
-| `retro-short-9x16` | `1080x1920`, `30 fps` | Stylized 8-bit/16-bit studio Shorts (pair with `omg-shorts` for OMG channel rules) | `-13.9 LUFS`, -25 LUFS (house key bgm.under_voice_lufs) `2.4 kHz`-notched BGM bus, stepped pixel captions |
+| `retro-short-9x16` | `1080x1920`, `30 fps` | Stylized 8-bit/16-bit studio Shorts (pair with `retro-shorts` for retro channel rules) | `-13.9 LUFS`, -25 LUFS (house key bgm.under_voice_lufs) `2.4 kHz`-notched BGM bus, stepped pixel captions |
 
 ## 2. Four-Pass `<= 4.8 GB` Digital Twin & Lip-Sync Pipeline (`rog_digital_twin_runner.py`)
 

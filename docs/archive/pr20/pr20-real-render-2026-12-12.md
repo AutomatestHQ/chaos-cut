@@ -1,6 +1,6 @@
 # PR 20 real render at head (2026-12-12, round 12)
 
-Condition 1 of the round-10 review: a real OMG Short rendered through the repo's own path (render_short.sh then qa_gate.sh, QA_PROFILE=short), not a synthetic fixture.
+Condition 1 of the round-10 review: a real retro Short rendered through the repo's own path (render_short.sh then qa_gate.sh, QA_PROFILE=short), not a synthetic fixture.
 The video is not committed. The gate output is: pr20-real-render-2026-12-12.qa.txt (next to this file). Round 12 replaces the round-11 render (28 PASS, 6 FAIL) with this one (31 PASS, 3 FAIL).
 
 | Item | Value |
@@ -11,8 +11,8 @@ The video is not committed. The gate output is: pr20-real-render-2026-12-12.qa.t
 | Captions | faster-whisper medium word timestamps; Arabic with the inline LTR terms "Kickstarter" and "Hollow Knight" (ASR wrote them in Arabic letters; normalised to the approved Latin spelling) |
 | B-roll | 3 SYNTHETIC dark pixelated gradients made with ffmpeg (no third-party footage); a placeholder, not a creative choice |
 | Stinger | SYNTHETIC drawtext stinger on black |
-| BGM and SFX | repo/owner assets (OMG easter-eggs vocal-pocket stem, secret_unlocked, clue_shimmer, outro_chime) |
-| Sprite | Pixel Ahmed, animated (f01 f03 f04 f05 f06 at 6 fps) |
+| BGM and SFX | repo/owner assets (retro easter-eggs vocal-pocket stem, secret_unlocked, clue_shimmer, outro_chime) |
+| Sprite | pixel companion, animated (f01 f03 f04 f05 f06 at 6 fps) |
 | Render | Remotion 4.0.548, swangle, 3 passes (full, clean, alpha), conform, master_linear, export_overlays; CPU only, through gpusched, nice 19 |
 | Output | 1080x1920, 30 fps CFR, 11.008 s, h264 + aac 190 kb/s |
 | Loudness | I = -14.1 LUFS, true peak -1.9 dBTP, LRA 3.6 LU |

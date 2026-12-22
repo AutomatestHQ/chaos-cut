@@ -5,7 +5,7 @@
   "scripts/setup/requirements/nano.txt": {
    "verification": "verified",
    "verified_at": "2026-12-21",
-   "verified_by": "Mohab (blind listening 2026-12-21)",
+   "verified_by": "the owner (blind listening 2026-12-21)",
    "verified_on": "rog-g14-ga401qm (RTX 3060 Laptop 6 GB, Linux Mint 22.3)",
    "evidence": "docs/setup/ab-records/nano-txt-huggingface-hub-2.8.0-2026-12-21.json; docs/setup/ab-evidence/nano-huggingface-hub-2.8.0-blind-2026-12-21.md; docs/setup/ab-records/nano-venv-torch-2.15-blind-2026-12-14.json",
    "note": "CUDA 13.2 torch 2.15.0 freeze of the owner-approved Nano venv. huggingface-hub moved from 2.7.0 to 2.8.0 after the 2026-12-21 blind listen. tqdm stays 4.70.1.",
@@ -14,7 +14,7 @@
   "scripts/setup/requirements/dfn3.txt": {
    "verification": "verified",
    "verified_at": "2026-12-12",
-   "verified_by": "Mohab (blind ear picks) + Omar (ROG acceptance)",
+   "verified_by": "the owner (blind ear picks) + Course Producer (ROG acceptance)",
    "verified_on": "rog-g14-ga401qm (RTX 3060 Laptop 6 GB, Linux Mint 22.3)",
    "evidence": "skills/tts-voice-clone-ab-tuning/references/chatterbox-nano-default-voice.md; owner blind ear picks 2026-12-11 and ROG acceptance run 2026-12-12 (-14.0 LUFS, -1.7 dBTP, parity corr 0.99999999) recorded in the ROG install README (~/ai/voice/english-dub-chain/README.md, not in this repo)",
    "note": "Python 3.11, torch 2.2.2+cpu"

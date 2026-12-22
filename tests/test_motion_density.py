@@ -28,7 +28,7 @@ def _balanced_plan_and_overlays() -> tuple[dict, list[dict]]:
             {"layout": "presenter", "t0": 27.0, "t1": 36.0},
         ],
         "sfx": [{"t": t, "name": "pop"} for t in (0.5, 6.0, 12.0, 18.0, 24.0, 30.0, 36.0)],
-        "sprite": {"style_pack": "omg-retro-8bit", "appearances": [{"id": "s1", "t0": 3.0, "t1": 10.0}]},
+        "sprite": {"style_pack": "retro-8bit", "appearances": [{"id": "s1", "t0": 3.0, "t1": 10.0}]},
     }
     ov = [
         {"id": "cap1", "kind": "caption", "x": 144, "y": 1300, "w": 792, "h": 160, "t0": 3.0, "t1": 36.0},
@@ -67,7 +67,7 @@ class TestMotionDensityGate(unittest.TestCase):
                 {"layout": "presenter", "t0": 41.83, "t1": 48.2},
             ],
             "sfx": [{"t": t, "name": "whoosh"} for t in (0.5, 8.0, 16.0, 24.83, 48.23)],
-            "sprite": {"style_pack": "omg-retro-8bit", "appearances": [{"id": "s1", "t0": 3.0, "t1": 12.0}]},
+            "sprite": {"style_pack": "retro-8bit", "appearances": [{"id": "s1", "t0": 3.0, "t1": 12.0}]},
         }
         ov = [
             {"id": "cap_tail", "kind": "caption", "x": 144, "y": 1300, "w": 792, "h": 160, "t0": 3.0, "t1": 48.2},
@@ -94,7 +94,7 @@ class TestMotionDensityGate(unittest.TestCase):
             (d / "public/data").mkdir(parents=True)
             (d / "public/brand").mkdir(parents=True)
             shutil.copy(ROOT / "shared/house-standards.json", d / "public/brand/house-standards.json")
-            shutil.copy(ROOT / "skills/brand-kit-manifest/templates/brand-kit.omg.example.json", d / "public/brand/brand-kit.json")
+            shutil.copy(ROOT / "skills/brand-kit-manifest/templates/brand-kit.retro.example.json", d / "public/brand/brand-kit.json")
             sb = json.loads((TPL / "storyboard.example.json").read_text(encoding="utf-8"))
             sb["groups"] = [[0, 1]]
             sb["cta_question"] = "What next?"

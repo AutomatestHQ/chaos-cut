@@ -4,10 +4,10 @@
 # average CPU/GPU clocks, CPU encode frames, GPU iterations. Cools to the same start temperature first. Aborts a run at 92 C.
 # Refuses to start while another process is using the GPU or the CPU is hot. Fans restored to stock after every config.
 set -u
-D=240; PROF=power-saver; MODES="stock render full stock"; CS=62; PY=${PY:-$HOME/course-dub/venvs/tts/bin/python}
+D=240; PROF=power-saver; MODES="stock render full stock"; CS=62; PY=${PY:-$HOME/voice-env/venvs/tts/bin/python}
 while getopts d:p:m:c: o; do case $o in d) D=$OPTARG;; p) PROF=$OPTARG;; m) MODES=$OPTARG;; c) CS=$OPTARG;; esac; done
-HERE=$(cd "$(dirname "$0")" && pwd); OUTD=${OUTD:-$HOME/ai/omg-revamp/logs/fan}; mkdir -p "$OUTD"; S="$OUTD/summary_${PROF}_$(date +%H%M%S).txt"
-OF=$(command -v omg-fan || echo /usr/local/sbin/omg-fan); sudo -n "$OF" status >/dev/null 2>&1 || { echo "omg-fan helper not installed (owner runs install-omg-fan.sh once)"; exit 1; }
+HERE=$(cd "$(dirname "$0")" && pwd); OUTD=${OUTD:-$HOME/ai/retro-revamp/logs/fan}; mkdir -p "$OUTD"; S="$OUTD/summary_${PROF}_$(date +%H%M%S).txt"
+OF=$(command -v fans-during-jobs || echo /usr/local/sbin/fans-during-jobs); sudo -n "$OF" status >/dev/null 2>&1 || { echo "fans-during-jobs helper not installed (owner runs install-fans-during-jobs.sh once)"; exit 1; }
 [ -n "$(nvidia-smi --query-compute-apps=pid --format=csv,noheader)" ] && { echo "another process uses the GPU; not benchmarking"; exit 1; }
 ORIG=$(powerprofilesctl get); trap 'sudo -n "$OF" stock >/dev/null 2>&1; powerprofilesctl set "$ORIG"; sudo -n "$OF" stock >/dev/null 2>&1' EXIT
 powerprofilesctl set "$PROF"; sleep 2; sudo -n "$OF" stock >/dev/null

@@ -75,13 +75,13 @@ def test_clamp_symmetric_mindmap_nodes_prevents_overshoot_and_bottom_collision()
 def test_companion_alcove_clearance_enforces_zero_overlap() -> None:
     safe_cards = [
         (116, 545, 964, 907),   # upper full-width diagram above y=1143
-        (116, 955, 772, 1331),  # lower-left card kept <= x=772 beside Robo-Mohab (792..984)
+        (116, 955, 772, 1331),  # lower-left card kept <= x=772 beside Robo-the owner (792..984)
     ]
     ok_res = gate.verify_companion_alcove_clearance(safe_cards)
     assert ok_res["ok"] is True
 
     overlapping_cards = [
-        (116, 955, 964, 1331),  # full-width lower card collides with Robo-Mohab alcove!
+        (116, 955, 964, 1331),  # full-width lower card collides with Robo-the owner alcove!
     ]
     bad_res = gate.verify_companion_alcove_clearance(overlapping_cards)
     assert bad_res["ok"] is False

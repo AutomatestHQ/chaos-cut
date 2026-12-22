@@ -49,7 +49,7 @@ python3 $S/ingest_probe.py take.wav --kind audio --out-dir intake
 ~~~
 
 `source_feasibility.py` lives under `skills/video-qa-gate/scripts/source_feasibility.py` (not `skills/source-ingest/scripts/`). It requires a real presenter matte (`--alpha ALPHA.mkv`, never a brightness proxy). When `--alpha` is passed to `ingest_probe.py` on a presenter video:
-- On success, `source_feasibility.json` is written to `--feasibility-out` (default `<out-dir>/data/source_feasibility.json`) and verified as valid `omg.source_feasibility.v1` JSON.
+- On success, `source_feasibility.json` is written to `--feasibility-out` (default `<out-dir>/data/source_feasibility.json`) and verified as valid `retro.source_feasibility.v1` JSON.
 - If `--alpha` is missing on disk, multiple presenter videos are paired with one `--alpha`, or `source_feasibility.py` exits non-zero or writes invalid JSON, `ingest_probe.py` records `source_feasibility=fail` and exits 1 (never silent failure).
 - If no `--alpha` is provided yet on a presenter video and `--skip-feasibility` is not set, `ingest_probe.py` records `source_feasibility=warn` (`status: "deferred"`) with the follow-up command to run after matting.
 - Use `--skip-feasibility` only to explicitly opt out. Optional flags: `--feasibility-window-s`, `--feasibility-fps`, `--feasibility-panel-h`, `--feasibility-pin`.

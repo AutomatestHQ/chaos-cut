@@ -1,6 +1,6 @@
 # agy anime-broadcast job: lessons verified against its source (2026-12-11)
 
-Evidence file for PR #20 (REVAMP epic). An Antigravity (agy) agent used this library to deliver vertical and horizontal anime-style variants with B-roll for a school WWII "BBC Broadcast" lesson video on the ROG, and the owner asked Nova to learn from it. Everything below was checked against the job's source files and conversation log (read-only on the ROG) and, for captions, measured again by Nova. Personal details of the job are left out on purpose.
+Evidence file for PR #20 (REVAMP epic). An Antigravity (agy) agent used this library to deliver vertical and horizontal anime-style variants with B-roll for a school WWII "BBC Broadcast" lesson video on the ROG, and the owner asked Shorts Director to learn from it. Everything below was checked against the job's source files and conversation log (read-only on the ROG) and, for captions, measured again by Shorts Director. Personal details of the job are left out on purpose.
 
 ## 1. What each handoff claim turned out to be
 
@@ -10,11 +10,11 @@ Evidence file for PR #20 (REVAMP epic). An Antigravity (agy) agent used this lib
 | Captions verbatim to what was said | Confirmed (owner message). Conflicted with our "script text is displayed" rule | `captions.text_source` |
 | Strict audio/subtitle sync | Confirmed (owner: "not properly synchronized") | `captions.sync`, `caption_sync.py` |
 | More reactions plus listening loops | Confirmed in code (`--mode listen`, 12 s loops) | `character-animation`, `anime.*` |
-| Zero unrequested OMG branding | Confirmed: the renderer had OMG badge defaults that were stripped by hand. We already had `brand_isolation_check.py` for unbranded work, but it skipped `.py`/`.sh`, so renderer defaults slipped through | extended checker, media card override |
+| Zero unrequested retro branding | Confirmed: the renderer had retro badge defaults that were stripped by hand. We already had `brand_isolation_check.py` for unbranded work, but it skipped `.py`/`.sh`, so renderer defaults slipped through | extended checker, media card override |
 | 60 fps living backgrounds | Confirmed in code (`build_animated_broll.py`) | `character-animation`, `motion.seamless_loop` |
 | Gentle BGM: -26.5 moved to -32.5 LUFS | Confirmed. The number is the music stem before the final linear gain, so as a gap to the voice it is 18.5 LU (voice stem -14). The script's docstring still says -32.0, the code says -32.5 | `bgm.long_dialogue` |
 | Immediate parallel uploads, live ETAs | Owner message confirmed. Uploads REJECTED (our standing rule), ETAs adopted | `encoding-delivery` |
-| CTC forced alignment, "198-362 ms median drift, max 2,387 ms" | Numbers are real (`median_shift` lines in the log) but they are the difference between CTC starts and the earlier Whisper-derived starts, not an error against the audio. Nova reproduced them (English beats 198-365 ms median; her worst case was 1,510 ms against the log's 2,387 ms because her baseline Whisper words are not the job's RMS-trimmed ones) and then measured the real error, section 3 | `captions.forced_alignment`, `ctc_align.py` |
+| CTC forced alignment, "198-362 ms median drift, max 2,387 ms" | Numbers are real (`median_shift` lines in the log) but they are the difference between CTC starts and the earlier Whisper-derived starts, not an error against the audio. Shorts Director reproduced them (English beats 198-365 ms median; her worst case was 1,510 ms against the log's 2,387 ms because her baseline Whisper words are not the job's RMS-trimmed ones) and then measured the real error, section 3 | `captions.forced_alignment`, `ctc_align.py` |
 | Cue coverage 70-85 %, fail-fast phrases, NOD_PULSE into NOD2 | Wiring and `AssertionError` confirmed. Coverage measured from the shipped cue files: 61 % to 99 % per beat, 75 % overall, so "70-85 %" is a mean, not a floor each beat meets. Pause glances use a 0.30 s pause in code (handoff said 0.35) and at most 6 per beat. Our rig already stops on an unresolved phrase | `anime.cue_coverage_pct_min`, `cue_check.py` |
 | "Heartbeat" ambient firelight | Code is a flickering fireplace glow mask (`--hearth`), not a heartbeat pulse | `anime.ambient` |
 | Thermal guard process-tree bug | Confirmed: the shipped guard walks `pgrep -P` recursively, pauses at 89 C, resumes below 82 C, aborts at 95 C and kills on VRAM overrun. Our `thermal_watch.sh` already signalled the process group, so the bug was fixed here before; the abort, preflight and one set of numbers were missing | `rog.thermal`, `thermal_watch.sh` |
@@ -25,9 +25,9 @@ Evidence file for PR #20 (REVAMP epic). An Antigravity (agy) agent used this lib
 ## 2. Gaps and risks in the reference job (not adopted)
 - The final Cut C captions use CTC starts that were never reviewed by the owner (his last review preceded them).
 - `render_cutC_60fps.py` wrote previews to `/tmp`; its default text badges were hard-coded strings.
-- The brand check false-positives on comments such as "zero OMG branding" and on the owner's own gold (`#FFD54F`, named in his brief). Read the hits before acting.
+- The brand check false-positives on comments such as "zero retro branding" and on the owner's own gold (`#FFD54F`, named in his brief). Read the hits before acting.
 
-## 3. Measured caption sync (Nova, 2026-12-11, ROG GPU, power-saver, 41-71 C GPU)
+## 3. Measured caption sync (Shorts Director, 2026-12-11, ROG GPU, power-saver, 41-71 C GPU)
 Method: faster-whisper large-v3 int8_float16 word starts, and CTC forced alignment of the same words (English: torchaudio WAV2VEC2_ASR_BASE_960H; Arabic: jonatasgrosman/wav2vec2-large-xlsr-53-arabic, Apache-2.0; the torchaudio MMS_FA bundle is CC-BY-NC and was not used). Reference: the speech onset after every silence of 450 ms or more in the clean voice (energy VAD); the error is the start of the first word after that silence minus the onset. Only pause-initial words can be judged this way, so the samples are small (Arabic 9 pauses in one clip, English 8-9 pauses in five beats; the other Arabic clip is continuous speech with no pause).
 
 | Set | Whisper large-v3 starts | CTC starts |

@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 # SPDX-License-Identifier: Apache-2.0
-"""Guards for the shared anime-avatar, voice-clone and dub skills (Omar sync 2026-12-11)."""
+"""Guards for the shared anime-avatar, voice-clone and dub skills (Course Producer sync 2026-12-11)."""
 from __future__ import annotations
 
 import json
@@ -11,6 +11,10 @@ import sys
 import tempfile
 import unittest
 from pathlib import Path
+import sys as _sys
+if str(Path(__file__).resolve().parent) not in _sys.path:
+    _sys.path.insert(0, str(Path(__file__).resolve().parent))
+from overlay_support import overlay_path  # private brand overlay fallback
 
 REPO_ROOT = Path(__file__).resolve().parents[1]
 SKILLS = (
@@ -106,14 +110,14 @@ class TestAvatarVoiceDubSkills(unittest.TestCase):
         voice = (REPO_ROOT / "skills/tts-voice-clone-ab-tuning/references/approved-voice-baseline-v.md").read_text(encoding="utf-8")
         for needle in ("Qwen3-TTS 1.7B", "rank 16", "lr 3e-5", "epoch 7", "baseline-wd2", "1234, 2024, 3141, 4096, 7777, 9999"):
             self.assertIn(needle, voice)
-        dub = (REPO_ROOT / "skills/automatest-training/references/english-ai-dub-edition.md").read_text(encoding="utf-8")
+        dub = (overlay_path("skills/automatest-training/references/english-ai-dub-edition.md")).read_text(encoding="utf-8")
         self.assertIn("atempo 1.0", dub)
         self.assertIn("Open decisions for the owner", dub)
 
     def test_no_private_identifiers_in_synced_files(self) -> None:
         paths = [REPO_ROOT / "skills" / sk for sk in SKILLS] + [
             REPO_ROOT / "references/avatar-voice-dub-license-addendum.md",
-            REPO_ROOT / "skills/automatest-training/references",
+            overlay_path("skills/automatest-training/references"),
         ]
         email = re.compile(r"[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}")
         for base in paths:

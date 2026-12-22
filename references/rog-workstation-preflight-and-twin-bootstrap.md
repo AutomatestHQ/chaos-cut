@@ -1,6 +1,6 @@
 # ROG Workstation Pre-Flight, Thermals, Media Pull & Digital-Twin Bootstrap Spec
 
-Field-verified operational specification for Mohab's Linux Mint ROG workstation (AMD Ryzen + NVIDIA RTX 3060 Laptop 6 GB VRAM), derived from live twin-handoff verification on 2026-12-11.
+Field-verified operational specification for the owner's Linux Mint ROG workstation (AMD Ryzen + NVIDIA RTX 3060 Laptop 6 GB VRAM), derived from live twin-handoff verification on 2026-12-11.
 
 ## 1. Pre-Flight Thermal, Power & ASUS ROG Fan Control
 
@@ -31,8 +31,8 @@ Field-verified operational specification for Mohab's Linux Mint ROG workstation 
 
 ## 3. Repo Clone, Drive OAuth & `yt-dlp` Media Pull
 
-- **GitHub access:** If `~/.ssh` has no SSH key, SSH git clone (`ssh://github`) fails with `Permission denied (publickey)`. Use `gh repo clone MohabMohie/video-producer` (HTTPS via authenticated `gh` keyring).
-- **Google Drive pull:** When `rclone gdrive:` reports an empty token, use `shared/scripts/gdrive_episode_lifecycle.py` (`resolve_access_token` + `DriveClient`) against `~/.config/omg/gdrive_oauth.json` (never print or commit token/secret contents).
+- **GitHub access:** If `~/.ssh` has no SSH key, SSH git clone (`ssh://github`) fails with `Permission denied (publickey)`. Use `gh repo clone the upstream repository` (HTTPS via authenticated `gh` keyring).
+- **Google Drive pull:** When `rclone gdrive:` reports an empty token, use `shared/scripts/gdrive_episode_lifecycle.py` (`resolve_access_token` + `DriveClient`) against `~/.config/retro/gdrive_oauth.json` (never print or commit token/secret contents).
 - **YouTube `yt-dlp`:** System `/usr/bin/yt-dlp` (`2024.04.09`) fails on YouTube `ios`/`android` player APIs with HTTP 400 (`Precondition check failed`) and falls back to throttled `360p` on `mweb`. Use current `yt-dlp` ephemerally via `UV_CACHE_DIR=<workdir>/.uv-cache uvx --from yt-dlp yt-dlp` (logged in `ROLLBACK.md` so `rm -rf <workdir>` remains a full rollback), pulling only `--download-sections` with `--force-keyframes-at-cuts`, then normalise to `1920x1080`, `30 fps` CFR, `yuv420p` (`-threads 7`).
 
 ## 4. Digital-Twin Venv Bootstrap & MediaPipe Swap

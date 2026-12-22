@@ -4,7 +4,7 @@
 Caption legibility on the FINAL frames (house captions.min_contrast_ratio; method in qa_thresholds.caption_contrast_note): for each
 exported caption box (captions.json from export_overlays.ts) grab the frame at the box's mid time, take the plate luma as the median
 inside the box and the text luma as the 5th or 95th percentile (whichever is farther from the plate), and compute the WCAG contrast
-ratio. With --clean (Karim round 9 P2) the text is the pixels the caption changed against the overlay-free render, and a caption that changed almost nothing is reported missing and FAILs. Every caption must reach the minimum. Exit 0 pass, 1 low contrast, 2 bad input."""
+ratio. With --clean (Orchestrator round 9 P2) the text is the pixels the caption changed against the overlay-free render, and a caption that changed almost nothing is reported missing and FAILs. Every caption must reach the minimum. Exit 0 pass, 1 low contrast, 2 bad input."""
 import json, math, os, shutil, subprocess, sys
 import numpy as np
 
@@ -258,7 +258,7 @@ def main(argv=None):
                 border_px = int(c.get("border_px", c.get("inset", 0)) or 0)
                 plate_rgb = opaque_plate(fin, changed, border_px=border_px)
                 if plate_rgb is not None:
-                    # An opaque plate changes every pixel under it, so "what changed" is plate + text and the text-vs-plate contrast is what the viewer reads (Karim round 11: the
+                    # An opaque plate changes every pixel under it, so "what changed" is plate + text and the text-vs-plate contrast is what the viewer reads (Orchestrator round 11: the
                     # old measure took the plate for the text and the clean B-roll behind it for the plate, and failed a white-on-near-black caption at 1.3 over a mid-tone shot).
                     fin_eff = crop_border_inset(fin, border_px)
                     chg_eff = crop_border_inset(changed, border_px)

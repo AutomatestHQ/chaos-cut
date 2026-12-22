@@ -1,0 +1,113 @@
+"""Resolve paths that moved from ChaosCut into optional private brand overlays.
+
+Brand skills, brand cards, brand kits and logos, character packages, episode
+packs and archived brand scripts now live in private brain repositories. Code
+and tests that still use the old in-repo paths call legacy_path() so the
+same relative path resolves from the configured overlay when it is absent from
+the repository. Without an overlay the original in-repo path is returned, so
+callers keep their existing "missing file" behaviour (tests skip).
+"""
+
+from __future__ import annotations
+
+import os
+from pathlib import Path
+
+REPO_ROOT = Path(__file__).resolve().parents[2]
+
+
+def _overlay_roots() -> list[Path]:
+    """Return all configured private brand overlay directories that exist on disk."""
+    roots: list[Path] = []
+    explicit = os.environ.get("CHAOSCUT_BRAND_OVERLAY", "").strip()
+    if explicit:
+        p = Path(explicit).expanduser()
+        if p.is_dir():
+            roots.append(p)
+    raw = os.environ.get("AUTOMATEST_BRAIN_DIR", "").strip()
+    if raw:
+        cand = Path(raw).expanduser() / "brand" / "automatest"
+        if cand.is_dir() and cand not in roots:
+            roots.append(cand)
+    # CHAOSCUT_BRAND_OVERLAY_PATH: os.pathsep-separated list of overlay directories.
+    for part in os.environ.get("CHAOSCUT_BRAND_OVERLAY_PATH", "").split(os.pathsep):
+        part = part.strip()
+        if not part:
+            continue
+        cand = Path(part).expanduser()
+        if cand.is_dir() and cand not in roots:
+            roots.append(cand)
+    return roots
+
+
+def _candidate_rel_paths(rel: str) -> list[str]:
+    """Map an old in-repo relative path to candidate relative paths inside an overlay."""
+    rel = rel.strip("/")
+    cands = [rel, f"from-chaos-cut/{rel}"]
+    if rel.startswith("shared/brand-logos/"):
+        tail = rel[len("shared/brand-logos/"):]
+        cands.append(f"logos/{tail}")
+    if rel.startswith("shared/characters/"):
+        tail = rel[len("shared/characters/"):]
+        cands.append(f"characters/{tail}")
+    if rel.startswith("shared/brand/"):
+        parts = rel.split("/", 3)
+        if len(parts) == 4:
+            cands.append(parts[3])
+        elif len(parts) == 3:
+            cands.append(".")
+    if rel.startswith("shared/"):
+        tail = rel[len("shared/"):]
+        cands.append(f"from-chaos-cut/{tail}")
+    if rel.startswith("docs/setup/"):
+        tail = rel[len("docs/setup/"):]
+        cands.append(f"from-chaos-cut/{tail}")
+    parts = rel.split("/")
+    if len(parts) >= 4 and parts[0] == "skills" and parts[2] == "references":
+        cands.append(f"from-chaos-cut/skills/{parts[1]}-references/{'/'.join(parts[3:])}")
+    return cands
+
+
+def overlay_candidate(rel: str) -> Path | None:
+    """Return the first existing overlay location for an old in-repo relative path."""
+    cands = _candidate_rel_paths(rel)
+    for root in _overlay_roots():
+        for c in cands:
+            p = root if c == "." else root / c
+            if p.exists():
+                return p
+    return None
+
+
+def legacy_path(rel: str | Path, repo_root: Path | None = None) -> Path:
+    """Resolve an old in-repo path: the repo copy if present, else the overlay copy."""
+    root = Path(repo_root) if repo_root is not None else REPO_ROOT
+    rel_s = str(rel)
+    local = root / rel_s
+    if local.exists():
+        return local
+    cand = overlay_candidate(rel_s)
+    if cand is not None and cand.exists():
+        return cand
+    return local
+
+
+def episode_pack_dir(episode_slug: str, repo_root: Path | None = None) -> Path:
+    """Return the episode pack directory from the repo or a configured overlay."""
+    return legacy_path(f"episodes/{episode_slug}", repo_root)
+
+
+def registry_logo_path(registry_path: Path, rel: str) -> Path:
+    """Resolve a logo file named by shared/brand-logos/registry.json."""
+    registry_path = Path(registry_path)
+    local = registry_path.parent / rel
+    if local.exists():
+        return local
+    try:
+        reg_rel = registry_path.resolve().parent.relative_to(REPO_ROOT).as_posix()
+    except ValueError:
+        return local
+    cand = overlay_candidate(reg_rel + "/" + rel)
+    if cand is not None and cand.exists():
+        return cand
+    return local

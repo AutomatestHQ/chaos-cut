@@ -1,10 +1,10 @@
 # Review request: skills/transcription (branch ChaosEngine/transcription)
 
-Base: `origin/ChaosEngine/revamp-epic` 44e9500. Author: Nova. Owner request (Mohab, pt83u): every transcription skill we need and use is encoded in this repo so any agent on any device can reproduce our transcription, after sign-off by the team. **Nothing here is merged or published; merge into revamp-epic needs Mohab's yes.**
+Base: `origin/ChaosEngine/revamp-epic` 44e9500. Author: Shorts Director. Owner request (the owner, pt83u): every transcription skill we need and use is encoded in this repo so any agent on any device can reproduce our transcription, after sign-off by the team. **Nothing here is merged or published; merge into revamp-epic needs the owner's yes.**
 
-Round 1 was 82c3a09 (Omar: NOT OK to merge; Karim: MERGE AFTER; my "245 OK" claim was wrong, one test failed). Round 2 is the fix commit below and answers both reviews (REVIEW_RESPONSE sections). The watcher, setup and skill-tree branches are not merged; their contracts are met without them.
+Round 1 was 82c3a09 (Course Producer: NOT OK to merge; Orchestrator: MERGE AFTER; my "245 OK" claim was wrong, one test failed). Round 2 is the fix commit below and answers both reviews (REVIEW_RESPONSE sections). The watcher, setup and skill-tree branches are not merged; their contracts are met without them.
 
-## REVIEW_RESPONSE: Omar's findings
+## REVIEW_RESPONSE: the course producer's findings
 | # | Finding | Fix | Test (tests/test_transcription.py) | Commit |
 | --- | --- | --- | --- | --- |
 | P1.1 | Box path in REVIEW_REQUEST.md and the audit page: `test_no_box_paths_in_tracked_docs` red | paths removed from both files; a skill-local test repeats the check | `Verification.test_no_box_paths_in_the_skill_docs`; full suite re-run | c261f29 |
@@ -24,20 +24,20 @@ Round 1 was 82c3a09 (Omar: NOT OK to merge; Karim: MERGE AFTER; my "245 OK" clai
 | S2 | Skill-tree branch (966a115): `qa.yaml` per skill | `skills/transcription/qa.yaml`, 9 items (pinned model, models on disk, word file, loops, WER/CER, deviation rate, required decisions, low confidence, GPU gate answer); limits are house keys only; validated with that branch's `build_qa_checklist.py --validate-all` (60 files, 0 errors) | `Verification.test_qa_yaml_names_real_scripts_and_house_keys_and_has_no_numbers` | c261f29 |
 | W | Watcher branch gate (37387fc) | no merge; `gpu_gate.py` finds `skills/gpu-watch/scripts/gate.py` (third lookup path) or `VP_GPU_WATCH_CMD`, and accepts its exit 3 / `no_gpu`. Checked by hand against the real gate.py: no GPU on this box, answer `no_gpu`, exit 3 | `GpuGate.test_gpu_watch_branch_path_and_env_are_found_and_obeyed`, `test_watcher_no_gpu_answer_is_passed_through` | c261f29 |
 
-## REVIEW_RESPONSE: Karim's findings (MERGE AFTER) and the follow-up list
+## REVIEW_RESPONSE: the orchestrator's findings (MERGE AFTER) and the follow-up list
 | # | Point | Answer | Test (tests/test_transcription.py) | Commit |
 | --- | --- | --- | --- | --- |
-| K-P1.1 | Box paths, red suite | fixed (see Omar P1.1); the true count is above | `Verification.test_no_box_paths_in_the_skill_docs` | c261f29 |
+| K-P1.1 | Box paths, red suite | fixed (see Course Producer P1.1); the true count is above | `Verification.test_no_box_paths_in_the_skill_docs` | c261f29 |
 | K-P1.2 / 1 | NaN or Infinity timestamps pass QA and the normaliser | `missing_fields` flags a start, end or prob that is not a finite number; `asr_qa.py` fails the contract check; `normalize_words.py` raises, exit 2, writes nothing; a missing time is an error, not a KeyError | `KarimFixes.test_nan_inf_and_non_number_times_fail_qa_and_are_not_written_by_the_normaliser` | c261f29 |
 | K-P1.3 / 2 | `--decisions` typos accepted; positional ids | values are exactly script, spoken or drop (`Script`, `nonsense`, empty, null all rejected), unknown ids and a non-object file are errors (exit 2, no output); ids are content based, `d@TIME-HASH6` | `KarimFixes.test_decisions_with_unknown_values_ids_or_shape_exit_nonzero_and_write_nothing`, `test_deviation_ids_are_content_based_and_survive_removing_another_deviation` | c261f29 |
 | K-P2.1 / 4 | Misspelt watcher variable | your decision implemented: any `VP_GPU_*` name that is not known prints an error naming it (with a "did you mean") and answers hold, exit 75; never run, never CPU; documented in SKILL.md and the gate contract | `test_misspelt_vp_gpu_variable_is_a_loud_hold_never_a_run_or_cpu`, `test_misspelt_variable_through_the_clis_gives_75_with_the_name_on_stderr` | c261f29 |
 | K-P2.2 / 9 | Watcher contract vs the real watcher | the watcher branch head I read (37387fc) has `scripts/gate.py` with exit 0 / 75 / 3 and JSON `decision`; its `gpu_gate.sh` also uses 75 and 3 (no 76 in that version; I read the source and ran gate.py on a box without a GPU: `no_gpu`, exit 3, through `gpu_gate.py`). The lookup only ever runs a `gate.py` (env, then the two repo paths), never `gpu_gate.sh`. Any other exit (76 included) is a watcher_error hold. No adapter was needed, so none was added | `test_watcher_lookup_prefers_the_gate_py_contract_never_the_shell_helper`, `GpuGate.test_gpu_watch_branch_path_and_env_are_found_and_obeyed` (fake watcher through a real subprocess) | c261f29 |
-| K-P2.3 | `--dry-run` exit code | gate's code (see Omar P2.3) | `RunAsr.test_dry_run_exits_with_the_gates_code_and_loads_nothing` | c261f29 |
+| K-P2.3 | `--dry-run` exit code | gate's code (see Course Producer P2.3) | `RunAsr.test_dry_run_exits_with_the_gates_code_and_loads_nothing` | c261f29 |
 | K-P2.4 / 7 | QA output does not say the thresholds are interim | every result prints `interim thresholds (unmeasured first guesses...)` with the key list, and the report has `thresholds_interim` | `test_qa_output_and_report_say_which_thresholds_are_interim` | c261f29 |
 | K-P2.5 / 5 | Audio end checked on the last list entry only | uses the maximum word end | `test_audio_end_uses_the_latest_word_end_not_the_last_list_entry` | c261f29 |
 | K-P2.6 / 5 | Words without prob skipped | counted: listed, and the confidence check warns | `test_words_without_prob_are_a_warning_not_skipped` | c261f29 |
 | K-P2.7 / 6 | Literals | beam from `asr.language_policy.decoding.beam_size`, retry from `asr.gate.default_retry_after_s`, new keys `asr.qa.zero_len_epsilon_s`, `overlap_tolerance_s`, `start_order_tolerance_s` (all in `asr.qa.unmeasured`) | `test_former_literals_come_from_the_house_file`, `test_beam_and_retry_defaults_follow_the_house_file` | c261f29 |
-| K-P2.8 | `local-locked` only meant model.bin exists; ctc_align unverified | see Omar P1.2 and P1.2b | `RunAsr.*`, `CtcPinned.*` | c261f29 |
+| K-P2.8 | `local-locked` only meant model.bin exists; ctc_align unverified | see Course Producer P1.2 and P1.2b | `RunAsr.*`, `CtcPinned.*` | c261f29 |
 | K-P2.9 / 8 | `spoken_vs_script.py` crashes, exit 1 | malformed input (dict without words, `text` field, missing or string or NaN times, list of strings, blank word, empty ASR list, empty script, bad JSON, missing file) gives one `error:` line and exit 2; 1 is only "differs" with `--fail-on-diff`; the long key wins (`word` over `w`) like `words_schema` | `test_spoken_vs_script_malformed_input_is_exit_2_not_1`, `test_spoken_vs_script_long_key_wins_like_words_schema` | c261f29 |
 | K-P2.10 | Positional ids | content based (see K-P1.3) | same as K-P1.3 | c261f29 |
 | K-P2.11 / 10 | Smoke test weak | tone check stays; real-clip mode asserts nonzero words and QA exit 0; passes `--allow-unpinned` | `test_smoke_test_passes_the_override_and_has_a_real_clip_qa_assertion`, plus the real run above | c261f29 |
@@ -51,7 +51,7 @@ Round 1 was 82c3a09 (Omar: NOT OK to merge; Karim: MERGE AFTER; my "245 OK" clai
 | M7 | Mutant: Arabic folding removed | killed (alef variants, ta marbuta, alef maqsura, diacritics) | `test_arabic_letter_folding` | c261f29 |
 | M8 | No test of the speech-rate warning | added, both directions | `test_speech_rate_warning_fires_both_ways` | c261f29 |
 
-Not re-run: Karim's 43-mutant harness (it is in his scratch folder); the seven survivors and the speech-rate check are covered by the tests above, each written to fail when its mutation is applied.
+Not re-run: the orchestrator's 43-mutant harness (it is in his scratch folder); the seven survivors and the speech-rate check are covered by the tests above, each written to fail when its mutation is applied.
 
 ## Test evidence
 - Full suite, `python3 -m unittest discover -s tests`, run on the tree of the fix commit: **298 tests, OK, 3 skipped** (the two optional smoke tests and the older skip). Round 1 was 245 tests with 1 FAIL (the box-path test), not "245 OK". Skill tests: 102 in `tests/test_transcription.py` (49 before). Logs under `.chaos-engine-state/logs/`: `transcription-r2-full-tests.log` (first run, 2 FAIL, both the box path in this file), `transcription-r3-final-tests.log` (the 298).
@@ -69,17 +69,17 @@ Not re-run: Karim's 43-mutant harness (it is in his scratch folder); the seven s
 - CER on texts over 6000 characters is an upper bound (block diff); fine for a gate, not a score.
 - Watcher lease flags (`--lease --pid`) not adopted: an unknown flag could break other watchers; the contract is unchanged.
 
-## Karim (test automation): please check
+## Orchestrator (test automation): please check
 1. The refusal matrix in `RunAsr` (no copy, wrong size, same-size corruption, wrong hash with the override, engine mismatch) and the marker cache rule (size every run, hash on first use or `--verify`, marker invalid after an mtime change).
 2. The gate matrix in `GpuGate` (missing binary vs failing query vs unreadable temperature) and that `--dry-run` exit codes match.
 3. `qa.yaml` against the skill-tree builder once that branch lands; and the lock against the setup branch's `check_ab_policy.py`.
 
-## Omar (course producer, ASR user): please check
+## Course Producer (course producer, ASR user): please check
 1. Does each of your findings have its fix and a test in the table?
 2. Run `asr_qa.py --script` and `--deviations --require-decisions` on your real files and tell me which limits (all unmeasured) were false alarms or misses.
 3. `--allow-unpinned` is the only way to run without a locked model; is that acceptable for course trials?
 
-## Open decisions for Mohab
+## Open decisions for the owner
 1. Retire the legacy auto-CPU path (`transcribe_words.py` + `asr_profile.py`) or keep it for old episodes? Recommended: keep until the next episode, then make it a thin wrapper over this skill.
 2. `anime-portrait-talking-rig/scripts/words.py` (CPU float32, `small.en`) bypasses the GPU gate. Move it to the gate?
 3. CTC alignment needs torch, torchaudio and transformers, which no lock file pins. Pin them in the setup branch once versions are measured on the ROG.

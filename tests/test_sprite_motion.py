@@ -1,5 +1,5 @@
-"""Pixel presenter sprite rule (owner Mohab 2026-12-12): pop or animated only, never a 2-frame alternation;
-required in OMG (Pixel Ahmed), optional add-on for Automatest and other brands, decided by the brand kit. CPU only."""
+"""Pixel presenter sprite rule (owner the owner 2026-12-12): pop or animated only, never a 2-frame alternation;
+required in OMG (Pixel Companion), optional add-on for Automatest and other brands, decided by the brand kit. CPU only."""
 import json
 import os
 import shutil
@@ -8,6 +8,10 @@ import sys
 import tempfile
 import unittest
 from pathlib import Path
+import sys as _sys
+if str(Path(__file__).resolve().parent) not in _sys.path:
+    _sys.path.insert(0, str(Path(__file__).resolve().parent))
+from overlay_support import overlay_path  # private brand overlay fallback
 
 ROOT = Path(__file__).resolve().parents[1]
 TPL = ROOT / "skills/remotion-vertical-short/templates"
@@ -124,12 +128,12 @@ class Exports(unittest.TestCase):
         r = self.check(); self.assertEqual(r.returncode, 0, r.stdout)
 
     # --- required (OMG) vs optional (other brands)
-    def test_omg_requires_pixel_ahmed(self):
+    def test_omg_requires_pixel_companion(self):
         def omg(k):
-            k["style_pack"] = "omg-retro-8bit"; k["assets"]["character"].pop("required", None); k["assets"]["character"]["name"] = "Pixel Ahmed"
+            k["style_pack"] = "retro-8bit"; k["assets"]["character"].pop("required", None); k["assets"]["character"]["name"] = "Pixel Companion"
         plan, _ = self.export(omg, shots={})
         self.assertTrue(plan["sprite"]["required"]); self.assertEqual(plan["sprite"]["appearances"], [])
-        r = self.check(); self.assertEqual(r.returncode, 1, r.stdout); self.assertIn("Pixel Ahmed", r.stdout)
+        r = self.check(); self.assertEqual(r.returncode, 1, r.stdout); self.assertIn("Pixel Companion", r.stdout)
         self.assertIn("FAIL mascot", self.gate())
         plan, _ = self.export(omg)
         self.assertEqual(self.check().returncode, 0)
@@ -137,7 +141,7 @@ class Exports(unittest.TestCase):
 
     def test_omg_kit_required_true_and_sprite_present_passes(self):
         def omg(k):
-            k["style_pack"] = "omg-retro-8bit"; k["assets"]["character"]["required"] = True
+            k["style_pack"] = "retro-8bit"; k["assets"]["character"]["required"] = True
         plan, _ = self.export(omg)
         self.assertTrue(plan["sprite"]["required"]); self.assertEqual(self.check().returncode, 0)
 
@@ -274,13 +278,14 @@ class HouseAndDocs(unittest.TestCase):
         self.assertEqual(SM["modes"], ["pop", "animated"])
         self.assertGreaterEqual(SM["animated"]["min_unique_frames"], 4)
         self.assertEqual(SM["banned_two_frame_alternation"]["unique_frames"], 2)
-        self.assertIn("omg-retro-8bit", SM["required_style_packs"])
+        self.assertIn("retro-8bit", SM["required_style_packs"])
         self.assertNotIn("automatest-tech", SM["required_style_packs"])
 
     def test_rule_is_documented(self):
         for p in ("skills/omg-shorts/SKILL.md", "skills/automatest-shorts/SKILL.md", "skills/brand-kit-manifest/SKILL.md",
                   "cards/aspects/shorts-formula.md"):
-            self.assertIn("shorts_formula.sprite_motion", (ROOT / p).read_text(encoding="utf-8"), p)
+            src = overlay_path(p) if p.startswith(("skills/omg-shorts/", "skills/automatest-shorts/")) else ROOT / p
+            self.assertIn("shorts_formula.sprite_motion", src.read_text(encoding="utf-8"), p)
         kit = json.loads((ROOT / "skills/brand-kit-manifest/templates/brand-kit.example.json").read_text(encoding="utf-8"))
         self.assertIn("required", kit["assets"]["character"])
 

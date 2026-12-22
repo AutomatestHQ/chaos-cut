@@ -1,5 +1,5 @@
 #!/usr/bin/env python
-"""Step 1 of the English dub chain: Chatterbox Nano voice clone (Mohab's real reference) -> trimmed 24 kHz mono wav.
+"""Step 1 of the English dub chain: Chatterbox Nano voice clone (the owner's real reference) -> trimmed 24 kHz mono wav.
 Pins: code ab55923c (src/chatterbox), weights ResembleAI/chatterbox-nano @ 71ccd1d0081b430592cea481f4307e764e07bc64.
 Defaults kept: temperature 0.8, top_k 1000, top_p 0.95, repetition 1.2, norm_loudness on. No exaggeration/cfg (unsupported on Nano).
 Perth watermark stays ON (do not strip)."""

@@ -18,6 +18,10 @@ CHAIN = ROOT / "shared/scripts/english_dub_chain"
 DRIVER = CHAIN / "run_english_dub_chain.sh"
 sys.path.insert(0, str(ROOT / "shared/scripts"))
 import house_standards  # noqa: E402
+import sys as _sys
+if str(Path(__file__).resolve().parent) not in _sys.path:
+    _sys.path.insert(0, str(Path(__file__).resolve().parent))
+from overlay_support import overlay_path  # private brand overlay fallback
 
 
 class ChainCase(unittest.TestCase):
@@ -178,7 +182,8 @@ class Routing(unittest.TestCase):
 
     def test_automatest_voice_and_english_dub_route_to_the_chain(self) -> None:
         for f in self.TARGETS:
-            t = (ROOT / f).read_text(encoding="utf-8")
+            src = overlay_path(f) if f.startswith(("cards/media-types/automatest-", "skills/automatest-training/")) else ROOT / f
+            t = src.read_text(encoding="utf-8")
             self.assertIn("shared/scripts/english_dub_chain/run_english_dub_chain.sh", t, f)
             self.assertIn("english-dub-chain.md", t, f)
 

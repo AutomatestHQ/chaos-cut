@@ -16,13 +16,17 @@ The repo is self-contained: [docs/setup/INSTALL.md](docs/setup/INSTALL.md) (step
 - Models, binaries, fonts (sha256-verified): `python3 scripts/setup/fetch_models.py --profile <p>`
 - Check everything: `python3 scripts/setup/doctor.py --profile <p>` (PASS/FAIL with a one-line fix)
 
-## 3-Mode Modular Architecture
+## Brand-Neutral Engine With Optional Brand Overlays
 
-| Mode | Resolution / FPS | Skill Modules | Music & Audio Bus | Framing & Companion Signature |
-| :--- | :--- | :--- | :--- | :--- |
-| **`omg-shorts`** | `1080x1920` (`9:16`, `30 fps`) | `skills/shorts-producer` + `skills/omg-shorts` | OST-adaptive 8-bit/16-bit instrumental score (-25 LUFS (house key bgm.under_voice_lufs), `-4.5 dB @ 2.4 kHz`) + -14 LUFS (house key loudness.integrated_lufs) voice | 4-mode CRT/split/gameplay/era-montage framing, human **`Pixel Ahmed`** 16-bit sprite, `Handjet` + `Press Start 2P`, `OMG // GAME STORY` (zero `#NN`), `- Ahmed ZoOoM -` teal pixel-ring outro |
-| **`automatest-shorts`** | `1080x1920` (`9:16`, `30 fps`) | `skills/shorts-producer` + `skills/automatest-shorts` | Futuristic Zen-Automation Meditation (`crystalline-pipeline`, `neural-breath`, `zero-flake-sanctuary`, `architects-horizon`) | Dynamic **`100%` Full-Speaker** on stress/hook/myth words vs. **`50/50` Half-and-Half `y=960` split** on technical keywords, **`Robo-Mohab`** 16-bit robotic pixel twin, white-plate `40px` wordmark bug, Night Navy `#00263F` single-`<span>` `<bdi>` captions |
-| **`automatest-training`** | `1920x1080` (`16:9`, `30 fps`) | `skills/automatest-training` | -14 LUFS (house key loudness.integrated_lufs) studio voice + subtle Zen harmonic chapter stingers (`-60 dBFS` clean silence during live code) | Light Wash `#E6F0F8->#FFFFFF` & Deep Blue `#00335C` stages (zero pixel sprites), persistent **Top Live Topic & 5-Step Scope HUD**, bottom-right `396x248px` **Mini-Presenter PiP Dock**, 4-state director (`studio_keynote`, `guided_scope_stage`, `fullscreen_live_code_run`, `split_compare_clinic`), left-center `#00263F` subtitles (`x: 64..1432`, `#FFD08A` terms + `#8CC8FF` `JetBrains Mono` code tokens, `0%` PiP overlap) |
+ChaosCut ships brand-neutral. Production modes are generic output formats; brand rules, brand kits, logos and presenter assets are loaded at runtime from an optional private brand overlay (see [skills/brand-overlay-loader/SKILL.md](skills/brand-overlay-loader/SKILL.md)).
+
+| Mode | Resolution / FPS | Skill Modules | Brand rules |
+| :--- | :--- | :--- | :--- |
+| **`retro-shorts`** | `1080x1920` (`9:16`, `30 fps`) | `skills/shorts-producer` + `skills/brand-overlay-loader` | retro pixel style pack; brand details come from the overlay |
+| **`automatest-shorts`** | `1080x1920` (`9:16`, `30 fps`) | `skills/shorts-producer` + `skills/brand-overlay-loader` | brand details come from the overlay |
+| **`automatest-training`** | `1920x1080` (`16:9`, `30 fps`) | `skills/brand-overlay-loader` | brand details come from the overlay |
+
+Overlay lookup order: `CHAOSCUT_BRAND_OVERLAY` (explicit directory), then `AUTOMATEST_BRAIN_DIR` (private Automatest brain checkout) or `CHAOSCUT_BRAND_OVERLAY_PATH` (one or more overlay directories separated by the OS path separator). With no overlay configured, runs use the neutral `shared/brand/brand.json` defaults.
 
 ## Repository Layout
 
@@ -39,9 +43,6 @@ video-producer/
 │   └── media-types/
 ├── skills/
 │   ├── shorts-producer/                               # Shared 9:16 5-phase 42-46s viral engine & 17-pt QC
-│   ├── omg-shorts/                                    # Mode 1: @OMG-OneMoreGame 8-bit gaming Shorts
-│   ├── automatest-shorts/                             # Mode 2: Automatest Brand v1.1 Zen-Automation Shorts
-│   ├── automatest-training/                           # Mode 3: Automatest 16:9 Studio Broadcast courses
 │   ├── anime-portrait-talking-rig/                    # Shared: CPU anime talking avatar (approved v4)
 │   ├── anime-character-package/                       # Shared: anime character resource package spec, validator, timeline, fframes render (no text)
 │   ├── ambient-background-package/                    # Shared: ambient animated background spec, validator, loop timeline, fframes render (no text), render QA
@@ -52,9 +53,9 @@ video-producer/
 │   ├── ai-generated-asset-provenance/                 # Shared: C2PA, terms, hidden provenance markers
 │   ├── avatar-likeness-voice-acceptance/              # Shared: blind likeness and voice acceptance
 │   ├── avatar-realistic-digital-twin/                 # Avatar family (a): photoreal twin, owner's choice only
-│   ├── avatar-pixel-companion/                        # Avatar family (c): Robo-Mohab / Pixel Ahmed sprites
+│   ├── avatar-pixel-companion/                        # Avatar family (c): pixel companion / pixel companion sprites
 │   ├── camera-moves/                                  # Shared: zoom, punch-in, angle cuts; rigid, capped, checked on the render
-│   ├── pixel-transform-intro/                         # OMG: Control v4 pixel dissolve + typed title card, face-safe
+│   ├── pixel-transform-intro/                         # retro: Control v4 pixel dissolve + typed title card, face-safe
 │   ├── motion-title-openers/                          # Handjet animated title opener, Arabic-safe, lint + frame checks
 │   ├── no-source-documentary-broll/                   # B-roll or film with no real source: licensed stills, beat-table gate, one camera move
 │   ├── motion-sfx-transitions/                        # SFX on the exact transition/reveal frame; Openverse licence gate, alignment + loudness checks
@@ -98,16 +99,16 @@ video-producer/
 │   ├── test_audio_overprocess_and_dereverb_qa.py
 │   ├── test_audio_scripts_run.py
 │   ├── test_automatest_brand_kit.py
-│   ├── test_automatest_video_from_drive.py
 │   ├── test_avatar_voice_dub_skills.py
 │   ├── test_backlog_mega_2026_12_14.py
 │   ├── test_bgm_zen_48.py
 │   ├── test_brand_logo_authenticity.py
+│   ├── test_brand_overlay.py
 │   ├── test_camera_fx.py
 │   ├── test_captions_hyphen_51.py
 │   ├── test_cards.py
 │   ├── test_content_tracks.py
-│   ├── test_karim_voice_avatar_skills.py
+│   ├── test_orchestrator_voice_avatar_skills.py
 │   ├── test_mediapipe_swap.py
 │   ├── test_models_lock_spdx.py
 │   ├── test_tile_planner.py
@@ -122,8 +123,7 @@ video-producer/
 │   ├── test_mgs_retro_followups.py
 │   ├── test_motion_gen_skills.py
 │   ├── test_no_duplicate_assets.py
-│   ├── test_omg_field_skills.py
-│   ├── test_qwen4_course_dub_lessons.py
+│   ├── test_qwen4_voice_env_lessons.py
 │   ├── test_repo_hygiene.py
 │   ├── test_qa_checklist.py
 │   ├── test_revamp_quality_tools.py
@@ -132,7 +132,7 @@ video-producer/
 │   ├── test_rog_digital_twin.py
 │   ├── test_round8.py
 │   ├── test_round9.py
-│   ├── test_round9_karim.py
+│   ├── test_round9_orchestrator.py
 │   ├── test_round10.py
 │   ├── test_gpu_watch.py
 │   ├── test_gpu_watch_protect.py
@@ -143,7 +143,7 @@ video-producer/
 │   ├── test_matting_flicker_e2e.py
 │   ├── test_mega_open_issues_108_109.py
 │   ├── test_studio_av_denoise_speed_telemetry.py
-│   ├── test_round10_omar.py
+│   ├── test_round10_producer.py
 │   ├── test_round11.py   # round 11: matte flicker wired into qa_gate, RVM blocked in the lock, stream_matte device and revision pins, CI timeouts
 │   ├── test_selfie_cam_restore.py
 │   ├── test_character_video_denoise.py
@@ -169,8 +169,6 @@ video-producer/
 │   ├── test_typography.py
 │   ├── test_speech_trim.py
 │   ├── test_source_ingest.py
-│   ├── test_sonic_v2_lessons.py
-│   ├── test_sonic_v3_prevention.py
 │   ├── test_harden_r3_edge_cases.py
 │   ├── test_matte_edge_and_vram_sizing.py
 │   ├── test_plan_stage_gate.py
@@ -230,7 +228,7 @@ video-producer/
 
 ## Which Skill To Load
 
-Script and audio in Mohab's own voice ("draft a script in my voice and speaking style, then generate the audio with my approved voice clone"): `skills/mohab-speaking-style` then `skills/mohab-voice-narration`; the render scripts and the exact ROG command sequence are in `shared/scripts/narration_render/README.md`.
+Script and audio in the owner's own voice ("draft a script in my voice and speaking style, then generate the audio with my approved voice clone"): `skills/brand-overlay-loader/SKILL.md` then `skills/brand-overlay-loader/SKILL.md`; the render scripts and the exact ROG command sequence are in `shared/scripts/narration_render/README.md`.
 
 The Task Router table in the top-level `SKILL.md` maps every task type to the skill(s) to load and covers every `skills/*/SKILL.md` (checked by `tests/test_skill_router.py`).
 
@@ -260,14 +258,13 @@ python3 shared/scripts/rog_digital_twin_runner.py audit-licenses
 python3 -m unittest discover -s tests -v
 ```
 
-<!-- BEGIN nova-field-skills (added by Nova; additive) -->
-## Field-tested stage skills (OMG)
+<!-- BEGIN shorts-director-field-skills (added by Shorts Director; additive) -->
+## Field-tested stage skills
 
-`skills/` also contains 21 brand-agnostic, single-purpose stage skills proven on rendered, reviewed OMG episodes (voice-led 1080x1920 Shorts):
-`brand-video-pipeline`, `brand-kit-manifest`, `voice-cleanup-loudness`, `loudness-mastering`, `aroll-edit-conform`, `presenter-matting`, `presenter-framing-vertical`, `word-captions-arabic-english`, `broll-fair-use-sourcing`, `asset-licences-log`, `retro-bgm-sfx`, `retro-sfx-synth`, `bgm-vocal-pocket-mix`, `remotion-vertical-short`, `short-cold-open`, `short-ending-freeze`, `end-card-stinger`, `video-qa-gate`, `external-review-triage`, `video-delivery-drive-and-publish`, `publish-metadata-preflight`. OMG index, overrides and lessons:
-`skills/omg-shorts/references/field-tested-stage-skills.md`, `skills/omg-shorts/references/field-tested-overrides.md`,
-`skills/omg-shorts/references/field-lessons-ep01-ep02.md`, `skills/omg-shorts/references/owner-preferences-and-gates.md`.
-<!-- END nova-field-skills -->
+`skills/` also contains 21 brand-agnostic, single-purpose stage skills proven on rendered, reviewed episodes (voice-led 1080x1920 Shorts):
+`brand-video-pipeline`, `brand-kit-manifest`, `voice-cleanup-loudness`, `loudness-mastering`, `aroll-edit-conform`, `presenter-matting`, `presenter-framing-vertical`, `word-captions-arabic-english`, `broll-fair-use-sourcing`, `asset-licences-log`, `retro-bgm-sfx`, `retro-sfx-synth`, `bgm-vocal-pocket-mix`, `remotion-vertical-short`, `short-cold-open`, `short-ending-freeze`, `end-card-stinger`, `video-qa-gate`, `external-review-triage`, `video-delivery-drive-and-publish`, `publish-metadata-preflight`. retro index, overrides and lessons:
+Brand-specific overrides live in the private brand overlay (`skills/brand-overlay-loader/SKILL.md`).
+<!-- END shorts-director-field-skills -->
 
 ## Standard way of working
 

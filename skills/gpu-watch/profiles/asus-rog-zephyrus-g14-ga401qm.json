@@ -1,7 +1,7 @@
 {
  "id": "asus-rog-zephyrus-g14-ga401qm",
  "priority": 100,
- "description": "ASUS ROG Zephyrus G14 GA401QM (Ryzen 9 5900HS, RTX 3060 Laptop 6 GB, asus-wmi fans). Mohab's ROG.",
+ "description": "ASUS ROG Zephyrus G14 GA401QM (Ryzen 9 5900HS, RTX 3060 Laptop 6 GB, asus-wmi fans). the GPU workstation.",
  "match": {
   "dmi_product": "GA401",
   "gpu_name": "RTX 3060 Laptop"
@@ -50,19 +50,19 @@
  "fan_control": {
   "kind": "auto",
   "prefer": [
-   "omg-fan"
+   "fans-during-jobs"
   ],
   "cmd": [
    "sudo",
    "-n",
-   "/usr/local/sbin/omg-fan"
+   "/usr/local/sbin/fans-during-jobs"
   ],
   "modes": {
    "stock": "stock",
    "render": "render",
    "full": "full"
   },
-  "install": "skills/rog-fan-control/scripts/install-omg-fan.sh (owner, one-time sudo)"
+  "install": "skills/rog-fan-control/scripts/install-fans-during-jobs.sh (owner, one-time sudo)"
  },
  "power_control": {
   "kind": "auto",

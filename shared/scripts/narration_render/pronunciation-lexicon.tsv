@@ -1,4 +1,4 @@
-# Pronunciation lexicon for narration in Mohab's approved English voice (Chatterbox Nano). Tab-separated; '#' lines are comments.
+# Pronunciation lexicon for narration in the owner's approved English voice (Chatterbox Nano). Tab-separated; '#' lines are comments.
 # term = the word as written in the script (matched case-sensitively as a whole word).
 # tts_spelling = what goes into the TTS INPUT only. The script, captions, ASR reference and delivered text keep the original word.
 # apply = always (respell everywhere) | on_slip (respell only in chunks whose ASR check slipped, via run_narration.sh or --respell-on-slip) | never (documented slip, fixed by another seed or a rewrite, no respelling).
@@ -10,7 +10,7 @@ term	tts_spelling	apply	asr_aliases	evidence	note
 Grok	Grock	on_slip		2026-12-13 ChaosEngine announcement: plain 'Grok' was heard as 'Groke' and 'Croke' in the agent-list chunks (F10, C01); 'Grock' fixed both	Respell only the slipped chunks; it is a name the model has no stable reading for.
 SHAFT	Shaft	on_slip	shaft	2026-12-13 chunk F12 ('you don't need SHAFT'): heard as 'Shaftee', 'chaff tea', 'Shafty' on five seeds; respelled 'Shaft' read right. Chunk F04 ('I built SHAFT') read right without it	Acronym spelled as a word; the capitals alone are not reliable at the end of a sentence.
 Claude		never	clawed|clawd	2026-12-13 whole-file ASR wrote 'clawed' for a correct 'Claude'	Correct reading; the alias only stops it counting as an error. One first-pass take was heard as 'plot code' and was fixed by another seed.
-Mohab		never		2026-12-13 one take heard as 'Mo Hub'	Fixed by a different seed, not by respelling. Ear-check the sign-off name every time.
+the owner		never		2026-12-13 one take heard as 'Mo Hub'	Fixed by a different seed, not by respelling. Ear-check the sign-off name every time.
 Try it		never		2026-12-13 one take of the call to action heard as 'Dry it'	Fixed by a different seed. A slip like this is a reason to render more seeds, not to respell.
 ChaosEngine		never	chaos engine	2026-12-13 ASR splits the product name into two words	Spoken right; the alias folds the split.
 ChaosTerminal		never	chaos terminal	2026-12-19 Automatest investor pitch: ASR splits the product name into two words	Spoken right; the alias folds the split.

@@ -3,15 +3,15 @@ schema: video-producer/skill-qa/v1
 skill: avatar-pixel-companion
 status: active
 items:
-- id: avatar-pixel-companion.presence_omg
-  title: Pixel Ahmed is on screen
-  description: Pixel Ahmed appears on every planned sprite beat, in his dock, outside the face box.
+- id: avatar-pixel-companion.presence_retro
+  title: pixel companion is on screen
+  description: pixel companion appears on every planned sprite beat, in his dock, outside the face box.
   kind: manual
   severity: blocker
   stage: compose
   when_all:
   - sprite
-  - brand_omg
+  - brand_retro
   dedupe_key: sprite.presence
   manual:
     how: Check each sprite beat on the contact sheet.
@@ -30,7 +30,7 @@ items:
     evidence: frame strip of one appearance
 - id: avatar-pixel-companion.sprite_motion_real
   title: Sprite motion is pop or a real animation, never a two-frame alternation
-  description: 'Plan and rendered sprite pixels: every appearance is mode pop (one still pose) or animated (enough distinct drawings); an A-B-A-B alternation fails. Required only where the brand kit requires the sprite (OMG: Pixel Ahmed).'
+  description: 'Plan and rendered sprite pixels: every appearance is mode pop (one still pose) or animated (enough distinct drawings); an A-B-A-B alternation fails. Required only where the brand kit requires the sprite (retro: pixel companion).'
   kind: mechanical
   severity: blocker
   stage: qa
@@ -87,7 +87,7 @@ items:
     evidence: zoom crop
 - id: avatar-pixel-companion.brand_correct
   title: Right character for the brand
-  description: Pixel Ahmed only in OMG; another brand uses its own presenter's sprite.
+  description: pixel companion only in retro; another brand uses its own presenter's sprite.
   kind: manual
   severity: blocker
   stage: compose

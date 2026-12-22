@@ -50,8 +50,8 @@ Related: `avatar-likeness-voice-acceptance` (acceptance gates), `meaning-first-d
 ## Licences
 Check the WEIGHTS licence, not just the code: several popular TTS models ship non-commercial weights. Record model, adapter base and every tool's licence in the notes.
 
-## Long scripts: announcements and narration in Mohab's voice
-For a script of a minute or more (chunking, best-of-N takes per chunk, ASR check and re-seeding, assembly, leveling with the long-file true-peak fallback) use `skills/mohab-voice-narration` and the scripts in `shared/scripts/narration_render/` (README with prerequisites and the exact command sequence). Write the script with `skills/mohab-speaking-style`. Voice assets are private to the ROG: `skills/mohab-voice-narration/references/voice-asset-backup.md`.
+## Long scripts: announcements and narration in the owner's voice
+For a script of a minute or more (chunking, best-of-N takes per chunk, ASR check and re-seeding, assembly, leveling with the long-file true-peak fallback) use `skills/brand-overlay-loader/SKILL.md` and the scripts in `shared/scripts/narration_render/` (README with prerequisites and the exact command sequence). Write the script with `skills/brand-overlay-loader/SKILL.md`. Voice assets are private to the ROG: `skills/brand-overlay-loader/SKILL.md`.
 
 ## Helper files
 - `scripts/blind_pair.py`, `scripts/pick_best_take.py`, `scripts/voice_metrics.py`, `scripts/render_log.py`, `scripts/dub_prep.py`, `scripts/ref_clip_selector.py` (bounded 5-pass un-transcribed reference-clip clarity selector plus `get_engine_ref_metadata`)
@@ -59,8 +59,8 @@ For a script of a minute or more (chunking, best-of-N takes per chunk, ASR check
 - `templates/preset.example.json`, `templates/baseline-wd2.example.json`, `templates/lexicon.example.tsv`, `templates/ab-notes.md`
 
 ## In video-producer (sync 2026-12-11)
-- Single source of truth: `MohabMohie/chaos-cut` `skills/tts-voice-clone-ab-tuning/SKILL.md`.
-- Names in backticks such as `video-qa-gate`, `voice-cleanup-loudness`, `word-captions-arabic-english` and `presenter-matting` refer to the general QA, loudness, caption and matting references maintained in this repo by Nova. Loudness target everywhere: -14 LUFS (house key loudness.integrated_lufs) (see the loudness reference).
+- Single source of truth: `the upstream repository` `skills/tts-voice-clone-ab-tuning/SKILL.md`.
+- Names in backticks such as `video-qa-gate`, `voice-cleanup-loudness`, `word-captions-arabic-english` and `presenter-matting` refer to the general QA, loudness, caption and matting references maintained in this repo by Shorts Director. Loudness target everywhere: -14 LUFS (house key loudness.integrated_lufs) (see the loudness reference).
 - Licences: check every new tool against `references/commercial-license-matrix.md` and `references/avatar-voice-dub-license-addendum.md`.
 - **Status (2026-12-11, owner's ear, blind): default Automatest course English dub voice = Chatterbox Nano (MIT) followed by DeepFilterNet3 (attenuation limit 24 dB) on the final mix and -14 LUFS (house key loudness.integrated_lufs) / -1.5 dBTP (house key loudness.true_peak_max_dbtp) house settings. The Qwen3-TTS LoRA "V" baseline is the fallback.** Same 8 lines, same video, same best-of-6 picker, same mix, -14 LUFS (house key loudness.integrated_lufs), atempo 1.0, only the model changed: the owner picked the Chatterbox side ("I like this one better. We need some noise cancelling and quality refinement. But it is the better pick."). Recipe, pins and caveats: `references/chatterbox-nano-default-voice.md`. V recipe and evidence stay in `references/approved-voice-baseline-v.md`.
 - Caveats that travel with the default: Chatterbox is retired upstream since Aug 2026 (no fixes; pin the GitHub commit and the weights revision, never `pip install` latest); every output carries Resemble's inaudible Perth watermark (leave it on); keep the course AI-audio disclosure; condition ONLY on the owner's real English voice.

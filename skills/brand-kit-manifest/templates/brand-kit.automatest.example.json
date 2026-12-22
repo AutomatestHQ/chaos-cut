@@ -121,7 +121,7 @@
       "hud": "assets/overlays/<hud>.png"
     },
     "character": {
-      "_note": "Pixel presenter sprite of THIS video's own presenter (OMG: Pixel Ahmed; Automatest and other projects: that video's presenter, who may be Mohab or someone else): transparent RGBA, same canvas size, one file per state.",
+      "_note": "Pixel presenter sprite of THIS video's own presenter (retro: pixel companion; Automatest and other projects: that video's presenter, who may be the owner or someone else): transparent RGBA, same canvas size, one file per state.",
       "dir": "assets/sprites/<character>/frames",
       "states": {
         "idle": "frame_01_idle.png",
@@ -133,7 +133,7 @@
       "name": "pixel sprite of the video's presenter",
       "presenter": "<the presenter this sprite depicts>",
       "required": false,
-      "_required_note": "true = the sprite must appear (OMG kit: true, Pixel Ahmed is required). false or absent on a non-OMG kit = optional add-on. Motion rule for every brand: house shorts_formula.sprite_motion (mode pop or animated, never a 2-frame alternation).",
+      "_required_note": "true = the sprite must appear (retro kit: true, pixel companion is required). false or absent on a non-retro kit = optional add-on. Motion rule for every brand: house shorts_formula.sprite_motion (mode pop or animated, never a 2-frame alternation).",
       "cycles": {
         "_note": "optional: mode 'animated' drawings, drawing name -> frame file (a cycle lists >= shorts_formula.sprite_motion.animated.min_unique_frames distinct drawing names in the storyboard pixelMotion.frames)",
         "walk_01": "walk_01.png"
@@ -157,7 +157,7 @@
     "source": "brand",
     "game": null,
     "fallback": "brand",
-    "_note": "source: brand | per-video-game. OMG: per-video-game palette matching the featured game (name it in game), falling back to the OMG brand colours. text/highlight/card colours must keep caption legibility (house typography.palette).",
+    "_note": "source: brand | per-video-game. retro: per-video-game palette matching the featured game (name it in game), falling back to the retro brand colours. text/highlight/card colours must keep caption legibility (house typography.palette).",
     "text": "#FFFFFF",
     "highlight": "#FACC15",
     "card": "#FFFFFF",

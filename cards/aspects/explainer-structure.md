@@ -3,7 +3,7 @@ name: explainer-structure
 description: >-
   Use when scripting or storyboarding an explainer, course segment, gaming-story video or narrated animation: beat order, words per scene, one concept per scene, graphics ahead of the word, open loops and callbacks.
 owns: [explainer]
-owner: Nova (shared)
+owner: Shorts Director (shared)
 ---
 # Aspect card: explainer-structure
 
@@ -48,4 +48,4 @@ python3 shared/scripts/house_standards.py get explainer   # budgets for the beat
 - [ ] graphics lead their words; nothing narrated that the picture already shows
 
 ## Level 3 detail (scripts, templates, field lessons)
-- `skills/automatest-training` (course explainers), `skills/remotion-vertical-short` (Remotion build)
+- `skills/brand-overlay-loader/SKILL.md` (course explainers), `skills/remotion-vertical-short` (Remotion build)

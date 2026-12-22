@@ -1,7 +1,7 @@
 {
  "schema": "video-producer/publish-manifest/v1",
  "video_id": "ep03-example",
- "brand": "OMG",
+ "brand": "retro",
  "format": "short",
  "platform": "youtube",
  "final_file": "renders/ep03_final.mp4",
@@ -57,7 +57,7 @@
     "kind": "voice",
     "file": "audio/presenter_voice_cleaned_14lufs.wav",
     "provenance": "own-recording",
-    "performer": "Pixel Ahmed",
+    "performer": "pixel companion",
     "recorded_on": "2026-12-07"
    },
    {
@@ -97,7 +97,7 @@
    "shocking_gameplay_focus": false,
    "first_seconds_checked_s": 15,
    "self_rating": "all_ads",
-   "reviewed_by": "Nova",
+   "reviewed_by": "Shorts Director",
    "reviewed_on": "2026-12-12"
   },
   "originality": {
@@ -124,7 +124,7 @@
   "ai_music_main_focus": false,
   "ai_presenter": false,
   "voice_clone_consent": {
-   "by": "Ahmed",
+   "by": "the presenter",
    "on": "2026-12-01",
    "ref": "consent note kept in the episode folder"
   },

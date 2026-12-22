@@ -3,7 +3,7 @@ GPU is preferred (owner t80u, 2026-12-12). Auto mode asks the gpu-watch schedule
 asr.gpu.vram_mib_measured MiB with the CPU lane allowed. The scheduler reads the watcher snapshot when it is fresh, otherwise one
 direct nvidia-smi reading; a transient failed reading is retried for rog.watch.unknown_wait_s; GPU busy waits rog.watch.gpu_wait_s.
 It picks the GPU when the VRAM fits under the rog.vram guard after other leases (required free = total - guard + model, never
-below asr.gpu.free_vram_mib_min) and the box is not hot. Unknown VRAM never keeps the GPU (Omar P1): after the wait window the
+below asr.gpu.free_vram_mib_min) and the box is not hot. Unknown VRAM never keeps the GPU (Course Producer P1): after the wait window the
 scheduler chooses the CPU lane and the reason is returned. An explicit --device cuda bypasses the VRAM check.
 Pure helper (no heavy imports) so it can be tested without faster-whisper. Rules: cards/aspects/captions-ar-en.md."""
 import os, subprocess, sys, time

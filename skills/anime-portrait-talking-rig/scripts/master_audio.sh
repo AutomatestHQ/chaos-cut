@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Master a voice wav to the house integrated loudness, true peak <= the house true-peak ceiling (owner decision 2026-12-11, Nova), 48 kHz mono, with NO speed or pitch change (gain + limiter only).
+# Master a voice wav to the house integrated loudness, true peak <= the house true-peak ceiling (owner decision 2026-12-11, Shorts Director), 48 kHz mono, with NO speed or pitch change (gain + limiter only).
 # Usage: master_audio.sh in.wav out48k.wav [target_lufs=house loudness.integrated_lufs]
 set -euo pipefail
 IN="$1"; OUT="$2"; HS="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)/../../../shared/scripts/house_standards.py"; hs() { python3 "$HS" get "$1"; }   # house numbers: no literal fallback

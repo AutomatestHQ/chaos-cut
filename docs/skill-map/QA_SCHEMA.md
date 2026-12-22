@@ -68,9 +68,9 @@ A skill declares **either** `items` **or** `none: <reason>`. There is no silent 
 | `status` | `active` (default) is built; `pending` is declared but not built yet (a branch registering ahead of its code) |
 
 ## Features (conditions)
-A feature is a tag that is true or false for one video. Most are derived from the plan by data rules; a plan may add more in its `features:` list. Current tags (see the registry for the rules): `short_vertical`, `text_cards`, `brand_omg`, `brand_automatest`, `presenter_footage`, `sprite`, `captions_arabic`, `mixed_script_captions`, `broll`, `music`, `sfx`, `anime`, `ambient_background`, `tts_voice`, `english_dub_chain`, `gpu`, `ai_asset`, and explicit-only `matte`, `denoise`, `colour_grade`, `outside_review`, `voice_training`.
+A feature is a tag that is true or false for one video. Most are derived from the plan by data rules; a plan may add more in its `features:` list. Current tags (see the registry for the rules): `short_vertical`, `text_cards`, `brand_retro`, `brand_automatest`, `presenter_footage`, `sprite`, `captions_arabic`, `mixed_script_captions`, `broll`, `music`, `sfx`, `anime`, `ambient_background`, `tts_voice`, `english_dub_chain`, `gpu`, `ai_asset`, and explicit-only `matte`, `denoise`, `colour_grade`, `outside_review`, `voice_training`.
 
-Derive rules: `{template_prefix: omg}` or `{path: dotted.plan.path, <test>}` with one test of `truthy: true`, `nonempty: true`, `equals: value`, `token: ar` (a lowercase word of a string split on non-alphanumerics, so `ar-primary-en-inline` has tokens ar, primary, en, inline). `derive_any` is true when any rule matches; `derive_all` when all match.
+Derive rules: `{template_prefix: retro}` or `{path: dotted.plan.path, <test>}` with one test of `truthy: true`, `nonempty: true`, `equals: value`, `token: ar` (a lowercase word of a string split on non-alphanumerics, so `ar-primary-en-inline` has tokens ar, primary, en, inline). `derive_any` is true when any rule matches; `derive_all` when all match.
 
 **Register a new tag** in your own `qa.yaml` under `features:` (preferred, no shared file to conflict on) or in `shared/qa-features.json`. A tag is registered once; a duplicate is an error.
 

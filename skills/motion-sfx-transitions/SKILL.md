@@ -1,7 +1,7 @@
 ---
 name: motion-sfx-transitions
 description: >-
-  Use when whooshes, hits and UI ticks must land on the transition and reveal frames of a Remotion motion graphic (title opener, B-roll board, launch or tutorial video): cue list from the same timing as the picture, licensed sounds (self-synthesised by default for OMG, Openverse CC0, PD or CC BY with an automatic credit line), sample-accurate placement in Remotion, alignment and loudness checks.
+  Use when whooshes, hits and UI ticks must land on the transition and reveal frames of a Remotion motion graphic (title opener, B-roll board, launch or tutorial video): cue list from the same timing as the picture, licensed sounds (self-synthesised by default for retro, Openverse CC0, PD or CC BY with an automatic credit line), sample-accurate placement in Remotion, alignment and loudness checks.
 ---
 
 # Motion SFX on the exact frame (Remotion)
@@ -13,11 +13,11 @@ Owner request pt131u (2026-12-12): explore the sound-effect tools from the Moata
 - You need a recorded whoosh or hit the synth kit cannot make, from a free-to-reuse source.
 
 ## Do not use when
-- Music beds and the voice mix: `retro-bgm-sfx` and `bgm-vocal-pocket-mix`. OMG Shorts keep the self-synthesised kit (`retro-sfx-synth`) as the default source; Openverse only when the 8-bit kit has nothing that fits.
+- Music beds and the voice mix: `retro-bgm-sfx` and `bgm-vocal-pocket-mix`. retro Shorts keep the self-synthesised kit (`retro-sfx-synth`) as the default source; Openverse only when the 8-bit kit has nothing that fits.
 - Final loudness: `loudness-mastering` (this skill calls it, it does not replace it).
 
 ## Sources, in order
-1. **Self-synthesised** (`retro-sfx-synth/scripts/synth_sfx.py`): own work, no licence row beyond "own work". Default for OMG.
+1. **Self-synthesised** (`retro-sfx-synth/scripts/synth_sfx.py`): own work, no licence row beyond "own work". Default for retro.
 2. **Openverse** (`scripts/openverse_fetch.py`, api.openverse.org, anonymous): only CC0, public domain mark and CC BY (credit line written automatically); NC, ND, SA and unknown are refused at fetch. Every file gets a row in the project `sfx.json` with sha256 and credit.
 3. **earshot** (MIT, CPU, renders sounds learned from CC0 and public-domain recordings; output is yours without credit): installed and wrapped by `skills/earshot-sfx` (render, check, licence row in the same `sfx.json`). Use it for realistic foley, UI and impact sounds; place the files with this skill.
 Never rip a sound from a game, an OS or a brand.

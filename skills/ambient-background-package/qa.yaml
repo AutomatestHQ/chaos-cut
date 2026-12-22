@@ -15,8 +15,8 @@ items:
     args: "PACKAGE --strict --qa --for-brand BRAND"
     pass: exit code 0
 - id: ambient-background-package.scope_brand_allowed
-  title: Background scope is OMG, Automatest or school, and no anime character is used in OMG
-  description: Ambient backgrounds are allowed for OMG, Automatest and school projects. Anime characters stay excluded from OMG.
+  title: Background scope is retro, Automatest or school, and no anime character is used in retro
+  description: Ambient backgrounds are allowed for retro, Automatest and school projects. Anime characters stay excluded from retro.
   kind: mechanical
   severity: blocker
   stage: plan
@@ -84,7 +84,7 @@ items:
     pass: exit code 0 and no edge smear error
 - id: ambient-background-package.declared_blur
   title: Depth-of-field blur only when declared, light and eased
-  description: An optional uniform blur of the background layers while a presenter, character, text card or B-roll overlay is in front, declared per foreground interval with eased ramps and under the radius cap. Undeclared blur fails the edge-smear check. For OMG pixel art the blur never touches the foreground sprite or text.
+  description: An optional uniform blur of the background layers while a presenter, character, text card or B-roll overlay is in front, declared per foreground interval with eased ramps and under the radius cap. Undeclared blur fails the edge-smear check. For retro pixel art the blur never touches the foreground sprite or text.
   kind: mechanical
   severity: major
   stage: compose
@@ -131,19 +131,19 @@ items:
     args: "VIDEO.mp4 --package PACKAGE"
     pass: exit code 0
 - id: ambient-background-package.omg_pixel_profile
-  title: OMG backgrounds keep the 8-bit pixel look
-  description: Integer pixel grid, limited palette from the OMG brand or the featured game, hard alpha, no rotation, no smooth fades, nearest sampling, stepped animation where declared.
+  title: retro backgrounds keep the 8-bit pixel look
+  description: Integer pixel grid, limited palette from the retro brand or the featured game, hard alpha, no rotation, no smooth fades, nearest sampling, stepped animation where declared.
   kind: mechanical
   severity: major
   stage: compose
-  when_all: [ambient_background, brand_omg]
+  when_all: [ambient_background, brand_retro]
   thresholds:
-  - {key: ambient.omg_pixel.palette_max_colors, op: "<=", label: palette colours}
-  - {key: ambient.omg_pixel.palette_adherence_pct_min, op: ">=", label: palette adherence pct}
-  - {key: ambient.omg_pixel.partial_alpha_pct_max, op: "<=", label: partial alpha pct}
+  - {key: ambient.retro_pixel.palette_max_colors, op: "<=", label: palette colours}
+  - {key: ambient.retro_pixel.palette_adherence_pct_min, op: ">=", label: palette adherence pct}
+  - {key: ambient.retro_pixel.partial_alpha_pct_max, op: "<=", label: partial alpha pct}
   check:
     script: skill:ambient-background-package/scripts/validate_ambient_package.py
-    args: "PACKAGE --for-brand omg"
+    args: "PACKAGE --for-brand retro"
     pass: exit code 0 and no pixel profile error
 - id: ambient-background-package.presenter_composite_zone
   title: Salient motion stays out of the presenter silhouette, face and headroom
@@ -152,7 +152,7 @@ items:
   severity: major
   stage: compose
   when_all: [ambient_background]
-  when_any: [matte, presenter_footage, brand_omg]
+  when_any: [matte, presenter_footage, brand_retro]
   thresholds:
   - {key: ambient.presenter.energy_ratio_max, op: "<=", label: motion energy ratio inside the presenter zone}
   - {key: ambient.presenter.readability_contrast_min, op: ">=", label: readability contrast behind the presenter}

@@ -65,8 +65,8 @@ Use `shared/scripts/english_dub_chain/cue_manifest.py` (`schema_version = 1`) to
 - **Egyptian Arabic dialect-mapping verification:** Never assume generic Arabic or upstream multi-dialect labels map accurately to Egyptian Arabic (Masri). Before locking `direction`, `instruct`, or `voice_override`, verify the mapping on a native Egyptian Arabic sample with inline English technical terms by owner ear-check rather than trusting MSA defaults or unverified dialect tags.
 
 ## In video-producer (sync 2026-12-11)
-- Single source of truth: `MohabMohie/chaos-cut` `skills/meaning-first-dub-localization/SKILL.md`.
-- Names in backticks such as `video-qa-gate`, `voice-cleanup-loudness`, `word-captions-arabic-english` and `presenter-matting` refer to the general QA, loudness, caption and matting references maintained in this repo by Nova. Loudness target everywhere: -14 LUFS (house key loudness.integrated_lufs) (see the loudness reference).
+- Single source of truth: `the upstream repository` `skills/meaning-first-dub-localization/SKILL.md`.
+- Names in backticks such as `video-qa-gate`, `voice-cleanup-loudness`, `word-captions-arabic-english` and `presenter-matting` refer to the general QA, loudness, caption and matting references maintained in this repo by Shorts Director. Loudness target everywhere: -14 LUFS (house key loudness.integrated_lufs) (see the loudness reference).
 - Licences: check every new tool against `references/commercial-license-matrix.md` and `references/avatar-voice-dub-license-addendum.md`.
 - **Rule for every dub in this repo:** never speed up speech (atempo 1.0, no time-stretch). If a line does not fit, rephrase it shorter or add a pause; the old 0.88-1.15x atempo clamp is retired.
 

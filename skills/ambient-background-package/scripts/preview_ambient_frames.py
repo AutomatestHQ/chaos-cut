@@ -41,7 +41,7 @@ class Preview:
             cw, ch = s["cell_size"]
             self.cells[s["id"]] = [sh.crop((k * cw, 0, (k + 1) * cw, ch)) for k in range(int(s.get("cells", 1)))]
         self.sprite_meta = {s["id"]: s for s in manifest["sprites"]}
-        self.pixel = am.style_of(manifest) == "omg-pixel"
+        self.pixel = am.style_of(manifest) == "retro-pixel"
         self.by_slot: dict[str, list[dict]] = {k: [] for k in am.SLOTS}
         for sp in tl["sprites"]:
             self.by_slot[sp["slot"]].append(sp)

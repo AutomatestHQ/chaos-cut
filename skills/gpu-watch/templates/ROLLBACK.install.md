@@ -9,7 +9,7 @@
 | `~/.local/state/gpuwatch/` (snapshots, leases, logs) | `rm -r ~/.local/state/gpuwatch` |
 | queued or running jobs (`queue.json`, `jobs/`, units `gpujob-*`) | `gpusched list` then `gpusched cancel ID` per job; stopping the watcher does NOT stop running jobs (separate units): `systemctl --user stop 'gpujob-*'` stops them all |
 | protection pauses (SIGSTOP) | the watcher resumes every paused job when it stops; by hand: `kill -CONT -- -<pgid>` or `gpuwatch protect` to see what is paused |
-| fans / power profile changed by the governor | restored automatically when the unit stops; by hand: `sudo -n /usr/local/sbin/omg-fan stock` and `powerprofilesctl set <your profile>` |
+| fans / power profile changed by the governor | restored automatically when the unit stops; by hand: `sudo -n /usr/local/sbin/fans-during-jobs stock` and `powerprofilesctl set <your profile>` |
 
 All of it in one step: `bash <this dir>/uninstall.sh` (`--dry-run` to preview, `--keep-files` to only stop and unlink).
 Pause without removing: `systemctl --user stop gpuwatch`. Nothing here relaunches any other application; no system file is changed.

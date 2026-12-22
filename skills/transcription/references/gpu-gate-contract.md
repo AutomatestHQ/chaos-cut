@@ -26,7 +26,7 @@ Anything else is **hold with reason `watcher_error`** (non-zero exit other than 
 - `nvidia-smi` present but the query fails, times out or prints something unparsable -> `hold` (exit 75), so `--wait` retries (a busy or waking driver is not a missing GPU).
 - GPU temperature unreadable -> `hold`. CPU temperature unreadable -> `hold` while `asr.gate.cpu_temp_required` is true (default; set false on a machine whose CPU sensor is not recognised).
 - Hottest of GPU temperature and CPU Tctl/coretemp >= `rog.thermal.pause_c` -> `hold`.
-- Free VRAM < `max(asr.gpu.free_vram_mib_min, total - rog.vram guard + asr.gpu.vram_mib_measured)` -> `hold` (same formula as Omar's `asr_profile.required_free_mib`; a test pins them equal).
+- Free VRAM < `max(asr.gpu.free_vram_mib_min, total - rog.vram guard + asr.gpu.vram_mib_measured)` -> `hold` (same formula as the course producer's `asr_profile.required_free_mib`; a test pins them equal).
 - else `run`.
 
 ## Caller behaviour (`transcribe.py`)

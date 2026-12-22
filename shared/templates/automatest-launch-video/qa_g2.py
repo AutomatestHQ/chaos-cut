@@ -474,7 +474,7 @@ def main(argv=None):
     ap.add_argument('--back-chunks', nargs='*', default=[]); ap.add_argument('--front-chunks', nargs='*', default=[])
     ap.add_argument('--provenance-report', default='', help='optional JSON from hidden_markers.py report; printed for information, never a gate')
     ap.add_argument('--director-report', default='')
-    ap.add_argument('--avatar-pkg', default='', help='avatar package dir (reads character.json mouth_box or masks/*mouth*.png; defaults to locked anime-mohab-v4final2 box)')
+    ap.add_argument('--avatar-pkg', default='', help='avatar package dir (reads character.json mouth_box or masks/*mouth*.png; defaults to locked anime-presenter-v4 box)')
     ap.add_argument('--brand-kit', default=DEFAULT_BRAND_KIT)
     ap.add_argument('--kit-source', default=DEFAULT_KIT_SOURCE)
     ap.add_argument('--reveal-source', default=DEFAULT_REVEAL_SOURCE)

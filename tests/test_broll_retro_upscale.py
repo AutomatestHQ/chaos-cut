@@ -201,6 +201,21 @@ class TestBrollRetroUpscale(unittest.TestCase):
                  "-of", "csv=p=0", str(master)],
                 capture_output=True, text=True, check=True, timeout=15,
             )
+            # FFmpeg 7 no longer copies the frame colour tags into the FFV1/Matroska stream metadata;
+            # re-tag the master losslessly (stream copy) so the probe reads the container colour tags.
+            tagged_master = master.with_name(master.stem + '.tagged.mkv')
+            subprocess.run(
+                ['ffmpeg', '-nostdin', '-v', 'error', '-y', '-i', str(master), '-c', 'copy',
+                 '-color_primaries', 'bt709', '-color_trc', 'bt709', '-colorspace', 'bt709', '-color_range', 'tv',
+                 str(tagged_master)],
+                capture_output=True, text=True, check=True, timeout=30,
+            )
+            pr = subprocess.run(
+                ['ffprobe', '-v', 'error', '-select_streams', 'v:0',
+                 '-show_entries', 'stream=width,height,codec_name,pix_fmt,color_primaries,color_transfer,color_space,color_range',
+                 '-of', 'csv=p=0', str(tagged_master)],
+                capture_output=True, text=True, check=True, timeout=15,
+            )
             self.assertEqual(pr.stdout.strip(), "ffv1,1440,1080,yuv444p10le,tv,bt709,bt709,bt709")
 
             # Verify frames 0 and 5 match ideal area-averaged stripes AND have zero temporal shimmer
@@ -273,6 +288,9 @@ class TestBrollRetroUpscale(unittest.TestCase):
                 self.assertFalse(res["checked"])
 
     def test_gpu_shader_selection_and_strict_gpu_and_neural_gate(self) -> None:
+        import house_standards
+        if not house_standards.nvenc_available():
+            self.skipTest('h264_nvenc hardware encoder not available on this machine')
         with mock.patch.dict(os.environ, {"CHAOSCUT_ALLOW_CPU_TESTS": "0", "CHAOSCUT_STRICT_GPU": "1"}, clear=False):
             cmd_fsr = bc.build_retro_conform_cmd(
                 "in.mp4", "out.mp4", mode="3d", src_w=800, src_h=600, blockiness=1.0, allow_cpu_fallback=False

@@ -3,7 +3,7 @@ name: color-worlds-and-forensics
 description: >-
   Use when designing synthetic motion-graphics stage grounds (OKLab bisquare gradients, anti-banding dither, luminance-gated grain) or gating finished MP4 outputs on container-vs-bitstream BT.709 color integrity, local flashes, pulldown, packet jitter, and AV start skew.
 owns: [color_worlds, bitstream_color_gate]
-owner: Nova
+owner: Shorts Director
 ---
 # Aspect card: color-worlds-and-forensics
 

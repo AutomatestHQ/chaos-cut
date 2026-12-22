@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 # Source: REVAMP quality research 2026-12-11 (references/house/revamp-quality-findings.md). Thresholds: house qa_thresholds.
-"""Objective presenter-quality metrics (Nova revamp). Usage:
+"""Objective presenter-quality metrics (Shorts Director revamp). Usage:
 vqmetrics.py VIDEO --ss S --t T --roi name:x:y:w:h [--roi ...] [--json out]
 Per ROI: sigma (Immerkaer noise est, luma 8-bit units), speckle% (|Y-median5|>10),
 tdiff (mean |Y_t-Y_t-1|, temporal boil incl motion), tdiff_hp (temporal diff of high-pass residual = grain/noise boil),

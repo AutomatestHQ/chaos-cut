@@ -9,7 +9,7 @@ Runs in < 0.1 s (zero FFmpeg/Chromium). Reads thresholds from shared/house-stand
   - retention.speaker_only_max_s (max SFX dead zone between merged hits on >= 20 s Shorts)
   - safe_zones_1080x1920 (non-caption overlay safe bounds)
   - sfx_mix.merge_within_ms, sfx_mix.hits_per_min_max
-For >= 30 s omg-retro-8bit Shorts, requires >= 3 distinct non-caption overlay kinds.
+For >= 30 s retro-8bit Shorts, requires >= 3 distinct non-caption overlay kinds.
 Exit: 0 pass, 1 fail, 2 bad input."""
 from __future__ import annotations
 
@@ -143,10 +143,10 @@ def check_motion_density(plan: dict, overlays: list[dict], *, brand_kit: dict | 
     if profile == "short" and dur >= 15.0 and max_bare > dead_max + 1e-6:
         fails.append(f"bare presenter stretch {max_bare:.2f}s > retention.dead_stretch_max_s ({dead_max:g}s)")
 
-    # 4. Distinct non-caption overlay kinds for >= 30 s omg-retro-8bit Shorts
+    # 4. Distinct non-caption overlay kinds for >= 30 s retro-8bit Shorts
     style_pack = (brand_kit or {}).get("style_pack") or (plan.get("sprite") or {}).get("style_pack")
-    if profile == "short" and dur >= 30.0 and style_pack == "omg-retro-8bit" and len(distinct_kinds) < 3:
-        fails.append(f"only {len(distinct_kinds)} distinct non-caption overlay kinds {distinct_kinds} (< 3 required for >=30s omg-retro-8bit Short)")
+    if profile == "short" and dur >= 30.0 and style_pack == "retro-8bit" and len(distinct_kinds) < 3:
+        fails.append(f"only {len(distinct_kinds)} distinct non-caption overlay kinds {distinct_kinds} (< 3 required for >=30s retro-8bit Short)")
 
     # 5. Card cadence on >= 20 s Shorts
     speech_span = max(0.0, last_cap - cold)

@@ -1,6 +1,6 @@
-# QC of a delivered recording before it goes to any cloner (Karim addition)
+# QC of a delivered recording before it goes to any cloner (Orchestrator addition)
 
-Section added by Karim on 2026-12-11; extends `../SKILL.md` ("After the recording"). Measured on a real take (mono 48 kHz 24-bit, about 174 s) with ffmpeg (ebur128, astats, volumedetect, silencedetect) and Python; the original file was checksummed before and after and not modified.
+Section added by Orchestrator on 2026-12-11; extends `../SKILL.md` ("After the recording"). Measured on a real take (mono 48 kHz 24-bit, about 174 s) with ffmpeg (ebur128, astats, volumedetect, silencedetect) and Python; the original file was checksummed before and after and not modified.
 
 ## Checks and thresholds
 | Check | Pass rule |

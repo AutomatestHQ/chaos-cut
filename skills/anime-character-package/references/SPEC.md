@@ -2,9 +2,9 @@
 
 This document is self-contained. An agent or a person who has only this repository can, from here, build or commission an anime character, validate it, and render it talking at 60 fps. Every number that has a house value is written next to its house key in `shared/house-standards.json` (read it with `python3 shared/scripts/house_standards.py get <key>`); the file wins if this text ever differs.
 
-Status: v1.0, 2026-12-12. Written for the owner (Mohab Mohie) and every agent that may be asked "use an anime character in this video" (Grok Bot, Claude Code, Cursor, agy, Grok CLI, a human).
+Status: v1.0, 2026-12-12. Written for the owner (the owner) and every agent that may be asked "use an anime character in this video" (Grok Bot, Claude Code, Cursor, agy, Grok CLI, a human).
 
-**Scope (owner decision 2026-12-12, house key anime.scope).** This package and the ambient background package are for Automatest and for school and course projects (the WW2 humanities video is the model). They are NOT for OMG (One More Game) channel videos, which keep the pixel companion. An agent asked to use them in an OMG video stops and asks the owner.
+**Scope (owner decision 2026-12-12, house key anime.scope).** This package and the ambient background package are for Automatest and for school and course projects (the WW2 humanities video is the model). They are NOT for retro (the retro gaming channel) channel videos, which keep the pixel companion. An agent asked to use them in an retro video stops and asks the owner.
 
 ## 0. The flow in ten lines
 1. A request names a character and a spoken line (voice WAV or script plus voice).
@@ -164,7 +164,7 @@ Numbers are house keys under `anime.*`; sources are in section 16.
 5. `build_anime_timeline.py` writes `timeline.json` (per-frame layer ids for mouth, eye, brow and arm, head and body transforms, hair piece rotations, blinks, beats, cues, words, audio envelope).
 
 ## 11. Render path
-- **Renderer: fframes 1.4.4, CPU backend**, for the character rig only: layer compositing, swaps, transforms and acting at 60 fps. Decided by the owner on 2026-12-12 (house key anime.renderer). Evidence: `research/fframe/EVALUATION.md` and the anime prototype comparison in `research/anime-acting/REPORT.md` section 6 (both in the omg-studio workspace, not the repo): the same 315 frame rig rendered in 3.0 s including encode against 6.7 s for the cairo path, SSIM 0.995 and PSNR 42.1 dB between the two outputs.
+- **Renderer: fframes 1.4.4, CPU backend**, for the character rig only: layer compositing, swaps, transforms and acting at 60 fps. Decided by the owner on 2026-12-12 (house key anime.renderer). Evidence: `research/fframe/EVALUATION.md` and the anime prototype comparison in `research/anime-acting/REPORT.md` section 6 (both in the retro-studio workspace, not the repo): the same 315 frame rig rendered in 3.0 s including encode against 6.7 s for the cairo path, SSIM 0.995 and PSNR 42.1 dB between the two outputs.
 - **fframes never renders subtitles or any other text** (house key anime.renderer.text_rule). The generated markup is checked for text elements and the build stops if one appears. **Captions and text cards stay on Remotion (or cairo) and are composited on top of the fframes video.** Reason: fframes puts mixed Arabic and English in the wrong order unless every line is wrapped in bidi isolates (EVALUATION.md), and the repo's caption path (`skills/word-captions-arabic-english`, the Remotion `PhraseCaption`/`ActivePillCaption` components) already handles it.
 - **Per-line build:** timeline values are baked into generated Rust, so each new line is a codegen plus a `cargo build --release` (about 10 s for a warm build). The toolchain, where it lives and the rebuild steps are in `skills/anime-character-package/references/FFRAMES-BUILD.md`.
 - **Layers** are box-filtered from canvas to delivery size once, in premultiplied alpha (`package_media.py`), so fframes places 1x sprites and never has to downsample line art.
@@ -225,7 +225,7 @@ Give the artist this text, the master reference and the palette.
 - **Review:** the owner reviews the contact sheet; two revision rounds are included.
 
 ## 14a. Real motion only (hard rule)
-Anime characters move with **real animated frames at 60 fps**: drawn layers, drawing swaps (mouths, eyes, expressions) and rigid transforms of whole layers. Banned, as for ambient backgrounds: mesh or displacement warping of a still, liquify or ripple filters, AI frame interpolation or morphing between drawings or stills, Ken Burns zoom or stretch used as animation, depth-map 2.5D warps, and upscaled or low-quality frames. Held or duplicated frames beyond the declared drawing cadence are not allowed. A manifest entry that names a warp or distortion transform is rejected. The scope stays Automatest and school or course projects: the validator rejects `scope.brand: omg` and `--for-brand omg` (house key anime.scope). Ambient backgrounds for OMG are a separate package (`skills/ambient-background-package`).
+Anime characters move with **real animated frames at 60 fps**: drawn layers, drawing swaps (mouths, eyes, expressions) and rigid transforms of whole layers. Banned, as for ambient backgrounds: mesh or displacement warping of a still, liquify or ripple filters, AI frame interpolation or morphing between drawings or stills, Ken Burns zoom or stretch used as animation, depth-map 2.5D warps, and upscaled or low-quality frames. Held or duplicated frames beyond the declared drawing cadence are not allowed. A manifest entry that names a warp or distortion transform is rejected. The scope stays Automatest and school or course projects: the validator rejects `scope.brand: retro` and `--for-brand retro` (house key anime.scope). Ambient backgrounds for retro are a separate package (`skills/ambient-background-package`).
 
 ## 15. Open questions (owner decisions pending)
 The list below is tracked with status, team input and candidate A/B arms in `references/OPEN_DECISIONS.md`.
@@ -240,4 +240,4 @@ The list below is tracked with status, team input and candidate A/B arms in `ref
 - Blinks (about 17 per minute at rest, 26 in conversation): Bentivoglio et al. 1997, Mov Disord. Brows are communicative, not pitch by-products: Cavé et al. 1996. Head motion aids speech perception: Munhall et al. 2004. Gaze: Lee, Badler and Badler 2002.
 - Sound-to-picture tolerance: ITU-R BT.1359-1 (detectable when sound leads by about 45 ms or lags by about 125 ms).
 - Persona look: Famitsu CEDEC+KYUSHU 2017 session; Production I.G; Guilty Gear Xrd GDC talk (limited animation, held poses).
-- Full list with links, and what could not be verified: `research/anime-acting/REPORT.md` in the omg-studio workspace.
+- Full list with links, and what could not be verified: `research/anime-acting/REPORT.md` in the retro-studio workspace.

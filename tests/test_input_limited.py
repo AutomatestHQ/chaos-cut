@@ -1,4 +1,4 @@
-"""INPUT-LIMITED presenter framing gates (owner rule, Mohab Mohie, 2026-12-13): a framing gate that fails because the SOURCE footage cannot satisfy it is a non-blocking
+"""INPUT-LIMITED presenter framing gates (owner rule, the owner, 2026-12-13): a framing gate that fails because the SOURCE footage cannot satisfy it is a non-blocking
 WARN carrying the numbers and shoot feedback; a fail our own processing caused, a source that can pass, or a missing proof still blocks. Thresholds unchanged.
 numpy + bash only, a few seconds. Runs under unittest (CI) and pytest."""
 import importlib.util
@@ -188,7 +188,7 @@ class Wiring(unittest.TestCase):
 
     def test_house_rule_is_recorded_with_the_decision(self):
         r = HS["input_limited"]
-        self.assertEqual(r["applies_to"], ["headroom", "framing_stability", "alpha_vs_render"]); self.assertIn("2026-12-13", r["decided"]); self.assertIn("Mohab", r["decided"])
+        self.assertEqual(r["applies_to"], ["headroom", "framing_stability", "alpha_vs_render"]); self.assertIn("2026-12-13", r["decided"]); self.assertIn("the owner", r["decided"])
         self.assertIn("2026-12-13", (ROOT / "skills/video-qa-gate/SKILL.md").read_text(encoding="utf-8"))
 
     def test_alpha_check_classifies_the_reason(self):
@@ -196,7 +196,7 @@ class Wiring(unittest.TestCase):
         self.assertIn('"reasons": reasons', s); self.assertIn('reasons["top_ratio"] += 1', s)
 
 
-PIN = {"schema": "omg.source_window_pin.v1", "source": "take.mp4", "start_s": 24.15, "end_s": 30.15, "pinned_by": "owner", "reason": "content"}
+PIN = {"schema": "retro.source_window_pin.v1", "source": "take.mp4", "start_s": 24.15, "end_s": 30.15, "pinned_by": "owner", "reason": "content"}
 
 
 def pinned_report(feasible, check="headroom", start=24.15, end=30.15):

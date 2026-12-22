@@ -394,7 +394,7 @@ class TestPublisherPolicyAndChannelDefaults(unittest.TestCase):
 
     def test_channel_defaults_documented_and_gate_still_requires_owner_confirmation(self) -> None:
         for rel in (
-            "skills/brand-kit-manifest/templates/brand-kit.omg.example.json",
+            "skills/brand-kit-manifest/templates/brand-kit.retro.example.json",
             "skills/brand-kit-manifest/templates/brand-kit.automatest.example.json",
         ):
             kit = json.loads((REPO_ROOT / rel).read_text(encoding="utf-8"))

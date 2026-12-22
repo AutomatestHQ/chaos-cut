@@ -39,9 +39,9 @@
  },
  "result": "pass",
  "approver": {
-  "name": "Nova (measured on the ROG)",
+  "name": "Shorts Director (measured on the ROG)",
   "role": "agent",
-  "authorized_by": "Mohab, pt176u: update all and synchronize with the repo"
+  "authorized_by": "the owner, pt176u: update all and synchronize with the repo"
  },
  "evidence_files": [
   "docs/setup/ab-evidence/deps-update-2026-12-14.md",

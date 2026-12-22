@@ -341,7 +341,7 @@ def build_run_twin_plan(
         # DFN3 writes a NEW file (deep-filter keeps the input name, so it gets its own dir); 01_tts.wav is never overwritten
         ["deep-filter", str(raw_wav), "--pf", "--atten-lim-db", str(int(house_standards.get("denoise.deepfilternet_atten_lim_db"))), "-o", str(dfn_dir)],  # house DFN3 --pf with denoise.deepfilternet_atten_lim_db (Shorts/presenter chain)
         ["nice", "-n", "10", "ffmpeg", "-nostdin", "-y", "-threads", "7", "-i", str(dfn_wav), "-threads", "7", "-ac", "1", "-ar", "16000", str(dry_wav)],
-        ["bash", str(REPO_ROOT / "skills/loudness-mastering/scripts/master_linear.sh"), str(dfn_wav), str(master_wav), str(work_dir / "master_report.txt")],  # master only after DFN3  # REVAMP (marked, owners Omar/Karim): linear master, no single-pass loudnorm
+        ["bash", str(REPO_ROOT / "skills/loudness-mastering/scripts/master_linear.sh"), str(dfn_wav), str(master_wav), str(work_dir / "master_report.txt")],  # master only after DFN3  # REVAMP (marked, owners Course Producer/Orchestrator): linear master, no single-pass loudnorm
     ]
     pass2_argv = (
         [sys.executable, "-m", "musetalk.scripts.inference", "--video_path", str(source), "--audio_path", str(dry_wav), "--use_float16", "--batch_size", "1", "--output_path", str(sync_mp4)]

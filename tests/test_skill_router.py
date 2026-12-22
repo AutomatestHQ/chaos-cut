@@ -60,7 +60,7 @@ class TestSkillRouter(unittest.TestCase):
             self.assertTrue(fm.get("description"), f"{s}: frontmatter description missing")
 
     def test_contributor_blocks_present(self) -> None:
-        for who in ("CORE", "OMAR", "NOVA", "KARIM"):
+        for who in ("CORE", "PRODUCER", "DIRECTOR", "ORCHESTRATOR"):
             self.assertIn(f"<!-- ROUTER:{who}:START", self.router)
             self.assertIn(f"<!-- ROUTER:{who}:END -->", self.router)
 

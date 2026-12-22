@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """
-OMG Formula v8.1 — Shared Episode Media Packager & Closed-Hole / Glow-Unmixing Chroma-Key Guardrails
+retro Formula v8.1 — Shared Episode Media Packager & Closed-Hole / Glow-Unmixing Chroma-Key Guardrails
 Codifies 4 battle-tested production laws:
   1. `chroma_key_strict_ff00ff`: Clears pure #FF00FF globally (including enclosed interior cutouts like
      rotary phone cords, cage bars, tape reels, and under-arm gaps), unmixes warm-crimson ('warm') or

@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 # SPDX-License-Identifier: Apache-2.0
-"""pixel_transform.py: reference model and QA of the 8-bit pixel transformation intro from the OMG "Control" v4 render.
+"""pixel_transform.py: reference model and QA of the 8-bit pixel transformation intro from the retro "Control" v4 render.
 
 The effect (see skills/pixel-transform-intro/SKILL.md): a spring punch-in with a decaying shake on the A-roll, then a 12-frame stepped
 8-bit pixel dissolve (12 x 22 cells, seeded random order, ink cells with a diagonal accent pattern, never over the face), a hard cut to a

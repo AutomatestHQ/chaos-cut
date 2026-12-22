@@ -11,7 +11,7 @@ Fill the same numbers into `plan.yaml` (`timing.*`). All seconds are on the fina
 | n+1 | **Payoff and sign-off** | last 3 to 4 s of speech | full | the punchline, then the sign-off line | last spoken frame in `timing.speech.last_s` |
 | n+2 | **End card** | after the last speech | full | brand outro plate, music fades, **no captions** | at least 1.8 s (house key qa_thresholds.end_card_min_s), starts at or after the last spoken frame |
 
-Total length at most 60 s (house key delivery.short_max_s). B-roll beats (`kind: broll`, split layout, clip 3 s or less per house key broll.max_clip_s, source and licence logged) are required: anime Shorts follow the full B-roll formula, at least `shorts_formula.broll.min_clips_per_38s` clips per 38 s (owner decision, Mohab, 2026-12-12).
+Total length at most 60 s (house key delivery.short_max_s). B-roll beats (`kind: broll`, split layout, clip 3 s or less per house key broll.max_clip_s, source and licence logged) are required: anime Shorts follow the full B-roll formula, at least `shorts_formula.broll.min_clips_per_38s` clips per 38 s (owner decision, the owner, 2026-12-12).
 
 ## Per-beat fields (copy into `timing.beats`)
 `id`, `kind` (hook, speaker, broll, payoff), `start_s`, `end_s`, `layout` (full or split), `character` (id of the speaking character), `text` (what is actually spoken), `expression` (smile, focus, see, shout and so on, from the package's expression set), `clip` (clip id for B-roll beats, else null). Beats are contiguous and in order; none overlaps the cold open or the end card.

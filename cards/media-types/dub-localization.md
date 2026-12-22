@@ -2,7 +2,7 @@
 name: dub-localization
 description: >-
   Use when dubbing or translating recorded speech, or producing a voice-clone narration.
-owner: Omar / Karim (moved, not changed)
+owner: Course Producer / Orchestrator (moved, not changed)
 ---
 # Media card: dub-localization
 
@@ -23,5 +23,5 @@ Ordered links only; rules live in the aspect cards. Overrides below are the only
 | Aspect | Override | Why |
 | --- | --- | --- |
 | Voice | default English chain per tts-voice-clone-ab-tuning references | owner pick |
-| Script and narration in Mohab's voice (announcement, voice-over of a minute or more) | write with `skills/mohab-speaking-style`, render with `skills/mohab-voice-narration` (`shared/scripts/narration_render/run_narration.sh`) | owner pick, ROG GPU path |
+| Script and narration in the owner's voice (announcement, voice-over of a minute or more) | write with `skills/brand-overlay-loader/SKILL.md`, render with `skills/brand-overlay-loader/SKILL.md` (`shared/scripts/narration_render/run_narration.sh`) | owner pick, ROG GPU path |
 | Automatest voice / English dub | render with `shared/scripts/english_dub_chain/run_english_dub_chain.sh` (reference `skills/tts-voice-clone-ab-tuning/references/english-dub-chain.md`) | owner pick, ROG GPU path |

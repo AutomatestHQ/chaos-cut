@@ -82,7 +82,7 @@ PY
   )
 fi
 
-FINAL_OUT="output/OMG - ${TOPIC} Short (v1 final).mp4"
+FINAL_OUT="output/retro - ${TOPIC} Short (v1 final).mp4"
 TC0=$(python3 -c 'import time; print(time.monotonic())')
 VP_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
 
@@ -141,8 +141,8 @@ PY
 )
 
 # Emit both legacy work telemetry and unified output/*.debug_report.{json,md} for automatic Google Drive upload!
-TELEMETRY_JSON="${TELEMETRY_JSON:-output/OMG - ${TOPIC} Short (v1 final).telemetry.json}"
-DEBUG_REPORT_JSON="${DEBUG_REPORT_JSON:-output/OMG - ${TOPIC} Short (v1 final).debug_report.json}"
+TELEMETRY_JSON="${TELEMETRY_JSON:-output/retro - ${TOPIC} Short (v1 final).telemetry.json}"
+DEBUG_REPORT_JSON="${DEBUG_REPORT_JSON:-output/retro - ${TOPIC} Short (v1 final).debug_report.json}"
 TOTAL_SEC=$(python3 -c "import sys,time; print(round(time.monotonic()-float(sys.argv[1]),3))" "$T0")
 
 python3 - "$TELEMETRY_JSON" "$CONFORM_ONLY" "$BROWSER_EXE" "$T_RENDER_SEC" "$T_CONFORM_SEC" "$T_PROBE_SEC" "$TOTAL_SEC" "$FINAL_OUT" "$AUDIO_SOURCE_MODE" <<'PY'
@@ -151,7 +151,7 @@ from pathlib import Path
 out_p = Path(sys.argv[1])
 out_p.parent.mkdir(parents=True, exist_ok=True)
 payload = {
-    "schema": "omg.stage_timing_telemetry.v1",
+    "schema": "retro.stage_timing_telemetry.v1",
     "conformOnly": bool(int(sys.argv[2])),
     "browserExecutable": sys.argv[3] or None,
     "remotionRenderSec": float(sys.argv[4]),

@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Render the layered no-warp presenter with readable rigid idle motion.
 
-Template-owned drop-in replacement for shared/characters/anime-mohab-v4final2/scripts/render_avatar.py.
+Template-owned drop-in replacement for <brand-overlay>/characters/<anime-presenter>
 Reads the locked avatar package read-only; keeps mouth selection, mouth timing and mouth layers
 identical (no lip-sync changes). Every frame = body layer (rigid vertical breathing translation) +
 ONE rigid transform of the head group (head_plate + brow + eye_lid + mouth), where brow/eye/mouth

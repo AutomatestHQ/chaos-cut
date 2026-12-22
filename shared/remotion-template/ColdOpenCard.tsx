@@ -20,7 +20,7 @@ export const ColdOpenCard: React.FC<{
   const frame = useCurrentFrame();
   const { fps } = useVideoConfig();
   const pop = spring({ frame, fps, config: { damping: 14, stiffness: 200 } });
-  const seriesLabel = "OMG // GAME STORY";
+  const seriesLabel = "retro // GAME STORY";
   const typedCount = Math.min(seriesLabel.length, Math.max(0, Math.floor((frame - 12) * 0.6)));
   const fadeOut = interpolate(frame, [durationInFrames - 11, durationInFrames], [1, 0], {
     extrapolateLeft: "clamp",

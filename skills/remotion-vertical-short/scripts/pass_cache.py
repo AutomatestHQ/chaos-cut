@@ -20,7 +20,7 @@ import sys
 from pathlib import Path
 from typing import Any
 
-SCHEMA_ID = "omg.remotion_pass_cache.v1"
+SCHEMA_ID = "retro.remotion_pass_cache.v1"
 
 # Source modules whose edits affect overlays (`full` pass) only, never `clean` or `alpha`.
 OVERLAY_ONLY_STEMS = {

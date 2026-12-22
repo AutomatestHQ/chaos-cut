@@ -5,15 +5,15 @@ build-backend = "setuptools.build_meta"
 [project]
 name = "video-producer"
 version = "4.0.0"
-description = "ChaosCut by Automatest - Commercial-safe 3-mode AI video production engine (OMG Shorts, Automatest Zen Shorts, Automatest 16:9 Studio Training) for 6 GB VRAM Linux workstations."
+description = "ChaosCut by Automatest - Commercial-safe 3-mode AI video production engine (retro Shorts, Automatest Zen Shorts, Automatest 16:9 Studio Training) for 6 GB VRAM Linux workstations."
 readme = "README.md"
 requires-python = ">=3.10"
 license = {text = "Apache-2.0"}
 authors = [
   {name = "Automatest"},
-  {name = "Mohab Mohie"}
+  {name = "AutomatestHQ"}
 ]
-keywords = ["chaos-cut", "chaoscut", "automatest", "video-production", "remotion", "digital-twin", "lip-sync", "omg"]
+keywords = ["chaos-cut", "chaoscut", "automatest", "video-production", "remotion", "digital-twin", "lip-sync", "retro"]
 classifiers = [
   "License :: OSI Approved :: Apache Software License",
   "Programming Language :: Python :: 3",
@@ -45,14 +45,16 @@ media = [
   "pillow>=10.0.0",
   "pymatting>=1.1.12",
   "soundfile>=0.12.1",
-  "faster-whisper==1.2.1",  # pinned to the lock (Omar P2)
-  "ctranslate2==4.9.4",  # pinned to the lock; faster-whisper backend (Omar O14)
+  "faster-whisper==1.2.1",  # pinned to the lock (Course Producer P2)
+  "ctranslate2==4.9.4",  # pinned to the lock; faster-whisper backend (Course Producer O14)
   "nara-wpe>=0.0.11",
 ]
 
 [tool.setuptools]
 package-dir = {"" = "shared/scripts"}
 py-modules = [
+  "brand_overlay",
+  "brand_overlay_paths",
   "video_producer_ctl",
   "house_standards",
   "blind_ab_pack",

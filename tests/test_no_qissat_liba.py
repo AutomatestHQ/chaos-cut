@@ -6,6 +6,10 @@ import json
 import re
 import unittest
 from pathlib import Path
+import sys as _sys
+if str(Path(__file__).resolve().parent) not in _sys.path:
+    _sys.path.insert(0, str(Path(__file__).resolve().parent))
+from overlay_support import overlay_path  # private brand overlay fallback
 
 REPO_ROOT = Path(__file__).resolve().parents[1]
 FORBIDDEN_RE = re.compile("\u0642\u0635\u0629[ _]\u0644\u0639\u0628\u0629")
@@ -29,7 +33,7 @@ class TestNoRetiredArabicSeriesTagline(unittest.TestCase):
         self.assertEqual(hits, [], f"Forbidden Arabic tagline found in: {hits}")
 
     def test_schema_and_brand_exclude_retired_badge(self) -> None:
-        schema_path = REPO_ROOT / "skills/omg-shorts/references/episode-config.schema.json"
+        schema_path = overlay_path("skills/omg-shorts/references/episode-config.schema.json")
         schema = json.loads(schema_path.read_text(encoding="utf-8"))
         self.assertEqual(schema["properties"]["seriesBadge"]["enum"], ["OMG // GAME STORY"])
 

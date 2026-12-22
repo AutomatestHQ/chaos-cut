@@ -2,7 +2,7 @@
 # fill every section, then: python3 skills/video-retrospective/scripts/retro_check.py episodes/<id>/retro.yaml --append
 video:
   id: FILL
-  brand: OMG
+  brand: retro
   delivered: 2026-12-31
 worked:
   - FILL what worked and should stay

@@ -6,7 +6,7 @@ description: Use when a presenter plate must be cleaned up (conform, denoise, co
 
 > **Rules and numbers live in the aspect card** [`cards/aspects/denoise.md`](../../cards/aspects/denoise.md) (REVAMP card restructure, 2026-12-11). This page keeps the scripts, templates and field lessons for that aspect; where it differs from the card, the card and `shared/house-standards.json` win.
 
-Transforms indoor/mobile presenter clips into cinematically graded studio masters (no relight stage) and drives **100% commercial-free local Digital Twins, lip-sync, Cinema Studio optics, and frosted-pill captions** within **`<= 4.8 GB` peak VRAM**, tracked in `MohabMohie/chaos-cut` (`skills/presenter-plate-cleanup/`; retired alias `ai-video-restore-relight` recorded in `retired_skills.json`).
+Transforms indoor/mobile presenter clips into cinematically graded studio masters (no relight stage) and drives **100% commercial-free local Digital Twins, lip-sync, Cinema Studio optics, and frosted-pill captions** within **`<= 4.8 GB` peak VRAM**, tracked in `the upstream repository` (`skills/presenter-plate-cleanup/`; retired alias `ai-video-restore-relight` recorded in `retired_skills.json`).
 
 ## Bundled References & Scripts
 

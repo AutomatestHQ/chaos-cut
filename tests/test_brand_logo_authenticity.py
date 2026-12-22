@@ -18,6 +18,10 @@ from pathlib import Path
 
 from PIL import Image
 import yaml
+import sys as _sys
+if str(Path(__file__).resolve().parent) not in _sys.path:
+    _sys.path.insert(0, str(Path(__file__).resolve().parent))
+from overlay_support import overlay_path  # private brand overlay fallback
 
 REPO_ROOT = Path(__file__).resolve().parents[1]
 REGISTRY_PATH = REPO_ROOT / "shared" / "brand-logos" / "registry.json"
@@ -36,7 +40,7 @@ def _make_valid_pack(root: Path, *, aspect: str = "16:9", include_shaft: bool = 
     (pack / "plan").mkdir(parents=True)
 
     shutil.copy2(
-        REPO_ROOT / "shared" / "brand-logos" / "first-party" / "automatest" / "wordmark-clean.png",
+        overlay_path("shared/brand-logos/first-party/automatest/wordmark-clean.png"),
         pack / "brand" / "automatest" / "wordmark-clean.png",
     )
     shutil.copy2(
@@ -93,6 +97,7 @@ def _make_valid_pack(root: Path, *, aspect: str = "16:9", include_shaft: bool = 
 
 class TestBrandLogoAuthenticity(unittest.TestCase):
     def test_sync_official_logos_verify_passes(self) -> None:
+        overlay_path('shared/brand-logos/first-party/automatest/wordmark-clean.png')
         res = subprocess.run(
             [sys.executable, str(SYNC_SCRIPT), "--registry", str(REGISTRY_PATH), "--verify", "--json"],
             capture_output=True,

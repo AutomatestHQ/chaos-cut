@@ -1,4 +1,4 @@
-"""Typography per brand kit (owner Mohab 2026-12-12): matched Arabic+Latin font pair, licences, palette contrast,
+"""Typography per brand kit (owner the owner 2026-12-12): matched Arabic+Latin font pair, licences, palette contrast,
 rendered font pairing, script mixing, tofu, fallback, direction and mixed-line alignment. CPU only."""
 import copy
 import json
@@ -15,7 +15,7 @@ VALID = KITDIR / "scripts/brand_typography_check.py"
 CTC = ROOT / "skills/video-qa-gate/scripts/caption_typography_check.py"
 TA = ROOT / "skills/video-qa-gate/scripts/text_alignment.py"
 FX = ROOT / "tests/fixtures/typography"
-OMG = KITDIR / "templates/brand-kit.omg.example.json"
+OMG = KITDIR / "templates/brand-kit.retro.example.json"
 AUTO = KITDIR / "templates/brand-kit.automatest.example.json"
 
 

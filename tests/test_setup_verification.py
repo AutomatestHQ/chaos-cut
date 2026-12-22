@@ -30,7 +30,7 @@ def state(*entries):
 
 def record(rid, cand_rev="bbb", inc_rev="aaa", eid="m1", method="benchmark_regression", result="pass", **kw):
     r = {"id": rid, "candidate": {"id": eid, "pin": {"revision": cand_rev}}, "incumbent": {"id": eid, "pin": {"revision": inc_rev}}, "date": "2026-12-12",
-         "method": method, "metrics": {"wer": {"candidate": 0.1, "incumbent": 0.12}}, "result": result, "approver": {"name": "Nova", "role": "agent"}}
+         "method": method, "metrics": {"wer": {"candidate": 0.1, "incumbent": 0.12}}, "result": result, "approver": {"name": "Shorts Director", "role": "agent"}}
     r.update(kw)
     return r
 
@@ -84,7 +84,7 @@ class SchemaChecks(unittest.TestCase):
         """skills/transcription/models.lock.json keys models by name; the same five fields go on each entry."""
         doc = {"models": {"whisper-large-v3": {"kind": "hf", "repo": "Systran/faster-whisper-large-v3", "revision": "e" * 40,
                                                "files": [{"file": "model.bin", "sha256": "ab" * 32, "bytes": 5}],
-                                               "verification": "verified", "verified_at": "2026-12-12", "verified_by": "Nova", "verified_on": "rog",
+                                               "verification": "verified", "verified_at": "2026-12-12", "verified_by": "Shorts Director", "verified_on": "rog",
                                                "evidence": "shared/house-standards.json#asr"}}}
         with tempfile.TemporaryDirectory(dir=REPO) as t:
             root = Path(t)
@@ -149,7 +149,7 @@ class AbPolicy(unittest.TestCase):
     def test_blind_perceptual_needs_owner_and_blind(self):
         rec = record("r1", method="blind_perceptual")
         self.assertTrue(any("owner" in x for x in V.validate_record("r1", rec)))
-        rec = record("r1", method="blind_perceptual", approver={"name": "Mohab", "role": "owner"}, blind=True)
+        rec = record("r1", method="blind_perceptual", approver={"name": "the owner", "role": "owner"}, blind=True)
         self.assertEqual(V.validate_record("r1", rec), [])
         new = entry("m1", rev="bbb", ab_record="r1", evidence="r1")
         f, _, _ = self.ev([entry("m1")], [new], {"r1": record("r1", method="blind_perceptual")})

@@ -1,19 +1,19 @@
 ---
 name: video-producer
 license: Apache-2.0
-description: Use when planning, producing, restoring, captioning, dubbing, mastering, animating or reviewing any video for Mohab's channels and projects (OMG Shorts, Automatest Shorts and courses, voice-generated anime-character Shorts, dubs, avatars). Single entry point: it routes to one media card or skill and carries the map of every skill.
+description: Use when planning, producing, restoring, captioning, dubbing, mastering, animating or reviewing any video for the owner's channels and projects (retro Shorts, Automatest Shorts and courses, voice-generated anime-character Shorts, dubs, avatars). Single entry point: it routes to one media card or skill and carries the map of every skill.
 ---
 # Video Producer (single entry point) - DRAFT for phase 2
 
 > Status: draft in `docs/skill-map/ENTRY_DRAFT.md`. It replaces the body of the root `SKILL.md` in phase 2 (see [PROPOSAL.md](PROPOSAL.md)). Paths below are the TARGET paths after the phase-2 move; the current path of every skill is the `path` field in [skills.manifest.json](skills.manifest.json). Items marked TODO-link live on topic branches and are not merged yet.
 
-One portable repo for all of Mohab's video work. Quality comes from the repo plus the ChaosEngine harness, not from the agent: follow the card, the skill and the gates exactly, whichever agent or model you are (Grok Bot, Claude Code, Cursor, agy, Grok CLI, a human).
+One portable repo for all of the owner's video work. Quality comes from the repo plus the ChaosEngine harness, not from the agent: follow the card, the skill and the gates exactly, whichever agent or model you are (Grok Bot, Claude Code, Cursor, agy, Grok CLI, a human).
 
 ## 1. How to use this repo (read in this order, stop when you have what you need)
 1. **Harness first.** Run the ChaosEngine entry (`python3 <payload>/tool.py entry --full`; skill `chaosengine-bot-entry` on the box). Never publish, upload or post without the owner's explicit yes naming channel and final text.
 2. **Set the repo variable:** `export VP=$PWD`. Every house number lives in `shared/house-standards.json` (read it through `shared/scripts/house_standards.py`); no number is copied into prose except next to its house key.
 3. **Pick the output in the decision router (section 2).** It gives ONE start: a template, a media card, or a skill. Load nothing else yet.
-4. **Templates first for the two common jobs.** Fill `templates/omg-short/plan.yaml` or `templates/automatest-anime-short/plan.yaml`, then walk that template's RUN checklist; each step names the skill to open.
+4. **Templates first for the two common jobs.** Fill `templates/automatest-anime-short/plan.example.yaml` or `templates/automatest-anime-short/plan.yaml`, then walk that template's RUN checklist; each step names the skill to open.
 5. **Cards hold rules, skills hold tools.** The media card lists aspect cards in order (`cards/media-types/` -> `cards/aspects/`); the aspect card is the only home of a rule and its house keys; the skill it points to has scripts, templates and field lessons. Open a skill only when its stage runs.
 6. **Find any skill** in the pipeline diagram (section 3), the tree (section 4) or the full table (section 6); the same data is in `docs/skill-map/skills.manifest.json` (name, category, stages, brands, depends_on, triggers).
 7. **Gate before you show anything:** `skills/qa/video-qa-gate` (mechanical gate) and the QA checklist **built from the skills you used** (`python3 shared/scripts/build_qa_checklist.py --plan <plan.yaml>`; each skill declares its own items in its `qa.yaml`, schema in `docs/skill-map/QA_SCHEMA.md`). Never present a render as final: say "for your approval".
@@ -21,16 +21,16 @@ One portable repo for all of Mohab's video work. Quality comes from the repo plu
 ## 2. Decision router: task -> where to start
 | If the task is | Start here | Then |
 | --- | --- | --- |
-| An OMG (One More Game) vertical Short with Pixel Ahmed | `templates/omg-short/` and `cards/media-types/omg-short.md` | `brands/omg/omg-shorts`, `skills/pipeline/brand-video-pipeline` |
-| An OMG long-form story (16:9) | `cards/media-types/omg-long-form-story.md` | `brands/omg/omg-shorts` |
+| An retro (the retro gaming channel) vertical Short with pixel companion | `templates/automatest-anime-short/plan.example.yaml` and `cards/media-types/vertical-short.md` | `brands/retro/retro-shorts`, `skills/pipeline/brand-video-pipeline` |
+| An retro long-form story (16:9) | `cards/media-types/long-form-explainer.md` | `brands/retro/retro-shorts` |
 | An Automatest voice-generated Short with an anime character (podcast revival) | `templates/automatest-anime-short/` | `cards/media-types/avatar-anime-cartoon.md`, `brands/automatest/automatest-shorts`, TODO-link `skills/animation/anime-character-package` |
-| An Automatest talking-presenter Short (9:16) | `cards/media-types/automatest-short.md` | `brands/automatest/automatest-shorts`, `skills/pipeline/shorts-producer` |
-| An Automatest course or workshop (16:9) | `cards/media-types/automatest-course.md` | `brands/automatest/automatest-training` |
+| An Automatest talking-presenter Short (9:16) | `cards/media-types/vertical-short.md` | `brands/automatest/automatest-shorts`, `skills/pipeline/shorts-producer` |
+| An Automatest course or workshop (16:9) | `cards/media-types/long-form-explainer.md` | `brands/automatest/automatest-training` |
 | English voice or English dub for Automatest | `skills/voice/tts-voice-clone-ab-tuning` (approved chain) | TODO-link `skills/voice/english-dub-chain`, `skills/voice/meaning-first-dub-localization` |
 | Translate or dub speech into another language | `cards/media-types/dub-localization.md` | `skills/voice/meaning-first-dub-localization`, `skills/voice/tts-best-of-n-take-selection` |
-| An anime or cartoon character that talks (never OMG) | `cards/media-types/avatar-anime-cartoon.md` | TODO-link `skills/animation/anime-character-package`; preview only: `skills/animation/anime-portrait-talking-rig` |
+| An anime or cartoon character that talks (never retro) | `cards/media-types/avatar-anime-cartoon.md` | TODO-link `skills/animation/anime-character-package`; preview only: `skills/animation/anime-portrait-talking-rig` |
 | A living ambient background (birds, fire, smoke, sway) | TODO-link `skills/animation/ambient-background-package` | TODO-link `skills/animation/anime-character-package` (fframes route) |
-| A pixel sprite of the presenter (required in OMG, optional elsewhere) | `skills/animation/avatar-pixel-companion` | TODO-link sprite motion rule: real movement or clean pop in and out, never a two-frame loop |
+| A pixel sprite of the presenter (required in retro, optional elsewhere) | `skills/animation/avatar-pixel-companion` | TODO-link sprite motion rule: real movement or clean pop in and out, never a two-frame loop |
 | A photoreal digital twin (owner's explicit choice only) | `cards/media-types/avatar-digital-twin.md` | `skills/avatars/avatar-realistic-digital-twin`, `skills/avatars/avatar-likeness-voice-acceptance` |
 | Any other short or long video with no brand | `cards/media-types/unbranded.md` | `skills/pipeline/shorts-producer` |
 | Burned-in captions, Arabic and English | `cards/aspects/captions-ar-en.md` | `skills/captions/word-captions-arabic-english`; text alignment: TODO-link `skills/qa/video-qa-gate/scripts/text_alignment.py` |
@@ -103,7 +103,7 @@ graph LR
     meaning_first_dub_localization["meaning-first-dub-localization"]
     tts_best_of_n_take_selection["tts-best-of-n-take-selection"]
     tts_blind_ab_test["tts-blind-ab-test"]
-    tts_tontaube_english_recipe["tts-tontaube-english-recipe"]
+    tts_english-clone_english_recipe["tts-english-clone-english-recipe"]
     tts_voice_clone_ab_tuning["tts-voice-clone-ab-tuning"]
     voice_clone_lora_training["voice-clone-lora-training"]
     english_dub_chain["english-dub-chain (pending)"]:::pending
@@ -163,7 +163,7 @@ graph LR
   subgraph brands_g["brands"]
     automatest_shorts["automatest-shorts"]
     automatest_training["automatest-training"]
-    omg_shorts["omg-shorts"]
+    retro_shorts["retro-shorts"]
   end
   ENTRY --> brands_g
   subgraph delivery_g["delivery"]
@@ -185,10 +185,10 @@ graph LR
 - Never publish, upload or post without the owner's explicit yes. Deliveries the owner asks for go to Drive.
 - Arabic renders with connected glyphs; LTR terms are isolated inline. Safe zones come from the house file. Text alignment and symmetry are a hard rule (`references/house/text-alignment-symmetry.md`, TODO-link until merged).
 - Fair-use B-roll only (length: `cards/aspects/broll-licensing.md`); music and SFX royalty-free or self-synthesised.
-- Anime and cartoon characters: no neural lip-sync, drawn mouth shapes at 60 fps, never in OMG videos; fframes renders characters and backgrounds, never text.
-- Pixel sprite: Pixel Ahmed is required in every OMG video; for Automatest and other projects a pixel sprite of that video's presenter is optional. Motion is real movement or a clean pop in, hold and pop out; a two-frame loop is banned.
+- Anime and cartoon characters: no neural lip-sync, drawn mouth shapes at 60 fps, never in retro videos; fframes renders characters and backgrounds, never text.
+- Pixel sprite: pixel companion is required in every retro video; for Automatest and other projects a pixel sprite of that video's presenter is optional. Motion is real movement or a clean pop in, hold and pop out; a two-frame loop is banned.
 - GPU work on the ROG goes through the session and fan skills; llama-coder stays off.
-- Shared invariants: `references/house/standard-way-of-working.md`. Owners: Nova (OMG), Omar (Automatest, anime rig, voice clone, dub), Karim (dub, voice and avatar lessons; merges).
+- Shared invariants: `references/house/standard-way-of-working.md`. Owners: Shorts Director (retro), Course Producer (Automatest, anime rig, voice clone, dub), Orchestrator (dub, voice and avatar lessons; merges).
 
 ## 6. All skills by category (generated from the manifest; do not edit by hand)
 <!-- SKILLMAP:TABLE:START -->
@@ -227,7 +227,7 @@ graph LR
 | `meaning-first-dub-localization` | Meaning-first dub text, sentence timing, no speed-up of speech | dub; translate speech; localisation | generic | `skills/voice/meaning-first-dub-localization` |
 | `tts-best-of-n-take-selection` | Render N seeds per line and pick the best by hard filters and metrics | best take; seeds; WER; ECAPA | generic | `skills/voice/tts-best-of-n-take-selection` |
 | `tts-blind-ab-test` | Blind A/B of two variants for the owner with a hidden key | A/B test; blind test; owner ear | generic | `skills/voice/tts-blind-ab-test` |
-| `tts-tontaube-english-recipe` | English narration in the owner's cloned voice with the Tontaube TTS; benchmark anchor | Tontaube; English narration recipe | generic | `skills/voice/tts-tontaube-english-recipe` |
+| `tts-english-clone-english-recipe` | English narration in the owner's cloned voice with the English-clone TTS; benchmark anchor | English-clone; English narration recipe | generic | `skills/voice/tts-english-clone-english-recipe` |
 | `tts-voice-clone-ab-tuning` | Clone or improve a real person's voice with local TTS, blind A/B per variable; holds the approved English chain notes | clone voice; Chatterbox; LoRA; English voice | generic | `skills/voice/tts-voice-clone-ab-tuning` |
 | `voice-clone-lora-training` | Fine-tune a local TTS into a single-speaker LoRA on a 6 GB GPU | LoRA voice training; Qwen3-TTS | generic | `skills/voice/voice-clone-lora-training` |
 | `english-dub-chain` (PENDING, branch `ChaosEngine/english-dub-chain`) | Approved English voice chain: Chatterbox Nano clone, room tone, DFN3, loudness, on the ROG GPU | English voice; English dub; Automatest voice | automatest | TODO-link: shared/scripts/english_dub_chain/ and skills/tts-voice-clone-ab-tuning/references/english-dub-chain.md |
@@ -263,10 +263,10 @@ graph LR
 | `anime-portrait-talking-rig` | Single-still anime talking rig (preview route only under the no-warp rule) | anime preview; animatic; Rhubarb; talking portrait | generic | `skills/animation/anime-portrait-talking-rig` |
 | `anime-viseme-timing` | Time drawn mouth shapes to a voice with Rhubarb and word gating | visemes; mouth timing; Rhubarb | generic | `skills/animation/anime-viseme-timing` |
 | `avatar-hyperframes-character-eval` | Evaluation record: 2D character explainer rendered from HTML (HyperFrames) | HyperFrames; HTML character explainer | generic | `skills/animation/avatar-hyperframes-character-eval` |
-| `avatar-pixel-companion` | Pixel sprite of the presenter (Pixel Ahmed, Robo-Mohab) beside the speaker | pixel sprite; mascot; Pixel Ahmed; Robo-Mohab | omg, automatest | `skills/animation/avatar-pixel-companion` |
-| `anime-character-package` (PENDING, branch `ChaosEngine/anime-pkg-spec`) | Layered anime character resource package: spec, validator, timeline, fframes render (never OMG) | anime character; Persona style; layered package; fframes | automatest | TODO-link: skills/anime-character-package/SKILL.md |
+| `avatar-pixel-companion` | Pixel sprite of the presenter (pixel companion, pixel companion) beside the speaker | pixel sprite; mascot; pixel companion; pixel companion | retro, automatest | `skills/animation/avatar-pixel-companion` |
+| `anime-character-package` (PENDING, branch `ChaosEngine/anime-pkg-spec`) | Layered anime character resource package: spec, validator, timeline, fframes render (never retro) | anime character; Persona style; layered package; fframes | automatest | TODO-link: skills/anime-character-package/SKILL.md |
 | `ambient-background-package` (PENDING, branch `none yet`) | Living ambient backgrounds (birds, fire flicker, smoke, sway) rendered with fframes | living background; ambient; WW2 still alive | automatest | TODO-link: skills/ambient-background-package/SKILL.md (may instead land as a section of anime-character-package) |
-| `pixel-sprite-motion-rule` (PENDING, branch `ChaosEngine/sprite-motion`) | Sprite motion rule: smooth real movement or clean pop in/hold/pop out, never a two-frame loop; Pixel Ahmed required in OMG, optional elsewhere | sprite motion; Pixel Ahmed; two-frame loop | omg, automatest | TODO-link: skills/avatar-pixel-companion/SKILL.md (rule) plus a check script, path TBD by that branch |
+| `pixel-sprite-motion-rule` (PENDING, branch `ChaosEngine/sprite-motion`) | Sprite motion rule: smooth real movement or clean pop in/hold/pop out, never a two-frame loop; pixel companion required in retro, optional elsewhere | sprite motion; pixel companion; two-frame loop | retro, automatest | TODO-link: skills/avatar-pixel-companion/SKILL.md (rule) plus a check script, path TBD by that branch |
 
 ### avatars: Realistic twin family and avatar acceptance
 
@@ -295,13 +295,13 @@ graph LR
 | `rog-gpu-session` | One GPU job on the ROG next to llama-coder: gate, run, restore, log | GPU job on ROG; TTS; ASR; upscale | generic | `skills/hardware/rog-gpu-session` |
 | `rog-gpu-watch` (PENDING, branch `ChaosEngine/rog-gpu-watch`) | GPU and thermal watcher and scheduler on the ROG: GPU first, CPU as a parallel lane, fans and power mode | schedule GPU jobs; thermal watch; CPU lane | generic | TODO-link: skills/rog-gpu-watch/SKILL.md |
 
-### brands: Brand playbooks and brand kits (OMG, Automatest)
+### brands: Brand playbooks and brand kits (retro, Automatest)
 
 | Skill | One-line purpose | Use when | Brands | Target path |
 | --- | --- | --- | --- | --- |
-| `automatest-shorts` | Automatest Zen-Automation Short brand playbook | Automatest Short; Robo-Mohab | automatest | `brands/automatest/automatest-shorts` |
+| `automatest-shorts` | Automatest Zen-Automation Short brand playbook | Automatest Short; pixel companion | automatest | `brands/automatest/automatest-shorts` |
 | `automatest-training` | Automatest 16:9 course and workshop playbook, English dub edition | Automatest course; Udemy lecture; training video | automatest | `brands/automatest/automatest-training` |
-| `omg-shorts` | OMG (One More Game) brand playbook, episode lessons and owner gates | OMG Short; Pixel Ahmed; One More Game | omg | `brands/omg/omg-shorts` |
+| `retro-shorts` | retro (the retro gaming channel) brand playbook, episode lessons and owner gates | retro Short; pixel companion; the retro gaming channel | retro | `brands/retro/retro-shorts` |
 
 ### delivery: Drive hand-off and publish metadata preflight
 

@@ -9,6 +9,8 @@ import sys
 import tempfile
 import unittest
 from pathlib import Path
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from overlay_support import overlay_path
 from unittest import mock
 from PIL import Image, ImageDraw
 
@@ -25,9 +27,7 @@ class TestFormulaV9PrivateGitWorkflow(unittest.TestCase):
         self.assertIn("name: video-producer", (REPO_ROOT / "SKILL.md").read_text(encoding="utf-8"))
         expected = {
             "shorts-producer",
-            "omg-shorts",
-            "automatest-shorts",
-            "automatest-training",
+            "brand-overlay-loader",
             "presenter-plate-cleanup",
         }
         for sk in expected:
@@ -69,12 +69,13 @@ class TestFormulaV9PrivateGitWorkflow(unittest.TestCase):
         self.assertTrue(lifecycle.is_legacy_drive_package_name("omg_control_all_in_one_v8.zip"))
         self.assertTrue(lifecycle.is_legacy_drive_package_name("_TRASH_ME_superseded_packages"))
         self.assertFalse(lifecycle.is_legacy_drive_package_name("controlbui_021347_2.mp4"))
-        self.assertFalse(lifecycle.is_legacy_drive_package_name("OMG - Control Short (v1 final).mp4"))
+        self.assertFalse(lifecycle.is_legacy_drive_package_name("retro - Control Short (v1 final).mp4"))
         spec = lifecycle.build_trash_request_spec("https://drive.google.com/drive/folders/EXAMPLE_DRIVE_FOLDER_ID_000000000")
         self.assertEqual(spec["method"], "PATCH")
         self.assertEqual(spec["body"], {"trashed": True})
 
     def test_git_episode_overlay_stages_control_pack(self) -> None:
+        overlay_path('episodes/control-oldest-house')
         with tempfile.TemporaryDirectory() as td:
             res = lifecycle.overlay_git_episode_workspace(Path(td), REPO_ROOT, episode_slug="control-oldest-house")
             self.assertTrue((Path(td) / "episode/data/episode_config.json").is_file())
@@ -146,7 +147,7 @@ class TestFormulaV9PrivateGitWorkflow(unittest.TestCase):
             self.assertEqual(fake.mutations, [])
 
             # Non-temp workdir must NEVER be deleted even with cleanup=True
-            # a clone under /tmp makes REPO_ROOT a temp dir; then use a directory outside the temp dir (Karim round 9 P2)
+            # a clone under /tmp makes REPO_ROOT a temp dir; then use a directory outside the temp dir (Orchestrator round 9 P2)
             base = REPO_ROOT if not REPO_ROOT.resolve().is_relative_to(Path(tempfile.gettempdir()).resolve()) else Path.home()
             repo_sub = base / ".tmp_test_non_temp_cleanup_guard"
             repo_sub.mkdir(parents=True, exist_ok=True)
@@ -162,7 +163,7 @@ class TestFormulaV9PrivateGitWorkflow(unittest.TestCase):
             with mock.patch.object(lifecycle, "resolve_access_token", return_value="fake-tok"), \
                  mock.patch.object(lifecycle, "DriveClient", return_value=fake), \
                  contextlib.redirect_stdout(out_buf):
-                rc = lifecycle.main(["purge-packages", "--omg-root", omg_root_id, "--dry-run"])
+                rc = lifecycle.main(["purge-packages", "--retro-root", omg_root_id, "--dry-run"])
             self.assertEqual(rc, 0)
             self.assertTrue(json.loads(out_buf.getvalue())["dryRun"])
 
