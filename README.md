@@ -26,7 +26,7 @@ ChaosCut ships brand-neutral. Production modes are generic output formats; brand
 | **`automatest-shorts`** | `1080x1920` (`9:16`, `30 fps`) | `skills/shorts-producer` + `skills/brand-overlay-loader` | brand details come from the overlay |
 | **`automatest-training`** | `1920x1080` (`16:9`, `30 fps`) | `skills/brand-overlay-loader` | brand details come from the overlay |
 
-Overlay lookup order: `CHAOSCUT_BRAND_OVERLAY` (explicit directory), then `AUTOMATEST_BRAIN_DIR` or `OMG_BRAIN_DIR` (private brain checkouts). With no overlay configured, runs use the neutral `shared/brand/brand.json` defaults.
+Overlay lookup order: `CHAOSCUT_BRAND_OVERLAY` (explicit directory), then `AUTOMATEST_BRAIN_DIR` (private Automatest brain checkout) or `CHAOSCUT_BRAND_OVERLAY_PATH` (one or more overlay directories separated by the OS path separator). With no overlay configured, runs use the neutral `shared/brand/brand.json` defaults.
 
 ## Repository Layout
 

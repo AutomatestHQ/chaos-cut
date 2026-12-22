@@ -24,15 +24,19 @@ def _overlay_roots() -> list[Path]:
         p = Path(explicit).expanduser()
         if p.is_dir():
             roots.append(p)
-    for env_var, sub in (
-        ("AUTOMATEST_BRAIN_DIR", Path("brand") / "automatest"),
-        ("OMG_BRAIN_DIR", Path("brand") / "omg"),
-    ):
-        raw = os.environ.get(env_var, "").strip()
-        if raw:
-            cand = Path(raw).expanduser() / sub
-            if cand.is_dir() and cand not in roots:
-                roots.append(cand)
+    raw = os.environ.get("AUTOMATEST_BRAIN_DIR", "").strip()
+    if raw:
+        cand = Path(raw).expanduser() / "brand" / "automatest"
+        if cand.is_dir() and cand not in roots:
+            roots.append(cand)
+    # CHAOSCUT_BRAND_OVERLAY_PATH: os.pathsep-separated list of overlay directories.
+    for part in os.environ.get("CHAOSCUT_BRAND_OVERLAY_PATH", "").split(os.pathsep):
+        part = part.strip()
+        if not part:
+            continue
+        cand = Path(part).expanduser()
+        if cand.is_dir() and cand not in roots:
+            roots.append(cand)
     return roots
 
 

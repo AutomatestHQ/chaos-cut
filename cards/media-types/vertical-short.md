@@ -29,4 +29,4 @@ Ordered links only; rules live in the aspect cards. Overrides below are the only
 ## Overrides
 | Aspect | Override | Why |
 | --- | --- | --- |
-| Brand kit | load the overlay brand kit when `CHAOSCUT_BRAND_OVERLAY`, `AUTOMATEST_BRAIN_DIR` or `OMG_BRAIN_DIR` points at one; otherwise the neutral kit | brand rules live outside this repo |
+| Brand kit | load the overlay brand kit when `CHAOSCUT_BRAND_OVERLAY`, `AUTOMATEST_BRAIN_DIR` or `CHAOSCUT_BRAND_OVERLAY_PATH` points at one; otherwise the neutral kit | brand rules live outside this repo |
