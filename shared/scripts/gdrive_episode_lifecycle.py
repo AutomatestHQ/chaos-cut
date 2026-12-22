@@ -5,6 +5,7 @@ retro Formula v9.0 — Private-GitHub-First Google Drive Episode I/O & Package C
 Google Drive stays 100% clean (raw Doc + raw MP4 in; final MP4 + qa_contact_sheet.png + publish_metadata.json out;
 ZERO .zip or .superseded uploads on Drive). Skills, shared tools, and episode asset packs live in the private
 the upstream repository Git repository while OAuth credentials remain strictly local in ~/.config/retro/.
+Optional quarantine Drive IDs may be supplied via comma-separated CHAOSCUT_QUARANTINE_DRIVE_IDS (validated via parse_drive_id).
 """
 from __future__ import annotations
 
@@ -32,9 +33,10 @@ DRIVE_SCOPE = "https://www.googleapis.com/auth/drive"
 CHUNK_SIZE = 16 * 1024 * 1024
 REPO_ROOT = Path(__file__).resolve().parents[2]
 
-KNOWN_QUARANTINE_IDS: tuple[str, ...] = (
-    "1OiqDHQmt9KiVcnirXJUqKqgecH_lGbwm",
-    '11mJqh3EEwsp-WmNW6P2HFCdgimZDpj9G', '1AwXX2wg5QNqcDRHassXFucE1czbeova9', '160RN-laTDA6WnCbkcxlPL9AxfZY9XhG4', '1iuiVhu3BZS940I_W0xPNaSdY8ntLxx3S', '1263io-AyijGynDdCbz95-K_UjQFur79J', '1SwQRUdjJBCXqtVz3cio73RS2GP8wSaQy', '1vDoKF9Dzs7HOTwnMHmI5uB_TMORqjr3C', '1PxR6zRHpKK_87IzMXevdzEKC3mv7tgea',
+KNOWN_QUARANTINE_IDS: tuple[str, ...] = tuple(
+    part.strip()
+    for part in os.environ.get("CHAOSCUT_QUARANTINE_DRIVE_IDS", "").split(",")
+    if part.strip()
 )
 
 
@@ -593,7 +595,8 @@ def purge_drive_skill_packages(
 ) -> dict[str, object]:
     trashed: list[dict[str, object]] = []
     seen: set[str] = set()
-    for known_id in KNOWN_QUARANTINE_IDS:
+    validated_quarantine = [parse_drive_id(qid) for qid in KNOWN_QUARANTINE_IDS]
+    for known_id in validated_quarantine:
         seen.add(known_id)
         trashed.append({"id": known_id, "dryRun": True, "wouldTrash": True} if dry_run else client.trash_file(known_id))
     if omg_root_id:

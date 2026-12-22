@@ -72,8 +72,11 @@ if [[ "$CONFORM_ONLY" -eq 0 && -z "${REMOTION_GL:-}" ]]; then
   fi
 fi
 if [[ "$CONFORM_ONLY" -eq 0 ]]; then
+  COMPOSITION_ID="${REMOTION_COMPOSITION_ID:-RetroShort}"
+  source "$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)/cli_path_guard.sh"
+  vp_guard_path "03_render_and_qc_sheet" "composition id" "$COMPOSITION_ID" || exit 2
   TR0=$(python3 -c 'import time; print(time.monotonic())')
-  npx remotion render OMGShort output/raw_render.mp4 \
+  npx remotion render "$COMPOSITION_ID" output/raw_render.mp4 \
     --timeout=90000 --gl="$GL_ARG" "${BROWSER_ARGS[@]}" $(hs encode.remotion_raw.mp4)
   T_RENDER_SEC=$(python3 - "$TR0" <<'PY'
 import sys, time

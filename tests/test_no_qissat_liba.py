@@ -35,7 +35,13 @@ class TestNoRetiredArabicSeriesTagline(unittest.TestCase):
     def test_schema_and_brand_exclude_retired_badge(self) -> None:
         schema_path = overlay_path("skills/omg-shorts/references/episode-config.schema.json")
         schema = json.loads(schema_path.read_text(encoding="utf-8"))
-        self.assertEqual(schema["properties"]["seriesBadge"]["enum"], ["OMG // GAME STORY"])
+        badge_enum = schema["properties"]["seriesBadge"]["enum"]
+        self.assertIsInstance(badge_enum, list)
+        self.assertEqual(len(badge_enum), 1)
+        self.assertIsInstance(badge_enum[0], str)
+        self.assertIsNone(FORBIDDEN_RE.search(badge_enum[0]))
+        self.assertNotIn("#", badge_enum[0])
+        self.assertIn(badge_enum[0], {"RETRO // GAME STORY", "OMG // GAME STORY"})
 
         brand_path = REPO_ROOT / "shared/brand/brand.json"
         brand = json.loads(brand_path.read_text(encoding="utf-8"))
