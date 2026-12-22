@@ -62,17 +62,29 @@ class TestEvalOptRubricGate(unittest.TestCase):
         self.assertFalse(reg["ok"])
         self.assertTrue(any("regressions_on_agreed" in e for e in reg["errors"]))
 
-        for obfuscated in ("publish_gate.flash_screen", "fl\u0430sh_screen", "\ufb02ash\u200b", "f_l_a_s_h", "fl\u00e1sh", "fla\u0301sh", "fl\u03b1sh", "str\u03bfbe", "h\u03b1rding", "harding_limit"):
+        for locked_key in ("publish_gate.flash_screen", "f_l_a_s_h", "harding_limit"):
             flash = eg.evaluate_rubric_candidate(
-                obfuscated,
+                locked_key,
                 resolved_disagreements=2,
                 total_disagreements=2,
                 wins=8,
                 losses=0,
                 regressions_on_agreed=0,
             )
-            self.assertFalse(flash["ok"], obfuscated)
-            self.assertTrue(any("locked" in e for e in flash["errors"]), obfuscated)
+            self.assertFalse(flash["ok"], locked_key)
+            self.assertTrue(any("locked" in e for e in flash["errors"]), locked_key)
+
+        for non_ascii in ("fl\u0430sh_screen", "\ufb02ash\u200b", "fl\u00e1sh", "fla\u0301sh", "fl\u03b1sh", "str\u03bfbe", "h\u03b1rding", "\u0397arding", "FL\u0391S\u041d", "S\u0422RO\u0412E", "f\u04cfash"):
+            bad = eg.evaluate_rubric_candidate(
+                non_ascii,
+                resolved_disagreements=2,
+                total_disagreements=2,
+                wins=8,
+                losses=0,
+                regressions_on_agreed=0,
+            )
+            self.assertFalse(bad["ok"], non_ascii)
+            self.assertTrue(any("ASCII" in e for e in bad["errors"]), non_ascii)
 
         with self.assertRaises(ValueError):
             eg.evaluate_rubric_candidate("x", resolved_disagreements=1, total_disagreements=1, wins=5, losses=0, regressions_on_agreed=0, alpha=float("nan"))

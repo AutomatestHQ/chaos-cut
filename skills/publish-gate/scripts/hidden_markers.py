@@ -366,9 +366,26 @@ def report(video: str) -> dict:
         import c2pa
         with c2pa.Reader(video) as r:
             j = json.loads(r.json())
-        m = j["manifests"][j["active_manifest"]]
-        rep["c2pa_ingredients"] = [i.get("title") or "" for i in m.get("ingredients", [])]
-        rep["c2pa_failures"] = [f["code"] for f in j.get("validation_results", {}).get("activeManifest", {}).get("failure", [])]
+        if not isinstance(j, dict) or not isinstance(j.get("active_manifest"), str) or not j["active_manifest"].strip():
+            raise ValueError("missing active_manifest")
+        manifests = j.get("manifests")
+        if not isinstance(manifests, dict) or j["active_manifest"] not in manifests:
+            raise ValueError("active_manifest not in manifests")
+        m = manifests[j["active_manifest"]]
+        if not isinstance(m, dict):
+            raise ValueError("active manifest is not an object")
+        vr = j.get("validation_results")
+        if not isinstance(vr, dict):
+            raise ValueError("missing object validation_results")
+        am = vr.get("activeManifest")
+        if not isinstance(am, dict) or not isinstance(am.get("failure"), list):
+            raise ValueError("missing validation_results.activeManifest.failure list")
+        failures = list(am["failure"])
+        for delta in vr.get("ingredientDeltas") or [] if isinstance(vr.get("ingredientDeltas"), list) else []:
+            if isinstance(delta, dict) and isinstance(delta.get("failure"), list):
+                failures.extend(delta["failure"])
+        rep["c2pa_ingredients"] = [i.get("title") or "" for i in m.get("ingredients", []) if isinstance(i, dict)]
+        rep["c2pa_failures"] = [f["code"] if isinstance(f, dict) and "code" in f else str(f) for f in failures]
     except Exception as e:
         rep["c2pa"] = "none found (" + (type(e).__name__ + ": " + str(e))[:200] + ")"
     return rep

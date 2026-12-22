@@ -216,7 +216,14 @@ def propose_retro_diffs(
         op = str(cand.get("op") or "REWRITE").strip().upper()
         diff_text = str(cand.get("diff") or "")
         origin = str(cand.get("origin") or "qa-gate").strip().lower()
-        episodes = list(cand.get("support_episodes") or [])
+        raw_episodes = cand.get("support_episodes")
+        if raw_episodes is None:
+            episodes: list[Any] = []
+        elif not isinstance(raw_episodes, list):
+            errors.append(f"candidates[{idx}]: support_episodes must be a list")
+            episodes = []
+        else:
+            episodes = raw_episodes
         distinct_eps = sorted({str(e).strip() for e in episodes if str(e).strip()})
 
         if op not in OP_PRIORITY:
@@ -280,6 +287,8 @@ def main(argv: Sequence[str] | None = None) -> int:
     try:
         payload = json.loads(args.proposals_json.read_text(encoding="utf-8"))
         manifest = json.loads(args.manifest.read_text(encoding="utf-8"))
+        if not isinstance(payload, dict) or not isinstance(manifest, dict):
+            raise ValueError("proposals and manifest JSON must be objects")
     except (OSError, ValueError) as exc:
         print(json.dumps({"schema": "chaos-cut/retro-propose-diff/v1", "ok": False, "errors": [str(exc)]}), file=sys.stderr)
         return 2

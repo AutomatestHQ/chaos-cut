@@ -82,24 +82,35 @@ class TestOwnerGateToolingAndIssue4Audit(unittest.TestCase):
                 g2._check_trusted_c2pa(["xmp-iptc", "c2pa"])
             self.assertTrue(any(r["id"] == "ai.provenance.c2pa" and r["status"] == "FAIL" for r in g2.results))
 
-            # Empty stdout / non-JSON / timeout all fail closed under --require-trusted-c2pa.
+            # Empty stdout / non-JSON / missing active_manifest / forged status / ingredientDeltas all fail closed under --require-trusted-c2pa.
             for fake_out in (
                 "",
+                '{"manifests":{"m1":{}},"validation_results":{"activeManifest":{"failure":[]}}}',
                 '{"active_manifest":"m1","manifests":{"m1":{}}}',
-                '{"active_manifest":"m1","validation_results":[1]}',
-                '{"active_manifest":"m1","validation_results":{"activeManifest":{"failure":[]}},"validation_status":[{"code":"assertion.dataHash.invalid"}]}',
-                '{"active_manifest":"m1","validation_results":{"activeManifest":{"failure":[{"code":"signingCredential.expired"}]}}}',
+                '{"active_manifest":"m1","manifests":{"m1":{}},"validation_results":[1]}',
+                '{"active_manifest":"m1","manifests":{"m1":{}},"validation_results":{"activeManifest":{"failure":[]}},"validation_status":[{"code":"assertion.dataHash.invalid"}]}',
+                '{"active_manifest":"m1","manifests":{"m1":{}},"validation_results":{"activeManifest":{"failure":[]}},"validation_status":[{"code":"x.untrusted.verified"}]}',
+                '{"active_manifest":"m1","manifests":{"m1":{}},"validation_results":{"activeManifest":{"failure":[]},"ingredientDeltas":[{"failure":[{"code":"ingredient.unknown"}]}]}}',
+                '{"active_manifest":"m1","manifests":{"m1":{}},"validation_results":{"activeManifest":{"failure":[{"code":"signingCredential.expired"}]}}}',
             ):
                 g3 = pg.Gate(manifest, root, fake_mp4, "pre-delivery", pg.dt.date(2026, 12, 22), root / "out", None, require_trusted_c2pa=True)
                 g3.group = "ai.provenance"
                 with mock.patch.object(pg.shutil, "which", return_value="/usr/bin/c2patool"), mock.patch.object(pg.subprocess, "run", return_value=subprocess.CompletedProcess(["c2patool"], 0, stdout=fake_out, stderr="")):
                     g3._check_trusted_c2pa(["xmp-iptc", "c2pa"])
-                self.assertTrue(any(r["id"] == "ai.provenance.c2pa" and r["status"] == "FAIL" for r in g3.results))
+                self.assertTrue(any(r["id"] == "ai.provenance.c2pa" and r["status"] == "FAIL" for r in g3.results), fake_out)
 
-            # Trusted JSON manifest passes c2patool check.
+            # Missing final file fails closed without invoking c2patool.
+            g_missing = pg.Gate(manifest, root, None, "pre-delivery", pg.dt.date(2026, 12, 22), root / "out", None, require_trusted_c2pa=True)
+            g_missing.group = "ai.provenance"
+            with mock.patch.object(pg.subprocess, "run") as run_mock:
+                g_missing._check_trusted_c2pa(["xmp-iptc", "c2pa"])
+            run_mock.assert_not_called()
+            self.assertTrue(any(r["id"] == "ai.provenance.c2pa" and r["status"] == "FAIL" for r in g_missing.results))
+
+            # Trusted JSON manifest (incl. insideValidity / notRevoked) passes c2patool check.
             g4 = pg.Gate(manifest, root, fake_mp4, "pre-delivery", pg.dt.date(2026, 12, 22), root / "out", None, require_trusted_c2pa=True)
             g4.group = "ai.provenance"
-            good_out = '{"active_manifest":"m1","manifests":{"m1":{}},"validation_results":{"activeManifest":{"failure":[]}}}'
+            good_out = '{"active_manifest":"m1","manifests":{"m1":{}},"validation_results":{"activeManifest":{"failure":[]}},"validation_status":[{"code":"claimSignature.insideValidity"},{"code":"signingCredential.ocsp.notRevoked"}]}'
             with mock.patch.object(pg.shutil, "which", return_value="/usr/bin/c2patool"), mock.patch.object(pg.subprocess, "run", return_value=subprocess.CompletedProcess(["c2patool"], 0, stdout=good_out, stderr="")):
                 g4._check_trusted_c2pa(["xmp-iptc", "c2pa"])
             self.assertTrue(any(r["id"] == "ai.provenance.c2pa" and r["status"] == "PASS" for r in g4.results))

@@ -4,7 +4,7 @@
 
 Mines disagreements between automated `video-qa-gate` verdicts and owner/external review triage
 (`confirmed` / `partly` / `rejected`, keeping `partly` out of hard labels and unknown rows in
-`unclassified`), blocks mutations to locked flash-screen thresholds (with NFKC/homoglyph folding)
+`unclassified`), blocks mutations to locked flash-screen thresholds (enforcing strict ASCII keys)
 while owner calibration remains open in `retro.open_items`, and accepts candidate rubric hypotheses
 only when the exact one-sided binomial sign test improves human agreement with zero regressions on
 previously agreed episodes.
@@ -16,7 +16,6 @@ import json
 import math
 import re
 import sys
-import unicodedata
 from pathlib import Path
 from typing import Any, Mapping, Sequence
 
@@ -26,23 +25,12 @@ if str(SCRIPTS_DIR) not in sys.path:
     sys.path.insert(0, str(SCRIPTS_DIR))
 import house_standards  # noqa: E402
 
-CONFUSABLES = str.maketrans({
-    # Cyrillic
-    "\u0430": "a", "\u0435": "e", "\u043e": "o", "\u0440": "p", "\u0441": "c",
-    "\u0445": "x", "\u0456": "i", "\u0455": "s", "\u04bb": "h", "\u0501": "d",
-    # Greek
-    "\u03b1": "a", "\u03b2": "b", "\u03b5": "e", "\u03b9": "i", "\u03ba": "k",
-    "\u03bf": "o", "\u03c1": "p", "\u03c3": "s", "\u03c2": "s", "\u03c4": "t",
-    "\u03c7": "x", "\u03b7": "n", "\u03bd": "v",
-})
+ASCII_KEY_RE = re.compile(r"^[A-Za-z0-9_.-]+$")
 FLASH_KEY_TOKENS = ("flash", "strobe", "harding", "peat", "wcag")
 
 
 def _canon_key(key: str) -> str:
-    nfkc = unicodedata.normalize("NFKC", str(key or ""))
-    nfd = unicodedata.normalize("NFD", nfkc)
-    stripped = "".join(ch for ch in nfd if unicodedata.category(ch) != "Mn")
-    return re.sub(r"[^a-z0-9]+", "", stripped.casefold().translate(CONFUSABLES))
+    return re.sub(r"[^a-z0-9]+", "", str(key or "").lower())
 
 
 def _require_int(val: Any, name: str) -> int:
@@ -120,9 +108,12 @@ def evaluate_rubric_candidate(
     total_disagreements = _require_int(total_disagreements, "total_disagreements")
     regressions_on_agreed = _require_int(regressions_on_agreed, "regressions_on_agreed")
 
-    canon = _canon_key(candidate_key)
-    if flash_threshold_locked() and any(tok in canon for tok in FLASH_KEY_TOKENS):
-        errors.append(f"flash-screen threshold key {candidate_key!r} is locked pending real-video calibration")
+    if not isinstance(candidate_key, str) or not ASCII_KEY_RE.fullmatch(candidate_key):
+        errors.append(f"candidate_key {candidate_key!r} must match ASCII [A-Za-z0-9_.-]+")
+    else:
+        canon = _canon_key(candidate_key)
+        if flash_threshold_locked() and any(tok in canon for tok in FLASH_KEY_TOKENS):
+            errors.append(f"flash-screen threshold key {candidate_key!r} is locked pending real-video calibration")
 
     if total_disagreements <= 0 or resolved_disagreements < 0 or resolved_disagreements != total_disagreements:
         errors.append(
