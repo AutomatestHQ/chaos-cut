@@ -407,12 +407,41 @@ def check_models(lock, profile):
             row("PASS", f"model:{e['id']}", f"{len(files)} files in {target} (sizes match; sha256: fetch_models.py --verify-only)")
 
 
+def _vram_limits():
+    scripts_dir = str(_lock.REPO / "shared" / "scripts")
+    if scripts_dir not in sys.path:
+        sys.path.insert(0, scripts_dir)
+    import house_standards  # noqa: E402
+
+    return house_standards.vram_limits()
+
+
 def check_gpu():
     if not shutil.which("nvidia-smi"):
         row("FAIL", "gpu", "nvidia-smi not found", "install the NVIDIA driver (ubuntu-drivers install), reboot")
         return
-    rc, out = run(["nvidia-smi", "--query-gpu=name,driver_version,memory.total,memory.used,temperature.gpu", "--format=csv,noheader"])
+    rc, out = run(["nvidia-smi", "--query-gpu=name,driver_version,memory.total,memory.free,memory.used,temperature.gpu", "--format=csv,noheader,nounits"])
     row("PASS" if rc == 0 else "FAIL", "gpu", out.strip()[:120], "check the driver: nvidia-smi must run without error")
+    if rc != 0 or not out.strip():
+        return
+    parts = [p.strip() for p in out.strip().splitlines()[0].split(",")]
+    if len(parts) < 4:
+        row("WARN", "gpu-vram-budget", f"unexpected nvidia-smi output: {out.strip()[:80]}", "verify nvidia-smi CSV format")
+        return
+    try:
+        total_mib = int(float(parts[2]))
+        free_mib = int(float(parts[3]))
+    except ValueError:
+        row("WARN", "gpu-vram-budget", f"non-numeric VRAM fields: {parts[2:4]}", "check nvidia-smi output")
+        return
+    limits = _vram_limits()
+    guard_mib = int(limits["guard_mib"])
+    if total_mib < guard_mib:
+        row("FAIL", "gpu-vram-budget", f"total VRAM {total_mib} MiB < derived guard {guard_mib} MiB", "use a GPU meeting rog.vram.peak_ceiling_gb")
+    elif free_mib < guard_mib:
+        row("WARN", "gpu-vram-budget", f"free VRAM {free_mib}/{total_mib} MiB < derived guard {guard_mib} MiB", "stop resident GPU services (rog-gpu-session) before GPU renders")
+    else:
+        row("PASS", "gpu-vram-budget", f"free {free_mib}/{total_mib} MiB >= derived guard {guard_mib} MiB")
 
 
 def check_accounts():

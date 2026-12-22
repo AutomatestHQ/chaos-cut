@@ -62,7 +62,6 @@ APPROVED_MODELS: dict[str, LicenseEntry] = {
     "liveportrait-mediapipe": LicenseEntry("liveportrait-mediapipe", "MIT AND Apache-2.0", True, "portrait-reenactment", "LivePortrait + MediaPipe CPU swap. Not for anime characters (owner 2026-12-12)."),
     "chatterbox-tts": LicenseEntry("chatterbox-tts", "MIT", True, "tts", "Chatterbox Nano CPU TTS (Turbo rejected by ear 2026-12-11, owner-override only)."),
     "qwen3-tts": LicenseEntry("qwen3-tts", "Apache-2.0", True, "tts", "Qwen3-TTS voice cloning."),
-    "kokoro-82m": LicenseEntry("kokoro-82m", "Apache-2.0", True, "tts", "Kokoro-82M CPU neural TTS."),
     "faster-whisper": LicenseEntry("faster-whisper", "MIT", True, "asr-alignment", "Faster-Whisper word timestamps."),
     "stable-diffusion-cpp": LicenseEntry("stable-diffusion-cpp", "MIT", True, "cinema-optics-image", "GGUF sd-cli 6 GB inference."),
     "wan2.1-1.3b": LicenseEntry("wan2.1-1.3b", "Apache-2.0", True, "cinema-optics-video", "Wan 2.1 1.3B 6 GB video model."),
@@ -108,7 +107,26 @@ BLOCKED_MODELS: dict[str, LicenseEntry] = {
     "facebook-denoiser": LicenseEntry("facebook-denoiser", "CC-BY-NC-4.0", False, "audio-denoise", "Non-commercial license.", "Use deepfilternet3."),
     "realesrgan-x4v3": LicenseEntry("realesrgan-x4v3", "BSD-3-Clause-Code AND Academic-Dataset-Taint", False, "detail-recovery", "Stock pretrained weights trained on DIV2K (academic-only)/Flickr2K/OST (#176; issues #1015/#1016/#1018).", "Use Lanczos + character_video_denoise.py (real faces) or libplacebo-cas / ewa_lanczos4sharpest (0 training data)."),
     "realesrgan-x4plus-anime-6b": LicenseEntry("realesrgan-x4plus-anime-6b", "BSD-3-Clause-Code AND Academic-Dataset-Taint", False, "anime-upscale", "Stock pretrained weights trained on DIV2K (academic-only)/Flickr2K/OST (#176; issues #1015/#1016/#1018).", "Use libplacebo Vulkan ewa_lanczos4sharpest (upscale_x4.py default, A/B anime-upscale-x4-spdx-2026-12-20)."),
+    "kokoro-82m": LicenseEntry("kokoro-82m", "Apache-2.0-Code AND GPL-3.0-espeak-ng", False, "tts", "Disabled: transitive GPL-3.0 espeak-ng G2P dependency and no Arabic support.", "Use chatterbox-tts (Chatterbox Nano) or qwen3-tts."),
+    "fish-speech": LicenseEntry("fish-speech", "Fish-Audio-Research-Cap", False, "tts", "v1.0 <$500k revenue cap + hosted service ban.", "Use chatterbox-tts or qwen3-tts."),
+    "fish-speech-s2-pro": LicenseEntry("fish-speech-s2-pro", "Research-Only", False, "tts", "S2-Pro research weights prohibited commercially.", "Use chatterbox-tts or qwen3-tts."),
+    "s2-pro": LicenseEntry("s2-pro", "Research-Only", False, "tts", "Fish Speech S2-Pro research weights prohibited commercially.", "Use chatterbox-tts or qwen3-tts."),
+    "espeak-ng": LicenseEntry("espeak-ng", "GPL-3.0", False, "tts-g2p", "Transitive GPL-3.0 G2P dependency.", "Use chatterbox-tts or qwen3-tts."),
+    "audiocraft": LicenseEntry("audiocraft", "CC-BY-NC-4.0", False, "audio-gen", "Non-commercial MusicGen/AudioCraft weights.", "Use earshot MIT synth or CC0 stems."),
+    "musicgen": LicenseEntry("musicgen", "CC-BY-NC-4.0", False, "audio-gen", "Non-commercial MusicGen weights.", "Use earshot MIT synth or CC0 stems."),
+    "f5-tts": LicenseEntry("f5-tts", "MIT-Code AND CC-BY-NC-Emilia-Weights", False, "tts", "Pretrained Emilia weights are CC-BY-NC.", "Use chatterbox-tts or qwen3-tts."),
 }
+
+BANNED_AUDIO_CHECKPOINTS: frozenset[str] = frozenset({
+    "fish-speech",
+    "fish-speech-s2-pro",
+    "s2-pro",
+    "audiocraft",
+    "musicgen",
+    "kokoro-82m",
+    "espeak-ng",
+    "f5-tts",
+})
 
 MODEL_ALIASES: dict[str, str] = {
     "insightface": "insightface-buffalo_l",
@@ -118,6 +136,7 @@ MODEL_ALIASES: dict[str, str] = {
     "libplacebo-ewa-lanczos": "libplacebo-cas",
     "ewa_lanczos4sharpest": "libplacebo-cas",
     "realesrgan_x4plus_anime_6b": "realesrgan-x4plus-anime-6b",
+    "kokoro": "kokoro-82m",
     "realesrgan-x4plus": "realesrgan-x4plus-anime-6b",
     "realesrgan": "realesrgan-x4v3",
     "real-esrgan": "realesrgan-x4v3",

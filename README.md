@@ -230,6 +230,9 @@ video-producer/
 │   ├── test_exact_otio_bridge.py
 │   ├── test_commercial_safe_ctc_aligner.py
 │   ├── test_matting_vram_and_spdx.py
+│   ├── test_keyframe_evaluator.py
+│   ├── test_licence_holds.py
+│   ├── test_shot_router.py
 │   ├── test_silero_onnx_vad.py
 │   └── test_vocal_dereverb.py
 ```

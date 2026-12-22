@@ -49,6 +49,12 @@ media = [
   "ctranslate2==4.9.4",  # pinned to the lock; faster-whisper backend (Course Producer O14)
   "nara-wpe>=0.0.11",
 ]
+three-d = [
+  "trimesh>=4.0.0",
+  "manifold3d>=2.5.0",
+  "gsplat>=1.4.0",
+  "manim>=0.18.0",
+]
 
 [tool.setuptools]
 package-dir = {"" = "shared/scripts"}
@@ -105,6 +111,7 @@ py-modules = [
   "sprite_cutout_repair",
   "lint_frame_accumulation",
   "delivery_checklist",
+  "shot_router",
 ]
 
 [project.scripts]

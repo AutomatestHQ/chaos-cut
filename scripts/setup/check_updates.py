@@ -50,6 +50,17 @@ def vkey(s):
     return [int(x) if x.isdigit() else x for x in re.split(r"[.+-]", str(s).lstrip("v"))]
 
 
+def remotion_hold_violation(pkg: str, version_spec: str) -> str | None:
+    """Delegate Remotion <5.0.0 exact-pin enforcement to shared/scripts/validate_licences.py."""
+    scripts_dir = str(_lock.REPO / "shared" / "scripts")
+    if scripts_dir not in sys.path:
+        sys.path.insert(0, scripts_dir)
+    import validate_licences as _vl  # noqa: E402
+
+    errs = _vl.check_remotion_spec(pkg, version_spec)
+    return errs[0] if errs else None
+
+
 def newer(latest, pinned):
     try:
         return vkey(latest) > vkey(pinned)
@@ -143,9 +154,13 @@ def build_targets(lock, deps, root=V.REPO):
         elif e["id"] == "gitleaks":
             t.append((e["id"], "system", e["version"], "gh-release", {"repo": "gitleaks/gitleaks", "pinned": e["version"]}, ver(e)))
         elif e["id"] == "remotion":
-            pj = json.loads((Path(root) / "skills/remotion-vertical-short/templates/package.json").read_text())
-            for name, v in {**pj.get("dependencies", {}), **pj.get("devDependencies", {})}.items():
-                t.append((f"npm:{name}", "node", v, "npm", {"pkg": name, "pinned": v}, ver(e)))
+            for pj_rel in ("skills/remotion-vertical-short/templates/package.json", "remotion/package.json", "web/studio-muxer/package.json"):
+                pj_path = Path(root) / pj_rel
+                if not pj_path.is_file():
+                    continue
+                pj = json.loads(pj_path.read_text())
+                for name, v in {**pj.get("dependencies", {}), **pj.get("devDependencies", {})}.items():
+                    t.append((f"npm:{name}", "node", v, "npm", {"pkg": name, "pinned": v}, ver(e)))
     return t
 
 
@@ -169,6 +184,15 @@ def run(lock, deps, fetch, today=None, stale_days=90, only=None, root=V.REPO):
             except (KeyError, ValueError, TypeError, AttributeError) as exc:
                 status.append("unreachable")
                 note = f"unexpected upstream answer ({type(exc).__name__})"
+        if id_.startswith("npm:"):
+            pkg_name = id_.split(":", 1)[1]
+            hold_err = remotion_hold_violation(pkg_name, pinned)
+            if hold_err:
+                status.append("HOLD_REMOTION_5_LICENSE_REVIEW")
+                note = f"{hold_err}; {note}".strip("; ")
+            elif upstream and remotion_hold_violation(pkg_name, upstream):
+                status.append("HOLD_REMOTION_5_LICENSE_REVIEW")
+                note = f"upstream {upstream} held (<5.0.0); {note}".strip("; ")
         va = V.parse_date(vf.get("verified_at"))
         age = (today - va).days if va else None
         if age is None or age > stale_days:
@@ -213,7 +237,7 @@ def main(argv=None, fetch=None, today=None):
     if a.json:
         Path(a.json).parent.mkdir(parents=True, exist_ok=True)
         Path(a.json).write_text(json.dumps({"date": today.isoformat(), "stale_days": a.stale_days, "rows": rows}, indent=1), encoding="utf-8")
-    flagged = [r for r in rows if {"newer", "stale"} & set(r["status"].split("+"))]
+    flagged = [r for r in rows if {"newer", "stale", "HOLD_REMOTION_5_LICENSE_REVIEW"} & set(r["status"].split("+"))]
     print(f"check_updates: {len(rows)} entries, {len(flagged)} newer or stale (report only; no lock changed)")
     return 1 if (a.strict and flagged) else 0
 

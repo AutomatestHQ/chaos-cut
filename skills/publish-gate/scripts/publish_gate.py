@@ -248,6 +248,18 @@ class Gate:
             self.ok("format_for_brand", fmt in formats[brand], f"{brand} format {fmt!r} allowed ({', '.join(formats[brand])})",
                     f"{brand} may only publish {formats[brand]} (owner decision {hs('publish_gate.brand_formats_decided')})")
         self.ok("platform", m.get("platform") == "youtube", f"platform {m.get('platform')!r}", "Only the youtube platform is gated so far")
+        vl_path = REPO / "shared/scripts/validate_licences.py"
+        if vl_path.is_file():
+            spec = importlib.util.spec_from_file_location("validate_licences", vl_path)
+            vl_mod = importlib.util.module_from_spec(spec)
+            spec.loader.exec_module(vl_mod)
+            pkg_problems: list[str] = []
+            for rel in ("package.json", "remotion/package.json", "web/studio-muxer/package.json", "skills/remotion-vertical-short/templates/package.json"):
+                pkg_problems.extend(vl_mod.check_package_json_licences(self.root / rel))
+            if self.root.resolve() != REPO.resolve():
+                pkg_problems.extend(vl_mod.check_package_json_licences(REPO / "skills/remotion-vertical-short/templates/package.json"))
+            if pkg_problems:
+                self.add("remotion_and_spdx_hold", "FAIL", "; ".join(pkg_problems), "Pin remotion/@remotion/* strictly <5.0.0 and remove denylisted dependencies")
 
     def publish_flag(self) -> None:
         m = self.m
