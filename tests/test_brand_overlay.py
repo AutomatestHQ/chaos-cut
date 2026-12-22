@@ -13,7 +13,7 @@ import brand_overlay  # noqa: E402
 
 
 def test_neutral_default_loads_without_overlay(monkeypatch):
-    for var in ("CHAOSCUT_BRAND_OVERLAY", "AUTOMATEST_BRAIN_DIR", "OMG_BRAIN_DIR"):
+    for var in ("CHAOSCUT_BRAND_OVERLAY", "AUTOMATEST_BRAIN_DIR", "CHAOSCUT_BRAND_OVERLAY_PATH"):
         monkeypatch.delenv(var, raising=False)
 
     assert brand_overlay.resolve_overlay_dir("automatest") is None
@@ -42,19 +42,38 @@ def test_explicit_overlay_env_takes_precedence(monkeypatch, tmp_path: Path):
 
 
 def test_brain_dir_env_resolution(monkeypatch, tmp_path: Path):
-    for var in ("CHAOSCUT_BRAND_OVERLAY", "AUTOMATEST_BRAIN_DIR", "OMG_BRAIN_DIR"):
+    for var in ("CHAOSCUT_BRAND_OVERLAY", "AUTOMATEST_BRAIN_DIR", "CHAOSCUT_BRAND_OVERLAY_PATH"):
         monkeypatch.delenv(var, raising=False)
 
-    omg_root = tmp_path / "omg-brain"
-    omg_brand = omg_root / "brand" / "omg"
+    retro_root = tmp_path / "retro-brain"
+    omg_brand = retro_root / "brand" / "retro"
     omg_brand.mkdir(parents=True)
     (omg_brand / "brand.json").write_text(
         json.dumps({"brandName": "Private OMG Test", "shortName": "OMG"}),
         encoding="utf-8",
     )
-    monkeypatch.setenv("OMG_BRAIN_DIR", str(omg_root))
+    monkeypatch.setenv("CHAOSCUT_BRAND_OVERLAY_PATH", str(omg_brand))
 
     kit = brand_overlay.load_brand_kit("omg")
     assert kit["shortName"] == "OMG"
     assert brand_overlay.is_overlay_active("omg")
     assert not brand_overlay.is_overlay_active("automatest")
+
+
+def test_overlay_path_list_picks_matching_brand(monkeypatch, tmp_path: Path):
+    import os
+    for var in ("CHAOSCUT_BRAND_OVERLAY", "AUTOMATEST_BRAIN_DIR", "CHAOSCUT_BRAND_OVERLAY_PATH"):
+        monkeypatch.delenv(var, raising=False)
+    first = tmp_path / "overlays" / "school"
+    second = tmp_path / "overlays" / "retro"
+    first.mkdir(parents=True)
+    second.mkdir(parents=True)
+    (first / "brand.json").write_text(json.dumps({"brandName": "School"}), encoding="utf-8")
+    (second / "brand.json").write_text(json.dumps({"brandName": "Retro", "shortName": "Retro"}), encoding="utf-8")
+    monkeypatch.setenv("CHAOSCUT_BRAND_OVERLAY_PATH", os.pathsep.join([str(first), str(second)]))
+
+    assert brand_overlay.overlay_path_entries() == [first.resolve(), second.resolve()]
+    assert brand_overlay.resolve_overlay_dir("retro") == second.resolve()
+    assert brand_overlay.resolve_overlay_dir("school") == first.resolve()
+    assert brand_overlay.resolve_overlay_dir("automatest") is None
+    assert brand_overlay.resolve_overlay_dir() == first.resolve()

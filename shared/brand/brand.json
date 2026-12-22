@@ -43,5 +43,5 @@
       1495
     ]
   },
-  "_overlay_note": "Neutral open-source placeholder. Point CHAOSCUT_BRAND_OVERLAY, AUTOMATEST_BRAIN_DIR, or OMG_BRAIN_DIR to a private brand brain for production brand kits."
+  "_overlay_note": "Neutral open-source placeholder. Point CHAOSCUT_BRAND_OVERLAY, AUTOMATEST_BRAIN_DIR, or CHAOSCUT_BRAND_OVERLAY_PATH to a private brand overlay for production brand kits."
 }

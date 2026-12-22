@@ -212,12 +212,12 @@ class TestDriverAndDocs(unittest.TestCase):
 
     def test_skills_are_routed_and_documented(self) -> None:
         router = (REPO / "references/house/router.md").read_text(encoding="utf-8")
-        if (REPO / "skills/owner-speaking-style/SKILL.md").is_file():
-          for skill in ("owner-speaking-style", "owner-voice-narration"):
+        for skill in ("owner-speaking-style", "owner-voice-narration"):
+            skill_md = overlay_path(f"skills/{skill}/SKILL.md")  # moved to the private overlay; skips when absent
             self.assertIn(f"skills/{skill}", router)
-            md = (REPO / "skills" / skill / "SKILL.md").read_text(encoding="utf-8")
+            md = skill_md.read_text(encoding="utf-8")
             self.assertTrue(md.startswith(f"---\nname: {skill}\ndescription: Use when"), skill)
-            self.assertTrue((REPO / "skills" / skill / "qa.yaml").is_file(), skill)
+            self.assertTrue(overlay_path(f"skills/{skill}/qa.yaml").is_file(), skill)
         narr = (overlay_path("skills/owner-voice-narration/SKILL.md")).read_text(encoding="utf-8")
         for needle in ("run_narration.sh", "pronunciation-lexicon.tsv", "NARR_ASR_MODEL", "voice-asset-backup", "owner-speaking-style"):
             self.assertIn(needle, narr)

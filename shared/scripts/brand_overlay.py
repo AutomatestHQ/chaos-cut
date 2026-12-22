@@ -6,7 +6,8 @@ repositories (such as automatest-brain or retro-brain) when configured via env v
 
 - CHAOSCUT_BRAND_OVERLAY: direct path to a brand overlay directory
 - AUTOMATEST_BRAIN_DIR: root of an AutomatestHQ/automatest-brain checkout
-- OMG_BRAIN_DIR: root of an AutomatestHQ/retro-brain checkout
+- CHAOSCUT_BRAND_OVERLAY_PATH: os.pathsep-separated list of brand overlay directories
+  (for example "<private-brain>/brand/<brand>")
 """
 
 from __future__ import annotations
@@ -19,11 +20,52 @@ from typing import Any
 REPO_ROOT = Path(__file__).resolve().parents[2]
 NEUTRAL_BRAND_JSON = REPO_ROOT / "shared" / "brand" / "brand.json"
 
-_BRAIN_ENV_MAP = {
-    "automatest": ("AUTOMATEST_BRAIN_DIR", Path("brand") / "automatest"),
-    "omg": ("OMG_BRAIN_DIR", Path("brand") / "omg"),
-    "retro": ("OMG_BRAIN_DIR", Path("brand") / "omg"),
-}
+_AUTOMATEST_BRAIN = ("AUTOMATEST_BRAIN_DIR", Path("brand") / "automatest")
+
+# brand ids that name the same brand
+_BRAND_ALIASES = {"omg": "retro", "retro": "retro", "automatest": "automatest"}
+
+
+def overlay_path_entries() -> list[Path]:
+    """Return the existing overlay directories listed in CHAOSCUT_BRAND_OVERLAY_PATH."""
+    out: list[Path] = []
+    for part in os.environ.get("CHAOSCUT_BRAND_OVERLAY_PATH", "").split(os.pathsep):
+        part = part.strip()
+        if not part:
+            continue
+        p = Path(part).expanduser()
+        if p.is_dir():
+            out.append(p.resolve())
+    return out
+
+
+def _norm_brand(value: str) -> str:
+    v = value.strip().lower()
+    return _BRAND_ALIASES.get(v, v)
+
+
+def overlay_brand_names(overlay: Path) -> set[str]:
+    """Brand names an overlay directory identifies itself with (folder name and kit ids)."""
+    names = {_norm_brand(overlay.name)}
+    for filename in ("brand-kit.json", "brand.json"):
+        f = overlay / filename
+        if not f.is_file():
+            continue
+        try:
+            data = json.loads(f.read_text(encoding="utf-8"))
+        except (OSError, ValueError):
+            continue
+        if not isinstance(data, dict):
+            continue
+        for key in ("brandId", "brand_id", "id", "shortName"):
+            if isinstance(data.get(key), str):
+                names.add(_norm_brand(data[key]))
+        brand = data.get("brand")
+        if isinstance(brand, dict) and isinstance(brand.get("id"), str):
+            names.add(_norm_brand(brand["id"]))
+        elif isinstance(brand, str):
+            names.add(_norm_brand(brand))
+    return names
 
 
 def resolve_overlay_dir(brand_id: str | None = None) -> Path | None:
@@ -34,16 +76,28 @@ def resolve_overlay_dir(brand_id: str | None = None) -> Path | None:
         if p.is_dir():
             return p
 
+    entries = overlay_path_entries()
     if brand_id:
         key = brand_id.strip().lower()
-        if key in _BRAIN_ENV_MAP:
-            env_var, subpath = _BRAIN_ENV_MAP[key]
+        if key == "automatest":
+            env_var, subpath = _AUTOMATEST_BRAIN
             root = os.environ.get(env_var, "").strip()
             if root:
                 candidate = (Path(root).expanduser() / subpath).resolve()
                 if candidate.is_dir():
                     return candidate
-    return None
+        want = _norm_brand(key)
+        for entry in entries:
+            if want in overlay_brand_names(entry):
+                return entry
+        return None
+
+    root = os.environ.get(_AUTOMATEST_BRAIN[0], "").strip()
+    if root:
+        candidate = (Path(root).expanduser() / _AUTOMATEST_BRAIN[1]).resolve()
+        if candidate.is_dir():
+            return candidate
+    return entries[0] if entries else None
 
 
 def is_overlay_active(brand_id: str | None = None) -> bool:
