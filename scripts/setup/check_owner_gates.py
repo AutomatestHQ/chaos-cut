@@ -50,16 +50,26 @@ def inspect_owner_gates(house_path: Path = HOUSE_JSON) -> dict[str, Any]:
         elif "interim" in val.lower():
             open_gates.append({"id": key, "detail": val})
 
-    for key in ("ingest.provisional", "publish_gate.provisional", "ambient.provisional", "launch_video.provisional"):
+    for key in (
+        "ingest.provisional",
+        "publish_gate.provisional",
+        "ambient.provisional",
+        "ambient.qa_motion.provisional",
+        "launch_video.provisional",
+    ):
         val = _get(data, key)
         if val is True:
             open_gates.append({"id": key, "detail": "provisional=true pending 2 real production uses"})
-        elif isinstance(val, list) and len(val) > 0:
-            open_gates.append({"id": key, "detail": f"{len(val)} provisional key(s): {val}"})
-        elif isinstance(val, str) and val.strip():
-            open_gates.append({"id": key, "detail": val})
-        elif val is None:
-            open_gates.append({"id": f"{key}.schema", "detail": f"missing provisional marker at {key}"})
+        elif val is False:
+            continue
+        elif isinstance(val, list):
+            if len(val) > 0:
+                open_gates.append({"id": key, "detail": f"{len(val)} provisional key(s): {val}"})
+        elif isinstance(val, str):
+            if val.strip():
+                open_gates.append({"id": key, "detail": val})
+        else:
+            open_gates.append({"id": f"{key}.schema", "detail": f"missing or unexpected provisional marker at {key}: {val!r}"})
 
     return {
         "schema": "chaos-cut/owner-gates-report/v1",

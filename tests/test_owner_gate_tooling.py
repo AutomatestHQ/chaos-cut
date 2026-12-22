@@ -38,7 +38,7 @@ class TestOwnerGateToolingAndIssue4Audit(unittest.TestCase):
                 "qa_thresholds": {"matte_flicker": {"status": "locked"}, "edge_halo": {"status": "locked"}},
                 "camera": {"status": "locked"},
                 "ingest": {"provisional": False},
-                "ambient": {"provisional": ""},
+                "ambient": {"provisional": "", "qa_motion": {"provisional": ""}},
                 "launch_video": {"provisional": []},
             }), encoding="utf-8")
             self.assertEqual(cog.main(["--house-json", str(clean), "--strict-production-ready"]), 0)
@@ -83,7 +83,13 @@ class TestOwnerGateToolingAndIssue4Audit(unittest.TestCase):
             self.assertTrue(any(r["id"] == "ai.provenance.c2pa" and r["status"] == "FAIL" for r in g2.results))
 
             # Empty stdout / non-JSON / timeout all fail closed under --require-trusted-c2pa.
-            for fake_out in ("", '{"active_manifest":"m1","validation_results":{"activeManifest":{"failure":[{"code":"signingCredential.expired"}]}}}'):
+            for fake_out in (
+                "",
+                '{"active_manifest":"m1","manifests":{"m1":{}}}',
+                '{"active_manifest":"m1","validation_results":[1]}',
+                '{"active_manifest":"m1","validation_results":{"activeManifest":{"failure":[]}},"validation_status":[{"code":"assertion.dataHash.invalid"}]}',
+                '{"active_manifest":"m1","validation_results":{"activeManifest":{"failure":[{"code":"signingCredential.expired"}]}}}',
+            ):
                 g3 = pg.Gate(manifest, root, fake_mp4, "pre-delivery", pg.dt.date(2026, 12, 22), root / "out", None, require_trusted_c2pa=True)
                 g3.group = "ai.provenance"
                 with mock.patch.object(pg.shutil, "which", return_value="/usr/bin/c2patool"), mock.patch.object(pg.subprocess, "run", return_value=subprocess.CompletedProcess(["c2patool"], 0, stdout=fake_out, stderr="")):

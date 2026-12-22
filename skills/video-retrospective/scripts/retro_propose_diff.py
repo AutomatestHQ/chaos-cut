@@ -67,7 +67,7 @@ def load_rejected_fingerprints(jsonl_path: Path, *, required: bool = False) -> s
         obj = json.loads(line)
         if not isinstance(obj, dict):
             raise ValueError(f"expected JSON object at {jsonl_path}:{idx}")
-        fp = str(obj.get("fingerprint") or "").strip()
+        fp = str(obj.get("fingerprint") or "").strip().lower()
         if fp:
             fps.add(fp)
         elif obj.get("target") and obj.get("diff") is not None:
@@ -94,13 +94,15 @@ def evaluate_four_way_matrix(before: Mapping[str, bool], after: Mapping[str, boo
     keys = sorted(set(before) | set(after))
     matrix: dict[str, list[str]] = {"fixed": [], "regressed": [], "still_failing": [], "still_passing": []}
     for k in keys:
-        b = bool(before.get(k, False))
-        a = bool(after.get(k, False))
-        if not b and a:
+        bv = before.get(k)
+        av = after.get(k)
+        if not isinstance(bv, bool) or not isinstance(av, bool):
+            raise ValueError(f"evaluation result for {k!r} must be bool, got before={bv!r} after={av!r}")
+        if not bv and av:
             matrix["fixed"].append(k)
-        elif b and not a:
+        elif bv and not av:
             matrix["regressed"].append(k)
-        elif not b and not a:
+        elif not bv and not av:
             matrix["still_failing"].append(k)
         else:
             matrix["still_passing"].append(k)
@@ -176,8 +178,8 @@ def propose_retro_diffs(
     split_errs, fixture_ids = validate_holdout_splits(manifest)
     errors.extend(split_errs)
 
-    if isinstance(max_ops, bool) or not (1 <= int(max_ops) <= 3):
-        errors.append(f"max_ops must be within 1..3, got {max_ops!r}")
+    if isinstance(max_ops, bool) or not isinstance(max_ops, int) or not (1 <= max_ops <= 3):
+        errors.append(f"max_ops must be an int within 1..3, got {max_ops!r}")
         max_ops = 3
 
     house_doc = retro_check.house(repo_root)
@@ -200,7 +202,11 @@ def propose_retro_diffs(
     if missing_ids:
         errors.append(f"holdout fixtures missing from evaluation results: {missing_ids}")
 
-    matrix = evaluate_four_way_matrix(before_results, after_results)
+    try:
+        matrix = evaluate_four_way_matrix(before_results, after_results)
+    except ValueError as exc:
+        errors.append(str(exc))
+        matrix = {"fixed": [], "regressed": [], "still_failing": [], "still_passing": []}
     if matrix["regressed"]:
         errors.append(f"holdout regressions detected: {matrix['regressed']}")
 
@@ -220,7 +226,7 @@ def propose_retro_diffs(
             errors.append(f"candidates[{idx}]: {target_err}")
 
         scan_blob = " ".join(
-            str(cand.get(k) or "") for k in ("diff", "note", "lesson", "reason", "evidence", "target")
+            str(cand.get(k) or "") for k in ("diff", "note", "lesson", "reason", "evidence", "target", "evidence_ref", "origin")
         )
         if TAINT_PATTERNS.search(scan_blob):
             errors.append(f"candidates[{idx}]: trajectory-taint injection pattern rejected")

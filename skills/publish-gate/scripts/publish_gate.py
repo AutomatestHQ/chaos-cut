@@ -627,12 +627,26 @@ class Gate:
         if not isinstance(doc, dict) or not (doc.get("active_manifest") or doc.get("manifests")):
             self.add("c2pa", "FAIL", "c2patool JSON missing active_manifest/manifests", "Sign the final with a publicly trusted C2PA cert")
             return
-        failures = ((doc.get("validation_results") or {}).get("activeManifest") or {}).get("failure")
-        val_status = doc.get("validation_status") or []
+        vr = doc.get("validation_results")
+        if not isinstance(vr, dict):
+            self.add("c2pa", "FAIL", "c2patool JSON missing object validation_results", "Upgrade c2patool or re-sign with a trusted C2PA cert")
+            return
+        am = vr.get("activeManifest")
+        if not isinstance(am, dict) or not isinstance(am.get("failure"), list):
+            self.add("c2pa", "FAIL", "c2patool JSON missing validation_results.activeManifest.failure list", "Re-sign with a publicly trusted C2PA cert")
+            return
+        failures = am["failure"]
+        val_status = doc.get("validation_status")
         if failures:
             self.add("c2pa", "FAIL", f"c2patool validation failures: {failures}", "Sign with a publicly trusted C2PA certificate")
-        elif any(isinstance(v, dict) and str(v.get("code") or "").lower() for v in val_status if "error" in str(v).lower() or "untrusted" in str(v).lower() or "mismatch" in str(v).lower() or "expired" in str(v).lower() or "revoked" in str(v).lower()):
-            self.add("c2pa", "FAIL", f"c2patool validation_status errors: {val_status}", "Sign with a publicly trusted C2PA certificate")
+        elif val_status is not None and not isinstance(val_status, list):
+            self.add("c2pa", "FAIL", "c2patool validation_status must be a list", "Verify c2patool output format")
+        elif isinstance(val_status, list) and any(
+            not isinstance(v, dict)
+            or not str(v.get("code") or "").strip().lower().endswith((".validated", ".match", ".trusted", ".present", ".verified"))
+            for v in val_status
+        ):
+            self.add("c2pa", "FAIL", f"c2patool validation_status contains non-passing entry: {val_status}", "Sign with a publicly trusted C2PA certificate")
         else:
             self.add("c2pa", "PASS", "c2patool verified trusted C2PA manifest", "")
 

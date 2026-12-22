@@ -62,7 +62,7 @@ class TestEvalOptRubricGate(unittest.TestCase):
         self.assertFalse(reg["ok"])
         self.assertTrue(any("regressions_on_agreed" in e for e in reg["errors"]))
 
-        for obfuscated in ("publish_gate.flash_screen", "fl\u0430sh_screen", "\ufb02ash\u200b", "f_l_a_s_h", "harding_limit"):
+        for obfuscated in ("publish_gate.flash_screen", "fl\u0430sh_screen", "\ufb02ash\u200b", "f_l_a_s_h", "fl\u00e1sh", "fla\u0301sh", "fl\u03b1sh", "str\u03bfbe", "h\u03b1rding", "harding_limit"):
             flash = eg.evaluate_rubric_candidate(
                 obfuscated,
                 resolved_disagreements=2,

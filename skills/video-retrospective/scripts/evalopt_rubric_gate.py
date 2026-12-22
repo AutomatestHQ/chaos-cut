@@ -27,15 +27,22 @@ if str(SCRIPTS_DIR) not in sys.path:
 import house_standards  # noqa: E402
 
 CONFUSABLES = str.maketrans({
+    # Cyrillic
     "\u0430": "a", "\u0435": "e", "\u043e": "o", "\u0440": "p", "\u0441": "c",
     "\u0445": "x", "\u0456": "i", "\u0455": "s", "\u04bb": "h", "\u0501": "d",
+    # Greek
+    "\u03b1": "a", "\u03b2": "b", "\u03b5": "e", "\u03b9": "i", "\u03ba": "k",
+    "\u03bf": "o", "\u03c1": "p", "\u03c3": "s", "\u03c2": "s", "\u03c4": "t",
+    "\u03c7": "x", "\u03b7": "n", "\u03bd": "v",
 })
 FLASH_KEY_TOKENS = ("flash", "strobe", "harding", "peat", "wcag")
 
 
 def _canon_key(key: str) -> str:
-    nfkc = unicodedata.normalize("NFKC", str(key or "")).casefold().translate(CONFUSABLES)
-    return re.sub(r"[^a-z0-9]+", "", nfkc)
+    nfkc = unicodedata.normalize("NFKC", str(key or ""))
+    nfd = unicodedata.normalize("NFD", nfkc)
+    stripped = "".join(ch for ch in nfd if unicodedata.category(ch) != "Mn")
+    return re.sub(r"[^a-z0-9]+", "", stripped.casefold().translate(CONFUSABLES))
 
 
 def _require_int(val: Any, name: str) -> int:
