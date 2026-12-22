@@ -50,3 +50,7 @@ fixed band, linear master instead of loudnorm (TP gate -1.5 dBTP (house key loud
 ## Standard way of working
 
 Shared invariants for every mode: [references/house/standard-way-of-working.md](../../references/house/standard-way-of-working.md). House numbers: [shared/house-standards.json](../../shared/house-standards.json).
+
+## Rapid-Catalog (`N`-in-`40s`) Archetype
+- Build symmetric 2-column progressive beat layouts via `shared/scripts/rapid_catalog_layout.py` and gate them via `shared/scripts/shorts_screen_center_gate.py --check-rapid-catalog` using `shorts_formula.rapid_catalog` house keys.
+- Load companion packages (`pixel-companion-hd-v1` / `pixel-companion-chibi-v1`; `legacy_companion_v0` tombstoned) strictly via `$CHAOSCUT_BRAND_OVERLAY_PATH` and enforce HB1..HB6 hard bans (no red stopwatch chrome, no letterboxed 16:9 desktop captures, no non-stationary captions (stationary co-planar only), no episode numbering, no `U+2014` em-dashes, no stinger residue).

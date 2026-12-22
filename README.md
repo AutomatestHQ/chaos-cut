@@ -213,6 +213,7 @@ video-producer/
 │   ├── test_workstation_guards.py                   # Workstation hygiene & fail-closed preflight (E8, E9, S11, S12)
 │   ├── test_fail_closed_subchecks.py
 │   ├── test_production_loop.py
+│   ├── test_rapid_catalog_layout.py
 │   ├── test_earshot_sfx.py
 │   ├── test_qa_gate_bugfixes.py
 │   ├── test_video_retrospective.py
