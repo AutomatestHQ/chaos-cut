@@ -69,7 +69,7 @@ pillow==13.0.0
     # via
     #   video-producer (pyproject.toml)
     #   pymatting
-protobuf==7.37.0
+protobuf==7.37.1
     # via onnxruntime
 pycparser==3.12
     # via cffi
