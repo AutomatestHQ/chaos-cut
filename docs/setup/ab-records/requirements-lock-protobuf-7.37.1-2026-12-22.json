@@ -1,0 +1,45 @@
+{
+ "id": "requirements-lock-protobuf-7.37.1-2026-12-22",
+ "candidate": {
+  "id": "requirements-lock.txt",
+  "pin": {
+   "packages": {
+    "protobuf": "7.37.1"
+   }
+  }
+ },
+ "incumbent": {
+  "id": "requirements-lock.txt",
+  "pin": {
+   "packages": {
+    "protobuf": "7.37.0"
+   }
+  }
+ },
+ "date": "2026-12-22",
+ "method": "benchmark_regression",
+ "blind": false,
+ "metrics": {
+  "protobuf": {
+   "candidate": {
+    "version": "7.37.1",
+    "onnxruntime_import_and_proto_roundtrip": true
+   },
+   "incumbent": {
+    "version": "7.37.0",
+    "onnxruntime_import_and_proto_roundtrip": true
+   },
+   "notes": "Patch bump 7.37.0 -> 7.37.1 in requirements-lock.txt; shift-left and CPU contract suites match."
+  }
+ },
+ "result": "pass",
+ "approver": {
+  "name": "Course Producer (measured on Linux workstation)",
+  "role": "agent",
+  "authorized_by": "the owner: Dependabot lock update PR #1 (2026-12-22)"
+ },
+ "evidence_files": [
+  "requirements-lock.txt"
+ ],
+ "notes": "one line changed: protobuf 7.37.0 -> 7.37.1"
+}
