@@ -606,7 +606,7 @@ def main(argv=None) -> int:
                  "role": a.role, "thresholds": H, "files": []}
     if a.brand_kit:
         kit = json.loads(Path(a.brand_kit).read_text(encoding="utf-8"))
-        rep["drive_folder_id"] = (kit.get("sources") or {}).get("drive_folder_id")
+        rep["drive_folder_id"] = (kit.get("sources") or {}).get("drive_folder_id") or (os.environ.get("VP_DRIVE_FOLDER_ID") or "").strip() or None
     if a.listing:
         rep["drive_jobs"] = drive_jobs_from_listing(Path(a.listing).read_text(encoding="utf-8"))
     elif a.drive_local:

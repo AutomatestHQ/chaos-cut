@@ -208,6 +208,9 @@ env:
         elif kind == "mc-launch":
             src_dir = Path("shared/templates/automatest-launch-video/mc-launch")
             install_cmd = ["npm", "ci", "--ignore-scripts", "--no-audit", "--no-fund"]
+        elif kind == "studio-muxer":
+            src_dir = Path("web/studio-muxer")
+            install_cmd = ["npm", "ci", "--ignore-scripts", "--no-audit", "--no-fund"]
         else:
             raise ValueError(f"Unknown node cache kind: {kind}")
         node_ver = subprocess.run(["node", "--version"], check=True, capture_output=True, text=True).stdout.strip()
@@ -504,6 +507,22 @@ jobs:
             cd "$D" && npm install --no-audit --no-fund && npx tsc --noEmit -p .
           fi
 
+      - name: Type-check web/studio-muxer (tsc --noEmit)
+        if: ${{ matrix.shard == 0 }}
+        run: |
+          set -euo pipefail
+          python3 -c "$CI_CACHE_PY" clean studio-muxer-tsc
+          D="$RUNNER_TEMP/studio-muxer-tsc"
+          mkdir -p "$D"
+          cp web/studio-muxer/package.json web/studio-muxer/package-lock.json web/studio-muxer/tsconfig.json "$D/"
+          cp -r web/studio-muxer/src "$D/"
+          if [ "$CHAOSCUT_RUNNER_ENV" = "self-hosted" ]; then
+            python3 -c "$CI_CACHE_PY" node studio-muxer "$D"
+            cd "$D" && ./node_modules/.bin/tsc --noEmit -p .
+          else
+            cd "$D" && npm ci --ignore-scripts --no-audit --no-fund && npx tsc --noEmit -p .
+          fi
+
       - name: Install test dependencies
         if: ${{ vars.CHAOSCUT_RUNNER != 'self-hosted' }}
         run: python -m pip install --upgrade pip && pip install -c requirements-lock.txt -e ".[test]"
@@ -545,7 +564,7 @@ jobs:
 
       - name: Clean temporary CI artifacts
         if: always()
-        run: python3 -c "$CI_CACHE_PY" clean ci-venv remotion-tsc
+        run: python3 -c "$CI_CACHE_PY" clean ci-venv remotion-tsc studio-muxer-tsc
 
   cpu-tests:
     needs: [shift-left-gates, cpu-tests-fast, cpu-tests-shards]
@@ -609,6 +628,22 @@ jobs:
             cd "$D" && npm install --no-audit --no-fund && npx tsc --noEmit -p .
           fi
 
+      - name: Type-check web/studio-muxer (tsc --noEmit)
+        if: ${{ needs.shift-left-gates.outputs.use_shards != 'true' }}
+        run: |
+          set -euo pipefail
+          python3 -c "$CI_CACHE_PY" clean studio-muxer-tsc
+          D="$RUNNER_TEMP/studio-muxer-tsc"
+          mkdir -p "$D"
+          cp web/studio-muxer/package.json web/studio-muxer/package-lock.json web/studio-muxer/tsconfig.json "$D/"
+          cp -r web/studio-muxer/src "$D/"
+          if [ "$CHAOSCUT_RUNNER_ENV" = "self-hosted" ]; then
+            python3 -c "$CI_CACHE_PY" node studio-muxer "$D"
+            cd "$D" && ./node_modules/.bin/tsc --noEmit -p .
+          else
+            cd "$D" && npm ci --ignore-scripts --no-audit --no-fund && npx tsc --noEmit -p .
+          fi
+
       - name: Install test dependencies
         if: ${{ needs.shift-left-gates.outputs.use_shards != 'true' && vars.CHAOSCUT_RUNNER != 'self-hosted' }}
         run: python -m pip install --upgrade pip && pip install -c requirements-lock.txt -e ".[test]"
@@ -647,7 +682,7 @@ jobs:
 
       - name: Clean temporary CI artifacts
         if: ${{ always() && needs.shift-left-gates.outputs.use_shards != 'true' }}
-        run: python3 -c "$CI_CACHE_PY" clean ci-venv remotion-tsc
+        run: python3 -c "$CI_CACHE_PY" clean ci-venv remotion-tsc studio-muxer-tsc
 
   launch-video-tests-shards:
     needs: [shift-left-gates]
