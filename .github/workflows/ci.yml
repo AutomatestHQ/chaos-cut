@@ -18,7 +18,7 @@ env:
   LAUNCH_VIDEO_FAST_TESTS: 'test_animatic_fixes test_director_gates test_stage_inserts'
   LAUNCH_VIDEO_MEDIA_TESTS: 'test_build_shot_sh test_inserts_composite test_nvenc_strict_gpu test_presenter_idle test_qa_g2_gates test_reveal_motion'
   CHAOSCUT_CI_CACHE_DIR: ${{ vars.CHAOSCUT_CI_CACHE_DIR }}
-  CHAOSCUT_RUNNER_ENV: ${{ vars.CHAOSCUT_RUNNER }}
+  CHAOSCUT_RUNNER_ENV: ${{ (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository) && vars.CHAOSCUT_RUNNER || 'ubuntu-latest' }}
   CI_CACHE_PY: |
     import fcntl, hashlib, os, platform, shutil, subprocess, sys, tempfile, time, tomllib
     from pathlib import Path
@@ -204,7 +204,7 @@ env:
     def cmd_node(kind: str, work_dir: str) -> None:
         if kind == "remotion":
             src_dir = Path("skills/remotion-vertical-short/templates")
-            install_cmd = ["npm", "install", "--no-audit", "--no-fund"]
+            install_cmd = ["npm", "ci", "--include=optional", "--ignore-scripts", "--no-audit", "--no-fund"]
         elif kind == "mc-launch":
             src_dir = Path("shared/templates/automatest-launch-video/mc-launch")
             install_cmd = ["npm", "ci", "--ignore-scripts", "--no-audit", "--no-fund"]
@@ -302,7 +302,7 @@ env:
 
 jobs:
   shift-left-gates:
-    runs-on: ${{ vars.CHAOSCUT_RUNNER || 'ubuntu-latest' }}
+    runs-on: ${{ (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository) && vars.CHAOSCUT_RUNNER || 'ubuntu-latest' }}
     timeout-minutes: 5
     outputs:
       docs_only: ${{ steps.changes.outputs.docs_only }}
@@ -375,18 +375,18 @@ jobs:
           } >> "$GITHUB_OUTPUT"
 
       - name: Set up Python 3.12
-        if: ${{ vars.CHAOSCUT_RUNNER != 'self-hosted' }}
+        if: ${{ !((github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository) && vars.CHAOSCUT_RUNNER == 'self-hosted') }}
         uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7
         with:
           python-version: "3.12"
           cache: pip
 
       - name: Activate cached CI venv (self-hosted)
-        if: ${{ vars.CHAOSCUT_RUNNER == 'self-hosted' }}
+        if: ${{ (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository) && vars.CHAOSCUT_RUNNER == 'self-hosted' }}
         run: python3 -c "$CI_CACHE_PY" venv static direct
 
       - name: Install minimal static gate deps
-        if: ${{ vars.CHAOSCUT_RUNNER != 'self-hosted' }}
+        if: ${{ !((github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository) && vars.CHAOSCUT_RUNNER == 'self-hosted') }}
         run: python -m pip install -c requirements-lock.txt pyyaml
 
       - name: Syntax-check every shell script and byte-compile every Python file
@@ -405,31 +405,31 @@ jobs:
 
   cpu-tests-fast:
     needs: [shift-left-gates]
-    runs-on: ${{ vars.CHAOSCUT_RUNNER || 'ubuntu-latest' }}
+    runs-on: ${{ (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository) && vars.CHAOSCUT_RUNNER || 'ubuntu-latest' }}
     timeout-minutes: 10
     steps:
       - name: Check out repository
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
 
       - name: Set up Python 3.12
-        if: ${{ vars.CHAOSCUT_RUNNER != 'self-hosted' }}
+        if: ${{ !((github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository) && vars.CHAOSCUT_RUNNER == 'self-hosted') }}
         uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7
         with:
           python-version: "3.12"
           cache: pip
 
       - name: Activate cached CI venv overlay (self-hosted)
-        if: ${{ vars.CHAOSCUT_RUNNER == 'self-hosted' }}
+        if: ${{ (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository) && vars.CHAOSCUT_RUNNER == 'self-hosted' }}
         run: python3 -c "$CI_CACHE_PY" venv test overlay
 
       - name: Set up Node 24 (template export tests)
-        if: ${{ vars.CHAOSCUT_RUNNER != 'self-hosted' }}
+        if: ${{ !((github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository) && vars.CHAOSCUT_RUNNER == 'self-hosted') }}
         uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7
         with:
           node-version: "24"
 
       - name: Install test dependencies
-        if: ${{ vars.CHAOSCUT_RUNNER != 'self-hosted' }}
+        if: ${{ !((github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository) && vars.CHAOSCUT_RUNNER == 'self-hosted') }}
         run: python -m pip install --upgrade pip && pip install -c requirements-lock.txt -e ".[test]"
 
       - name: Run fast pure-unit tests
@@ -452,9 +452,9 @@ jobs:
         run: python3 -c "$CI_CACHE_PY" clean ci-venv
 
   cpu-tests-shards:
-    needs: [shift-left-gates, cpu-tests-fast]
+    needs: [shift-left-gates]
     if: ${{ success() && needs.shift-left-gates.outputs.run_heavy == 'true' && needs.shift-left-gates.outputs.use_shards == 'true' }}
-    runs-on: ${{ vars.CHAOSCUT_RUNNER || 'ubuntu-latest' }}
+    runs-on: ${{ (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository) && vars.CHAOSCUT_RUNNER || 'ubuntu-latest' }}
     timeout-minutes: 40
     strategy:
       fail-fast: false
@@ -465,25 +465,27 @@ jobs:
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
 
       - name: Install system FFmpeg
-        if: ${{ vars.CHAOSCUT_RUNNER != 'self-hosted' }}
+        if: ${{ !((github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository) && vars.CHAOSCUT_RUNNER == 'self-hosted') }}
         run: sudo apt-get update && sudo apt-get install -y --no-install-recommends ffmpeg
 
       - name: Set up Python 3.12
-        if: ${{ vars.CHAOSCUT_RUNNER != 'self-hosted' }}
+        if: ${{ !((github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository) && vars.CHAOSCUT_RUNNER == 'self-hosted') }}
         uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7
         with:
           python-version: "3.12"
           cache: pip
 
       - name: Activate cached CI venv overlay (self-hosted)
-        if: ${{ vars.CHAOSCUT_RUNNER == 'self-hosted' }}
+        if: ${{ (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository) && vars.CHAOSCUT_RUNNER == 'self-hosted' }}
         run: python3 -c "$CI_CACHE_PY" venv test overlay
 
       - name: Set up Node 24 (caption bidi test)
-        if: ${{ vars.CHAOSCUT_RUNNER != 'self-hosted' }}
+        if: ${{ !((github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository) && vars.CHAOSCUT_RUNNER == 'self-hosted') }}
         uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7
         with:
           node-version: "24"
+          cache: npm
+          cache-dependency-path: skills/remotion-vertical-short/templates/package-lock.json
 
       - name: Type-check the Remotion Short templates (tsc --noEmit)
         if: ${{ matrix.shard == 0 }}
@@ -492,7 +494,7 @@ jobs:
           python3 -c "$CI_CACHE_PY" clean remotion-tsc
           D="$RUNNER_TEMP/remotion-tsc"
           mkdir -p "$D/src" "$D/public/brand" "$D/public/data"
-          cp skills/remotion-vertical-short/templates/{package.json,tsconfig.json,remotion.config.ts} "$D/"
+          cp skills/remotion-vertical-short/templates/{package.json,package-lock.json,tsconfig.json,remotion.config.ts} "$D/"
           for f in skills/remotion-vertical-short/templates/*.ts skills/remotion-vertical-short/templates/*.tsx; do
             case "$f" in *remotion.config.ts) ;; *) cp "$f" "$D/src/";; esac
           done
@@ -505,7 +507,7 @@ jobs:
             python3 -c "$CI_CACHE_PY" node remotion "$D"
             cd "$D" && ./node_modules/.bin/tsc --noEmit -p .
           else
-            cd "$D" && npm install --no-audit --no-fund && npx tsc --noEmit -p .
+            cd "$D" && npm ci --include=optional --ignore-scripts --no-audit --no-fund && npx tsc --noEmit -p .
           fi
 
       - name: Type-check web/studio-muxer (tsc --noEmit)
@@ -521,11 +523,11 @@ jobs:
             python3 -c "$CI_CACHE_PY" node studio-muxer "$D"
             cd "$D" && ./node_modules/.bin/tsc --noEmit -p .
           else
-            cd "$D" && npm ci --ignore-scripts --no-audit --no-fund && npx tsc --noEmit -p .
+            cd "$D" && npm ci --include=optional --ignore-scripts --no-audit --no-fund && npx tsc --noEmit -p .
           fi
 
       - name: Install test dependencies
-        if: ${{ vars.CHAOSCUT_RUNNER != 'self-hosted' }}
+        if: ${{ !((github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository) && vars.CHAOSCUT_RUNNER == 'self-hosted') }}
         run: python -m pip install --upgrade pip && pip install -c requirements-lock.txt -e ".[test]"
 
       - name: Run heavy media CPU unit tests
@@ -568,9 +570,9 @@ jobs:
         run: python3 -c "$CI_CACHE_PY" clean ci-venv remotion-tsc studio-muxer-tsc
 
   cpu-tests:
-    needs: [shift-left-gates, cpu-tests-fast, cpu-tests-shards]
-    if: ${{ !cancelled() && needs.shift-left-gates.result == 'success' && needs.cpu-tests-fast.result == 'success' && needs.shift-left-gates.outputs.run_heavy == 'true' && (needs.shift-left-gates.outputs.use_shards != 'true' || needs.cpu-tests-shards.result != 'skipped') }}
-    runs-on: ${{ vars.CHAOSCUT_RUNNER || 'ubuntu-latest' }}
+    needs: [shift-left-gates, cpu-tests-shards]
+    if: ${{ !cancelled() && needs.shift-left-gates.result == 'success' && needs.shift-left-gates.outputs.run_heavy == 'true' && (needs.shift-left-gates.outputs.use_shards != 'true' || needs.cpu-tests-shards.result != 'skipped') }}
+    runs-on: ${{ (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository) && vars.CHAOSCUT_RUNNER || 'ubuntu-latest' }}
     timeout-minutes: 40
     steps:
       - name: Verify sharded cpu-tests result
@@ -586,25 +588,27 @@ jobs:
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
 
       - name: Install system FFmpeg
-        if: ${{ needs.shift-left-gates.outputs.use_shards != 'true' && vars.CHAOSCUT_RUNNER != 'self-hosted' }}
+        if: ${{ needs.shift-left-gates.outputs.use_shards != 'true' && !((github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository) && vars.CHAOSCUT_RUNNER == 'self-hosted') }}
         run: sudo apt-get update && sudo apt-get install -y --no-install-recommends ffmpeg
 
       - name: Set up Python 3.12
-        if: ${{ needs.shift-left-gates.outputs.use_shards != 'true' && vars.CHAOSCUT_RUNNER != 'self-hosted' }}
+        if: ${{ needs.shift-left-gates.outputs.use_shards != 'true' && !((github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository) && vars.CHAOSCUT_RUNNER == 'self-hosted') }}
         uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7
         with:
           python-version: "3.12"
           cache: pip
 
       - name: Activate cached CI venv overlay (self-hosted)
-        if: ${{ needs.shift-left-gates.outputs.use_shards != 'true' && vars.CHAOSCUT_RUNNER == 'self-hosted' }}
+        if: ${{ needs.shift-left-gates.outputs.use_shards != 'true' && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository) && vars.CHAOSCUT_RUNNER == 'self-hosted' }}
         run: python3 -c "$CI_CACHE_PY" venv test overlay
 
       - name: Set up Node 24 (caption bidi test)
-        if: ${{ needs.shift-left-gates.outputs.use_shards != 'true' && vars.CHAOSCUT_RUNNER != 'self-hosted' }}
+        if: ${{ needs.shift-left-gates.outputs.use_shards != 'true' && !((github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository) && vars.CHAOSCUT_RUNNER == 'self-hosted') }}
         uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7
         with:
           node-version: "24"
+          cache: npm
+          cache-dependency-path: skills/remotion-vertical-short/templates/package-lock.json
 
       - name: Type-check the Remotion Short templates (tsc --noEmit)
         if: ${{ needs.shift-left-gates.outputs.use_shards != 'true' }}
@@ -613,7 +617,7 @@ jobs:
           python3 -c "$CI_CACHE_PY" clean remotion-tsc
           D="$RUNNER_TEMP/remotion-tsc"
           mkdir -p "$D/src" "$D/public/brand" "$D/public/data"
-          cp skills/remotion-vertical-short/templates/{package.json,tsconfig.json,remotion.config.ts} "$D/"
+          cp skills/remotion-vertical-short/templates/{package.json,package-lock.json,tsconfig.json,remotion.config.ts} "$D/"
           for f in skills/remotion-vertical-short/templates/*.ts skills/remotion-vertical-short/templates/*.tsx; do
             case "$f" in *remotion.config.ts) ;; *) cp "$f" "$D/src/";; esac
           done
@@ -626,7 +630,7 @@ jobs:
             python3 -c "$CI_CACHE_PY" node remotion "$D"
             cd "$D" && ./node_modules/.bin/tsc --noEmit -p .
           else
-            cd "$D" && npm install --no-audit --no-fund && npx tsc --noEmit -p .
+            cd "$D" && npm ci --include=optional --ignore-scripts --no-audit --no-fund && npx tsc --noEmit -p .
           fi
 
       - name: Type-check web/studio-muxer (tsc --noEmit)
@@ -642,11 +646,11 @@ jobs:
             python3 -c "$CI_CACHE_PY" node studio-muxer "$D"
             cd "$D" && ./node_modules/.bin/tsc --noEmit -p .
           else
-            cd "$D" && npm ci --ignore-scripts --no-audit --no-fund && npx tsc --noEmit -p .
+            cd "$D" && npm ci --include=optional --ignore-scripts --no-audit --no-fund && npx tsc --noEmit -p .
           fi
 
       - name: Install test dependencies
-        if: ${{ needs.shift-left-gates.outputs.use_shards != 'true' && vars.CHAOSCUT_RUNNER != 'self-hosted' }}
+        if: ${{ needs.shift-left-gates.outputs.use_shards != 'true' && !((github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository) && vars.CHAOSCUT_RUNNER == 'self-hosted') }}
         run: python -m pip install --upgrade pip && pip install -c requirements-lock.txt -e ".[test]"
 
       - name: Run heavy media CPU unit tests
@@ -688,7 +692,7 @@ jobs:
   launch-video-tests-shards:
     needs: [shift-left-gates]
     if: ${{ success() && needs.shift-left-gates.outputs.run_heavy == 'true' && needs.shift-left-gates.outputs.use_shards == 'true' }}
-    runs-on: ${{ vars.CHAOSCUT_RUNNER || 'ubuntu-latest' }}
+    runs-on: ${{ (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository) && vars.CHAOSCUT_RUNNER || 'ubuntu-latest' }}
     timeout-minutes: 55
     strategy:
       fail-fast: false
@@ -699,22 +703,22 @@ jobs:
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
 
       - name: Install system FFmpeg and fonts
-        if: ${{ vars.CHAOSCUT_RUNNER != 'self-hosted' }}
+        if: ${{ !((github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository) && vars.CHAOSCUT_RUNNER == 'self-hosted') }}
         run: sudo apt-get update && sudo apt-get install -y --no-install-recommends ffmpeg fontconfig fonts-dejavu-core
 
       - name: Set up Python 3.12
-        if: ${{ vars.CHAOSCUT_RUNNER != 'self-hosted' }}
+        if: ${{ !((github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository) && vars.CHAOSCUT_RUNNER == 'self-hosted') }}
         uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7
         with:
           python-version: "3.12"
           cache: pip
 
       - name: Activate cached CI venv overlay (self-hosted)
-        if: ${{ vars.CHAOSCUT_RUNNER == 'self-hosted' }}
+        if: ${{ (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository) && vars.CHAOSCUT_RUNNER == 'self-hosted' }}
         run: python3 -c "$CI_CACHE_PY" venv test overlay
 
       - name: Set up Node 24 (Motion Canvas launch-video template)
-        if: ${{ vars.CHAOSCUT_RUNNER != 'self-hosted' }}
+        if: ${{ !((github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository) && vars.CHAOSCUT_RUNNER == 'self-hosted') }}
         uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7
         with:
           node-version: "24"
@@ -739,7 +743,7 @@ jobs:
           fi
 
       - name: Install test dependencies
-        if: ${{ vars.CHAOSCUT_RUNNER != 'self-hosted' }}
+        if: ${{ !((github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository) && vars.CHAOSCUT_RUNNER == 'self-hosted') }}
         run: python -m pip install --upgrade pip && pip install -c requirements-lock.txt -e ".[test]"
 
       - name: Run launch-video media unit suites
@@ -765,7 +769,7 @@ jobs:
   launch-video-tests:
     needs: [shift-left-gates, launch-video-tests-shards]
     if: ${{ !cancelled() && needs.shift-left-gates.result == 'success' && needs.shift-left-gates.outputs.run_heavy == 'true' && (needs.shift-left-gates.outputs.use_shards != 'true' || needs.launch-video-tests-shards.result != 'skipped') }}
-    runs-on: ${{ vars.CHAOSCUT_RUNNER || 'ubuntu-latest' }}
+    runs-on: ${{ (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository) && vars.CHAOSCUT_RUNNER || 'ubuntu-latest' }}
     timeout-minutes: 55
     steps:
       - name: Verify sharded launch-video-tests result
@@ -781,22 +785,22 @@ jobs:
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
 
       - name: Install system FFmpeg and fonts
-        if: ${{ needs.shift-left-gates.outputs.use_shards != 'true' && vars.CHAOSCUT_RUNNER != 'self-hosted' }}
+        if: ${{ needs.shift-left-gates.outputs.use_shards != 'true' && !((github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository) && vars.CHAOSCUT_RUNNER == 'self-hosted') }}
         run: sudo apt-get update && sudo apt-get install -y --no-install-recommends ffmpeg fontconfig fonts-dejavu-core
 
       - name: Set up Python 3.12
-        if: ${{ needs.shift-left-gates.outputs.use_shards != 'true' && vars.CHAOSCUT_RUNNER != 'self-hosted' }}
+        if: ${{ needs.shift-left-gates.outputs.use_shards != 'true' && !((github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository) && vars.CHAOSCUT_RUNNER == 'self-hosted') }}
         uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7
         with:
           python-version: "3.12"
           cache: pip
 
       - name: Activate cached CI venv overlay (self-hosted)
-        if: ${{ needs.shift-left-gates.outputs.use_shards != 'true' && vars.CHAOSCUT_RUNNER == 'self-hosted' }}
+        if: ${{ needs.shift-left-gates.outputs.use_shards != 'true' && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository) && vars.CHAOSCUT_RUNNER == 'self-hosted' }}
         run: python3 -c "$CI_CACHE_PY" venv test overlay
 
       - name: Set up Node 24 (Motion Canvas launch-video template)
-        if: ${{ needs.shift-left-gates.outputs.use_shards != 'true' && vars.CHAOSCUT_RUNNER != 'self-hosted' }}
+        if: ${{ needs.shift-left-gates.outputs.use_shards != 'true' && !((github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository) && vars.CHAOSCUT_RUNNER == 'self-hosted') }}
         uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7
         with:
           node-version: "24"
@@ -821,7 +825,7 @@ jobs:
           fi
 
       - name: Install test dependencies
-        if: ${{ needs.shift-left-gates.outputs.use_shards != 'true' && vars.CHAOSCUT_RUNNER != 'self-hosted' }}
+        if: ${{ needs.shift-left-gates.outputs.use_shards != 'true' && !((github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository) && vars.CHAOSCUT_RUNNER == 'self-hosted') }}
         run: python -m pip install --upgrade pip && pip install -c requirements-lock.txt -e ".[test]"
 
       - name: Run launch-video media unit suites
@@ -843,28 +847,28 @@ jobs:
 
   setup-doctor:
     needs: [shift-left-gates]
-    runs-on: ${{ vars.CHAOSCUT_RUNNER || 'ubuntu-latest' }}
+    runs-on: ${{ (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository) && vars.CHAOSCUT_RUNNER || 'ubuntu-latest' }}
     timeout-minutes: 20
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
           fetch-depth: 0
       - name: Install system packages (minimal profile, no GPU)
-        if: ${{ vars.CHAOSCUT_RUNNER != 'self-hosted' }}
+        if: ${{ !((github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository) && vars.CHAOSCUT_RUNNER == 'self-hosted') }}
         run: sudo apt-get update && sudo apt-get install -y --no-install-recommends ffmpeg fontconfig fonts-dejavu-core jq
-      - if: ${{ vars.CHAOSCUT_RUNNER != 'self-hosted' }}
+      - if: ${{ !((github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository) && vars.CHAOSCUT_RUNNER == 'self-hosted') }}
         uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7
         with:
           python-version: "3.12"
           cache: pip
       - name: Activate cached CI venv overlay (self-hosted)
-        if: ${{ vars.CHAOSCUT_RUNNER == 'self-hosted' }}
+        if: ${{ (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository) && vars.CHAOSCUT_RUNNER == 'self-hosted' }}
         run: python3 -c "$CI_CACHE_PY" venv media overlay
       - name: Install core venv packages
-        if: ${{ vars.CHAOSCUT_RUNNER != 'self-hosted' }}
+        if: ${{ !((github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository) && vars.CHAOSCUT_RUNNER == 'self-hosted') }}
         run: python -m pip install --upgrade pip && pip install -c requirements-lock.txt -e ".[test,media]"
       - name: Install uv (declared required system tool in docs/setup/dependencies.json)
-        if: ${{ vars.CHAOSCUT_RUNNER != 'self-hosted' }}
+        if: ${{ !((github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository) && vars.CHAOSCUT_RUNNER == 'self-hosted') }}
         run: python -m pip install uv==0.13.13
       - name: Doctor (light; manifests, brand-kit fonts, core tools and imports)
         run: python3 scripts/setup/doctor.py --light
@@ -888,12 +892,12 @@ jobs:
   update-check:
     # Optional and non-blocking: reports newer upstream versions and stale verifications; never changes a lock.
     if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'
-    runs-on: ${{ vars.CHAOSCUT_RUNNER || 'ubuntu-latest' }}
+    runs-on: ${{ (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository) && vars.CHAOSCUT_RUNNER || 'ubuntu-latest' }}
     timeout-minutes: 15
     continue-on-error: true
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
-      - if: ${{ vars.CHAOSCUT_RUNNER != 'self-hosted' }}
+      - if: ${{ !((github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository) && vars.CHAOSCUT_RUNNER == 'self-hosted') }}
         uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7
         with:
           python-version: "3.12"
@@ -909,7 +913,7 @@ jobs:
             update-report.json
 
   secret-scan:
-    runs-on: ${{ vars.CHAOSCUT_RUNNER || 'ubuntu-latest' }}
+    runs-on: ${{ (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository) && vars.CHAOSCUT_RUNNER || 'ubuntu-latest' }}
     timeout-minutes: 10
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7

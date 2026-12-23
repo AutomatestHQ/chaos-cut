@@ -863,10 +863,7 @@ class FastDVDnetStreamingSession:
                 )
 
         model = build_fastdvdnet_torch_module()
-        try:
-            raw_sd = torch.load(str(weights_path), map_location="cpu", weights_only=True)
-        except TypeError:
-            raw_sd = torch.load(str(weights_path), map_location="cpu")
+        raw_sd = torch.load(str(weights_path), map_location="cpu", weights_only=True)
         if isinstance(raw_sd, dict) and "state_dict" in raw_sd and isinstance(raw_sd["state_dict"], dict):
             raw_sd = raw_sd["state_dict"]
         clean_sd = {(k[7:] if k.startswith("module.") else k): v for k, v in raw_sd.items()}

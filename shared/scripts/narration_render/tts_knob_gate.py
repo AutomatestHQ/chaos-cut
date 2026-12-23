@@ -153,9 +153,21 @@ def switch_engine_with_gate(
     *,
     evict: Callable[[], Any] | None = None,
     load: Callable[[str, dict[str, Any]], T],
+    model_id: str | None = None,
+    pinned_revision: str | None = None,
 ) -> T:
-    """Validate knobs first, then evict the resident model and load the target engine."""
+    """Validate knobs and optional three-axis model allowlist first, then evict and load target engine."""
     validated = validate_engine_knobs(engine_id, requested_knobs, capability_map)
+    if model_id is not None:
+        import sys
+        from pathlib import Path
+
+        scripts_root = str(Path(__file__).resolve().parents[1])
+        if scripts_root not in sys.path:
+            sys.path.insert(0, scripts_root)
+        import voice_weights_firewall  # noqa: E402
+
+        voice_weights_firewall.validate_model_weights(model_id, pinned_revision=pinned_revision)
     if evict is not None:
         evict()
     return load(engine_id, validated)

@@ -410,6 +410,20 @@
       "sha256": "2ac45dcb49afcd16b9fba5f76fd509b6cfac542ee82306d752a80e96a04a8b78",
       "verified": true,
       "source_note": "Official title logo PNG from the Bandai Namco Dark Souls page asset https://p325k7wa.twic.pics/high/dark-souls/dark-souls-1/00-page-setup/ds1_logo.png. Not a press-kit vector. Trademark stays with the rights holder. Used only to identify the game in commentary. Fangamer merch files were not used."
+    },
+    "half-life": {
+      "display_name": "Half-Life",
+      "aliases": [
+        "Half-Life",
+        "Half-Life 1"
+      ],
+      "file": "games/half-life.svg",
+      "source_url": "https://commons.wikimedia.org/wiki/File:Half-Life_Logo_Orange.svg",
+      "author": "Valve Corporation",
+      "licence": "PD-textlogo",
+      "sha256": "ddacd92917012145c58bb8f42504a22965c4d9a093312e6d2c2bb9e302447d0a",
+      "verified": true,
+      "source_note": "Wikimedia Commons PD-textlogo SVG of the Half-Life orange lambda/wordmark credited to Valve Corporation; trademark stays with the rights holder and is used strictly for commentary identification."
     }
   }
 }

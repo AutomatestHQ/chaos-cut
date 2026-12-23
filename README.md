@@ -31,7 +31,7 @@ Overlay lookup order: `CHAOSCUT_BRAND_OVERLAY` (explicit overlay directory or br
 ## Repository Layout
 
 ```text
-video-producer/
+chaos-cut/
 ├── SKILL.md                                           # Top-level 3-mode router (zero em-dashes)
 ├── AGENTS.md                                          # Agent orchestration & verification contract
 ├── README.md                                          # Architecture & CLI reference
@@ -237,7 +237,9 @@ video-producer/
 │   ├── test_licence_holds.py
 │   ├── test_shot_router.py
 │   ├── test_silero_onnx_vad.py
-│   └── test_vocal_dereverb.py
+│   ├── test_vocal_dereverb.py
+│   ├── test_backlog_mega_20261223.py
+│   └── test_oss_demo_smoke.py
 ```
 
 ## Which Skill To Load
@@ -249,8 +251,12 @@ The Task Router table in the top-level `SKILL.md` maps every task type to the sk
 ## Quickstart CLI Commands
 
 ```bash
-# 1. Inspect registered production modes
+# 1. Inspect registered production modes (including neutral aliases tech-shorts & studio-training)
 python3 shared/scripts/video_producer_ctl.py list-modes
+
+# 1b. Zero-asset CPU demo & custom brand overlay scaffolding
+python3 shared/scripts/produce_unified_episode.py demo --out /tmp/demo-short.mp4 --duration-sec 5
+python3 shared/scripts/produce_unified_episode.py init-brand --out /tmp/acme-brand --id acme --name "Acme Studio"
 
 # 2. Compose script-synced Zen-Automation meditation music prompt
 python3 shared/scripts/video_producer_ctl.py compose-music-prompt --mode automatest-shorts --script "ازاي تمنع flaky tests في CI/CD pipeline"

@@ -65,6 +65,11 @@ def main() -> int:
         print(json.dumps({"dry_run": True, "root": str(ROOT), "ref": a.ref, "device": a.device, "chunks": plan}, indent=1))
         return 0
 
+    sys.path.insert(0, str(HERE.parent))
+    import voice_weights_firewall  # noqa: E402
+
+    voice_weights_firewall.validate_model_weights("ResembleAI/chatterbox-nano", pinned_revision=PIN)
+
     import numpy as np
     import soundfile as sf
     import torch

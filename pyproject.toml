@@ -3,7 +3,7 @@ requires = ["setuptools>=68.0"]
 build-backend = "setuptools.build_meta"
 
 [project]
-name = "video-producer"
+name = "chaos-cut"
 version = "4.0.0"
 description = "ChaosCut by Automatest - Commercial-safe 3-mode AI video production engine (retro Shorts, Automatest Zen Shorts, Automatest 16:9 Studio Training) for 6 GB VRAM Linux workstations."
 readme = "README.md"
@@ -27,6 +27,8 @@ dependencies = [
 
 [project.urls]
 Homepage = "https://www.automatest.org/"
+Repository = "https://github.com/AutomatestHQ/chaos-cut"
+Issues = "https://github.com/AutomatestHQ/chaos-cut/issues"
 
 [project.optional-dependencies]
 test = [
@@ -113,6 +115,14 @@ py-modules = [
   "delivery_checklist",
   "shot_router",
   "rapid_catalog_layout",
+  "oss_onboarding",
+  "explainer_stage",
+  "rdw8_motion",
+  "rdw8_conform_brand",
+  "rdw8_color_sfx_yt",
+  "rdw9_motion_qa",
+  "voice_weights_firewall",
+  "voice_studio_runtime",
 ]
 
 [project.scripts]

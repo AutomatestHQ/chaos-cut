@@ -140,6 +140,22 @@ def word_baseline(m: np.ndarray) -> int:
     H, W = sub.shape
     if H >= 8 and W >= 12 and (len(bottoms) == 1 or 2 <= len(bottoms) <= 3):
         rm = sub.sum(axis=1)
+        # Short 2-component Arabic particles (e.g. U+0625 إ + ن in Handjet, W < 0.75 * H):
+        # avoid shifting the baseline down into the sub-baseline hamza / descender bowl (#27).
+        if len(bottoms) == 2 and W < 0.75 * H:
+            if comp_base <= int(0.88 * m.shape[0]):
+                return comp_base
+            lo_s2 = int(0.40 * H)
+            lo_rm2 = rm[lo_s2:]
+            if len(lo_rm2):
+                max_lo2 = int(lo_rm2.max())
+                pk2 = lo_s2 + int(np.argmax(lo_rm2))
+                if max_lo2 >= int(0.48 * W) and pk2 >= int(0.84 * H):
+                    body_lo, body_hi = int(0.55 * H), int(0.65 * H)
+                    for r in range(max(body_hi, 1), pk2):
+                        prior_max = int(rm[body_lo:r].max()) if r > body_lo else 0
+                        if prior_max > 0 and rm[r] <= 0.75 * prior_max and rm[r] <= 0.50 * max_lo2:
+                            return r
         lo_start = int(0.35 * H) if len(bottoms) == 1 else int(0.40 * H)
         # NVENC yuv420p 2x2 chroma subsampling can dip narrow 2-3 component Arabic strokes (e.g. 'رمز') to ~0.50
         min_density = 0.38 if len(bottoms) == 1 else 0.48
