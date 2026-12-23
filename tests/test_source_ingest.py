@@ -125,6 +125,28 @@ class TestIngestProbe(unittest.TestCase):
         p = subprocess.run([sys.executable, str(SCRIPT), str(self.tmp / "nope.mp4"), "--out-dir", str(self.tmp / "x")], capture_output=True, text=True)
         self.assertEqual(p.returncode, 2)
 
+    def test_brand_kit_drive_folder_id_env_fallback(self) -> None:
+        cases = (
+            ({}, "env-folder-123", "env-folder-123"),
+            ({"sources": {"drive_folder_id": ""}}, " env-folder-456 ", "env-folder-456"),
+            ({"sources": {"drive_folder_id": "kit-folder-789"}}, "env-ignored", "kit-folder-789"),
+            ({}, None, None),
+        )
+        for kit_data, env_val, expected in cases:
+            with self.subTest(kit=kit_data, env=env_val):
+                kit_path = self.tmp / "brand-kit.json"
+                kit_path.write_text(json.dumps(kit_data), encoding="utf-8")
+                out = Path(tempfile.mkdtemp(prefix="rep-kit-", dir=self.tmp))
+                env = {k: v for k, v in os.environ.items() if k != "VP_DRIVE_FOLDER_ID"}
+                if env_val is not None:
+                    env["VP_DRIVE_FOLDER_ID"] = env_val
+                p = subprocess.run(
+                    [sys.executable, str(SCRIPT), str(self.tmp / "good.mp4"), "--brand-kit", str(kit_path), "--out-dir", str(out)],
+                    capture_output=True, text=True, env=env, timeout=60,
+                )
+                self.assertEqual(p.returncode, 0, p.stderr)
+                self.assertEqual(load_report(out)["drive_folder_id"], expected)
+
 
 class TestDriveJobs(unittest.TestCase):
     LISTING = "\n".join([
