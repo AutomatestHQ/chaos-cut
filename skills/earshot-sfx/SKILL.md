@@ -1,6 +1,6 @@
 ---
 name: earshot-sfx
-description: Use when a video needs realistic foley, UI, whoosh, impact or notification sounds that the 8-bit synth.
+description: Use when a video needs realistic MIT-licensed foley, UI, whoosh, or impact sounds rendered locally from earshot.
 ---
 
 # earshot-sfx: realistic foley and UI sounds, rendered by code

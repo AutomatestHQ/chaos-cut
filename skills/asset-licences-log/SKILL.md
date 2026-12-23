@@ -1,6 +1,6 @@
 ---
 name: asset-licences-log
-description: Use when an episode's licences, sources and spans must be recorded for every clip, font, music track.
+description: Use when recording an episode's licences, sources, and time spans for every clip, font, music track, SFX, and tool.
 ---
 
 # Asset licences log (one per episode)

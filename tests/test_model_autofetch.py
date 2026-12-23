@@ -411,7 +411,11 @@ class TestModelAutofetch(unittest.TestCase):
             "skills/brand-video-pipeline/SKILL.md",
             "skills/omg-shorts/SKILL.md",
         ):
-            txt = (overlay_path(rel) if rel.startswith("skills/omg-shorts/") else REPO_ROOT / rel).read_text(encoding="utf-8")
+            p = overlay_path(rel) if rel.startswith("skills/omg-shorts/") else REPO_ROOT / rel
+            txt = p.read_text(encoding="utf-8")
+            ref = p.parent / "references" / "detailed-spec.md"
+            if p.name == "SKILL.md" and ref.is_file():
+                txt = txt + "\n" + ref.read_text(encoding="utf-8")
             self.assertIn("FastDVDnet", txt, rel)
             self.assertIn("CHAOSCUT_NO_AUTO_FETCH", txt, rel if rel != "SKILL.md" else "SKILL.md")
 

@@ -1,6 +1,6 @@
 ---
 name: pixel-transform-intro
-description: Use when a retro Short opens with, or shifts topic through, the pixel transformation intro of the.
+description: Use when a retro Short opens or shifts topic with a punch-in, stepped 8-bit pixel dissolve, and retro title card.
 ---
 
 # pixel-transform-intro (Level 3 skill; rules in the aspect card)

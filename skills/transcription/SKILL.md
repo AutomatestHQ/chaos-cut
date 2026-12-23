@@ -29,5 +29,7 @@ Use when transcribing speech with word timestamps and sentence segments via Whis
 ## Referenced Files
 
 `skills/word-captions-arabic-english`, `skills/subtitle-asr-draft`, `words.raw.json`, `transcribe.py`, `scripts/gpu_gate.py`, `skills/gpu-watch/scripts/gate.py`, `skills/rog-gpu-session`, `word-captions-arabic-english/scripts/transcribe_words.py`, `asr_profile.py`, `templates/prompt.example.txt`, `normalize_words.py`, `templates/glossary.example.json`, `words_schema.py`, `ctc_align.py`, `caption_sync.py`, `spoken_vs_script.py`, `asr_qa.py`.
-- VP_GPU_
-- ## Use when
+
+## Use when
+
+Use when transcribing Arabic/English speech to word-timed JSON via GPU-gated faster-whisper (`VP_GPU_*` policy in [references/detailed-spec.md](references/detailed-spec.md)).

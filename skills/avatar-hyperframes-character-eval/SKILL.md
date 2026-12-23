@@ -1,6 +1,6 @@
 ---
 name: avatar-hyperframes-character-eval
-description: Use when a 2D character explainer is proposed with HyperFrames, and you need the 2026-12-04 hands-on.
+description: Use when evaluating a HyperFrames HTML-rendered 2D character explainer against the 2026-12-04 benchmark findings.
 ---
 # HyperFrames 2D character explainer: evaluation (2026-12-04)
 

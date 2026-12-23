@@ -1,6 +1,6 @@
 ---
 name: avatar-likeness-voice-acceptance
-description: Use when creating, testing or accepting a digital twin, talking avatar, cloned voice or stylized.
+description: Use when creating, testing, or accepting a digital twin, talking avatar, cloned voice, or stylized character of a real person.
 ---
 # Avatar and voice acceptance
 

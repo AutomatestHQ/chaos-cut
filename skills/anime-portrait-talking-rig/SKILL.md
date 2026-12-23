@@ -23,8 +23,23 @@ Use when animating a still portrait with Rhubarb visemes, springs, blinks, and s
 ## Referenced Files
 
 `research/anime-acting/REPORT.md`, `skills/anime-character-package`, `skills/anime-character-package/templates/beats.example.json`, `check_anime_timeline.py`, `skills/avatar-realistic-digital-twin`, `skills/avatar-pixel-companion`, `portrait.json`, `skills/anime-art-upscale-x4`, `skills/anime-portrait-layer-split`, `skills/anime-viseme-timing`, `skills/anime-drawn-mouth-set`, `skills/anime-motion-expression-timeline`, `templates/portrait.example.json`, `<config>/portrait.json`, `measure_grid.py`, `docs/setup/ab-records/anime-upscale-x4-spdx-2026-12-20.json`, `words.py`, `render.py`, `make_clip.sh`, `templates/expressions.example.json`, `master_audio.sh`, `prep.py`, `qa.py`, `skills/anime-portrait-talking-rig/SKILL.md`, `references/commercial-license-matrix.md`, `references/avatar-voice-dub-license-addendum.md`, `references/approved-v4-recipe.md`, `references/digital-twin-cinema-and-presets.md`, `skills/brand-overlay-loader/SKILL.md`.
-- ## Use when
-- ## Inputs
-- ## Don't use when
-- ## Outputs
-- ## Steps
+
+## Use when
+
+Use for preview/animatic 2D portrait talking rigs driven by Rhubarb visemes and 60 fps springs.
+
+## Don't use when
+
+Do not use for final deliverables (use `skills/anime-character-package`) or photoreal digital twins.
+
+## Inputs
+
+Portrait config (`portrait.json`), clean voice WAV, exact script text, and optional expressions JSON.
+
+## Outputs
+
+60 fps rendered MP4 clip, synced audio master, and QA contact sheet.
+
+## Steps
+
+Follow the 4-stage prep, viseme timing, render, and QA workflow in [references/detailed-spec.md](references/detailed-spec.md).

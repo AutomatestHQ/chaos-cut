@@ -1,6 +1,6 @@
 ---
 name: broll-fair-use-sourcing
-description: Use when sourcing B-roll for a commentary Short from existing videos or games as short), muted.
+description: Use when sourcing short muted transformative B-roll clips from existing videos or games and checking HUD/subtitles.
 ---
 
 # B-roll sourcing under fair-use limits

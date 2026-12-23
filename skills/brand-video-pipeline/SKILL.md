@@ -20,4 +20,7 @@ Use when planning or running the staged vertical Short pipeline from ingest thro
 ## Referenced Files
 
 `data/storyboard.json`, `data/edl.json`, `audio/voice_clean.wav`, `data/words.json`, `notes/licences.md`, `audio/bgm.wav`, `work/mix_clean_master.wav`, `review_findings_log.md`, `cards/aspects/encoding-delivery.md`, `notes/production-notes.md`, `notes/cleanup-list.txt`, `shared/scripts/stream_matte.py`.
-- ## Use when
+
+## Use when
+
+Use when planning or executing the staged vertical Short pipeline from source ingest through publish gate.

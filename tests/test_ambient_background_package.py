@@ -28,14 +28,6 @@ import make_placeholder_ambient as mp  # noqa: E402
 import preview_ambient_frames as pv  # noqa: E402
 import validate_ambient_package as vp  # noqa: E402
 
-def _read_skill_with_refs(p):
-    txt = p.read_text(encoding='utf-8')
-    ref = p.parent / 'references' / 'detailed-spec.md'
-    if p.name == 'SKILL.md' and ref.is_file():
-        txt = txt + '\n' + ref.read_text(encoding='utf-8')
-    return txt
-
-
 STATE = ROOT / ".chaos-engine-state"
 STATE.mkdir(exist_ok=True)
 FPS = 60
@@ -551,7 +543,7 @@ class TestRenderPath(unittest.TestCase):
             out = Path(td) / "tl.json"
             r = subprocess.run([sys.executable, str(SK / "scripts/build_ambient_timeline.py"), str(pkg), str(out)], capture_output=True, text=True, env=ENV)
             self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
-            self.assertEqual(json.loads(_read_skill_with_refs(out))["n"], 480)
+            self.assertEqual(json.loads(out.read_text(encoding="utf-8"))["n"], 480)
 
 
 if __name__ == "__main__":

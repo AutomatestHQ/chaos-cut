@@ -1,6 +1,6 @@
 ---
 name: iterative-production-loop
-description: Use when use on every ChaosCut video production run to enforce staged checkpoints, immutable vN versioning, fail.
+description: Use when running ChaosCut video production with staged checkpoints, immutable vN versioning, and root-cause triage.
 ---
 # Iterative Production Loop (Mandatory Default)
 

@@ -1,6 +1,6 @@
 ---
 name: gpu-watch
-description: Use when any agent must decide whether a GPU or heavy CPU job may run now, or must queue one, on a.
+description: Use when deciding whether a GPU or heavy CPU job may run now or must queue via gpusched with thermal and VRAM guards.
 ---
 # gpu-watch: watcher, scheduler and fan/power governor
 

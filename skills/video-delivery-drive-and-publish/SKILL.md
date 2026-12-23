@@ -1,6 +1,6 @@
 ---
 name: video-delivery-drive-and-publish
-description: Use when handing a finished video to the owner through a Google Drive folder with a link, without.
+description: Use when delivering a finished video to the owner via a private Google Drive folder link without publishing.
 ---
 
 # Delivery: Drive folder, upload and link

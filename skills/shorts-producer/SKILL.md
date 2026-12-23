@@ -1,6 +1,6 @@
 ---
 name: shorts-producer
-description: Use when general 9;16 vertical Studio Master Shorts producer shared across themed short-form flavors such as.
+description: Use when producing a 9:16 vertical Studio Master Short (1080x1920, 30 fps) across themed short-form brand flavors.
 ---
 # Shorts Producer (Shared 9:16 Studio Master Base Engine)
 

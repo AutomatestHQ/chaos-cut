@@ -26,4 +26,7 @@ Use when cutting out a presenter with temporally stable BEN2/BiRefNet and ViTMat
 ## Referenced Files
 
 `ingest_probe.py`, `matte_flicker.py`, `edge_halo.py`, `skills/video-qa-gate/scripts/qa_gate.sh`, `render_short.sh`, `gpu_gate.sh`, `docs/setup/models.lock.json`, `matte_edge_cleanup.py`, `matte_stage_gate.py`, `RMBG-1.4/2.0`, `shared/scripts/frame_stream.py`, `scripts/matte_dropout_scan.py`, `tests/test_matting_flicker.py`, `tests/test_matting_flicker_e2e.py`.
-- ## Use when
+
+## Use when
+
+Use when cutting out a presenter with temporally stable BiRefNet/BEN2 + ViTMatte matting and running the 5 s early flicker gate.

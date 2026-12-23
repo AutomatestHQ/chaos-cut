@@ -1,6 +1,6 @@
 ---
 name: capture-brief-presenter
-description: Use when use before a presenter shoots on a phone or webcam; send the lighting and camera-settings brief.
+description: Use when sending the lighting, framing, and camera-settings brief before a presenter shoots on a phone or webcam.
 ---
 
 # capture-brief-presenter (Level 3 stub)

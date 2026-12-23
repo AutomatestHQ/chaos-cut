@@ -16,14 +16,6 @@ if str(Path(__file__).resolve().parent) not in _sys.path:
     _sys.path.insert(0, str(Path(__file__).resolve().parent))
 from overlay_support import overlay_path  # private brand overlay fallback
 
-def _read_skill_with_refs(p):
-    txt = p.read_text(encoding='utf-8')
-    ref = p.parent / 'references' / 'detailed-spec.md'
-    if p.name == 'SKILL.md' and ref.is_file():
-        txt = txt + '\n' + ref.read_text(encoding='utf-8')
-    return txt
-
-
 REPO_ROOT = Path(__file__).resolve().parents[1]
 SKILLS = (
     "anime-portrait-talking-rig",
@@ -82,7 +74,7 @@ class TestAvatarVoiceDubSkills(unittest.TestCase):
     def test_json_templates_parse(self) -> None:
         for sk in SKILLS:
             for js in (REPO_ROOT / "skills" / sk).rglob("*.json"):
-                json.loads(_read_skill_with_refs(js))
+                json.loads(js.read_text(encoding="utf-8"))
 
     def test_anime_rig_defaults_to_tilt_not_yaw(self) -> None:
         render = (REPO_ROOT / "skills/anime-portrait-talking-rig/scripts/render.py").read_text(encoding="utf-8")
@@ -104,7 +96,7 @@ class TestAvatarVoiceDubSkills(unittest.TestCase):
             src.write_text(json.dumps(takes), encoding="utf-8")
             subprocess.run([sys.executable, str(REPO_ROOT / "skills/tts-voice-clone-ab-tuning/scripts/pick_best_take.py"), str(src), str(dst)],
                            check=True, capture_output=True)
-            pick = json.loads(_read_skill_with_refs(dst))["picks"][0]
+            pick = json.loads(dst.read_text(encoding="utf-8"))["picks"][0]
         self.assertEqual(pick["seed"], 4)
         self.assertTrue(pick["eligible"])
 

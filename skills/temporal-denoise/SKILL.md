@@ -1,6 +1,6 @@
 ---
 name: temporal-denoise
-description: Use when phone or webcam presenter footage shows noise, speckle or 'boiling' skin and walls, before.
+description: Use when speaker phone or webcam footage shows noise, speckle, or boiling skin/walls before matting or grading.
 ---
 
 # temporal-denoise (Level 3 stub)

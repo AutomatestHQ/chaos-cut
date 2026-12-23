@@ -20,6 +20,15 @@ Use when running single-model GPU jobs safely beside a resident workstation serv
 ## Referenced Files
 
 `skills/rog-gpu-session`, `templates/ROLLBACK.md`, `scripts/gpu_session.sh`, `skills/gpu-watch`, `skills/gpu-watch/INSTALL.md`, `scripts/vram_guard_run.sh`, `scripts/thermal_watch.sh`, `skills/gpu-job-on-shared-workstation/SKILL.md`, `references/commercial-license-matrix.md`, `references/avatar-voice-dub-license-addendum.md`, `references/rog-workstation-preflight-and-twin-bootstrap.md`, `shared/scripts/rog_digital_twin_runner.py`, `shared/scripts/english_dub_chain/run_english_dub_chain.sh`, `skills/tts-voice-clone-ab-tuning/references/english-dub-chain.md`, `shared/scripts/rog_gpu_job.sh`, `thermal_watch.sh`, `skills/rog-fan-control/scripts/fan_session.sh`, `work/stage_matte.sh`, `work/stage_transcribe.py`, `work/.chaos_entry_ok`.
-- ## Inputs
-- ## Outputs
-- ## Steps
+
+## Inputs
+
+Single GPU workload command, VRAM budget, and resident service health endpoint.
+
+## Outputs
+
+Completed job artifacts, downtime log, verified resident service restore, and `ROLLBACK.md`.
+
+## Steps
+
+Follow the VRAM gate, stop-and-restore, and thermal guard steps in [references/detailed-spec.md](references/detailed-spec.md).

@@ -1,6 +1,6 @@
 ---
 name: loudness-mastering
-description: Use when a finished or mixed Short must be mastered to house loudness with true peak at or below house loudness, or.
+description: Use when mastering or measuring a finished Short's loudness to the house integrated LUFS and true-peak targets.
 ---
 
 # Loudness mastering and measurement

@@ -1,6 +1,6 @@
 ---
 name: video-retrospective
-description: Use when use after every delivered video and before the video counts as done.
+description: Use when filing the mandatory post-delivery retrospective and routing lessons to owner cards or house keys.
 ---
 
 # Video retrospective (mandatory final stage)

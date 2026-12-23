@@ -1,6 +1,6 @@
 ---
 name: anime-art-upscale-x4
-description: Use when an illustrated or anime portrait must be sharpened once before rigging or animation, with a.
+description: Use when an illustrated or anime portrait must be sharpened once via commercial-safe 4x supersampling before rigging.
 ---
 # Anime art upscale (one-time x4)
 

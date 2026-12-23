@@ -19,4 +19,7 @@ Use when running final pre-publish compliance, provenance, loudness, and metadat
 ## Referenced Files
 
 `publish_manifest.json`, `publish_gate.py`, `scripts/publish_gate.py`, `scripts/flash_screen.py`, `scripts/embed_provenance.py`, `scripts/export_sidecar_srt.py`, `scripts/srtlib.py`, `schemas/publish_manifest.schema.json`, `templates/publish_manifest.example.json`, `references/publisher-policies.json`, `references/stage-gates-wiring.json`, `references/SOURCES.md`, `references/audio-watermark-audioseal.md`, `references/c2pa.md`, `qa_gate.sh`, `shared/stage-gates/vertical-short.stage-gates.json`, `skills/video-retrospective`.
-- ## Use when
+
+## Use when
+
+Use before delivering or publishing a finished video to verify rights, declarations, provenance, flash safety, and sidecar SRTs.

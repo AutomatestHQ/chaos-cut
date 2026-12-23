@@ -1,6 +1,6 @@
 ---
 name: selfie-cam-restore
-description: Use when restoring, character-denoising, optical delighting, colour-grading, and safely upscaling.
+description: Use when restoring, denoising, optically delighting, grading, and safely upscaling degraded front-facing speaker video.
 ---
 # Selfie-Cam Speaker Video Restore, Denoise, Delight & Safe Upscale
 

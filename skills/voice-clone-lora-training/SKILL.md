@@ -1,6 +1,6 @@
 ---
 name: voice-clone-lora-training
-description: Use when fine-tuning a local TTS model into a single-speaker LoRA adapter trained only on the speaker's.
+description: Use when fine-tuning a local TTS model into a single-speaker LoRA adapter trained solely on the speaker's real voice.
 ---
 # Voice clone LoRA training
 

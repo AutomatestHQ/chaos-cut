@@ -1,6 +1,6 @@
 ---
 name: episode-pack-contract
-description: Use when building, validating, or gating any ChaosCut episode pack so missing inputs are generated or.
+description: Use when building, validating, or gating a ChaosCut episode pack so missing inputs fail closed before render or delivery.
 ---
 # Episode Pack Contract (Generate or Fail Closed)
 

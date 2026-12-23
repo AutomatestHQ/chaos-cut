@@ -219,7 +219,12 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("--status", action="store_true", help="Print JSON overlay status")
     ap.add_argument("--brand", type=str, default=None, help="Optional brand id (e.g. automatest, retro)")
     ap.add_argument("--resolve", type=str, default=None, help="Resolve a relative asset or legacy skill/card path")
+    ap.add_argument("--verify-links", action="store_true", help="Verify local relative links and chaos:// URIs across SKILL.md files")
     args = ap.parse_args(argv)
+    if args.verify_links:
+        rep = verify_skill_links()
+        print(json.dumps(rep, indent=2))
+        return 0 if rep["counts"]["BROKEN"] == 0 else 1
     if args.resolve:
         hit = resolve_asset(args.resolve, args.brand)
         if hit is None:
@@ -236,10 +241,10 @@ def main(argv: list[str] | None = None) -> int:
     return 0
 
 
-
-
 def resolve_chaos_uri(uri: str, repo_root: Path | str | None = None) -> dict[str, str | None]:
     """Resolve logical chaos://<repo-id>/<path> URIs for ChaosCut and brand overlays."""
+    import re as _re
+
     root = Path(repo_root).resolve() if repo_root is not None else Path(__file__).resolve().parents[2]
     if not isinstance(uri, str) or not uri.startswith("chaos://"):
         return {"uri": str(uri), "status": "BROKEN", "path": None, "reason": "invalid_scheme"}
@@ -250,8 +255,9 @@ def resolve_chaos_uri(uri: str, repo_root: Path | str | None = None) -> dict[str
     rel_clean = rel_path.split("#", 1)[0].strip()
     if not repo_id or not rel_clean:
         return {"uri": uri, "status": "BROKEN", "path": None, "reason": "empty_segment"}
-    parts = Path(rel_clean).parts
-    if ".." in parts or rel_clean.startswith("/"):
+    if repo_id in (".", "..") or not _re.fullmatch(r"[A-Za-z0-9._-]+", repo_id):
+        return {"uri": uri, "status": "BROKEN", "path": None, "reason": "invalid_repo_id"}
+    if "\\" in rel_clean or rel_clean.startswith("/") or ".." in Path(rel_clean).parts:
         return {"uri": uri, "status": "BROKEN", "path": None, "reason": "path_traversal"}
 
     if repo_id == "chaos-cut":
@@ -265,11 +271,19 @@ def resolve_chaos_uri(uri: str, repo_root: Path | str | None = None) -> dict[str
         return {"uri": uri, "status": "BROKEN", "path": None, "reason": "missing_target"}
 
     if repo_id == "brand-overlay":
-        env_overlay = os.environ.get("CHAOS_BRAND_OVERLAY", "").strip()
-        if env_overlay:
-            ov_root = Path(env_overlay).resolve()
+        ov_root = resolve_overlay_dir()
+        if ov_root is None:
+            legacy_env = os.environ.get("CHAOS_BRAND_OVERLAY", "").strip()
+            if legacy_env:
+                cand_ov = Path(legacy_env).expanduser().resolve()
+                if cand_ov.is_dir():
+                    ov_root = cand_ov
+        if ov_root is not None:
+            ov_root = ov_root.resolve()
             if "<" in rel_clean or ">" in rel_clean:
-                return {"uri": uri, "status": "RESOLVED" if ov_root.exists() else "OPTIONAL_ABSENT", "path": str(ov_root)}
+                if ov_root.exists():
+                    return {"uri": uri, "status": "RESOLVED", "path": str(ov_root)}
+                return {"uri": uri, "status": "OPTIONAL_ABSENT", "path": None}
             cand = (ov_root / rel_clean).resolve()
             try:
                 cand.relative_to(ov_root)
@@ -279,7 +293,16 @@ def resolve_chaos_uri(uri: str, repo_root: Path | str | None = None) -> dict[str
                 return {"uri": uri, "status": "RESOLVED", "path": str(cand)}
         return {"uri": uri, "status": "OPTIONAL_ABSENT", "path": None}
 
-    sib = (root.parent / repo_id / rel_clean).resolve()
+    sib_root = (root.parent / repo_id).resolve()
+    try:
+        sib_root.relative_to(root.parent.resolve())
+    except ValueError:
+        return {"uri": uri, "status": "BROKEN", "path": None, "reason": "escapes_workspace"}
+    sib = (sib_root / rel_clean).resolve()
+    try:
+        sib.relative_to(sib_root)
+    except ValueError:
+        return {"uri": uri, "status": "BROKEN", "path": None, "reason": "escapes_sibling"}
     if sib.exists():
         return {"uri": uri, "status": "RESOLVED", "path": str(sib)}
     return {"uri": uri, "status": "OPTIONAL_ABSENT", "path": None}
@@ -288,6 +311,7 @@ def resolve_chaos_uri(uri: str, repo_root: Path | str | None = None) -> dict[str
 def verify_skill_links(repo_root: Path | str | None = None) -> dict[str, object]:
     """Scan all SKILL.md files and verify local relative links and chaos:// URIs."""
     import re as _re
+
     root = Path(repo_root).resolve() if repo_root is not None else Path(__file__).resolve().parents[2]
     skill_files = [root / "SKILL.md"] + sorted((root / "skills").glob("*/SKILL.md"))
     counts = {"RESOLVED": 0, "OPTIONAL_ABSENT": 0, "BROKEN": 0}
@@ -311,7 +335,12 @@ def verify_skill_links(repo_root: Path | str | None = None) -> dict[str, object]
                     broken_details.append(f"{sf.relative_to(root)} -> {raw_t}")
             else:
                 cand = (sf.parent / t).resolve()
-                if cand.exists():
+                try:
+                    cand.relative_to(root)
+                    in_root = True
+                except ValueError:
+                    in_root = False
+                if in_root and cand.exists():
                     counts["RESOLVED"] += 1
                 else:
                     counts["BROKEN"] += 1
@@ -319,14 +348,5 @@ def verify_skill_links(repo_root: Path | str | None = None) -> dict[str, object]
     return {"counts": counts, "broken": broken_details}
 
 
-def _maybe_verify_links_cli() -> bool:
-    import sys as _sys, json as _json
-    if "--verify-links" in _sys.argv:
-        rep = verify_skill_links()
-        print(_json.dumps(rep, indent=2))
-        raise SystemExit(0 if rep["counts"]["BROKEN"] == 0 else 1)
-    return False
-
 if __name__ == "__main__":
-    _maybe_verify_links_cli()
     raise SystemExit(main())

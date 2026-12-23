@@ -1,6 +1,6 @@
 ---
 name: ambient-background-package
-description: Use when a retro, Automatest or school and course project video needs an alive background instead of a.
+description: Use when a video needs a looped layered ambient background package instead of a static still.
 ---
 # Ambient background package (spec, validate, timeline, render, QA)
 

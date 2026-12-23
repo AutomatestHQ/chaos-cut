@@ -1,6 +1,6 @@
 ---
 name: avatar-realistic-digital-twin
-description: Use when real presenter footage or a photoreal still must speak new audio and the owner has explicitly.
+description: Use when real presenter footage or a photoreal still must speak new audio via owner-approved Ditto or LivePortrait.
 ---
 # Avatar family (a): realistic digital twin
 

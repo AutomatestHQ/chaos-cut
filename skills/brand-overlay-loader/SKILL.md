@@ -1,6 +1,6 @@
 ---
 name: brand-overlay-loader
-description: Use when discover and load optional private brand overlays when producing branded videos with ChaosCut, falling.
+description: Use when discovering and loading optional private brand overlays in ChaosCut, falling back cleanly to neutral defaults.
 ---
 
 # Brand Overlay Loader (Public Neutral Mode & Private Brain Linking)

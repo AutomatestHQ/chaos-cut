@@ -1,6 +1,6 @@
 ---
 name: avatar-pixel-companion
-description: Use when a Short needs the presenter's 16-bit pixel-art mini-character acting beside the speaker in.
+description: Use when a Short needs a 16-bit pixel-art mini-character acting beside the speaker in one-shot sprite states.
 ---
 # Avatar family (c): pixel companion (pixel companion / pixel companion)
 

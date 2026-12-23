@@ -1,6 +1,6 @@
 ---
 name: motion-sfx-transitions
-description: Use when whooshes, hits and UI ticks must land on the transition and reveal frames of a Remotion motion.
+description: Use when placing licensed whooshes, hits, and UI ticks sample-accurately on Remotion transition and reveal frames.
 ---
 
 # Motion SFX on the exact frame (Remotion)
