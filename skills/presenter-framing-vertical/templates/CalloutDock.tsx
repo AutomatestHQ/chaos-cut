@@ -11,16 +11,21 @@ import { calloutBox, type Shot } from "./layout.ts";   // the same box export_ov
 
 const isLatinToken = (tok: string) => /[A-Za-z0-9]/.test(tok) && !/[\u0600-\u06FF\u0750-\u077F\uFB50-\uFDFF\uFE70-\uFEFF]/.test(tok);
 
+const hasArabic = (s: string) => /[\u0600-\u06FF\u0750-\u077F\uFB50-\uFDFF\uFE70-\uFEFF]/.test(s);
 const MixedBidiText: React.FC<{ text: string }> = ({ text }) => (
-  <>
-    {text.split(/(\s+)/).map((tok, i) =>
-      /^\s+$/.test(tok) ? tok : isLatinToken(tok) ? (
-        <bdi key={i} dir="ltr" style={{ unicodeBidi: "isolate", fontFamily: LATIN_FONT }}>{tok}</bdi>
-      ) : (
-        <bdi key={i} dir="rtl" style={{ unicodeBidi: "isolate", fontFamily: AR_FONT }}>{tok}</bdi>
-      )
-    )}
-  </>
+  !hasArabic(text) ? (
+    <bdi dir="ltr" style={{ unicodeBidi: "isolate", fontFamily: LATIN_FONT }}>{text}</bdi>
+  ) : (
+    <>
+      {text.split(/(\s+)/).map((tok, i) =>
+        /^\s+$/.test(tok) ? tok : isLatinToken(tok) ? (
+          <bdi key={i} dir="ltr" style={{ unicodeBidi: "isolate", fontFamily: LATIN_FONT }}>{tok}</bdi>
+        ) : (
+          <bdi key={i} dir="rtl" style={{ unicodeBidi: "isolate", fontFamily: AR_FONT }}>{tok}</bdi>
+        )
+      )}
+    </>
+  )
 );
 
 export const CalloutDock: React.FC<{

@@ -50,3 +50,8 @@ python3 skills/selfie-cam-restore/scripts/selfie_restore_qa.py \
   --json output/selfie_restore_qa.json \
   --crops output/selfie_restore_crops_2x.jpg
 ```
+
+## Seamless Elliptical 4-Zone Masks, Dark-Beard Anchor & O(1)-Disk CPU Failover
+
+- **Seamless Elliptical Face/Neck Partition & Dark-Hair Luma Anchor (`Y_lin > 0.10`):** Build `W_skin` from overlapping `cv2.ellipse` face and neck regions feathered with `GaussianBlur(sigma=10..18)` rather than `cv2.rectangle` neck boxes, and gate `A0` optical delight by `smoothstep(0.06, 0.14, Y_linear)` so dark beards and hairlines never show horizontal exposure seams. Never apply bare global `hqdn3d + unsharp` on speaker footage (which sharpens dark-fabric grain); apply region-weighted `CAS` strictly LAST.
+- **13x O(1)-Disk Authorized CPU Failover (`--allow-cpu-fallback`):** Pre-allocate normalized coordinate grids once per worker, apply H.264 `deblock=filter=weak:block=4` + zero-luma chroma preclean (`hqdn3d=0.0:8.0:0.0:9.5`), run `YuNet` at `360x640` (`stride=3`), quarter-res `270x480` `A0` guided illumination (`radius=9`), and causal-IIR `Y_clean[t-1]` + lookahead `Y[t+1]` `DISOpticalFlow` Wiener across 2 parallel chunk workers (`~0.70 s/frame`, `< 300 MB` scratch vs `25 GB` FFV1).
