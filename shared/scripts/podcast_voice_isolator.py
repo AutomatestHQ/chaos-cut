@@ -141,25 +141,24 @@ def build_podcast_ffmpeg_dsp_chain(use_cutabove: bool | None = None) -> str:
 
 
 def build_studio_dereverb_ffmpeg_dsp_chain(use_cutabove: bool | None = None) -> str:
-    """Consonant-safe studio presenter remaster DSP chain: smooth room-mode EQ + gentle optical leveling + -43 dBFS post-comp expander."""
-    cut_flag, boost_flag, dft_flag = _resolve_dyn_eq_flags(use_cutabove)
+    """Zero-tail-pumping studio presenter DSP chain: boxy room-mode notches + dynamic resonance cuts + gentle peak control + -44 dBFS expander."""
+    cut_flag, _boost_flag, dft_flag = _resolve_dyn_eq_flags(use_cutabove)
     return ",".join([
         f"aformat=sample_fmts=dbl:sample_rates={TARGET_SR}:channel_layouts=mono",
-        "highpass=f=85:poles=2:t=q:w=0.707",
-        "highpass=f=85:poles=1",
-        "equalizer=f=145:t=q:w=1.2:g=1.2",
-        "equalizer=f=285:t=q:w=1.7:g=-3.0",
-        "equalizer=f=480:t=q:w=2.0:g=-1.4",
-        f"adynamicequalizer=dfrequency=310:dqfactor=2.0:tfrequency=310:tqfactor=2.0:threshold=18:ratio=2.2:range=3.5:attack=10:release=120:{cut_flag}",
-        "equalizer=f=3600:t=q:w=1.25:g=1.5",
-        f"adynamicequalizer=dfrequency=3800:dqfactor=1.3:tfrequency=3800:tqfactor=1.3:threshold=14:ratio=1.5:range=1.8:attack=15:release=150:{boost_flag}",
-        "treble=f=9500:t=s:w=0.5:g=1.0",
+        "highpass=f=90:poles=2:t=q:w=0.707",
+        "highpass=f=90:poles=1",
+        "equalizer=f=145:t=q:w=1.3:g=0.9",
+        "equalizer=f=285:t=q:w=1.6:g=-3.5",
+        "equalizer=f=490:t=q:w=1.8:g=-2.2",
+        "equalizer=f=820:t=q:w=2.0:g=-1.2",
+        f"adynamicequalizer=dfrequency=310:dqfactor=1.8:tfrequency=310:tqfactor=1.8:threshold=20:ratio=2.4:range=4.0:attack=8:release=110:{cut_flag}",
+        f"adynamicequalizer=dfrequency=540:dqfactor=1.9:tfrequency=540:tqfactor=1.9:threshold=20:ratio=2.2:range=3.5:attack=8:release=110:{cut_flag}",
+        "equalizer=f=3400:t=q:w=1.3:g=1.2",
+        "treble=f=9200:t=s:w=0.5:g=1.2",
         f"adynamicequalizer=dfrequency=6600:dqfactor=1.4:{dft_flag}tfrequency=6600:tqfactor=1.2:tftype=bell:threshold=16:ratio=3.5:range=5.0:attack=2:release=60:{cut_flag}",
-        "deesser=i=0.28:m=0.45:f=0.5:s=o",
-        "acompressor=mode=downward:detection=peak:threshold=0.1995:ratio=3.0:attack=5.0:release=75:knee=3.5:makeup=1.0",
-        "acompressor=mode=downward:detection=rms:threshold=0.1000:ratio=2.0:attack=22.0:release=220:knee=5.0:makeup=1.18",
-        # Ultra-gentle -43 dBFS floor downward expander tucks inter-phrase room floor without clipping quiet Arabic consonants!
-        "agate=mode=downward:detection=rms:threshold=0.0070:ratio=1.45:range=0.32:knee=6.0:attack=12:release=240",
+        "deesser=i=0.26:m=0.45:f=0.5:s=o",
+        "acompressor=mode=downward:detection=peak:threshold=0.2512:ratio=2.2:attack=8.0:release=95:knee=4.0:makeup=1.0",
+        "agate=mode=downward:detection=rms:threshold=0.0056:ratio=1.32:range=0.38:knee=6.0:attack=10:release=260",
     ])
 
 
@@ -212,67 +211,106 @@ def stage1_nara_wpe_48k(wav: np.ndarray) -> tuple[np.ndarray, bool]:
 def stage1b_spectral_dereverb_48k(
     wav_mono: np.ndarray,
     sr: int = TARGET_SR,
-    rt60_mid_s: float = 0.46,
-    strength: float = 0.85,
-    min_gain: float = 0.20,
+    rt60_mid_s: float = 0.48,
+    strength: float = 0.92,
+    min_gain: float = 0.22,
 ) -> tuple[np.ndarray, dict[str, float]]:
     """
-    Multi-Band Transient-Preserving Late-Reverberation Suppressor (Habets STFT late-PSD estimator + free-decay tracker + onset guard).
-    Suppresses 32-220 ms room slapback/echo tails by ~8-12 dB with <0.01 dB onset loss and zero comb-filtering.
+    Dual-Scale Early-Slapback (10.7-42.7 ms) + Late-Reverberation (26.7-240 ms) Multi-Band Spectral Dereverberator.
+    Uses 5.33 ms STFT hop (hop = sr * 256 / TARGET_SR), SRR-aware direct-speech & vowel/consonant protection
+    so wall reflections never false-trigger onset protection while soft ending consonants remain natural.
     """
     from scipy import signal as sig
+    from scipy.ndimage import uniform_filter1d
 
     x = (wav_mono.mean(axis=1) if wav_mono.ndim > 1 else wav_mono).astype(np.float32)
     orig_len = len(x)
     if orig_len < 4096:
         return x, {"mean_gain_db": 0.0, "tail_suppression_db": 0.0}
 
-    n_fft = 2048
-    hop = 512  # ~10.67 ms at house sample rate
+    hop = max(128, int(round(sr * 256.0 / float(TARGET_SR))))
+    n_fft = hop * 8
     dt_s = hop / float(sr)
     freqs, _, Z = sig.stft(x, fs=sr, window="hann", nperseg=n_fft, noverlap=n_fft - hop, boundary="zeros", padded=True)
     power = (np.abs(Z) ** 2).astype(np.float32)
     n_bins, n_frames = power.shape
 
-    # Frequency-dependent RT60 profile: untreated hard-walled rooms ring longest in 160-1400 Hz axial/tangential modes
     rt60_f = np.full(n_bins, rt60_mid_s, dtype=np.float32)
-    rt60_f[freqs < 160.0] = rt60_mid_s * 0.90
-    rt60_f[(freqs >= 1400.0) & (freqs < 4500.0)] = rt60_mid_s * 0.78
-    rt60_f[freqs >= 4500.0] = rt60_mid_s * 0.55
+    rt60_f[freqs < 150.0] = rt60_mid_s * 0.85
+    rt60_f[(freqs >= 150.0) & (freqs <= 1450.0)] = rt60_mid_s * 1.06
+    rt60_f[(freqs > 1450.0) & (freqs < 4200.0)] = rt60_mid_s * 0.86
+    rt60_f[freqs >= 4200.0] = rt60_mid_s * 0.50
     decay = np.power(10.0, -6.0 * dt_s / np.maximum(rt60_f, 0.14)).astype(np.float32)
-    early_delay = 3
-    late_ratio = np.clip(0.82 * np.power(decay, early_delay), 0.25, 0.78).astype(np.float32)
 
+    early_delay = 3
+    early_taps = (
+        (2, 0.11),
+        (early_delay, 0.15),
+        (4, 0.14),
+        (5, 0.12),
+        (6, 0.10),
+        (8, 0.08),
+    )
+    band_weight = np.ones(n_bins, dtype=np.float32)
+    band_weight[freqs < 130.0] = 0.68
+    band_weight[(freqs >= 160.0) & (freqs <= 1500.0)] = 1.15
+    band_weight[(freqs > 1500.0) & (freqs <= 3800.0)] = 1.08
+    band_weight[freqs > 5200.0] = 0.52
+
+    early_psd = np.zeros_like(power)
+    for d_hop, tap_w in early_taps:
+        if n_frames > d_hop:
+            early_psd[:, d_hop:] += (tap_w * band_weight)[:, None] * power[:, :-d_hop]
+
+    late_delay = early_delay + 2
+    late_ratio = np.clip(0.62 * band_weight * np.power(decay, late_delay), 0.16, 0.72).astype(np.float32)
     late_psd = np.zeros_like(power)
     peak_env = np.zeros(n_bins, dtype=np.float32)
     leaky_env = np.zeros(n_bins, dtype=np.float32)
     for t_idx in range(n_frames):
-        src_p = power[:, t_idx - early_delay] if t_idx >= early_delay else np.zeros(n_bins, dtype=np.float32)
+        src_p = power[:, t_idx - late_delay] if t_idx >= late_delay else np.zeros(n_bins, dtype=np.float32)
         coupled = late_ratio * src_p
         peak_env = np.maximum(decay * peak_env, coupled)
         leaky_env = decay * leaky_env + (1.0 - decay) * coupled
-        late_psd[:, t_idx] = 0.78 * peak_env + 0.22 * leaky_env
+        late_psd[:, t_idx] = 0.70 * peak_env + 0.30 * leaky_env
 
-    # Track recent ~180 ms speech peak to recognize free-decay reverb tails between and after syllables
-    frame_db = 10.0 * np.log10(np.mean(power, axis=0) + 1e-14)
+    rev_psd = early_psd + late_psd
+
+    spk_bins = (freqs >= 160.0) & (freqs <= 4000.0)
+    frame_spk_db = 10.0 * np.log10(np.mean(power[spk_bins], axis=0) + 1e-14)
+    p90_spk_db = float(np.percentile(frame_spk_db, 90)) if n_frames > 0 else -20.0
+    look_back = max(4, int(round(0.140 / dt_s)))
     recent_peak_db = np.array(
-        [float(np.max(frame_db[max(0, i - 17) : i + 1])) for i in range(n_frames)], dtype=np.float32
+        [float(np.max(frame_spk_db[max(0, i - look_back) : i + 1])) for i in range(n_frames)],
+        dtype=np.float32,
     )
-    in_tail_w = np.clip((recent_peak_db - frame_db - 2.5) / 6.0, 0.0, 1.0)[None, :]
+    drop_from_peak_db = recent_peak_db - frame_spk_db
+    below_plateau = np.clip(((p90_spk_db - 7.5) - frame_spk_db) / 9.0, 0.0, 1.0)
+    in_tail_w = (np.clip((drop_from_peak_db - 3.2) / 7.5, 0.0, 1.0) * below_plateau)[None, :]
 
-    # Positive broadband spectral-flux onset detector: open gain to 1.0 on consonant/syllable attacks (2-hop hold)!
-    log_p = np.log1p(power / (np.mean(power) * 1e-3 + 1e-12))
+    srr_db = 10.0 * np.log10((power + 1e-14) / (rev_psd + 1e-14))
+    srr_direct = np.clip((srr_db - 2.0) / 7.0, 0.0, 1.0)
+
+    log_p = np.log1p(power[spk_bins] / (np.mean(power[spk_bins]) * 1e-3 + 1e-12))
     flux = np.maximum(0.0, np.diff(log_p, axis=1, prepend=log_p[:, :1])).mean(axis=0)
-    flux_hold = np.maximum(flux, np.roll(flux, 1))
-    flux_hold[0] = flux[0]
-    flux_p90 = float(np.percentile(flux_hold, 90)) + 1e-6
-    onset_protect = np.clip((flux_hold - 0.15 * flux_p90) / (0.50 * flux_p90), 0.0, 1.0)[None, :]
+    flux_p90 = float(np.percentile(flux, 90)) + 1e-6
+    not_deep_tail = np.clip((frame_spk_db - (p90_spk_db - 20.0)) / 8.0, 0.0, 1.0)
+    onset_1d = np.clip((flux - 0.22 * flux_p90) / (0.60 * flux_p90), 0.0, 1.0) * not_deep_tail
+    onset_hold = np.maximum(onset_1d, 0.70 * np.roll(onset_1d, 1))
+    onset_hold[0] = onset_1d[0]
+    onset_protect = onset_hold[None, :]
 
-    over_sub = float(strength) * (1.25 + 1.15 * in_tail_w)
-    raw_gain = np.sqrt(np.maximum(power - over_sub * late_psd, (min_gain * min_gain) * power) / np.maximum(power, 1e-12))
-    gain = np.clip(onset_protect * 1.0 + (1.0 - onset_protect) * raw_gain, min_gain, 1.0).astype(np.float32)
-    kernel_f = np.array([[0.2], [0.6], [0.2]], dtype=np.float32)
-    gain_smooth = sig.convolve2d(gain, kernel_f, mode="same", boundary="symm")
+    over_sub = float(strength) * (0.80 + 1.25 * in_tail_w) * band_weight[:, None]
+    floor_g = np.where(freqs[:, None] >= 4200.0, max(min_gain, 0.48), float(min_gain)).astype(np.float32)
+    wiener_g = np.maximum(power - over_sub * rev_psd, (floor_g * floor_g) * power) / np.maximum(power, 1e-12)
+    raw_gain = np.sqrt(wiener_g).astype(np.float32)
+
+    protect = np.maximum(onset_protect, 0.68 * srr_direct * (1.0 - 0.70 * in_tail_w))
+    gain = np.clip(protect * 1.0 + (1.0 - protect) * raw_gain, floor_g, 1.0).astype(np.float32)
+
+    gain_f = uniform_filter1d(gain, size=7, axis=0, mode="nearest")
+    gain_ft = uniform_filter1d(gain_f, size=3, axis=1, mode="nearest")
+    gain_smooth = np.maximum(gain_ft, onset_protect * 0.94).astype(np.float32)
 
     _, y_rec = sig.istft(
         Z * gain_smooth, fs=sr, window="hann", nperseg=n_fft, noverlap=n_fft - hop, input_onesided=True, boundary=True
@@ -283,7 +321,7 @@ def stage1b_spectral_dereverb_48k(
 
     mean_gain_db = float(20.0 * np.log10(np.mean(gain_smooth) + 1e-8))
     tail_mask = (onset_protect[0] < 0.20) & (in_tail_w[0] > 0.35)
-    tail_db = float(20.0 * np.log10(np.mean(gain_smooth[:, tail_mask]) + 1e-8)) if np.any(tail_mask) else mean_gain_db
+    tail_db = float(20.0 * np.log10(np.mean(gain_smooth[spk_bins][:, tail_mask]) + 1e-8)) if np.any(tail_mask) else mean_gain_db
     return out, {"mean_gain_db": round(mean_gain_db, 2), "tail_suppression_db": round(-tail_db, 2)}
 
 
@@ -460,7 +498,7 @@ def stage3_deepfilternet3_pf(in_wav: Path, out_wav: Path, atten_db: float | None
             with tempfile.TemporaryDirectory(prefix="df3_cli_") as tmp_s:
                 tmp_dir = Path(tmp_s)
                 proc = subprocess.run(
-                    [cli_path, str(in_wav), "--atten-lim-db", str(int(round(active_atten))), "--pf", "-o", str(tmp_dir)],
+                    [cli_path, str(in_wav), "-D", "--atten-lim-db", str(int(round(active_atten))), "--pf", "-o", str(tmp_dir)],
                     capture_output=True,
                     text=True,
                     check=False,
@@ -563,8 +601,18 @@ def two_pass_loudnorm_vocal(
                     p2_norm_type = "dynamic"
             except ValueError:
                 pass
-        if est_lim_drive_db > 0.0 and not p2_confirmed_linear:
-            p2_norm_type = "dynamic"
+        if (est_lim_drive_db > 0.0 and not p2_confirmed_linear) or (target_lra >= 18.0 and p2_norm_type == "dynamic" and in_i is not None):
+            if target_lra >= 18.0 and in_i is not None:
+                gain_db_lin = max(-24.0, min(24.0, float(target_i) - in_i))
+                af_lin = f"volume={gain_db_lin:.2f}dB,{build_oversampled_true_peak_limiter_tail()}"
+                subprocess.run(
+                    ["nice", "-n", "10", "ffmpeg", "-nostdin", "-y", "-threads", "7", "-i", str(premaster_wav), "-threads", "7", "-af", af_lin, "-ar", str(TARGET_SR), "-ac", "1", "-c:a", "pcm_s24le", str(out_wav)],
+                    check=True, capture_output=True, text=True, timeout=1800,
+                )
+                p2_norm_type = "linear"
+                measured_norm_type = "linear"
+            else:
+                p2_norm_type = "dynamic"
 
     return {
         "measuredPass1": stats,
@@ -691,7 +739,7 @@ def master_podcast_voice_from_media(
         capture_output=True,
         timeout=900,
     )
-    ln_res = two_pass_loudnorm_vocal(premaster_wav, output_wav, target_i=target_i, target_lra=6.0)
+    ln_res = two_pass_loudnorm_vocal(premaster_wav, output_wav, target_i=target_i, target_lra=(20.0 if studio_dereverb else 6.0))
     lag_corrected = 0
     alignment_error = ""
     out_metrics: dict[str, float] = {}

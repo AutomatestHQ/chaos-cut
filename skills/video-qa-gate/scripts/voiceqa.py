@@ -311,10 +311,12 @@ def analyze(files: list[str], *, baseline: str | None = None) -> dict[str, dict[
     spk = fe > np.percentile(fe, 50)
     quiet = fe < np.percentile(fe, 15)
     lfe = 10.0 * np.log10(fe + 1e-12)
-    off = [
+    off_candidates = [
         i for i in range(6, len(lfe) - 9)
         if (spk[i - 3] and lfe[i - 3] - lfe[i] > 9) or (spk[i - 6] and lfe[i - 6] - lfe[i] > 7 and lfe[i] < lfe[i - 1])
     ]
+    off_free = [i for i in off_candidates if spk[i - 3] and not np.any(spk[i + 1 : i + 9])]
+    off = off_free if len(off_free) >= 5 else off_candidates
     raw_rms_db = _frame_rms_db(ref, sr, win_s=0.010, hop_s=0.005)
     raw_p90_db = float(np.percentile(raw_rms_db, 90))
 

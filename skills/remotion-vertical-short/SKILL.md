@@ -115,3 +115,8 @@ Rules and numbers: [`cards/aspects/encoding-delivery.md`](../../cards/aspects/en
 - **FFmpeg & loudness hygiene:** Use Lanczos for A-roll upscales; stream-copy video when only modifying audio; keep raw and cleaned audio takes separately (never overwrite a take). Always re-measure integrated loudness and true peak **after** encoding against `shared/house-standards.json` (`loudness.integrated_lufs` and `loudness.true_peak_max_dbtp`) - never trust the filter target alone.
 - **Blocked remote fetches:** If a remote asset or stinger download hits a bot-check or block, stop and use a copy the owner already has rather than looping the bot-check.
 - **Durable output paths:** Never keep rendered masters that must survive a box refresh inside ephemeral build folders (`dist`, `build`, `out`, `coverage`, `target`); write durable renders to folders such as `renders/` or `masters/`.
+
+## Containerized Chromium `127.0.0.2` Loopback, Pure-Latin `<bdi>` & Game-Logo ColdOpen
+
+- **Headless Chromium Loopback in Linux Sandboxes:** When containerized Chromium blocks `127.0.0.1` / `localhost`, bind `@remotion/renderer` `serve-static.js` to `0.0.0.0` and rewrite internal bundle URLs to `http://127.0.0.2:` with `gl: "swangle"`.
+- **Official Game Logo in `ColdOpen` & Pure-Latin `CalloutDock`:** Render `KIT.assets.gameLogo` (`brand/game-logo/<slug>.svg|.png` + `notes/PD-textlogo-<slug>.txt` when `PD-textlogo`) from Frame 0 whenever `plan.games` is non-empty, wrap pure-Latin `CalloutDock` labels in `<bdi dir="ltr">`, and sanitize RGBA sprites to binary `0/255` alpha with single connected island topology.
