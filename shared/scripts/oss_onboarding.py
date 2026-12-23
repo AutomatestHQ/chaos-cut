@@ -131,9 +131,9 @@ def run_demo(
     brand_path = root / "shared" / "brand" / "brand.json"
     kit = json.loads(brand_path.read_text(encoding="utf-8"))
     colors = kit.get("colors") or {}
-    bg_hex = str(colors.get("bg") or "#0D1117").lstrip("#")
+    bg_hex = str(colors.get("bg") or colors.get("bgCanvas") or "#0D1117").lstrip("#")
     accent_hex = str(colors.get("primary") or colors.get("accent") or "#2563EB").lstrip("#")
-    brand_name = str((kit.get("brand") or {}).get("name") or kit.get("name") or "Example Studio")
+    brand_name = str(kit.get("brandName") or (kit.get("brand") or {}).get("name") or kit.get("name") or "Example Studio")
 
     target = Path(out_mp4).expanduser().resolve()
     if dry_run:

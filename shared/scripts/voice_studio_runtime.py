@@ -32,7 +32,7 @@ if str(Path(__file__).resolve().parent) not in sys.path:
 import house_standards  # noqa: E402
 
 GOLDEN_RATIO_32 = 0x9E3779B1
-VRAM_CEILING_MIB = 4740
+VRAM_CEILING_MIB = int(house_standards.vram_limits()["guard_mib"])
 SLUG_RE = re.compile(r"^[A-Za-z0-9_-]{1,64}$")
 PAUSE_RE = re.compile(r"^pause\s+(\d+(?:\.\d+)?)\s*(ms|s)$", re.I)
 STACK_TAGS = frozenset({"slow", "fast", "emphasis", "spell"})

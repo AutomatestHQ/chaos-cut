@@ -159,7 +159,9 @@ def check_mixed_script_shaping(text: str, font_path: Path) -> dict[str, Any]:
     if not fp.is_file():
         return {"ok": False, "error": f"missing font: {fp}"}
     try:
-        import uharfbuzz as hb  # type: ignore[import-not-found]
+        import importlib
+
+        hb = importlib.import_module("uharfbuzz")
 
         face = hb.Face(fp.read_bytes())
         font = hb.Font(face)
