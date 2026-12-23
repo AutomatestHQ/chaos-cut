@@ -236,5 +236,97 @@ def main(argv: list[str] | None = None) -> int:
     return 0
 
 
+
+
+def resolve_chaos_uri(uri: str, repo_root: Path | str | None = None) -> dict[str, str | None]:
+    """Resolve logical chaos://<repo-id>/<path> URIs for ChaosCut and brand overlays."""
+    root = Path(repo_root).resolve() if repo_root is not None else Path(__file__).resolve().parents[2]
+    if not isinstance(uri, str) or not uri.startswith("chaos://"):
+        return {"uri": str(uri), "status": "BROKEN", "path": None, "reason": "invalid_scheme"}
+    rest = uri[len("chaos://") :]
+    if "/" not in rest:
+        return {"uri": uri, "status": "BROKEN", "path": None, "reason": "missing_path"}
+    repo_id, rel_path = rest.split("/", 1)
+    rel_clean = rel_path.split("#", 1)[0].strip()
+    if not repo_id or not rel_clean:
+        return {"uri": uri, "status": "BROKEN", "path": None, "reason": "empty_segment"}
+    parts = Path(rel_clean).parts
+    if ".." in parts or rel_clean.startswith("/"):
+        return {"uri": uri, "status": "BROKEN", "path": None, "reason": "path_traversal"}
+
+    if repo_id == "chaos-cut":
+        target = (root / rel_clean).resolve()
+        try:
+            target.relative_to(root)
+        except ValueError:
+            return {"uri": uri, "status": "BROKEN", "path": None, "reason": "escapes_root"}
+        if target.exists():
+            return {"uri": uri, "status": "RESOLVED", "path": str(target)}
+        return {"uri": uri, "status": "BROKEN", "path": None, "reason": "missing_target"}
+
+    if repo_id == "brand-overlay":
+        env_overlay = os.environ.get("CHAOS_BRAND_OVERLAY", "").strip()
+        if env_overlay:
+            ov_root = Path(env_overlay).resolve()
+            if "<" in rel_clean or ">" in rel_clean:
+                return {"uri": uri, "status": "RESOLVED" if ov_root.exists() else "OPTIONAL_ABSENT", "path": str(ov_root)}
+            cand = (ov_root / rel_clean).resolve()
+            try:
+                cand.relative_to(ov_root)
+            except ValueError:
+                return {"uri": uri, "status": "BROKEN", "path": None, "reason": "escapes_overlay"}
+            if cand.exists():
+                return {"uri": uri, "status": "RESOLVED", "path": str(cand)}
+        return {"uri": uri, "status": "OPTIONAL_ABSENT", "path": None}
+
+    sib = (root.parent / repo_id / rel_clean).resolve()
+    if sib.exists():
+        return {"uri": uri, "status": "RESOLVED", "path": str(sib)}
+    return {"uri": uri, "status": "OPTIONAL_ABSENT", "path": None}
+
+
+def verify_skill_links(repo_root: Path | str | None = None) -> dict[str, object]:
+    """Scan all SKILL.md files and verify local relative links and chaos:// URIs."""
+    import re as _re
+    root = Path(repo_root).resolve() if repo_root is not None else Path(__file__).resolve().parents[2]
+    skill_files = [root / "SKILL.md"] + sorted((root / "skills").glob("*/SKILL.md"))
+    counts = {"RESOLVED": 0, "OPTIONAL_ABSENT": 0, "BROKEN": 0}
+    broken_details: list[str] = []
+    link_re = _re.compile(r"\[[^\]]+\]\(([^)\s]+)\)")
+    for sf in skill_files:
+        if not sf.exists():
+            continue
+        text = sf.read_text(encoding="utf-8")
+        stripped = _re.sub(r"```.*?```", "", text, flags=_re.S)
+        for m in link_re.finditer(stripped):
+            raw_t = m.group(1).strip()
+            t = raw_t.split("#", 1)[0].strip()
+            if not t or t.startswith(("http://", "https://", "mailto:")):
+                continue
+            if t.startswith("chaos://"):
+                res = resolve_chaos_uri(t, repo_root=root)
+                st = str(res["status"])
+                counts[st] = counts.get(st, 0) + 1
+                if st == "BROKEN":
+                    broken_details.append(f"{sf.relative_to(root)} -> {raw_t}")
+            else:
+                cand = (sf.parent / t).resolve()
+                if cand.exists():
+                    counts["RESOLVED"] += 1
+                else:
+                    counts["BROKEN"] += 1
+                    broken_details.append(f"{sf.relative_to(root)} -> {raw_t}")
+    return {"counts": counts, "broken": broken_details}
+
+
+def _maybe_verify_links_cli() -> bool:
+    import sys as _sys, json as _json
+    if "--verify-links" in _sys.argv:
+        rep = verify_skill_links()
+        print(_json.dumps(rep, indent=2))
+        raise SystemExit(0 if rep["counts"]["BROKEN"] == 0 else 1)
+    return False
+
 if __name__ == "__main__":
+    _maybe_verify_links_cli()
     raise SystemExit(main())

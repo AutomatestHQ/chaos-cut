@@ -1,7 +1,6 @@
 ---
 name: retro-bgm-sfx
-description: >-
-  Use when a Short needs an original chiptune/retro background loop without licensing risk, self-synthesised with numpy.
+description: Use when a Short needs an original chiptune/retro background loop without licensing risk.
 ---
 
 # Retro BGM synthesis (chiptune loop)

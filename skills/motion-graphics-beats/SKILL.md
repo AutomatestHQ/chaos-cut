@@ -1,7 +1,6 @@
 ---
 name: motion-graphics-beats
-description: >-
-  Use when adding motion beats to a Remotion Short: spring punch-in, kinetic word pop, staggered phrase, 8-bit pixel dissolve, impact shake and an SFX on each beat, from brand-agnostic templates that keep words in the callout dock off the face and chest logo.
+description: Use when adding motion beats to a Remotion Short.
 ---
 
 # motion-graphics-beats (Level 3 stub)

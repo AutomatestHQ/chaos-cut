@@ -1,7 +1,6 @@
 ---
 name: motion-title-openers
-description: >-
-  Use when a Short or video needs an animated title opener instead of static text (retro, Automatest, SHAFT or ChaosEngine launch and tutorial videos): a Handjet title (Arabic, English, or Arabic with inline Latin terms) that blurs in word by word, settles, breathes and exits, as a Remotion component with source lint, frame checks and a licence gate for any borrowed animation code.
+description: Use when a Short or video needs an animated title opener instead of static text.
 ---
 
 # Animated title openers (Handjet, Arabic-safe, seek-safe)

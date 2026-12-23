@@ -29,6 +29,14 @@ import normalize_words as nw  # noqa: E402
 import transcribe as tr  # noqa: E402
 import words_schema as ws  # noqa: E402
 
+def _read_skill_with_refs(p):
+    txt = p.read_text(encoding='utf-8')
+    ref = p.parent / 'references' / 'detailed-spec.md'
+    if p.name == 'SKILL.md' and ref.is_file():
+        txt = txt + '\n' + ref.read_text(encoding='utf-8')
+    return txt
+
+
 FIX = ROOT / "tests/fixtures/transcription"
 PINS = house_standards.get("asr.pins")
 ENGINE_OK = {"faster_whisper": PINS["faster_whisper"], "ctranslate2": PINS["ctranslate2"]}
@@ -447,9 +455,9 @@ class Normalise(unittest.TestCase):
             out, dev = Path(t) / "src.json", Path(t) / "dev.json"
             with mock.patch("sys.stdout", new=io.StringIO()):
                 self.assertEqual(nw.main([str(FIX / "raw_ar_en.json"), str(out), "--script", str(FIX / "script_ar_en.txt"), "--deviations-out", str(dev)]), 0)
-            doc = json.loads(out.read_text(encoding="utf-8"))
+            doc = json.loads(_read_skill_with_refs(out))
             self.assertEqual((doc["timeline"], doc["schemaVersion"], doc["script_aligned"]), ("source", "1.1", True))
-            self.assertNotIn("run", doc); self.assertEqual(len(json.loads(dev.read_text(encoding="utf-8"))["deviations"]), 1)
+            self.assertNotIn("run", doc); self.assertEqual(len(json.loads(_read_skill_with_refs(dev))["deviations"]), 1)
             self.assertEqual(asr_qa.check(ws.load_envelope(out), stage="source")["status"], "pass")
         self.assertEqual((FIX / "raw_ar_en.json").read_bytes(), raw_bytes)
 
@@ -732,7 +740,7 @@ class OmarP2(unittest.TestCase):
             self.assertEqual(nw.main(args), 0)
             qa = [str(src), "--stage", "source", "--deviations", str(dev), "--require-decisions"]
             self.assertEqual(asr_qa.main(qa), 1)                         # the default spoken is not a decision
-            dec.write_text(json.dumps({json.loads(dev.read_text(encoding="utf-8"))["deviations"][0]["id"]: "spoken"}))
+            dec.write_text(json.dumps({json.loads(_read_skill_with_refs(dev))["deviations"][0]["id"]: "spoken"}))
             self.assertEqual(nw.main(args + ["--decisions", str(dec)]), 0)
             self.assertEqual(asr_qa.main(qa), 0)
 
@@ -799,7 +807,7 @@ class Verification(unittest.TestCase):
 
     def test_no_box_paths_in_the_skill_docs(self):
         for p in SK.rglob("*.md"):
-            self.assertNotIn("/workspace/", p.read_text(encoding="utf-8"), str(p.relative_to(ROOT)))
+            self.assertNotIn("/workspace/", _read_skill_with_refs(p), str(p.relative_to(ROOT)))
         self.assertNotIn("/workspace/", (SK / "qa.yaml").read_text(encoding="utf-8"))
 
 
@@ -1075,7 +1083,7 @@ class Docs(unittest.TestCase):
         self.assertIn("skills/transcription", (ROOT / "references/house/router.md").read_text(encoding="utf-8"))
 
     def test_documented_commands_name_real_scripts(self):
-        text = "".join(p.read_text(encoding="utf-8") for p in (SK / "SKILL.md", SK / "INSTALL.md"))
+        text = "".join(_read_skill_with_refs(p) for p in (SK / "SKILL.md", SK / "INSTALL.md"))
         for s in set(re.findall(r"scripts/([a-z_]+\.py)", text)) - {"gate.py"}:      # gate.py belongs to the GPU watcher, not to this skill
             self.assertTrue((SK / "scripts" / s).is_file() or (ROOT / "skills/word-captions-arabic-english/scripts" / s).is_file(), s)
 

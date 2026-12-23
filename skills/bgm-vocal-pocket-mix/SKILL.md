@@ -1,7 +1,6 @@
 ---
 name: bgm-vocal-pocket-mix
-description: >-
-  Use when background music must be mixed under a voice in a Short: vocal-pocket EQ, music about -25 LUFS (house key bgm.under_voice_lufs) under the voice, raw stem only where nobody speaks, hard mutes, ducks and fade-out.
+description: Use when background music must be mixed under a voice in a Short.
 ---
 
 # Mixing BGM under the voice (vocal pocket)

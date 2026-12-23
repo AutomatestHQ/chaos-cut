@@ -1,6 +1,6 @@
 ---
 name: avatar-likeness-voice-acceptance
-description: Use when creating, testing or accepting a digital twin, talking avatar, cloned voice or stylized character of a real person (local or hosted); it covers blind likeness and voice comparison, pronunciation checks, lip-sync quality, licence limits of free tiers and local-first choices.
+description: Use when creating, testing or accepting a digital twin, talking avatar, cloned voice or stylized.
 ---
 # Avatar and voice acceptance
 

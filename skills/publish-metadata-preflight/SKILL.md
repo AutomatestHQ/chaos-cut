@@ -1,7 +1,6 @@
 ---
 name: publish-metadata-preflight
-description: >-
-  Use when publish metadata (titles, descriptions, pinned comment, captions) for a finished video must be drafted and linted, and the preflight passed, before asking the owner for an explicit yes.
+description: Use when publish metadata for a finished video must be drafted and linted, and the preflight passed.
 ---
 
 # Publish metadata draft and preflight

@@ -1,7 +1,6 @@
 ---
 name: motion-sfx-transitions
-description: >-
-  Use when whooshes, hits and UI ticks must land on the transition and reveal frames of a Remotion motion graphic (title opener, B-roll board, launch or tutorial video): cue list from the same timing as the picture, licensed sounds (self-synthesised by default for retro, Openverse CC0, PD or CC BY with an automatic credit line), sample-accurate placement in Remotion, alignment and loudness checks.
+description: Use when whooshes, hits and UI ticks must land on the transition and reveal frames of a Remotion motion.
 ---
 
 # Motion SFX on the exact frame (Remotion)

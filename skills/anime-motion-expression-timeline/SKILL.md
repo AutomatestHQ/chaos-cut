@@ -1,6 +1,6 @@
 ---
 name: anime-motion-expression-timeline
-description: Use when a 2D portrait rig needs head motion, life cues and expressions at 60 fps; gentle tilt and nod (owner-approved default, no yaw), blinks, glances, glints, breathing, hair lag and a phrase-matched expression cue JSON.
+description: Use when a 2D portrait rig needs head motion, life cues and expressions at 60 fps.
 ---
 # Anime motion and expression timeline (60 fps springs)
 

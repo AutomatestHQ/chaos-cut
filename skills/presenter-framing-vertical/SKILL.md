@@ -1,7 +1,6 @@
 ---
 name: presenter-framing-vertical
-description: >-
-  Use when a presenter shot in a vertical Short must be framed and kept clear: measure the face-exclusion zone per take and layout, place callouts in a dock, keep headroom, top-anchor crops and split screens, and keep gameplay HUD out of the caption band.
+description: Use when a presenter shot in a vertical Short must be framed and kept clear.
 ---
 
 # Presenter framing in a vertical Short

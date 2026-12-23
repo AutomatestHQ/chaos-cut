@@ -1,6 +1,6 @@
 ---
 name: expressive-voice-recording-script
-description: Use when a voice clone sounds flat or needs more training data and the person must record new speech; write a 12-15 minute expressive recording script with emotion blocks, domain terms in their spoken form, variants of the target lines, take order and mic and level instructions.
+description: Use when a voice clone sounds flat or needs more training data and the person must record new speech.
 ---
 # Expressive voice recording script
 

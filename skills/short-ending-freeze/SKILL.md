@@ -1,7 +1,6 @@
 ---
 name: short-ending-freeze
-description: >-
-  Use when a presenter's take ends with looking down, looking away or reaching to stop the recording, and the ending must cut cleanly on the last live moving frame before that (never freeze presenter frames).
+description: Use when a presenter's take ends with looking down, looking away or reaching to stop the recording, and.
 ---
 
 # Clean ending cut on the last live moving frame (zero presenter freeze)

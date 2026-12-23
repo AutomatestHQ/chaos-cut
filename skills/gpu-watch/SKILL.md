@@ -1,6 +1,6 @@
 ---
 name: gpu-watch
-description: Use when any agent must decide whether a GPU or heavy CPU job may run now, or must queue one, on a workstation (the GPU workstation or any other Linux machine); live GPU, CPU, RAM, fan and temperature telemetry every couple of seconds, protection rules that hold new jobs and pause or abort running ones (RAM, CPU, GPU load, temperatures, fan failure), strict FIFO job queues per device with isolated workers, VRAM and RAM leases, and a fan/power governor with hysteresis. Also when installing that watcher on a new device.
+description: Use when any agent must decide whether a GPU or heavy CPU job may run now, or must queue one, on a.
 ---
 # gpu-watch: watcher, scheduler and fan/power governor
 

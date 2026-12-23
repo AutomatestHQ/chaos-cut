@@ -1,7 +1,6 @@
 ---
 name: pixel-transform-intro
-description: >-
-  Use when an retro (or other 8-bit styled) Short opens with, or shifts topic through, the pixel transformation intro of the Control v4 render: a punch-in with shake, a 12-frame stepped 8-bit pixel dissolve that never covers the face, a typed retro title card with a sprite pop, and the same dissolve in reverse into the main plate.
+description: Use when a retro Short opens with, or shifts topic through, the pixel transformation intro of the.
 ---
 
 # pixel-transform-intro (Level 3 skill; rules in the aspect card)

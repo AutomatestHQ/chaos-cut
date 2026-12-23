@@ -1,7 +1,6 @@
 ---
 name: colour-grade-node-chain
-description: >-
-  Use when grading a presenter plate or matching shots: apply the professional node order (balance, look, skin secondary, finish) in ffmpeg, keep the face bright and skin on the vectorscope skin line, and verify with skinhue.py.
+description: Use when grading a presenter plate or matching shots.
 ---
 
 # colour-grade-node-chain (Level 3 stub)

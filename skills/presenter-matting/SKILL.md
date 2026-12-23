@@ -1,10 +1,6 @@
 ---
 name: presenter-matting
-description: >-
-  Use when a presenter shot on a phone in a messy room must be cut out and
-  placed over a brand background (a "studio" look) with the commercial-safe
-  BEN2/BiRefNet + ViTMatte route, or when deciding between that and a zero-ML
-  framing fast path.
+description: Use when a presenter shot on a phone in a messy room must be cut out and placed over a brand background.
 ---
 
 # Presenter matting (default: BEN2/BiRefNet + ViTMatte; zero-ML framing path as fallback)

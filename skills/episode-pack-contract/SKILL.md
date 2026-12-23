@@ -1,7 +1,6 @@
 ---
 name: episode-pack-contract
-license: Apache-2.0
-description: Use when building, validating, or gating any ChaosCut episode pack so missing inputs (plan/plan.yaml, brand-kit.json, game title logo + provenance, sprite frames, licences, sidecars) are generated or fail closed before render, QA, or delivery.
+description: Use when building, validating, or gating any ChaosCut episode pack so missing inputs are generated or.
 ---
 # Episode Pack Contract (Generate or Fail Closed)
 

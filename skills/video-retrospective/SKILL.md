@@ -1,7 +1,6 @@
 ---
 name: video-retrospective
-description: >-
-  Use after every delivered video (retro Short, Automatest Short or long-form, school project) and before the video counts as done: file the learning retrospective (what worked, what failed, owner feedback and A/B picks, QA misses turned into new checks, time and cost per stage), route every lesson to its single owner card, skill or house key as a concrete diff, promote provisional limits after two real uses, append the dated lessons log and the metrics trend, and route portable cross-repo harness/design lessons to AutomatestHQ/chaos-engine via upstream_pr.
+description: Use when use after every delivered video and before the video counts as done.
 ---
 
 # Video retrospective (mandatory final stage)

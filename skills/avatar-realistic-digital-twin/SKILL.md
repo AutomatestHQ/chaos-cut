@@ -1,6 +1,6 @@
 ---
 name: avatar-realistic-digital-twin
-description: Use when real presenter footage or a photoreal still must speak new audio (Ditto or LivePortrait with the MediaPipe swap; MuseTalk 1.5 is not live, owner-override only) and the owner has explicitly chosen this route for the deliverable.
+description: Use when real presenter footage or a photoreal still must speak new audio and the owner has explicitly.
 ---
 # Avatar family (a): realistic digital twin
 

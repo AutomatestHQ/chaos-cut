@@ -1,7 +1,6 @@
 ---
 name: no-source-documentary-broll
-description: >-
-  Use when a video needs B-roll or a whole narrated film and there is no real footage to draw from (Automatest B-roll, SHAFT and ChaosEngine tutorials, install walkthroughs, launch and feature-announcement videos): research and script gate, free-to-reuse images with a licence row each, voice-timed hits on the spoken word, one continuous camera move over a designed board in Remotion, SFX and captions, with a check at every stage.
+description: Use when a video needs B-roll or a whole narrated film and there is no real footage to draw from.
 ---
 
 # No-source documentary B-roll ("cinematic film" method, Remotion edition)

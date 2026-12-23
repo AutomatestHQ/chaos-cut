@@ -1,7 +1,6 @@
 ---
 name: source-ingest
-description: >-
-  Use when a raw take arrives (presenter video or audio-only), before transcription, speech trimming, cleanup or matting: find the pending job in the shared Drive folder, probe codec, resolution, fps and VFR, rotation, colour, audio format, level and clipping, detect messenger recompression, checksum the original, and give pass, warn or fail with fix hints.
+description: Use when a raw take arrives, before transcription, speech trimming, cleanup or matting.
 ---
 
 # Source ingest gate (shift-left stage: ingest)

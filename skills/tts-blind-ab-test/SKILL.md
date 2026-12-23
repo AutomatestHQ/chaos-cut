@@ -1,6 +1,6 @@
 ---
 name: tts-blind-ab-test
-description: Use when comparing two voice, dub or avatar variants for the owner; change exactly one variable, loudness-match, mux onto the same picture under neutral letters with a hidden key, and let the owner's ear decide.
+description: Use when comparing two voice, dub or avatar variants for the owner.
 ---
 # Blind A/B test (one variable)
 

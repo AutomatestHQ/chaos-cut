@@ -1,6 +1,6 @@
 ---
 name: voice-clone-lora-training
-description: Use when fine-tuning a local TTS model (for example Qwen3-TTS 1.7B) into a single-speaker LoRA adapter trained only on the speaker's real recordings, on a 6 GB GPU.
+description: Use when fine-tuning a local TTS model into a single-speaker LoRA adapter trained only on the speaker's.
 ---
 # Voice clone LoRA training
 
