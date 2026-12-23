@@ -101,6 +101,172 @@ def check_ffmpeg(deps):
         row("FAIL", "ffmpeg-features", "missing " + ",".join(miss), "install a full ffmpeg build (Debian/Ubuntu 'ffmpeg' package or a static build with libass, libx264, librubberband, libzimg)")
     else:
         row("PASS", "ffmpeg-features", "encoders " + ",".join(feats["encoders"]) + "; filters " + ",".join(feats["filters"]))
+    check_ffmpeg_buildconf()
+
+
+def audit_ffmpeg_buildconf(conf_text: str) -> dict:
+    """Classify ffmpeg -buildconf flags for LGPL-2.1+, GPL, and forbidden --enable-nonfree (#25)."""
+    text = conf_text or ""
+    has_nonfree = "--enable-nonfree" in text
+    has_gpl = "--enable-gpl" in text
+    nonfree_libs = [lib for lib in ("--enable-libfdk-aac", "--enable-openssl") if lib in text]
+    lgpl_codecs = [
+        c for c in ("--enable-libopenh264", "--enable-libsvtav1", "--enable-nvenc", "--enable-vaapi", "--enable-vulkan")
+        if c in text
+    ]
+    gpl_codecs = [c for c in ("--enable-libx264", "--enable-libx265") if c in text]
+    licence_class = "nonfree" if has_nonfree else ("gpl" if has_gpl else "lgpl-2.1+")
+    return {
+        "ok": not has_nonfree,
+        "licence_class": licence_class,
+        "has_nonfree": has_nonfree,
+        "has_gpl": has_gpl,
+        "nonfree_libs": nonfree_libs,
+        "lgpl_codecs": lgpl_codecs,
+        "gpl_codecs": gpl_codecs,
+    }
+
+
+def check_ffmpeg_buildconf():
+    """Probe ffmpeg -buildconf and flag --enable-nonfree while classifying LGPL vs GPL (#25)."""
+    if not shutil.which("ffmpeg"):
+        return
+    rc, out = run(["ffmpeg", "-hide_banner", "-buildconf"], 10)
+    if rc != 0:
+        row("WARN", "ffmpeg-buildconf", "unable to probe ffmpeg -buildconf", "verify ffmpeg binary")
+        return
+    rep = audit_ffmpeg_buildconf(out)
+    if rep["has_nonfree"]:
+        row(
+            "FAIL",
+            "ffmpeg-buildconf",
+            f"forbidden --enable-nonfree build detected ({', '.join(rep['nonfree_libs']) or 'nonfree'})",
+            "replace with an LGPL or standard distro ffmpeg build without --enable-nonfree",
+        )
+    else:
+        row(
+            "PASS",
+            "ffmpeg-buildconf",
+            f"class={rep['licence_class']} (subprocess-only, 0 libav* linking, nonfree=false)",
+        )
+
+
+def check_brand_overlay():
+    """Wire brand_overlay.overlay_status() into doctor (--light and --profile) (#23)."""
+    shared_dir = Path(__file__).resolve().parents[2] / "shared" / "scripts"
+    if str(shared_dir) not in sys.path:
+        sys.path.insert(0, str(shared_dir))
+    import brand_overlay  # noqa: E402
+
+    env_vars = ("CHAOSCUT_BRAND_OVERLAY", "AUTOMATEST_BRAIN_DIR", "CHAOSCUT_BRAND_OVERLAY_PATH")
+    explicit_sets = [(k, os.environ.get(k, "").strip()) for k in env_vars if os.environ.get(k, "").strip()]
+    for env_k, raw_v in explicit_sets:
+        for part in [p.strip() for p in raw_v.split(os.pathsep) if p.strip()]:
+            p = Path(part).expanduser()
+            if not p.is_dir():
+                row(
+                    "FAIL",
+                    "Brand Overlay",
+                    f"{env_k} points to missing directory: {p}",
+                    f"unset {env_k} or point it to a valid overlay directory (or run `chaos-cut init-brand`)",
+                )
+                return
+            expanded = brand_overlay.expand_overlay_entry(p)
+            for ov in expanded:
+                kit_file = next((ov / fn for fn in ("brand-kit.json", "brand.json") if (ov / fn).is_file()), None)
+                if kit_file is not None:
+                    try:
+                        kit_data = json.loads(kit_file.read_text(encoding="utf-8"))
+                        if not isinstance(kit_data, dict):
+                            raise ValueError("top-level JSON must be an object")
+                        fonts = kit_data.get("fonts")
+                        if fonts is not None and not isinstance(fonts, dict):
+                            raise ValueError("fonts must be an object")
+                    except Exception as exc:
+                        row(
+                            "FAIL",
+                            "Brand Overlay",
+                            f"malformed {kit_file}: {exc}",
+                            f"fix JSON syntax in {kit_file} or regenerate via `chaos-cut init-brand`",
+                        )
+                        return
+    st = brand_overlay.overlay_status()
+    if st["active"]:
+        parts = []
+        for c in (st.get("configured_overlays") or []):
+            if isinstance(c, dict):
+                parts.append(f"{c.get('brands') or ['overlay']}@{c.get('path')}")
+            else:
+                cp = Path(str(c))
+                bnames = sorted(brand_overlay.overlay_brand_names(cp)) if cp.is_dir() else []
+                parts.append(f"{bnames or ['overlay']}@{cp}")
+        loaded = ", ".join(parts) or str(st.get("overlay_dir"))
+        row("PASS", "Brand Overlay", f"private-overlay: {loaded}")
+    else:
+        row("PASS", "Brand Overlay", "neutral-default: shared/brand/brand.json - Example Studio")
+
+
+def check_cross_os_audio_env(
+    *,
+    platform_name: str | None = None,
+    pedalboard_version: str | None = None,
+    setuptools_version: str | None = None,
+    pkg_resources_asr_active: bool = False,
+    env: dict | None = None,
+) -> list[dict]:
+    """Audit cross-OS audio runtime hazards (#28): pedalboard >=0.9.21 SIGILL, setuptools >=80, Windows ctrl handler."""
+    plat = platform_name or sys.platform
+    env_map = os.environ if env is None else env
+    findings: list[dict] = []
+
+    def _ver_tuple(v: str) -> tuple[int, ...]:
+        nums = re.findall(r"\d+", v)
+        return tuple(int(x) for x in nums[:3]) if nums else (0,)
+
+    pb_ver = pedalboard_version
+    if pb_ver is None:
+        try:
+            pb_ver = md.version("pedalboard")
+        except md.PackageNotFoundError:
+            pb_ver = None
+    if pb_ver is not None and plat.startswith("linux") and _ver_tuple(pb_ver) >= (0, 9, 21):
+        findings.append({
+            "status": "FAIL",
+            "check": "audio-env:pedalboard",
+            "detail": f"pedalboard=={pb_ver} >= 0.9.21 risks -march=native SIGILL on Linux x86_64",
+            "fix": "pip install 'pedalboard<0.9.21'",
+        })
+
+    st_ver = setuptools_version
+    if st_ver is None and pkg_resources_asr_active:
+        try:
+            st_ver = md.version("setuptools")
+        except md.PackageNotFoundError:
+            st_ver = None
+    if pkg_resources_asr_active and st_ver is not None and _ver_tuple(st_ver) >= (80,):
+        findings.append({
+            "status": "FAIL",
+            "check": "audio-env:setuptools",
+            "detail": f"setuptools=={st_ver} >= 80 breaks pkg_resources ASR plugins",
+            "fix": "pip install 'setuptools<80'",
+        })
+
+    if plat.startswith("win") and env_map.get("FOR_DISABLE_CONSOLE_CTRL_HANDLER") != "1":
+        findings.append({
+            "status": "WARN",
+            "check": "audio-env:win-ctrl-handler",
+            "detail": "FOR_DISABLE_CONSOLE_CTRL_HANDLER!=1 on Windows worker",
+            "fix": "set FOR_DISABLE_CONSOLE_CTRL_HANDLER=1 before starting audio/Fortran workers",
+        })
+
+    if not findings:
+        findings.append({
+            "status": "PASS",
+            "check": "audio-env:cross-os",
+            "detail": f"platform={plat} pedalboard={pb_ver or 'absent'} cross-OS audio guards ok",
+            "fix": "",
+        })
+    return findings
 
 
 def check_python(deps, profile, light):
@@ -505,6 +671,7 @@ def main(argv=None):
     ROWS.clear()
     deps, lock = _lock.load_deps(), _lock.load()
     check_manifest(lock)
+    check_brand_overlay()
     check_model_dataset_spdx(lock, args.profile)
     check_model_two_axis_licences(lock, args.profile)
     check_verification(int(os.environ.get('VP_STALE_DAYS', '90')))
@@ -512,6 +679,8 @@ def main(argv=None):
     check_binaries(deps, args.profile, args.light)
     check_ffmpeg(deps)
     check_python(deps, args.profile, args.light)
+    for finding in check_cross_os_audio_env():
+        row(finding["status"], finding["check"], finding["detail"], finding["fix"])
     if not args.light:
         check_node()
         check_venvs(deps, args.profile)

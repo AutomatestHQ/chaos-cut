@@ -38,10 +38,12 @@ LATIN_RUN_RE = re.compile(
 
 
 def _pkg_version() -> str:
-    try:
-        return importlib_metadata.version("video-producer")
-    except importlib_metadata.PackageNotFoundError:
-        return "4.0.0"
+    for dist_name in ("chaos-cut", "video-producer"):
+        try:
+            return importlib_metadata.version(dist_name)
+        except importlib_metadata.PackageNotFoundError:
+            continue
+    return "4.0.0"
 
 
 def _norm_arabic(text: str) -> str:
@@ -233,8 +235,24 @@ SCOPE_STEPS_5: tuple[str, ...] = (
 )
 
 
+MODE_ALIASES: dict[str, str] = {
+    "tech-shorts": "automatest-shorts",
+    "studio-training": "automatest-training",
+}
+
+
+def resolve_mode(mode: str) -> str:
+    """Resolve brand-neutral mode aliases (tech-shorts, studio-training) to canonical mode IDs."""
+    return MODE_ALIASES.get(mode, mode)
+
+
 def list_modes() -> dict[str, Any]:
-    return {"version": _pkg_version(), "modeCount": len(MODES_REGISTRY), "modes": list(MODES_REGISTRY.values())}
+    return {
+        "version": _pkg_version(),
+        "modeCount": len(MODES_REGISTRY),
+        "modes": list(MODES_REGISTRY.values()),
+        "aliases": dict(MODE_ALIASES),
+    }
 
 
 def compose_music_prompt(
@@ -244,6 +262,7 @@ def compose_music_prompt(
     game_title: str | None = None,
     ost_style: str | None = None,
 ) -> dict[str, Any]:
+    mode = resolve_mode(mode)
     if mode not in MODES_REGISTRY:
         raise ValueError(f"Unknown mode {mode!r}")
 
@@ -346,6 +365,7 @@ def audit_logos(
 
 def format_single_span_bdi(text: str, mode: str = "automatest-shorts") -> str:
     """Wrap mixed Arabic + Latin text in a Brand v1.1 compliant single <span> with <bdi> isolation."""
+    mode = resolve_mode(mode)
     raw = text.strip()
 
     def _replace_latin(match: re.Match[str]) -> str:
@@ -444,8 +464,9 @@ def plan_beats(
     mode: str = "automatest-shorts",
     fps: int = 30,
 ) -> tuple[int, dict[str, Any]]:
+    mode = resolve_mode(mode)
     if mode not in ("automatest-shorts", "retro-shorts"):
-        raise ValueError("plan-beats supports 9:16 modes: 'automatest-shorts' and 'retro-shorts'")
+        raise ValueError("plan-beats supports 9:16 modes: 'automatest-shorts' ('tech-shorts') and 'retro-shorts'")
 
     planned: list[dict[str, Any]] = []
     cursor_sec = 0.0
@@ -661,6 +682,7 @@ def compile_sprite_spec(
     beard: str = "trimmed beard",
     theme_prop: str = "diagnostic gear",
 ) -> dict[str, Any]:
+    mode = resolve_mode(mode)
     if mode == "automatest-training":
         raise ValueError("Mode 'automatest-training' (16:9 Broadcast Studio) strictly forbids pixel sprites.")
     if mode not in ("automatest-shorts", "retro-shorts"):
@@ -792,15 +814,16 @@ def main(argv: Sequence[str] | None = None) -> int:
 
     sub.add_parser("list-modes")
 
+    all_mode_choices = sorted(set(MODES_REGISTRY) | set(MODE_ALIASES))
     pm = sub.add_parser("compose-music-prompt")
-    pm.add_argument("--mode", choices=sorted(MODES_REGISTRY), required=True)
+    pm.add_argument("--mode", choices=all_mode_choices, required=True)
     pm.add_argument("--script", default="")
     pm.add_argument("--archetype", default=None)
     pm.add_argument("--game-title", default=None)
     pm.add_argument("--ost-style", default=None)
 
     pb = sub.add_parser("plan-beats")
-    pb.add_argument("--mode", choices=["automatest-shorts", "retro-shorts"], default="automatest-shorts")
+    pb.add_argument("--mode", choices=["automatest-shorts", "tech-shorts", "retro-shorts"], default="automatest-shorts")
     pb.add_argument("--beats-json", required=True)
     pb.add_argument("--fps", type=int, default=30)
 
@@ -818,10 +841,10 @@ def main(argv: Sequence[str] | None = None) -> int:
     pv = sub.add_parser("validate-bidi")
     pv.add_argument("--html", default=None)
     pv.add_argument("--format-text", default=None)
-    pv.add_argument("--mode", choices=["automatest-shorts", "automatest-training"], default="automatest-shorts")
+    pv.add_argument("--mode", choices=["automatest-shorts", "tech-shorts", "automatest-training", "studio-training"], default="automatest-shorts")
 
     ps = sub.add_parser("compile-sprite-spec")
-    ps.add_argument("--mode", choices=sorted(MODES_REGISTRY), required=True)
+    ps.add_argument("--mode", choices=all_mode_choices, required=True)
     ps.add_argument("--outfit", default="dark-navy crewneck tee")
     ps.add_argument("--glasses", default="rectangular dark-rimmed glasses")
     ps.add_argument("--beard", default="trimmed beard")
@@ -833,6 +856,16 @@ def main(argv: Sequence[str] | None = None) -> int:
 
     prb = sub.add_parser("route-beat")
     prb.add_argument("--beat-json", required=True)
+
+    p_demo = sub.add_parser("demo")
+    p_demo.add_argument("--out", type=Path, required=True)
+    p_demo.add_argument("--duration-sec", type=float, default=5.0)
+    p_demo.add_argument("--dry-run", action="store_true")
+
+    p_ib = sub.add_parser("init-brand")
+    p_ib.add_argument("--out", type=Path, required=True)
+    p_ib.add_argument("--id", required=True)
+    p_ib.add_argument("--name", required=True)
 
     args = parser.parse_args(argv)
     try:
@@ -880,7 +913,19 @@ def main(argv: Sequence[str] | None = None) -> int:
             rep = shot_router.route_beat(beat)
             print(json.dumps(rep, indent=2, ensure_ascii=False))
             return 0 if rep["ok"] else 2
-    except (ValueError, FileNotFoundError, KeyError, json.JSONDecodeError) as exc:
+        if args.cmd == "demo":
+            import oss_onboarding
+
+            rep = oss_onboarding.run_demo(args.out, duration_sec=args.duration_sec, dry_run=args.dry_run)
+            print(json.dumps(rep, indent=2, ensure_ascii=False))
+            return 0 if rep["ok"] else 1
+        if args.cmd == "init-brand":
+            import oss_onboarding
+
+            rep = oss_onboarding.init_brand(args.out, args.id, args.name)
+            print(json.dumps(rep, indent=2, ensure_ascii=False))
+            return 0
+    except (ValueError, FileNotFoundError, KeyError, RuntimeError, json.JSONDecodeError) as exc:
         print(json.dumps({"ok": False, "error": str(exc), "errorType": type(exc).__name__}), file=sys.stderr)
         return 2
     return 1

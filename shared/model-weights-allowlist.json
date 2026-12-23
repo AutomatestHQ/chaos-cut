@@ -1,0 +1,75 @@
+{
+  "schema": "chaoscut.model_weights_allowlist.v1",
+  "vram_ceiling_mib": 4740,
+  "allowed_spdx": ["MIT", "Apache-2.0", "BSD-2-Clause", "BSD-3-Clause", "ISC"],
+  "allowed": {
+    "ResembleAI/chatterbox-nano": {
+      "code_spdx": "MIT",
+      "weights_spdx": "MIT",
+      "tokenizer_spdx": "MIT",
+      "commercial_outputs_ok": true,
+      "pinned_revision": "71ccd1d0081b430592cea481f4307e764e07bc64",
+      "perth_watermark": true
+    },
+    "Qwen/Qwen3-TTS-12Hz-0.6B-Base": {
+      "code_spdx": "Apache-2.0",
+      "weights_spdx": "Apache-2.0",
+      "tokenizer_spdx": "Apache-2.0",
+      "commercial_outputs_ok": true,
+      "pinned_revision": "pinned-sha-required"
+    },
+    "Qwen/Qwen3-TTS-12Hz-1.7B-Base": {
+      "code_spdx": "Apache-2.0",
+      "weights_spdx": "Apache-2.0",
+      "tokenizer_spdx": "Apache-2.0",
+      "commercial_outputs_ok": true,
+      "pinned_revision": "pinned-sha-required"
+    },
+    "openbmb/VoxCPM2": {
+      "code_spdx": "Apache-2.0",
+      "weights_spdx": "Apache-2.0",
+      "tokenizer_spdx": "Apache-2.0",
+      "commercial_outputs_ok": true,
+      "native_sample_rate_hz": 48000,
+      "pinned_revision": "pinned-sha-required"
+    },
+    "OpenMOSS-Team/MOSS-TTS-Nano-100M": {
+      "code_spdx": "Apache-2.0",
+      "weights_spdx": "Apache-2.0",
+      "tokenizer_spdx": "Apache-2.0",
+      "commercial_outputs_ok": true,
+      "requires_audited_local_loader": true,
+      "pinned_revision": "pinned-sha-required"
+    },
+    "Systran/faster-whisper-large-v3": {
+      "code_spdx": "MIT",
+      "weights_spdx": "MIT",
+      "tokenizer_spdx": "MIT",
+      "commercial_outputs_ok": true,
+      "pinned_revision": "pinned-sha-required"
+    },
+    "DeepFilterNet3": {
+      "code_spdx": "MIT",
+      "weights_spdx": "Apache-2.0",
+      "tokenizer_spdx": "MIT",
+      "commercial_outputs_ok": true,
+      "pinned_revision": "pinned-sha-required"
+    },
+    "facebook/audioseal": {
+      "code_spdx": "MIT",
+      "weights_spdx": "MIT",
+      "tokenizer_spdx": "MIT",
+      "commercial_outputs_ok": true,
+      "pinned_revision": "pinned-sha-required"
+    }
+  },
+  "blocked": {
+    "k2-fsa/OmniVoice": "CC-BY-NC + Boson Higgs Audio 2 + Llama 3 tokenizer",
+    "facebook/nllb-200-distilled-600M": "CC-BY-NC-4.0 non-commercial weights",
+    "Llama-OuteTTS": "CC-BY-NC-SA-4.0 non-commercial weights",
+    "Jmica/Drama-3-GGUF": "Fish Audio Community License (non-OSI)",
+    "Breeze-TTS-2": "Non-commercial license",
+    "pyav-15.1.0-gpl-x264": "GPL x264 wheel (use subprocess ffmpeg instead)",
+    "espeak-ng": "GPL-3.0 copyleft runtime"
+  }
+}

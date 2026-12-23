@@ -68,14 +68,33 @@ def _node_export_script(remotion_dir: Path) -> Path:
     return local if local.is_file() else ROOT / "skills/remotion-vertical-short/templates/export_overlays.ts"
 
 
-def _detect_chrome() -> str | None:
+def _detect_chrome(remotion_dir: Path | None = None) -> str | None:
     env = os.environ.get("REMOTION_BROWSER_EXECUTABLE")
     if env:
         return env
+    # Prefer Remotion's bundled chrome-headless-shell on Linux (avoids host /usr/bin/google-chrome SIGTRAP under --gl=angle-egl, matching render_short.sh)
+    if sys.platform.startswith("linux") and remotion_dir is not None:
+        chs_root = (remotion_dir / "node_modules/.remotion/chrome-headless-shell").resolve()
+        if chs_root.is_dir():
+            cands = [p for p in sorted(chs_root.rglob("chrome-headless-shell")) if p.is_file()]
+            if cands:
+                return str(cands[0])
+        return None
     for cand in ("/usr/bin/google-chrome", shutil.which("google-chrome"), shutil.which("chromium"), shutil.which("chromium-browser")):
         if cand and Path(cand).exists():
             return cand
     return None
+
+
+def quantize_frame_boundary_s(frames: int, fps: float = 30.0) -> float:
+    """Ceiling-quantize a frame index to 4 decimal places so Math.floor(t * fps) never truncates below `frames` (#27)."""
+    import math
+
+    if fps <= 0:
+        raise ValueError(f"fps must be positive, got {fps}")
+    if frames <= 0:
+        return 0.0
+    return math.ceil((frames / float(fps)) * 10000.0) / 10000.0
 
 
 _MAX_FFMPEG_THREADS = 7
@@ -476,13 +495,20 @@ def check_motion_micro_clip(clip_path: Path, label: str, min_diff: float | None 
     return {"ok": ok, "label": label, "frames": n, "mean_abs_diff": round(md, 4), "min_required": min_diff}
 
 
-def check_vbv_conform_probe(raw_clip: Path, fps: float = 30.0, warn_frac: float = 0.90, allow_cpu_fallback: bool = False) -> dict[str, Any]:
+def check_vbv_conform_probe(
+    raw_clip: Path,
+    fps: float = 30.0,
+    warn_frac: float = 0.90,
+    allow_cpu_fallback: bool = False,
+    cq_override: str | int | None = None,
+) -> dict[str, Any]:
     """Conform a 2s peak-complexity clip with house encode.final + VBV cap and verify bitrate stays within house max (Issue #38)."""
     if not Path(raw_clip).is_file():
         return {"ok": False, "error": f"missing raw clip {raw_clip}"}
     k = "60fps" if float(fps) >= 50 else "30fps"
     vmax = int(house_standards.get(f"qa_thresholds.video_bitrate_bps_max_{k}"))
-    enc_args = house_standards.resolve_final_encode_args(fps, allow_cpu_fallback=allow_cpu_fallback)
+    eff_cq = cq_override if cq_override is not None else os.environ.get("CQ")
+    enc_args = house_standards.resolve_final_encode_args(fps, allow_cpu_fallback=allow_cpu_fallback, cq_override=eff_cq)
     hwaccel_args = house_standards.hwaccel_decode_args(allow_cpu_fallback=allow_cpu_fallback)
     with tempfile.TemporaryDirectory(prefix="vbv_probe_") as td:
         out_mp4 = Path(td) / "probe.mp4"
@@ -553,7 +579,7 @@ def run_remotion_preflight(
     overlays = json.loads(Path(f"{prefix}.overlays.json").read_text(encoding="utf-8"))
     samples_spec = select_full_cue_frames(overlays, plan, fps=fps) if full_cue else select_representative_frames(overlays, plan, fps=fps)
 
-    chrome = _detect_chrome()
+    chrome = _detect_chrome(remotion_dir)
     gl_flag = os.environ.get("REMOTION_GL")
     swangle_allowed = bool(allow_swangle or not house_standards.is_strict_gpu_mode())
     if gl_flag is None:

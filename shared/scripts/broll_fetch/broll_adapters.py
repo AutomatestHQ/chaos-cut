@@ -615,3 +615,115 @@ def write_licence_outputs(project_dir: str | Path, rows: list[dict[str, Any]]) -
     credits_md.write_text("\n".join(credits_lines) + "\n", encoding="utf-8")
 
     return {"photos_json": photos_json, "licences_csv": csv_path, "credits_md": credits_md}
+
+
+HUD_SAFE_GAMEPLAY_CROP = "crop=iw/1.30:ih/1.30:(iw-iw/1.30)/2:(ih-ih/1.30)*0.42"
+_FORBIDDEN_STILL_SYNTH_ADAPTERS = frozenset({"_synthesize_plate_broll", "still_pan", "plate_broll"})
+
+
+def enforce_real_broll_diversity(
+    clips: list[dict[str, Any]],
+    *,
+    qa_profile: str | None = None,
+    min_distinct: int = 2,
+) -> dict[str, Any]:
+    """Fail closed in QA_PROFILE=short on synthesized still-pan B-roll or insufficient distinct moving hashes (#27 RC-10)."""
+    profile = (qa_profile if qa_profile is not None else os.environ.get("QA_PROFILE", "")).strip().lower()
+    errors: list[str] = []
+    if profile == "short":
+        for idx, c in enumerate(clips):
+            adapter = str(c.get("adapter") or "").strip().lower()
+            if c.get("synthesized_still_pan") or adapter in _FORBIDDEN_STILL_SYNTH_ADAPTERS:
+                errors.append(f"clip[{idx}] ({c.get('file') or adapter}): single-still pan B-roll forbidden in QA_PROFILE=short")
+    shas = {str(c.get("sha256") or "").strip() for c in clips if str(c.get("sha256") or "").strip()}
+    if len(shas) < min_distinct:
+        errors.append(f"insufficient distinct gameplay video hashes: {len(shas)} < {min_distinct}")
+    phashes = [str(c.get("frame_phash") or "").strip() for c in clips if str(c.get("frame_phash") or "").strip()]
+    if len(phashes) >= 2 and len(set(phashes)) < min(len(phashes), min_distinct):
+        errors.append(f"insufficient perceptual frame-hash divergence across split beats: {len(set(phashes))} unique")
+    if errors:
+        raise ValueError("; ".join(errors))
+    return {"ok": True, "qa_profile": profile, "distinct_sha256": len(shas), "distinct_phashes": len(set(phashes))}
+
+
+def parse_mp4_top_boxes(buf: bytes) -> list[dict[str, Any]]:
+    """Parse top-level ISO-BMFF MP4 box headers (ftyp, moov, mdat, free) from a byte prefix (#27 RC-10)."""
+    import struct
+
+    boxes: list[dict[str, Any]] = []
+    off = 0
+    n = len(buf)
+    while off + 8 <= n:
+        size32, btype_b = struct.unpack(">I4s", buf[off : off + 8])
+        hdr = 8
+        size = size32
+        if size32 == 1:
+            if off + 16 > n:
+                break
+            size = struct.unpack(">Q", buf[off + 8 : off + 16])[0]
+            hdr = 16
+        elif size32 == 0:
+            size = n - off
+        if size < hdr:
+            break
+        boxes.append({
+            "type": btype_b.decode("ascii", errors="replace"),
+            "offset": off,
+            "size": size,
+            "header_size": hdr,
+        })
+        off += size
+    return boxes
+
+
+def resolve_internet_archive_mp4(
+    item_id: str,
+    *,
+    metadata_fetcher: Callable[[str], dict[str, Any]] | None = None,
+) -> dict[str, Any]:
+    """Query archive.org/metadata/<id> and select a downloadable MP4 asset URL (#27 RC-10)."""
+    slug = item_id.strip().strip("/")
+    if not slug or not re.fullmatch(r"[A-Za-z0-9._-]+", slug):
+        raise ValueError(f"Invalid Internet Archive identifier: {item_id!r}")
+    meta_url = f"https://archive.org/metadata/{slug}"
+    meta = (metadata_fetcher or _http_get_json)(meta_url)
+    files = meta.get("files") or []
+    mp4s = [
+        f for f in files
+        if isinstance(f, dict) and str(f.get("name") or "").lower().endswith(".mp4")
+    ]
+    if not mp4s:
+        raise RuntimeError(f"No MP4 files found in Internet Archive item {slug!r}")
+    mp4s.sort(key=lambda f: int(f.get("size") or 0), reverse=True)
+    chosen = mp4s[0]
+    fname = str(chosen["name"])
+    return {
+        "item_id": slug,
+        "filename": fname,
+        "url": f"https://archive.org/download/{slug}/{urllib.parse.quote(fname)}",
+        "size": int(chosen.get("size") or 0),
+        "licence": str((meta.get("metadata") or {}).get("licenseurl") or "fair-use-commentary"),
+    }
+
+
+def build_internet_archive_slice_cmd(
+    media_url: str,
+    start_s: float,
+    duration_s: float,
+    out_path: str | Path,
+) -> list[str]:
+    """Build a keyframe-aligned HTTP-Range ffmpeg slice command with 1.30x HUD-safe center-upper crop (#27 RC-10)."""
+    dur = min(float(duration_s), float(MAX_CLIP_S))
+    if start_s < 0 or dur <= 0:
+        raise ValueError(f"Invalid slice window start_s={start_s}, duration_s={duration_s}")
+    return [
+        "ffmpeg", "-nostdin", "-v", "error", "-y",
+        "-ss", f"{float(start_s):.3f}",
+        "-i", str(media_url),
+        "-t", f"{dur:.3f}",
+        "-an",
+        "-vf", f"{HUD_SAFE_GAMEPLAY_CROP},format=yuv420p",
+        "-c:v", "libx264", "-preset", "veryfast", "-crf", "20",
+        "-movflags", "+faststart",
+        str(out_path),
+    ]

@@ -36,10 +36,12 @@ from typing import Any, Callable
 
 
 def _pkg_version() -> str:
-    try:
-        return importlib_metadata.version("video-producer")
-    except importlib_metadata.PackageNotFoundError:
-        return "4.0.0"
+    for dist_name in ("chaos-cut", "video-producer"):
+        try:
+            return importlib_metadata.version(dist_name)
+        except importlib_metadata.PackageNotFoundError:
+            continue
+    return "4.0.0"
 
 SCRIPT_DIR = Path(__file__).resolve().parent
 REPO_ROOT = SCRIPT_DIR.parents[1]
@@ -571,6 +573,16 @@ def main(argv: list[str] | None = None) -> int:
     p_sw.add_argument("--gate-cmd", required=True, help="QA gate command validating {candidate}")
     p_sw.add_argument("--timeout", type=float, default=300.0)
 
+    p_demo = sub.add_parser("demo", help="Synthesize a zero-asset 1080x1920 30 fps Example Studio sample Short on CPU")
+    p_demo.add_argument("--out", type=Path, required=True, help="Output .mp4 path")
+    p_demo.add_argument("--duration-sec", type=float, default=5.0, help="Demo duration in seconds (default: 5)")
+    p_demo.add_argument("--dry-run", action="store_true", help="Return demo render plan without invoking ffmpeg")
+
+    p_ib = sub.add_parser("init-brand", help="Scaffold a customizable CHAOSCUT_BRAND_OVERLAY directory")
+    p_ib.add_argument("--out", type=Path, required=True, help="Target overlay directory")
+    p_ib.add_argument("--id", required=True, help="Brand slug (lowercase letters, digits, hyphens)")
+    p_ib.add_argument("--name", required=True, help="Display name for the studio or brand")
+
     args = ap.parse_args(argv)
     try:
         if args.cmd in ("plan", "doctor"):
@@ -633,6 +645,18 @@ def main(argv: list[str] | None = None) -> int:
             res = atomic_swap_export(args.slug, args.final, _run_render, g_tmpl, timeout_s=args.timeout)
             print(json.dumps(res, indent=2))
             return 0 if res["ok"] else 1
+        if args.cmd == "demo":
+            import oss_onboarding
+
+            res = oss_onboarding.run_demo(args.out, duration_sec=args.duration_sec, repo_root=REPO_ROOT, dry_run=args.dry_run)
+            print(json.dumps(res, indent=2))
+            return 0 if res["ok"] else 1
+        if args.cmd == "init-brand":
+            import oss_onboarding
+
+            res = oss_onboarding.init_brand(args.out, args.id, args.name, repo_root=REPO_ROOT)
+            print(json.dumps(res, indent=2))
+            return 0
         if args.cmd == "run-pack":
             worktree_symlink_guard.repair_shared_symlinks(args.workdir, REPO_ROOT)
             import episode_dag_runner as edr

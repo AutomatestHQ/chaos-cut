@@ -1,0 +1,76 @@
+name: Release
+
+on:
+  push:
+    tags:
+      - "v*.*.*"
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: "Release tag (e.g. v4.0.0)"
+        required: true
+        type: string
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    runs-on: ${{ (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository) && vars.CHAOSCUT_RUNNER || 'ubuntu-latest' }}
+    timeout-minutes: 15
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          fetch-depth: 0
+
+      - name: Set up Python 3.12
+        uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7
+        with:
+          python-version: "3.12"
+          cache: pip
+
+      - name: Install release validation & build tools
+        run: |
+          python -m pip install --upgrade pip
+          python -m pip install -c requirements-lock.txt pyyaml
+          python -m pip install build twine
+
+      - name: Run shift-left preflight and L1 skill budget gate
+        run: |
+          python3 shared/scripts/shift_left_preflight.py
+          python3 scripts/ci/check_l1_skill_budget.py
+
+      - name: Run gitleaks secret scan
+        env:
+          GL_VER: "8.30.1"
+          GL_SHA256: "551f6fc83ea457d62a0d98237cbad105af8d557003051f41f3e7ca7b3f2470eb"
+        run: |
+          set -euo pipefail
+          base="https://github.com/gitleaks/gitleaks/releases/download/v${GL_VER}"
+          curl -fsSLO --output-dir "$RUNNER_TEMP" "${base}/gitleaks_${GL_VER}_linux_x64.tar.gz"
+          curl -fsSLO --output-dir "$RUNNER_TEMP" "${base}/gitleaks_${GL_VER}_checksums.txt"
+          (cd "$RUNNER_TEMP" && grep " gitleaks_${GL_VER}_linux_x64.tar.gz$" "gitleaks_${GL_VER}_checksums.txt" | sha256sum -c - && echo "${GL_SHA256}  gitleaks_${GL_VER}_linux_x64.tar.gz" | sha256sum -c - && tar xzf "gitleaks_${GL_VER}_linux_x64.tar.gz" gitleaks)
+          "$RUNNER_TEMP/gitleaks" detect --source . --redact --no-banner
+          rm -f "$RUNNER_TEMP"/gitleaks*
+
+      - name: Build sdist, wheel, and SHA256SUMS.txt
+        run: |
+          rm -rf dist/
+          python -m build --sdist --wheel
+          python -m twine check dist/*
+          (cd dist && sha256sum * > SHA256SUMS.txt)
+          cat dist/SHA256SUMS.txt
+
+      - name: Publish GitHub Release
+        if: startsWith(github.ref, 'refs/tags/v') || github.event_name == 'workflow_dispatch'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          DISPATCH_TAG: ${{ inputs.tag }}
+        run: |
+          TAG="${DISPATCH_TAG:-${GITHUB_REF_NAME}}"
+          if gh release view "${TAG}" >/dev/null 2>&1; then
+            gh release upload "${TAG}" dist/* --clobber
+          else
+            gh release create "${TAG}" dist/* --title "ChaosCut ${TAG}" --generate-notes
+          fi

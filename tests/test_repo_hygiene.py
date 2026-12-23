@@ -146,6 +146,30 @@ class TestRepoHygiene(unittest.TestCase):
                 runs_on = str((job or {}).get("runs-on") or "")
                 self.assertIn("vars.CHAOSCUT_RUNNER", runs_on, msg=f"{wf.name}:{jname} hardcoded runs-on={runs_on!r}")
                 self.assertNotRegex(runs_on, r"^\s*ubuntu-latest\s*$", msg=f"{wf.name}:{jname} hardcoded ubuntu-latest")
+                on_block = doc.get("on") if "on" in doc else doc.get(True)
+                has_pr_trigger = (
+                    on_block == "pull_request"
+                    or (isinstance(on_block, list) and "pull_request" in on_block)
+                    or (isinstance(on_block, dict) and "pull_request" in on_block)
+                )
+                if has_pr_trigger and ("self-hosted" in runs_on or "CHAOSCUT_RUNNER" in runs_on):
+                    self.assertIn(
+                        "head.repo.full_name == github.repository",
+                        runs_on,
+                        msg=f"{wf.name}:{jname} lacks fork-PR isolation guard on runs-on={runs_on!r}",
+                    )
+                for step in (job or {}).get("steps") or []:
+                    cond = str((step or {}).get("if") or "")
+                    if has_pr_trigger and ("self-hosted" in cond or "CHAOSCUT_RUNNER" in cond):
+                        self.assertIn(
+                            "head.repo.full_name == github.repository",
+                            cond,
+                            msg=f"{wf.name}:{jname} step lacks fork-PR isolation guard: if={cond!r}",
+                        )
+        self.assertTrue((REPO_ROOT / ".github/workflows/release.yml").is_file(), "release.yml must exist")
+        for doc_name in ("LICENSE", "NOTICE", "SECURITY.md", "CONTRIBUTING.md", "CODE_OF_CONDUCT.md"):
+            self.assertTrue((REPO_ROOT / doc_name).is_file(), f"Missing OSS health file: {doc_name}")
+        self.assertGreaterEqual((REPO_ROOT / "LICENSE").stat().st_size, 11000, "LICENSE must be full canonical Apache-2.0 text")
 
     def test_no_em_dashes_in_skill_docs(self) -> None:
         """Shift-left #148: zero U+2014 em-dashes (or HTML entities) in SKILL.md and avatar/voice/dub/gpu skill docs."""

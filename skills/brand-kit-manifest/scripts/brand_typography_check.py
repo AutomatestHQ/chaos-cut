@@ -117,6 +117,37 @@ def check_caption_border_collision(kit, tol=40):
     return bad, notes
 
 
+def check_caption_plate_delta(kit, min_delta=None):
+    """Ensure configured colors.captionPlateRgb clears colors.bg by >= 2 * face_keepout_diff_level (#27)."""
+    bad, notes = [], []
+    colors = kit.get("colors") or {}
+    plate = colors.get("captionPlateRgb")
+    bg = colors.get("bg")
+    if not (isinstance(plate, (list, tuple)) and len(plate) == 3 and isinstance(bg, str) and bg.strip().startswith("#")):
+        return bad, notes
+    try:
+        pr, pg, pb = (int(plate[0]), int(plate[1]), int(plate[2]))
+        br, bg_g, bb = rgb_from_hex(bg)
+    except (TypeError, ValueError):
+        return bad, notes
+    floor = int(min_delta) if min_delta is not None else 2 * int(house_standards.get("qa_thresholds.face_keepout_diff_level"))
+    diff = max(abs(pr - br), abs(pg - bg_g), abs(pb - bb))
+    if diff < floor:
+        note_str = str(colors.get("_note") or "")
+        if "PLACEHOLDER" in note_str.upper() and [pr, pg, pb] == [17, 17, 17]:
+            notes.append(
+                f"captionPlateRgb {[pr, pg, pb]} vs placeholder bg {bg} (max_channel_diff={diff} < {floor}; replace in production kit)"
+            )
+        else:
+            bad.append(
+                f"caption_plate_delta_too_low: colors.captionPlateRgb {[pr, pg, pb]} vs colors.bg {bg} has "
+                f"max_channel_diff={diff} < {floor} (2 * qa_thresholds.face_keepout_diff_level)"
+            )
+    else:
+        notes.append(f"colors.captionPlateRgb {[pr, pg, pb]} clears colors.bg {bg} (max_channel_diff={diff} >= {floor})")
+    return bad, notes
+
+
 def contrast(a, b):
     la, lb = lum(a), lum(b)
     hi, lo = max(la, lb), min(la, lb)
@@ -211,6 +242,9 @@ def check(kit_path, root):
     cb_bad, cb_notes = check_caption_border_collision(kit)
     bad.extend(cb_bad)
     notes.extend(cb_notes)
+    cp_bad, cp_notes = check_caption_plate_delta(kit)
+    bad.extend(cp_bad)
+    notes.extend(cp_notes)
     return bad, notes
 
 

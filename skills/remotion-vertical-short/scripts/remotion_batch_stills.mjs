@@ -106,7 +106,7 @@ try {
       console.warn(`remotion_batch_stills: gl=angle-egl failed (${err?.message || err}); explicit allowSwangle enabled, retrying gl=swangle`);
       await runBatchWithGl(serveUrl, "swangle");
     } else if (requestedGl === "angle-egl") {
-      throw new Error(`remotion_batch_stills: gl=angle-egl failed and silent CPU --gl=swangle fallback is refused in production (${err?.message || err}). Pass --allow-swangle or CHAOSCUT_ALLOW_CPU_TESTS=1 for CPU-only tests.`);
+      throw new Error(`remotion_batch_stills (${err?.message || err}): gl=angle-egl failed and silent CPU --gl=swangle fallback is refused in production. Pass --allow-swangle or CHAOSCUT_ALLOW_CPU_TESTS=1 for CPU-only tests.`);
     } else {
       throw err;
     }
