@@ -1,9 +1,6 @@
 ---
 name: thumbnails
-description: >-
-  Use when designing, picking, or QC'ing a YouTube custom thumbnail (1280x720)
-  or a Shorts/Reels cover frame, including readability at 168x94, brand-mark
-  integrity, and post-upload verification.
+description: Use when designing, picking, or QC'ing a YouTube custom thumbnail or a Shorts/Reels cover frame.
 ---
 
 # Thumbnails and cover frames

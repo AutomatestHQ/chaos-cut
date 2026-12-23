@@ -1,7 +1,6 @@
 ---
 name: camera-moves
-description: >-
-  Use when a Short needs camera work on a plate: a slow push-in or pull-out, a zoom in or out, a spring punch-in on a stressed word, an angle change (cuts between framings of one camera, or between two cameras), a slide or an impact shake, with real rigid motion only, zoom and upscale caps, eye-line and headroom kept, and a check on the rendered video.
+description: Use when a Short needs camera work on a plate.
 ---
 
 # camera-moves (Level 3 skill; rules in the aspect card)

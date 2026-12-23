@@ -1,0 +1,6 @@
+{
+  "schema": "chaoscut.l1_description_budget.v1",
+  "max_description_bytes": 9000,
+  "max_per_skill_bytes": 160,
+  "shrink_ratchet_pct": 10
+}

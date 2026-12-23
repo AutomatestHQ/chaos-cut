@@ -1,7 +1,6 @@
 ---
 name: aroll-edit-conform
-description: >-
-  Use when a presenter's raw take must be conformed to an edit decision list (cuts, speed-ups) into 1080x1920/30 fps A-roll plus the matching voice track, with short fades at every joint.
+description: Use when a presenter's raw take must be conformed to an edit decision list into 1080x1920/30 fps A-roll.
 ---
 
 # A-roll edit conform

@@ -1,6 +1,6 @@
 ---
 name: avatar-hyperframes-character-eval
-description: Use when a 2D character explainer (character plus cards, captions and a voice-over, rendered from HTML) is proposed with HyperFrames, and you need the 2026-12-04 hands-on evaluation; what works on the box, caveats, and why no spec was filed. Related to the pixel companion family.
+description: Use when evaluating a HyperFrames HTML-rendered 2D character explainer against the 2026-12-04 benchmark findings.
 ---
 # HyperFrames 2D character explainer: evaluation (2026-12-04)
 

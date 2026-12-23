@@ -1,6 +1,6 @@
 ---
 name: avatar-realistic-musetalk-rejected
-description: Use when someone proposes local mouth-repaint lip-sync (MuseTalk, Wav2Lip, SadTalker or similar) on real or synthetic footage, or when an older repo file lists it as a pass. Records the two tests, the owner's verdict (very poor) and the hard rule not to use it.
+description: Use when someone proposes local mouth-repaint lip-sync (MuseTalk, Wav2Lip, SadTalker) and needs the rejection record.
 ---
 # Local mouth-repaint lip-sync: rejected (realistic family)
 

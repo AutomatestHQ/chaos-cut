@@ -1,13 +1,13 @@
 ---
 name: anime-character-package
-description: Use when an Automatest or school and course project video needs an anime character ("use an anime character"; never for retro channel videos); it holds the full spec of the layered character resource package (layers, mouth visemes, manifest, provenance, art briefs), a validator, the acting-timeline builder and its QA gate, and the 60 fps fframes render path that never draws text.
+description: Use when an Automatest or school and course project video needs an anime character.
 ---
 # Anime character package (spec, validate, timeline, render, QA)
 
 Applies to Grok Bot, Claude Code, Cursor, agy, Grok CLI or a human. Everything needed is in this repository. Start with `references/SPEC.md` (self-contained).
 
 ## Rules in one breath
-- **Scope (owner 2026-12-12, house key anime.scope):** anime characters are for Automatest and for school and course projects (like the WW2 humanities video). They are NOT used in retro (the retro gaming channel) channel videos; retro keeps its pixel companion. If the request is an retro video, stop and tell the owner.
+- **Scope (owner 2026-12-12, house key anime.scope):** anime characters are for Automatest and for school and course projects (like the WW2 humanities video). They are NOT used in retro (the retro gaming channel) channel videos; retro keeps its pixel companion. If the request is a retro video, stop and tell the owner.
 - NO neural/AI lip-sync. Instead they get full 60fps high-quality frame animation whose mouth shapes match the words: mouths are drawings swapped on Rhubarb timing (`animation.mouth_method: drawn_viseme_swap`). Wav2Lip, MuseTalk, SadTalker, warped stills are forbidden as deliverables and preview only.
 - Real motion only: real animated frames at 60 fps from drawn layers, swaps and rigid transforms. No warping of stills, liquify, AI frame interpolation or morphing, Ken Burns stretch or upscaled frames.
 - Open decisions: `references/OPEN_DECISIONS.md`. QA items: `qa.yaml`. The validator takes `--for-brand automatest|school|retro` and rejects retro.

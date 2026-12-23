@@ -1,7 +1,6 @@
 ---
 name: matte-temporal-smoothing
-description: >-
-  Use when a per-frame presenter matte (BiRefNet, ViTMatte) shimmers or crawls at the hair and shoulder edges: apply the motion-gated alpha EMA, a 0.6 px feather and a 2-3 px light wrap, then gate edge shimmer at 3.0 or below.
+description: Use when a per-frame presenter matte shimmers or crawls at the hair and shoulder edges.
 ---
 
 # matte-temporal-smoothing (Level 3 stub)

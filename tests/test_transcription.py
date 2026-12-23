@@ -29,6 +29,14 @@ import normalize_words as nw  # noqa: E402
 import transcribe as tr  # noqa: E402
 import words_schema as ws  # noqa: E402
 
+def _read_skill_with_refs(p):
+    txt = p.read_text(encoding='utf-8')
+    ref = p.parent / 'references' / 'detailed-spec.md'
+    if p.name == 'SKILL.md' and ref.is_file():
+        txt = txt + '\n' + ref.read_text(encoding='utf-8')
+    return txt
+
+
 FIX = ROOT / "tests/fixtures/transcription"
 PINS = house_standards.get("asr.pins")
 ENGINE_OK = {"faster_whisper": PINS["faster_whisper"], "ctranslate2": PINS["ctranslate2"]}
@@ -799,7 +807,7 @@ class Verification(unittest.TestCase):
 
     def test_no_box_paths_in_the_skill_docs(self):
         for p in SK.rglob("*.md"):
-            self.assertNotIn("/workspace/", p.read_text(encoding="utf-8"), str(p.relative_to(ROOT)))
+            self.assertNotIn("/workspace/", _read_skill_with_refs(p), str(p.relative_to(ROOT)))
         self.assertNotIn("/workspace/", (SK / "qa.yaml").read_text(encoding="utf-8"))
 
 
@@ -1075,7 +1083,7 @@ class Docs(unittest.TestCase):
         self.assertIn("skills/transcription", (ROOT / "references/house/router.md").read_text(encoding="utf-8"))
 
     def test_documented_commands_name_real_scripts(self):
-        text = "".join(p.read_text(encoding="utf-8") for p in (SK / "SKILL.md", SK / "INSTALL.md"))
+        text = "".join(_read_skill_with_refs(p) for p in (SK / "SKILL.md", SK / "INSTALL.md"))
         for s in set(re.findall(r"scripts/([a-z_]+\.py)", text)) - {"gate.py"}:      # gate.py belongs to the GPU watcher, not to this skill
             self.assertTrue((SK / "scripts" / s).is_file() or (ROOT / "skills/word-captions-arabic-english/scripts" / s).is_file(), s)
 

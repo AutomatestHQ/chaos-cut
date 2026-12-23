@@ -1,6 +1,6 @@
 ---
 name: anime-art-upscale-x4
-description: Use when an illustrated or anime portrait must be sharpened once before rigging or animation, with a dataset-clean commercial-safe libplacebo Vulkan ewa_lanczos4sharpest 4x supersample sampled back down.
+description: Use when an illustrated or anime portrait must be sharpened once via commercial-safe 4x supersampling before rigging.
 ---
 # Anime art upscale (one-time x4)
 

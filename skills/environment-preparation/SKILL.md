@@ -1,7 +1,6 @@
 ---
 name: environment-preparation
-description: >-
-  Use when a machine or agent session must install ChaosCut tools, download locked weights and fonts, and confirm the setup before any video stage.
+description: Use when preparing a machine or session by installing ChaosCut tools, locked model weights, fonts, and running doctor checks.
 ---
 
 # Environment preparation

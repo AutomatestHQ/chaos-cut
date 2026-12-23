@@ -1,6 +1,6 @@
 ---
 name: rog-gpu-session
-description: Use when one GPU job (TTS, ASR, training, upscale, lip-sync pass) must run on the GPU workstation next to the resident llama-coder service; VRAM gate, one model at a time, stop and restore with a downtime log and /health check, thermals and rollback.
+description: Use when one GPU job must run on the GPU workstation next to the resident llama-coder service.
 ---
 # ROG GPU session
 

@@ -1,6 +1,6 @@
 ---
 name: anime-viseme-timing
-description: Use when a drawn or 2D avatar mouth must be timed to a voice clip offline; Rhubarb Lip Sync visemes from the exact text, gated by faster-whisper word times and audio energy so the mouth closes in pauses.
+description: Use when a drawn or 2D avatar mouth must be timed to a voice clip offline.
 ---
 # Anime viseme timing (Rhubarb + word gating)
 

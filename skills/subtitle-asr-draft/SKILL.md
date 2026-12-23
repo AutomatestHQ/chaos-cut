@@ -1,6 +1,6 @@
 ---
 name: subtitle-asr-draft
-description: Use when transcribing dialect speech (Egyptian Arabic mixed with English technical terms) to draft subtitles or a dub source; ASR model bake-off, the 2026-12-11 RAWI qwencleo-asr trial, merging word timings from Whisper, and the owner's one-hardcoded-subtitle-set rule.
+description: Use when transcribing dialect speech to draft subtitles or a dub source.
 ---
 # Subtitle ASR draft (dialect speech with English terms)
 

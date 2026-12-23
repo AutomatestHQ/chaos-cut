@@ -1,6 +1,6 @@
 ---
 name: avatar-realistic-heygen-free-tier
-description: Use when considering a hosted HeyGen digital twin or avatar of a real person, or HeyGen translate/dub, and you need the free-tier limits, the consent-footage requirement and the licence checks before creating anything. Findings checked 2026-12-07; re-check before relying.
+description: Use when considering a hosted HeyGen digital twin or avatar of a real person, or HeyGen translate/dub.
 ---
 # HeyGen free-tier findings (realistic family)
 

@@ -1,7 +1,6 @@
 ---
 name: short-cold-open
-description: >-
-  Use when a vertical Short must open with an animated title or episode card before the presenter speaks, at least 3 s long, readable, with no voice from frame 0.
+description: Use when a vertical Short must open with an animated title or episode card before the presenter speaks.
 ---
 
 # Cold open before the voice

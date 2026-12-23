@@ -1,7 +1,6 @@
 ---
 name: brand-kit-manifest
-description: >-
-  Use when a branded Short needs its brand kit manifest (names, colours, fonts, safe zones, assets, rights, publish defaults) created or checked before any stage reads it.
+description: Use when a branded Short needs its brand kit manifest created or checked before any stage reads it.
 ---
 
 # Brand kit manifest

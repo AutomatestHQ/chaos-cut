@@ -1,7 +1,6 @@
 ---
 name: retro-sfx-synth
-description: >-
-  Use when a Short needs a small set of original 8-bit sound effects (blip, whoosh, chime, shatter, click, fanfare, stinger) without licensing risk, self-synthesised with numpy.
+description: Use when a Short needs a small set of original 8-bit sound effects without licensing risk.
 ---
 
 # Retro SFX kit synthesis

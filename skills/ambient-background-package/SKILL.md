@@ -1,6 +1,6 @@
 ---
 name: ambient-background-package
-description: Use when an retro, Automatest or school and course project video needs an alive background instead of a static still ("animate this still", "birds, fire flicker, smoke, parallax"); it holds the spec of the layered ambient background package (plates, sprites, loops, manifest, provenance, AI briefs), a validator, the looped motion timeline, the 60 fps fframes render path that never draws text, and the render QA (no static seconds, loop seam, photosensitivity).
+description: Use when a video needs a looped layered ambient background package instead of a static still.
 ---
 # Ambient background package (spec, validate, timeline, render, QA)
 

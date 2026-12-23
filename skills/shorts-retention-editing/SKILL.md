@@ -1,7 +1,6 @@
 ---
 name: shorts-retention-editing
-description: >-
-  Use when cutting or reviewing the edit of a YouTube Short or TikTok for retention: moving frame 1 with one big text line, first cut by about 1.5 s, a visual change every 2-3 s on topic shifts, 1-2 highlighted words per sentence, loopable ending, plus the YouTube Shorts upload rules.
+description: Use when cutting or reviewing the edit of a YouTube Short or TikTok for retention.
 ---
 
 # shorts-retention-editing (Level 3 stub)

@@ -1,7 +1,6 @@
 ---
 name: earshot-sfx
-description: >-
-  Use when a video needs realistic foley, UI, whoosh, impact or notification sounds that the 8-bit synth kit cannot make (Udemy course and Automatest videos, ChaosEngine and SHAFT tutorials, or an accent in an retro Short): list, search and render sounds from the pinned earshot install (MIT, CPU, rendered by code), check each WAV, log it in the licence manifest sfx.json, then place and mix it under the voice at the house role offsets.
+description: Use when a video needs realistic MIT-licensed foley, UI, whoosh, or impact sounds rendered locally from earshot.
 ---
 
 # earshot-sfx: realistic foley and UI sounds, rendered by code
@@ -10,11 +9,11 @@ Owner approval pt175u (2026-12-13): set up earshot as a skill. Research and verd
 
 ## Use when
 - Course, Automatest, ChaosEngine or SHAFT videos need real-sounding UI clicks, key taps, notifications, success and error tones, whooshes, impacts, footsteps or room ambience.
-- An retro Short wants one realistic accent (a thud under a reveal, a notification on a chat card) on top of the 8-bit kit.
+- A retro Short wants one realistic accent (a thud under a reveal, a notification on a chat card) on top of the 8-bit kit.
 - You need a sound that is licence-clean without an Openverse search: it is rendered on the machine, so there is no download and no credit.
 
 ## Do not use when
-- **retro default sounds stay 8-bit**: `retro-sfx-synth` (blips, whooshes, chimes, stingers) and `retro-bgm-sfx` (the loop and the mix). Reach for earshot in an retro Short only for an accent, with a one-line reason in the plan.
+- **retro default sounds stay 8-bit**: `retro-sfx-synth` (blips, whooshes, chimes, stingers) and `retro-bgm-sfx` (the loop and the mix). Reach for earshot in a retro Short only for an accent, with a one-line reason in the plan.
 - Music beds and the voice mix: `retro-bgm-sfx`, `bgm-vocal-pocket-mix`. earshot's three short music loops are not a brand bed.
 - Exact frame placement and cue lists: that is `motion-sfx-transitions` (this skill produces the files it places).
 - Final loudness: `loudness-mastering` (this skill never masters).

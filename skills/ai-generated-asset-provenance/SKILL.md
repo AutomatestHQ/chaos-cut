@@ -1,6 +1,6 @@
 ---
 name: ai-generated-asset-provenance
-description: Use when using an AI-generated image, video, voice or other asset commercially (course, product, ad, client work) or before turning one into derivatives; read its embedded provenance, quote the generator's terms, record ownership, attribution and provenance duties in a PROVENANCE.md, and give the owner keep-with-hidden-provenance or local-permissive options.
+description: Use when evaluating or logging provenance, terms, and ownership for an AI-generated image, video, or voice asset.
 ---
 # AI-generated asset provenance
 

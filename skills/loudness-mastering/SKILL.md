@@ -1,7 +1,6 @@
 ---
 name: loudness-mastering
-description: >-
-  Use when a finished or mixed Short must be mastered to -14 LUFS (house key loudness.integrated_lufs) with true peak at or below -1.5 dBTP (house key loudness.true_peak_max_dbtp), or its loudness must be measured (whole file, per section, peak windows).
+description: Use when mastering or measuring a finished Short's loudness to the house integrated LUFS and true-peak targets.
 ---
 
 # Loudness mastering and measurement

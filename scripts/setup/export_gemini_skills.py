@@ -34,6 +34,18 @@ DISALLOWED_GEMINI_EXTS = {
     ".mjs", ".ts", ".tsx", ".patch", ".service", ".conf", ".default", ".sudoers", ".jsonl",
 }
 SKIP_NAMES = {".DS_Store", "Thumbs.db"}
+LEGACY_HUB_SUPERSESSION: dict[str, list[str]] = {
+    "vp-remotion-captions-and-qa": [
+        "vp-remotion-core",
+        "vp-captions-and-openers",
+        "vp-qa-gates",
+    ],
+    "vp-rog-hardware-audio-and-tts": [
+        "vp-rog-hardware",
+        "vp-audio-bgm-and-sfx",
+        "vp-voice-tts-and-dubbing",
+    ],
+}
 
 # Deterministic, exhaustive bundle mapping covering every skills/*/SKILL.md (excluding EXCLUDED_SKILL_DIRS).
 BUNDLE_SPECS: list[dict[str, object]] = [
@@ -105,8 +117,8 @@ BUNDLE_SPECS: list[dict[str, object]] = [
         "name": "vp-audio-bgm-and-sfx",
         "kind": "group",
         "description": (
-            "Use when generating retro/Zen BGM or SFX, cleaning presenter voice, "
-            "trimming speech pauses, ducking music under vocals, or mastering to the house loudness target."
+            "Use when generating retro/Zen BGM or SFX, cleaning voice, trimming speech, "
+            "ducking music under vocals, or mastering to house loudness."
         ),
         "skills": [
             "bgm-vocal-pocket-mix",
@@ -195,8 +207,8 @@ BUNDLE_SPECS: list[dict[str, object]] = [
         "name": "vp-launch-and-rights",
         "kind": "group",
         "description": (
-            "Use when preparing a machine, producing 16:9 launch videos, animated ambient backgrounds, "
-            "documentary B-roll, brand kits, ingest checks, or asset provenance logs."
+            "Use when preparing a machine, building 16:9 launch videos, ambient backgrounds, "
+            "documentary B-roll, brand kits, ingest checks, or provenance logs."
         ),
         "skills": [
             "ai-generated-asset-provenance",
@@ -315,7 +327,7 @@ def _copy_filtered_tree(
 
 
 def _resolve_repo_target(src_repo_file: Path, href: str, repo_root: Path) -> Path | None:
-    if href.startswith(("http://", "https://", "mailto:", "#")) or "<" in href or "*" in href:
+    if href.startswith(("http://", "https://", "mailto:", "#", "chaos://")) or "<" in href or "*" in href:
         return None
     cand = (src_repo_file.parent / href).resolve()
     if cand.exists():
@@ -419,7 +431,7 @@ def _rewrite_markdown_links(
 def _build_group_entrypoint(bundle_dir: Path, spec: dict[str, object], copied_skills: list[tuple[str, str]]) -> None:
     name = str(spec["name"])
     desc = str(spec["description"])
-    fm = yaml.safe_dump({"name": name, "description": desc}, sort_keys=False, allow_unicode=True).strip()
+    fm = yaml.safe_dump({"name": name, "description": desc}, sort_keys=False, allow_unicode=True, width=10000).strip()
     rows = "\n".join(f"| `{sk}` | [SKILL.md](skills/{sk}/SKILL.md) | {sdesc} |" for sk, sdesc in copied_skills)
     body = (
         f"---\n{fm}\n---\n\n"
@@ -589,9 +601,9 @@ def verify_export(out_dir: Path, target: str = "gemini") -> list[str]:
             errors.append(f"{bdir.name}: invalid YAML frontmatter: {exc}")
 
         files = [f for f in bdir.rglob("*") if f.is_file()]
-        budget = ROOT_PORTABLE_MAX_FILES if bdir.name == "video-producer" else MAX_FILES_PER_BUNDLE
-        if len(files) > budget or len(files) > MAX_FILES_PER_BUNDLE:
-            errors.append(f"{bdir.name}: {len(files)} files exceeds limit {min(budget, MAX_FILES_PER_BUNDLE)}")
+        budget = MAX_FILES_PER_BUNDLE
+        if len(files) > budget:
+            errors.append(f"{bdir.name}: {len(files)} files exceeds limit {budget}")
 
         for f in files:
             if "__pycache__" in f.parts or f.suffix == ".pyc":
@@ -604,7 +616,7 @@ def verify_export(out_dir: Path, target: str = "gemini") -> list[str]:
             if f.suffix.lower() == ".md":
                 for match in MD_LINK_RE.finditer(f.read_text(encoding="utf-8")):
                     href = match.group(2).strip()
-                    if href.startswith(("http://", "https://", "mailto:", "#")) or "<" in href or "*" in href:
+                    if href.startswith(("http://", "https://", "mailto:", "#", "chaos://")) or "<" in href or "*" in href:
                         continue
                     resolved = (f.parent / href).resolve()
                     try:
@@ -616,21 +628,61 @@ def verify_export(out_dir: Path, target: str = "gemini") -> list[str]:
     return errors
 
 
+def build_migration_manifest(report: dict[str, object]) -> dict[str, object]:
+    """Build deterministic 15-bundle Gemini migration manifest from an export report."""
+    bundles_out: list[dict[str, object]] = []
+    for b in report["bundles"]:  # type: ignore[index]
+        bundles_out.append(
+            {
+                "bundle": b["name"],
+                "kind": b["kind"],
+                "packed_granular_skills": list(b["skills"]),
+                "file_count": b["file_count"],
+                "within_file_budget": int(b["file_count"]) <= MAX_FILES_PER_BUNDLE,
+            }
+        )
+    return {
+        "schema": "chaoscut.gemini_migration_manifest.v1",
+        "target": report["target"],
+        "bundle_count": report["bundle_count"],
+        "skills_covered": report["skills_covered"],
+        "max_files_per_bundle": MAX_FILES_PER_BUNDLE,
+        "excluded_stubs": list(report["excluded_stubs"]),  # type: ignore[arg-type]
+        "legacy_hub_supersession": LEGACY_HUB_SUPERSESSION,
+        "bundles": bundles_out,
+    }
+
+
 def main() -> int:
     ap = argparse.ArgumentParser(description=__doc__)
-    ap.add_argument("--out", required=True, help="Output directory for consolidated bundles")
+    ap.add_argument("--out", help="Output directory for consolidated bundles (default: dist/gemini-skills with --emit-migration-manifest)")
     ap.add_argument("--target", choices=("gemini", "generic"), default="gemini")
     ap.add_argument("--zip", action="store_true", help="Also emit <bundle>.zip archives")
     ap.add_argument("--verify", action="store_true", help="Verify exported bundles and exit non-zero on defects")
     ap.add_argument("--manifest", help="Optional JSON path to write export summary")
+    ap.add_argument(
+        "--emit-migration-manifest",
+        action="store_true",
+        help="Emit migration-manifest.json mapping bundles, granular skills, file budgets, and legacy hubs",
+    )
     args = ap.parse_args()
 
-    out_dir = Path(args.out).resolve()
+    if not args.out:
+        if args.emit_migration_manifest:
+            out_dir = (REPO_ROOT / "dist" / "gemini-skills").resolve()
+        else:
+            ap.error("the following arguments are required: --out")
+    else:
+        out_dir = Path(args.out).resolve()
+
     report = export_bundles(REPO_ROOT, out_dir, target=args.target, make_zip=args.zip)
     if args.manifest:
         Path(args.manifest).write_text(json.dumps(report, indent=2) + "\n", encoding="utf-8")
+    if args.emit_migration_manifest:
+        mig = build_migration_manifest(report)
+        (out_dir / "migration-manifest.json").write_text(json.dumps(mig, indent=2) + "\n", encoding="utf-8")
 
-    if args.verify:
+    if args.verify or args.emit_migration_manifest:
         errs = verify_export(out_dir, target=args.target)
         if errs:
             for err in errs:

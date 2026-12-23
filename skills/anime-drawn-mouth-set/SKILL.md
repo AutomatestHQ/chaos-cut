@@ -1,12 +1,12 @@
 ---
 name: anime-drawn-mouth-set
-description: Use when an illustrated portrait needs a drawn mouth that matches its line art for every Rhubarb shape (A-H, X), including a distinct F/V lip tuck, an O lip ring and whole-layer swap timing (no jaw warp on deliverables).
+description: Use when an illustrated portrait needs a drawn mouth that matches its line art for every Rhubarb shape.
 ---
 # Anime drawn mouth set and kuchipaku timing standard (#66, #59)
 
 Reusable standard for drawing and timing mouths on any drawn or anime avatar in this repository (realistic-anime, anime, or pixel-art mini the owner). Deliverables use **whole drawn mouth layers swapped on timing with rigid head motion only** (no jaw warp, no neural lip-sync). The legacy v4 parametric jaw-warp rig (`skills/anime-portrait-talking-rig/scripts/render.py`) stays preview-only unless the owner explicitly exempts a clip.
 
-First adopter: [<brand-overlay>/characters/<anime-presenter>](../../<brand-overlay>/characters/<anime-presenter>) (locked 2026-12-14).
+First adopter: [<brand-overlay>/characters/<anime-presenter>](chaos://brand-overlay/characters/<anime-presenter>) (locked 2026-12-14).
 
 ## Inputs
 - Approved clean head-plate RGBA PNG from `skills/anime-portrait-layer-split`.
@@ -57,7 +57,7 @@ First adopter: [<brand-overlay>/characters/<anime-presenter>](../../<brand-overl
 Timing: `skills/anime-viseme-timing`. Motion and expressions: `skills/anime-motion-expression-timeline`. Whole rig (preview-only): `skills/anime-portrait-talking-rig`. Layered package contract: `skills/anime-character-package`.
 
 ## Locked character archive
-The approved anime presenter package (v4final2, locked 2026-12-14; transparent masters) with its rebuild-and-verify scripts, gates, MANIFEST and PROVENANCE is in [<brand-overlay>/characters/<anime-presenter>](../../<brand-overlay>/characters/<anime-presenter>). Binaries: download this zip [anime-presenter-avatar-v4final2-2026-12-14-1820.zip](https://drive.google.com/file/d/EXAMPLE_DRIVE_FILE_ID_000000000/view) (private Drive, owner account only), verify the sha256 `e61ae6e9f565a86c7ad54081ff75ff085b075f4d35f3fa095f4f7c0528148aaf`, unzip, run rebuild.sh (see that README).
+The approved anime presenter package (v4final2, locked 2026-12-14; transparent masters) with its rebuild-and-verify scripts, gates, MANIFEST and PROVENANCE is in [<brand-overlay>/characters/<anime-presenter>](chaos://brand-overlay/characters/<anime-presenter>). Binaries: download this zip [anime-presenter-avatar-v4final2-2026-12-14-1820.zip](https://drive.google.com/file/d/EXAMPLE_DRIVE_FILE_ID_000000000/view) (private Drive, owner account only), verify the sha256 `e61ae6e9f565a86c7ad54081ff75ff085b075f4d35f3fa095f4f7c0528148aaf`, unzip, run rebuild.sh (see that README).
 
 ## Standard way of working
 

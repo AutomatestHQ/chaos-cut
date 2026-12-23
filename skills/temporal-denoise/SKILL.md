@@ -1,7 +1,6 @@
 ---
 name: temporal-denoise
-description: >-
-  Use when phone or webcam presenter footage shows noise, speckle or "boiling" skin and walls, before matting, grading or sharpening: prefer 4-zone FastDVDnet (character_video_denoise.py, auto-fetching missing locked weights) over legacy fftdnoiz on speaker A-roll.
+description: Use when speaker phone or webcam footage shows noise, speckle, or boiling skin/walls before matting or grading.
 ---
 
 # temporal-denoise (Level 3 stub)

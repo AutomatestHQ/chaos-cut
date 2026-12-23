@@ -1,12 +1,6 @@
 ---
 name: external-review-triage
-description: >-
-  Use when outside feedback on a rendered video or other media arrives (an
-  independent reviewer's notes or fix-pack zip, an AI video-review tool, the
-  owner's comments, a parent agent's paraphrase) and you must decide what is
-  true before changing anything: copy inputs into the workspace, verify every
-  claim on real frames or measurements, log confirmed/partly/rejected with
-  evidence, apply the intent (not a blind drop-in), and re-run the gate.
+description: Use when outside feedback on a rendered video or other media arrives and you must decide what is true.
 ---
 
 # External review triage (verify, log, apply)

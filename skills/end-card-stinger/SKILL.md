@@ -1,7 +1,6 @@
 ---
 name: end-card-stinger
-description: >-
-  Use when a vertical Short needs its end card or outro plate (brand stinger, contrast plate, credit line), placed after the voice and video end.
+description: Use when a vertical Short needs its end card or outro plate, placed after the voice and video end.
 ---
 
 # End card / outro plate

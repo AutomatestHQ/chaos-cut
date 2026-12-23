@@ -1,6 +1,6 @@
 ---
 name: shorts-producer
-description: General 9:16 vertical Studio Master Shorts producer (1080x1920, 30 fps) shared across themed short-form flavors such as retro gaming Shorts and Automatest Zen-Automation Shorts. Enforces the 5-phase 42 to 46 second viral timeline, presenter restoration without a relight rig, 6 GB VRAM Digital Twin lip-sync, 6 fps 8 to 12 frame chroma-keyed 16-bit pixel mini-character acting, strict mentioned-only tool and platform logo firewall, public-use or Cinema Studio media, single-bus -14 LUFS (house key loudness.integrated_lufs) audio mastering, and 17-point QC.
+description: Use when producing a 9:16 vertical Studio Master Short (1080x1920, 30 fps) across themed short-form brand flavors.
 ---
 # Shorts Producer (Shared 9:16 Studio Master Base Engine)
 

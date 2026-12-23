@@ -186,7 +186,11 @@ class ProducerReReview(unittest.TestCase):
     def test_p2_motion_flag_doc_and_faster_whisper_pin(self):
         import re
         render = rd("skills/anime-portrait-talking-rig/scripts/render.py"); self.assertIn("choices=('tilt', 'yaw')", render)
-        doc = rd("skills/anime-portrait-talking-rig/SKILL.md"); self.assertIn("expressions.json --motion yaw", doc)
+        doc = rd("skills/anime-portrait-talking-rig/SKILL.md")
+        ref = ROOT / "skills/anime-portrait-talking-rig/references/detailed-spec.md"
+        if ref.is_file():
+            doc = doc + "\n" + ref.read_text(encoding="utf-8")
+        self.assertIn("expressions.json --motion yaw", doc)
         pin = re.search(r'"faster-whisper==([\d.]+)"', rd("pyproject.toml")); self.assertIsNotNone(pin)
         self.assertIn(f"faster-whisper=={pin.group(1)}", rd("requirements-lock.txt"))
 

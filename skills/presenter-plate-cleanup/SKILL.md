@@ -1,6 +1,6 @@
 ---
 name: presenter-plate-cleanup
-description: Use when a presenter plate must be cleaned up (conform, denoise, correct, grade, matte, composite) or when the licence matrix and digital-twin plan references are needed; rules live in the aspect cards. Renamed from ai-video-restore-relight on 2026-12-11.
+description: Use when cleaning a presenter plate (conform, denoise, grade, matte, composite) or checking the licence matrix.
 ---
 # Presenter plate cleanup (formerly ai-video-restore-relight): legacy AI Video Restoration, OkLCh Grading & 6 GB VRAM Digital Twin Lip-Sync
 

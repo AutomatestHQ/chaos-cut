@@ -1,6 +1,6 @@
 ---
 name: avatar-realistic-synthetic-still
-description: Use when a photoreal still of a fictional presenter is needed from local models on a 6 GB GPU (Z-Image Turbo via stable-diffusion.cpp); pipeline, VRAM and timing numbers, licences, and what to do with the still. Not for animating it with local lip-sync.
+description: Use when a photoreal still of a fictional presenter is needed from local models on a 6 GB GPU.
 ---
 # Synthetic photoreal still (realistic family)
 

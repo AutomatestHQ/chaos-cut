@@ -1,7 +1,6 @@
 ---
 name: video-producer
-license: Apache-2.0
-description: Use when planning, producing, restoring, captioning, dubbing, mastering or reviewing any video with ChaosCut by Automatest across the owner's channels (retro Shorts, Automatest Shorts and courses, dubs, avatars). Single entry point; it routes to one playbook, which loads stage skills only when a stage needs them.
+description: Use when routing ChaosCut brand-clean video production, shot framing, and house-standards QA.
 ---
 # ChaosCut - by Automatest (entry point)
 

@@ -1,6 +1,6 @@
 ---
 name: tts-best-of-n-take-selection
-description: Use when rendering dub or narration lines with a cloned voice and you need the best take per line; render N seeds, apply hard filters, then rank by WER, ECAPA and F0-contour correlation.
+description: Use when rendering dub or narration lines with a cloned voice and you need the best take per line.
 ---
 # Best-of-N take selection
 

@@ -81,6 +81,29 @@ class TestGeminiSkillExport(unittest.TestCase):
             self.assertTrue(any("disallowed extension" in e for e in errs), errs)
             self.assertTrue(any("escapes bundle" in e for e in errs), errs)
 
+    def test_emit_migration_manifest_cli(self) -> None:
+        import json
+        import subprocess
+        import sys
+
+        with tempfile.TemporaryDirectory() as td:
+            out = Path(td) / "gemini-skills"
+            cp = subprocess.run(
+                [sys.executable, str(MOD_PATH), "--out", str(out), "--emit-migration-manifest"],
+                cwd=REPO_ROOT,
+                capture_output=True,
+                text=True,
+            )
+            self.assertEqual(cp.returncode, 0, cp.stdout + cp.stderr)
+            mig_path = out / "migration-manifest.json"
+            self.assertTrue(mig_path.is_file())
+            mig = json.loads(mig_path.read_text(encoding="utf-8"))
+            self.assertEqual(mig["bundle_count"], 15)
+            self.assertGreaterEqual(mig["skills_covered"], 74)
+            self.assertIn("vp-remotion-captions-and-qa", mig["legacy_hub_supersession"])
+            self.assertIn("vp-rog-hardware-audio-and-tts", mig["legacy_hub_supersession"])
+            self.assertTrue(all(b["within_file_budget"] for b in mig["bundles"]))
+
 
 if __name__ == "__main__":
     unittest.main()

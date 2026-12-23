@@ -1,6 +1,6 @@
 ---
 name: meaning-first-dub-localization
-description: Use when dubbing or translating recorded speech into another language (AI dub, voice-clone dub, subtitles that must fit timing); accurate transcript, sentence-level segmentation, meaning-first localization by a strong model, fitting lines by rephrasing instead of speeding up, a review table, WER checks and a clean room-tone mix.
+description: Use when dubbing or translating recorded speech into another language.
 ---
 # Meaning-first dub localization
 
