@@ -106,3 +106,16 @@ runs-on: ${{ vars.CHAOSCUT_RUNNER || 'ubuntu-latest' }}
 
 - When the repository variable `CHAOSCUT_RUNNER` is unset, jobs run on GitHub-hosted `ubuntu-latest`.
 - If hosted-runner spending limits block CI runs, set repository variable `CHAOSCUT_RUNNER` (for example `self-hosted`) under **Settings -> Secrets and variables -> Actions -> Variables** to fail over to a self-hosted runner using isolated per-job venvs.
+
+## 9. Cleaning up models and caches
+
+`docs/setup/models.lock.json` is the single source of truth for every ChaosCut model, binary, and font. All locked ChaosCut weights can be deleted and re-downloaded anytime via `fetch_models.py`.
+
+```bash
+python3 scripts/setup/cleanup_models.py --profile gpu                     # dry-run: managed roots + partials
+python3 scripts/setup/cleanup_models.py --profile gpu --prune-hf-cache    # dry-run: also check HF_HOME/hub
+python3 scripts/setup/cleanup_models.py --profile gpu --apply             # delete after inspecting dry-run
+python3 scripts/setup/cleanup_models.py --profile gpu --prune-hf-cache --apply
+```
+
+`cleanup_models.py` never touches `${VP_BIN_DIR}` (`~/.local/bin`), never follows symlinks outside managed ChaosCut roots, and never touches external LLM weights (such as `~/ai/models/`). After cleanup, verify with `python3 scripts/setup/fetch_models.py --profile gpu --verify-only && python3 scripts/setup/doctor.py --profile gpu`.

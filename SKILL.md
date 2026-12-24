@@ -21,6 +21,7 @@ The repo is self-contained: [docs/setup/INSTALL.md](docs/setup/INSTALL.md) (step
 - One entry point: `scripts/setup/bootstrap.sh --profile minimal|gpu|extras|all [--dry-run] [--allow-sudo]`
 - Models, binaries, fonts (sha256-verified): `python3 scripts/setup/fetch_models.py --profile <p>` (missing locked weights auto-fetch at runtime via `--only <id>`; set `CHAOSCUT_NO_AUTO_FETCH=1` to opt out)
 - Check everything: `python3 scripts/setup/doctor.py --profile <p>` (PASS/FAIL with a one-line fix)
+- Clean up stale/unlocked caches (dry-run default): `python3 scripts/setup/cleanup_models.py --profile <p> [--prune-hf-cache] [--apply]`
 - Agent steps for a new machine: [`skills/environment-preparation/SKILL.md`](skills/environment-preparation/SKILL.md)
 
 ## Level map
