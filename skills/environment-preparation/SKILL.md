@@ -46,7 +46,7 @@ Run these from the checkout root. `export VP=$PWD` first.
 - Verify what is already on disk without downloading:
   `python3 scripts/setup/fetch_models.py --profile gpu --verify-only`
 - Managed roots only: `${VP_MODELS_DIR:-$HOME/.local/share/video-producer/models}`, `${VP_TOOLS_DIR:-$HOME/.local/share/video-producer/tools}`, `${VP_FONTS_DIR:-$HOME/.local/share/fonts/video-producer}`, `${TORCH_HOME:-$HOME/.cache/torch}/hub/checkpoints`, and (opt-in) `${HF_HOME:-$HOME/.cache/huggingface}/hub`.
-- External LLM weights (such as `Swift-Qwen4` under `~/ai/models/`) are **outside** ChaosCut and are never managed, modified, or deleted by `fetch_models.py` or `cleanup_models.py`.
+- External LLM weights (such as `~/ai/models/`) are **outside** ChaosCut and are never managed, modified, or deleted by `fetch_models.py` or `cleanup_models.py`.
 
 ## Cleanup & housekeeping
 
