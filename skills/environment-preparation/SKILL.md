@@ -37,14 +37,42 @@ Run these from the checkout root. `export VP=$PWD` first.
 6. To see what is already on disk without downloading:
    `python3 scripts/setup/fetch_models.py --profile gpu --verify-only`
 
+## Model & weight inventory
+
+`docs/setup/models.lock.json` is the single source of truth for every ChaosCut model, binary, and font (exact revision, SHA-256, size, licence, `weights_licence`, `dataset_provenance`, profile, and `used_by` skills). Every locked ChaosCut weight can be deleted safely and re-downloaded anytime via `fetch_models.py`.
+
+- List all locked weights and exact sizes:
+  `python3 scripts/setup/fetch_models.py --list --profile all`
+- Verify what is already on disk without downloading:
+  `python3 scripts/setup/fetch_models.py --profile gpu --verify-only`
+- Managed roots only: `${VP_MODELS_DIR:-$HOME/.local/share/video-producer/models}`, `${VP_TOOLS_DIR:-$HOME/.local/share/video-producer/tools}`, `${VP_FONTS_DIR:-$HOME/.local/share/fonts/video-producer}`, `${TORCH_HOME:-$HOME/.cache/torch}/hub/checkpoints`, and (opt-in) `${HF_HOME:-$HOME/.cache/huggingface}/hub`.
+- External LLM weights (such as `~/ai/models/`) are **outside** ChaosCut and are never managed, modified, or deleted by `fetch_models.py` or `cleanup_models.py`.
+
+## Cleanup & housekeeping
+
+After a render batch, model upgrade, or disk migration, reclaim stale/unlocked ChaosCut caches safely (dry-run is always the default):
+
+1. Preview unlocked weights and partial `.part`/`.tmp`/`.incomplete` files:
+   `python3 scripts/setup/cleanup_models.py --profile gpu`
+2. Preview including Hugging Face hub cache (unlocked repos, stale non-pinned revisions, unreferenced blobs):
+   `python3 scripts/setup/cleanup_models.py --profile gpu --prune-hf-cache`
+3. Only after inspecting the dry-run list, delete:
+   `python3 scripts/setup/cleanup_models.py --profile gpu --apply`
+   `python3 scripts/setup/cleanup_models.py --profile gpu --prune-hf-cache --apply`
+4. Re-verify active weights and environment health after cleanup:
+   `python3 scripts/setup/fetch_models.py --profile gpu --verify-only && python3 scripts/setup/doctor.py --profile gpu`
+
+`cleanup_models.py` never touches `${VP_BIN_DIR}` (`~/.local/bin`), never follows symlinks outside its managed roots, and never touches external LLM model directories.
+
 ## Do not
 
-- Do not skip the dry run on a new machine.
+- Do not skip the dry run on a new machine or before `cleanup_models.py --apply`.
 - Do not pass `--allow-sudo` unless the owner allowed the install.
 - Do not set `CHAOSCUT_NO_AUTO_FETCH=1` on a production machine that is missing a locked weight.
 - Do not start a render while `doctor.py` reports FAIL.
+- Do not point cleanup at external LLM weight directories (e.g. `~/ai/models/`).
 - Do not store tokens, passwords, or account cookies in this skill or in the checkout.
 
 ## Done when
 
-`doctor.py --profile <profile>` exits 0, and `fetch_models.py --only fastdvdnet --verify-only` prints PASS when the job will denoise speaker footage.
+`doctor.py --profile <profile>` exits 0, and `fetch_models.py --only fastdvdnet --verify-only` prints PASS when the job will denoise speaker footage. After housekeeping, `cleanup_models.py --profile <profile>` reports 0 reclaimable items for managed roots and `fetch_models.py --profile <profile> --verify-only` exits 0.
