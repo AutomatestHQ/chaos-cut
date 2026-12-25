@@ -42,11 +42,15 @@ FIRST_PARTY_CALIBER_BRANDS = (
 )
 _PATH_CMD_RE = re.compile(r"[A-Za-z]")
 _ALLOWED_PATH_CMDS = frozenset("MLHVZ")
-_FORBIDDEN_TAGS = frozenset({"script", "foreignobject", "image", "iframe"})
+_FORBIDDEN_TAGS = frozenset({"script", "foreignobject", "image", "iframe", "object", "embed", "feimage"})
+_SMIL_TAGS = frozenset({"animate", "animatetransform", "animatemotion", "set"})
+_FORBIDDEN_URI_SCHEMES = ("javascript:", "vbscript:", "data:", "http://", "https://")
+_WS_CTRL_RE = re.compile(r"[\s\x00-\x1f]+")
 _HEX_RE = re.compile(r"(?<![0-9A-Za-z])#([0-9A-Fa-f]{8}|[0-9A-Fa-f]{6}|[0-9A-Fa-f]{3})(?![0-9A-Za-z])")
 _RGB_RE = re.compile(r"rgba?\(\s*([0-9.]+%?)\s*[,\s]\s*([0-9.]+%?)\s*[,\s]\s*([0-9.]+%?)(?:[^)]*)\)", re.I)
 _HSL_RE = re.compile(r"hsla?\(\s*([0-9.]+)(?:deg)?\s*[,\s]\s*([0-9.]+)%\s*[,\s]\s*([0-9.]+)%(?:[^)]*)\)", re.I)
-_EXT_URI_RE = re.compile(r"https?://", re.I)
+_MEDIA_PRM_RE = re.compile(r"@media\s*\(\s*prefers-reduced-motion\s*:\s*no-preference\s*\)\s*\{", re.I)
+_CSS_ANIM_RE = re.compile(r"(?:@keyframes\b|\banimation(?:-name)?\s*:)", re.I)
 
 
 def _chan(token: str) -> int:
@@ -73,6 +77,52 @@ def _extract_colors(text: str) -> set[str]:
         r, g, b = colorsys.hls_to_rgb(hue, lit, sat)
         out.add(f"#{int(round(r * 255)):02X}{int(round(g * 255)):02X}{int(round(b * 255)):02X}")
     return out
+
+
+def _find_forbidden_uri(val: str) -> str | None:
+    compact = _WS_CTRL_RE.sub("", val).casefold()
+    for scheme in _FORBIDDEN_URI_SCHEMES:
+        if scheme in compact:
+            return scheme
+    return None
+
+
+def _strip_reduced_motion_media_blocks(css: str) -> str:
+    """Remove balanced `@media (prefers-reduced-motion: no-preference) { ... }` blocks from CSS."""
+    out: list[str] = []
+    pos = 0
+    n = len(css)
+    while pos < n:
+        m = _MEDIA_PRM_RE.search(css, pos)
+        if not m:
+            out.append(css[pos:])
+            break
+        out.append(css[pos : m.start()])
+        i = m.end()
+        depth = 1
+        while i < n and depth > 0:
+            if css[i] == "{":
+                depth += 1
+            elif css[i] == "}":
+                depth -= 1
+            i += 1
+        pos = i
+    return "".join(out)
+
+
+def _safe_contained(base: Path, rel_raw: str, label: str, findings: list[str]) -> Path | None:
+    raw = str(rel_raw or "").strip()
+    rel_p = Path(raw)
+    if not raw or rel_p.is_absolute() or ".." in rel_p.parts:
+        findings.append(f"{label}: unsafe or escaping path {rel_raw!r}")
+        return None
+    target = base / rel_p
+    try:
+        target.resolve().relative_to(base.resolve())
+    except (OSError, ValueError):
+        findings.append(f"{label}: path escapes base directory ({rel_raw!r})")
+        return None
+    return target
 
 
 def _png_dimensions(data: bytes) -> tuple[int, int] | None:
@@ -111,13 +161,15 @@ def _audit_svg_tree(
     has_white_tile = False
     has_path = False
     has_text = False
-    has_animation = False
-    has_reduced_motion_guard = False
+    has_unguarded_animation = False
 
     for elem in tree.iter():
         tag = elem.tag.rsplit("}", 1)[-1]
-        if tag.casefold() in _FORBIDDEN_TAGS:
+        low_tag = tag.casefold()
+        if low_tag in _FORBIDDEN_TAGS:
             findings.append(f"{rel}: forbidden SVG element <{tag}>")
+        if low_tag in _SMIL_TAGS:
+            findings.append(f"{rel}: forbidden SMIL animation element <{tag}>")
         if tag == "rect":
             if str(elem.attrib.get("fill") or "").strip().upper() in ("#FFFFFF", "#FFF"):
                 has_white_tile = True
@@ -135,29 +187,26 @@ def _audit_svg_tree(
             local_k = attr_k.rsplit("}", 1)[-1].casefold()
             if local_k.startswith("on"):
                 findings.append(f"{rel}: forbidden event handler attribute {local_k}")
-            if "javascript:" in attr_v.casefold():
-                findings.append(f"{rel}: forbidden javascript: URI in {local_k}")
-            if _EXT_URI_RE.search(attr_v):
-                findings.append(f"{rel}: forbidden external URI in {local_k}")
+            bad_uri = _find_forbidden_uri(attr_v)
+            if bad_uri:
+                findings.append(f"{rel}: forbidden URI scheme {bad_uri} in {local_k}")
             color_chunks.append(attr_v)
         for txt in (elem.text, elem.tail):
             if txt:
-                if "javascript:" in txt.casefold():
-                    findings.append(f"{rel}: forbidden javascript: in <{tag}> text")
-                if _EXT_URI_RE.search(txt):
-                    findings.append(f"{rel}: forbidden external URI in <{tag}> text")
+                bad_uri = _find_forbidden_uri(txt)
+                if bad_uri:
+                    findings.append(f"{rel}: forbidden URI scheme {bad_uri} in <{tag}> text")
                 if tag == "style":
-                    if "@keyframes" in txt or "animation:" in txt:
-                        has_animation = True
-                    if "@media (prefers-reduced-motion: no-preference)" in txt:
-                        has_reduced_motion_guard = True
+                    outside_prm = _strip_reduced_motion_media_blocks(txt)
+                    if _CSS_ANIM_RE.search(outside_prm):
+                        has_unguarded_animation = True
                 color_chunks.append(txt)
 
     if require_white_tile and not has_white_tile:
         findings.append(f"{rel}: missing #FFFFFF Calm Canvas tile plate")
     if require_dual_region_lockup and not (has_path and has_text):
         findings.append(f"{rel}: horizontal lockup failed dual-region ink recall (missing symbol path or wordmark text)")
-    if has_animation and not has_reduced_motion_guard:
+    if has_unguarded_animation:
         findings.append(f"{rel}: CSS animation must be wrapped in @media (prefers-reduced-motion: no-preference)")
 
     colors = _extract_colors("\n".join(color_chunks))
@@ -200,8 +249,8 @@ def audit_caliber_brand(root: Path = ROOT) -> list[str]:
             if str(colors.get(key) or "").upper() != wanted:
                 findings.append(f"palette.json missing/mismatched token {key} != {wanted}")
 
-    # 2. docs/brand/*.svg audit
-    brand_svgs = sorted(brand_dir.glob("*.svg")) if brand_dir.is_dir() else []
+    # 2. docs/brand/**/*.svg audit (recursive)
+    brand_svgs = sorted(brand_dir.rglob("*.svg")) if brand_dir.is_dir() else []
     if not brand_svgs:
         findings.append("no SVGs found under docs/brand")
     for svg in brand_svgs:
@@ -231,9 +280,12 @@ def audit_caliber_brand(root: Path = ROOT) -> list[str]:
         for label, entry in assets.items():
             if not isinstance(entry, dict):
                 continue
-            rel_p = Path(str(entry.get("path") or "")).as_posix()
+            raw_rel = str(entry.get("path") or "")
+            target = _safe_contained(brand_dir, raw_rel, f"brand-manifest:{label}", findings)
+            if target is None:
+                continue
+            rel_p = target.relative_to(brand_dir).as_posix()
             manifest_svgs.add(rel_p)
-            target = brand_dir / rel_p
             if not target.is_file():
                 findings.append(f"brand-manifest:{label}: missing docs/brand/{rel_p}")
                 continue
@@ -253,27 +305,34 @@ def audit_caliber_brand(root: Path = ROOT) -> list[str]:
 
         rem = manifest.get("remotion_studio_public") or {}
         fav_entry = rem.get("favicon_svg") or {}
-        fav_path = root / str(fav_entry.get("path") or "")
+        fav_path = _safe_contained(root, str(fav_entry.get("path") or ""), "brand-manifest:remotion_studio_public.favicon_svg", findings)
         docs_fav = brand_dir / "favicon.svg"
-        if not fav_path.is_file():
-            findings.append(f"missing Remotion Studio favicon: {fav_entry.get('path')}")
-        else:
-            fav_bytes = fav_path.read_bytes()
-            if hashlib.sha256(fav_bytes).hexdigest() != fav_entry.get("sha256"):
-                findings.append("Remotion Studio public/favicon.svg sha256 mismatch")
-            if docs_fav.is_file() and fav_bytes != docs_fav.read_bytes():
-                findings.append("Remotion Studio public/favicon.svg does not match docs/brand/favicon.svg")
+        if fav_path is not None:
+            if not fav_path.is_file():
+                findings.append(f"missing Remotion Studio favicon: {fav_entry.get('path')}")
+            else:
+                fav_bytes = fav_path.read_bytes()
+                if hashlib.sha256(fav_bytes).hexdigest() != fav_entry.get("sha256"):
+                    findings.append("Remotion Studio public/favicon.svg sha256 mismatch")
+                if docs_fav.is_file() and fav_bytes != docs_fav.read_bytes():
+                    findings.append("Remotion Studio public/favicon.svg does not match docs/brand/favicon.svg")
 
         apple_entry = rem.get("apple_touch_icon_png") or {}
-        apple_path = root / str(apple_entry.get("path") or "")
-        if not apple_path.is_file():
-            findings.append(f"missing Remotion Studio apple-touch-icon.png: {apple_entry.get('path')}")
-        else:
-            apple_bytes = apple_path.read_bytes()
-            if hashlib.sha256(apple_bytes).hexdigest() != apple_entry.get("sha256"):
-                findings.append("Remotion Studio public/apple-touch-icon.png sha256 mismatch")
-            if _png_dimensions(apple_bytes) != (180, 180):
-                findings.append(f"Remotion Studio apple-touch-icon.png expected 180x180, got {_png_dimensions(apple_bytes)}")
+        apple_path = _safe_contained(
+            root,
+            str(apple_entry.get("path") or ""),
+            "brand-manifest:remotion_studio_public.apple_touch_icon_png",
+            findings,
+        )
+        if apple_path is not None:
+            if not apple_path.is_file():
+                findings.append(f"missing Remotion Studio apple-touch-icon.png: {apple_entry.get('path')}")
+            else:
+                apple_bytes = apple_path.read_bytes()
+                if hashlib.sha256(apple_bytes).hexdigest() != apple_entry.get("sha256"):
+                    findings.append("Remotion Studio public/apple-touch-icon.png sha256 mismatch")
+                if _png_dimensions(apple_bytes) != (180, 180):
+                    findings.append(f"Remotion Studio apple-touch-icon.png expected 180x180, got {_png_dimensions(apple_bytes)}")
 
     # 4. shared/brand-logos/registry.json & first-party Caliber v2.0 SVGs
     reg_path = root / "shared" / "brand-logos" / "registry.json"
@@ -304,7 +363,9 @@ def audit_caliber_brand(root: Path = ROOT) -> list[str]:
             for vkey, vinfo in binfo.items():
                 if not isinstance(vinfo, dict) or "file" not in vinfo or "sha256" not in vinfo:
                     continue
-                target = logos_root / vinfo["file"]
+                target = _safe_contained(logos_root, str(vinfo["file"]), f"registry:{brand_key}.{vkey}", findings)
+                if target is None:
+                    continue
                 if not target.is_file():
                     findings.append(f"registry:{brand_key}.{vkey}: missing {vinfo['file']}")
                     continue

@@ -485,6 +485,40 @@ class TestBrandLogoAuthenticity(unittest.TestCase):
         bash_check = subprocess.run(["bash", "-n", str(RENDER_SHORT_SH)], capture_output=True, text=True, check=False)
         self.assertEqual(bash_check.returncode, 0, bash_check.stderr)
 
+    def test_spaced_and_hyphenated_logos_shown_require_verified_svg_and_independent_caliber_policy(self) -> None:
+        with tempfile.TemporaryDirectory() as td:
+            pack = _make_valid_pack(Path(td), aspect="16:9", include_shaft=False)
+            plan_path = pack / "plan" / "plan.yaml"
+            plan = yaml.safe_load(plan_path.read_text(encoding="utf-8"))
+            plan["beats"][0]["logos_shown"] = ["Chaos Cut", "chaos-control"]
+            plan_path.write_text(yaml.safe_dump(plan, sort_keys=False), encoding="utf-8")
+            res = subprocess.run(
+                [sys.executable, str(CHECK_SCRIPT), "--registry", str(REGISTRY_PATH), "--pack-dir", str(pack), "--plan", str(plan_path)],
+                capture_output=True,
+                text=True,
+                check=False,
+            )
+            self.assertEqual(res.returncode, 2, res.stdout)
+            self.assertIn("Plan references 'chaoscut'", res.stdout)
+            self.assertIn("Plan references 'chaoscontrol'", res.stdout)
+
+            # P2-3: caliber_tile_bg and automatest_plate_bg are checked independently
+            reg_bad = json.loads(REGISTRY_PATH.read_text(encoding="utf-8"))
+            reg_bad["policy"]["caliber_tile_bg"] = "#0F172A"
+            reg_bad["policy"]["automatest_plate_bg"] = "#FFFFFF"
+            bad_reg_path = Path(td) / "registry_bad_tile.json"
+            bad_reg_path.write_text(json.dumps(reg_bad, indent=2), encoding="utf-8")
+            plan["beats"][0]["logos_shown"] = []
+            plan_path.write_text(yaml.safe_dump(plan, sort_keys=False), encoding="utf-8")
+            res2 = subprocess.run(
+                [sys.executable, str(CHECK_SCRIPT), "--registry", str(bad_reg_path), "--pack-dir", str(pack), "--plan", str(plan_path)],
+                capture_output=True,
+                text=True,
+                check=False,
+            )
+            self.assertEqual(res2.returncode, 2, res2.stdout)
+            self.assertIn("caliber_tile_bg", res2.stdout)
+
 
 if __name__ == "__main__":
     unittest.main()

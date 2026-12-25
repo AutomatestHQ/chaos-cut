@@ -33,6 +33,10 @@ _CALIBER_LEGACY_HEX = ("#06080D", "#10141C", "#FF3B4D")
 _CALIBER_SAPPHIRE = "#005596"
 _CALIBER_GARNET = "#C4162A"
 _CALIBER_TITANIUM = "#526378"
+_FORBIDDEN_SVG_TAGS = frozenset({"script", "foreignobject", "image", "iframe", "object", "embed", "feimage"})
+_SMIL_SVG_TAGS = frozenset({"animate", "animatetransform", "animatemotion", "set"})
+_FORBIDDEN_URI_SCHEMES = ("javascript:", "vbscript:", "data:", "http://", "https://")
+_WS_CTRL_RE = re.compile(r"[\s\x00-\x1f]+")
 
 sys.path.insert(0, str(REPO_ROOT / "shared" / "scripts"))
 import brand_overlay_paths  # noqa: E402  (brand logos may live in a private overlay)
@@ -302,6 +306,40 @@ def _extract_svg_colors(text: str) -> set[str]:
     return out
 
 
+def _find_forbidden_uri(val: str) -> str | None:
+    compact = _WS_CTRL_RE.sub("", val).casefold()
+    for scheme in _FORBIDDEN_URI_SCHEMES:
+        if scheme in compact:
+            return scheme
+    return None
+
+
+def _resolve_contained_logo_path(rel_path: str, root: Path, label: str, failures: list[str]) -> Path | None:
+    raw = str(rel_path or "").strip()
+    p = Path(raw)
+    if not raw or p.is_absolute() or ".." in p.parts:
+        failures.append(f"{label}: unsafe or non-relative logo path ({rel_path!r})")
+        return None
+    try:
+        fpath = brand_overlay_paths.legacy_path(raw, root)
+    except ValueError as exc:
+        failures.append(f"{label}: {exc}")
+        return None
+    try:
+        resolved = fpath.resolve()
+        try:
+            resolved.relative_to(root.resolve())
+            return fpath
+        except ValueError:
+            if brand_overlay_paths._is_within_any_overlay(fpath):
+                return fpath
+            failures.append(f"{label}: resolved path escapes root/overlay ({rel_path!r})")
+            return None
+    except OSError as exc:
+        failures.append(f"{label}: invalid logo path ({exc})")
+        return None
+
+
 def _check_caliber_svg(svg_path: Path, label: str, *, is_shaft: bool, is_lockup: bool, failures: list[str]) -> None:
     try:
         tree = ET.fromstring(svg_path.read_text(encoding="utf-8"))
@@ -323,6 +361,11 @@ def _check_caliber_svg(svg_path: Path, label: str, *, is_shaft: bool, is_lockup:
     color_chunks: list[str] = []
     for elem in tree.iter():
         tag = elem.tag.rsplit("}", 1)[-1]
+        low_tag = tag.casefold()
+        if low_tag in _FORBIDDEN_SVG_TAGS:
+            failures.append(f"caliber:{label}: forbidden SVG element <{tag}>")
+        if low_tag in _SMIL_SVG_TAGS:
+            failures.append(f"caliber:{label}: forbidden SMIL animation element <{tag}>")
         if tag == "rect":
             fill = str(elem.attrib.get("fill") or "").strip().upper()
             if fill in ("#FFFFFF", "#FFF"):
@@ -337,10 +380,25 @@ def _check_caliber_svg(svg_path: Path, label: str, *, is_shaft: bool, is_lockup:
         elif tag == "g" and str(elem.attrib.get("id") or "").strip().lower() == "wordmark":
             if any(ch.tag.rsplit("}", 1)[-1] == "path" for ch in elem.iter()):
                 has_wordmark = True
-        for v in elem.attrib.values():
-            color_chunks.append(v)
+        for attr_k, attr_v in elem.attrib.items():
+            local_k = attr_k.rsplit("}", 1)[-1].casefold()
+            if local_k.startswith("on"):
+                failures.append(f"caliber:{label}: forbidden event handler attribute {local_k}")
+            bad_uri = _find_forbidden_uri(attr_v)
+            if bad_uri:
+                failures.append(f"caliber:{label}: forbidden URI scheme {bad_uri} in {local_k}")
+            color_chunks.append(attr_v)
         if elem.text:
+            bad_uri = _find_forbidden_uri(elem.text)
+            if bad_uri:
+                failures.append(f"caliber:{label}: forbidden URI scheme {bad_uri} in <{tag}> text")
             color_chunks.append(elem.text)
+        if elem.tail and elem.tail.strip():
+            bad_uri = _find_forbidden_uri(elem.tail)
+            if bad_uri:
+                failures.append(f"caliber:{label}: forbidden URI scheme {bad_uri} in <{tag}> tail")
+            failures.append(f"caliber:{label}: unexpected trailing text after <{tag}>")
+            color_chunks.append(elem.tail)
 
     if not has_white_tile:
         failures.append(f"caliber:{label}: missing #FFFFFF Calm Canvas tile plate")
@@ -358,6 +416,20 @@ def _check_caliber_svg(svg_path: Path, label: str, *, is_shaft: bool, is_lockup:
             failures.append(f"caliber:{label}: forbidden Anodized Titanium {_CALIBER_TITANIUM} in SHAFT mark")
     elif _CALIBER_SAPPHIRE in colors:
         failures.append(f"caliber:{label}: forbidden Krypton Sapphire {_CALIBER_SAPPHIRE} in Chaos* mark")
+
+
+def _iter_entry_items(entries: object) -> list[tuple[str, dict[str, Any]]]:
+    out: list[tuple[str, dict[str, Any]]] = []
+    if isinstance(entries, dict):
+        for k, v in entries.items():
+            if isinstance(v, dict):
+                out.append((str(k), v))
+    elif isinstance(entries, list):
+        for idx, v in enumerate(entries):
+            if isinstance(v, dict):
+                key = str(v.get("name") or v.get("id") or idx)
+                out.append((key, v))
+    return out
 
 
 def _check_caliber_v2(kit: dict[str, Any], root: Path, failures: list[str]) -> None:
@@ -379,35 +451,47 @@ def _check_caliber_v2(kit: dict[str, Any], root: Path, failures: list[str]) -> N
         if str(cal_pal.get("tile_keyline") or "").strip().upper() != "#CBD5E1":
             failures.append("caliber: caliber_palette.tile_keyline must be #CBD5E1")
 
-    usage = (kit.get("logos") or {}).get("usage_rules") if isinstance(kit.get("logos"), dict) else None
+    logos_block = kit.get("logos")
+    usage = logos_block.get("usage_rules") if isinstance(logos_block, dict) else None
     if isinstance(usage, dict):
         if str(usage.get("plate_background") or "").strip().upper() != "#FFFFFF":
             failures.append("caliber: logos.usage_rules.plate_background must be #FFFFFF")
+
+    if isinstance(logos_block, dict):
+        for sub_name in ("entries", "caliber_v1"):
+            for entry_key, entry in _iter_entry_items(logos_block.get(sub_name)):
+                rel_p = entry.get("path")
+                if not isinstance(rel_p, str) or not rel_p.lower().endswith(".svg"):
+                    continue
+                label = f"logos.{sub_name}.{entry_key}"
+                fpath = _resolve_contained_logo_path(rel_p, root, label, failures)
+                if fpath is not None and fpath.is_file():
+                    _check_caliber_svg(
+                        fpath,
+                        label,
+                        is_shaft=False,
+                        is_lockup="lockup" in entry_key.lower(),
+                        failures=failures,
+                    )
 
     related = kit.get("related_marks")
     if isinstance(related, dict):
         for brand_key, brand_block in related.items():
             if not isinstance(brand_block, dict):
                 continue
-            entries = brand_block.get("entries")
-            if not isinstance(entries, dict):
-                continue
             is_shaft = "shaft" in str(brand_key).lower()
-            for entry_key, entry in entries.items():
-                if not isinstance(entry, dict):
-                    continue
+            for entry_key, entry in _iter_entry_items(brand_block.get("entries")):
                 rel_p = entry.get("path")
                 if not isinstance(rel_p, str) or not rel_p.lower().endswith(".svg"):
                     continue
-                fpath = Path(rel_p)
-                if not fpath.is_absolute():
-                    fpath = brand_overlay_paths.legacy_path(rel_p, root)
-                if fpath.is_file():
+                label = f"related_marks.{brand_key}.{entry_key}"
+                fpath = _resolve_contained_logo_path(rel_p, root, label, failures)
+                if fpath is not None and fpath.is_file():
                     _check_caliber_svg(
                         fpath,
-                        f"related_marks.{brand_key}.{entry_key}",
+                        label,
                         is_shaft=is_shaft,
-                        is_lockup="lockup" in str(entry_key).lower(),
+                        is_lockup="lockup" in entry_key.lower() or "lockup" in rel_p.lower(),
                         failures=failures,
                     )
 
@@ -489,9 +573,9 @@ def validate_kit(
             failures.append(f"{label}: missing path in kit")
             continue
 
-        file_path = Path(rel_path)
-        if not file_path.is_absolute():
-            file_path = brand_overlay_paths.legacy_path(rel_path, root)
+        file_path = _resolve_contained_logo_path(rel_path, root, label, failures)
+        if file_path is None:
+            continue
         if not file_path.is_file():
             failures.append(f"{label}: logo file does not exist ({rel_path})")
             continue

@@ -421,8 +421,10 @@ def validate_registry_and_pack(registry_path: Path, pack_dir: Path, plan_path: P
     if policy.get("typography_only_fallback_when_official_logo_exists", True):
         errors.append("Registry policy must set typography_only_fallback_when_official_logo_exists=false.")
     if policy.get("design_system") == "caliber-v2":
-        if str(policy.get("caliber_tile_bg") or policy.get("automatest_plate_bg") or "").strip().upper() != "#FFFFFF":
-            errors.append("Caliber v2.0 registry policy must set caliber_tile_bg/automatest_plate_bg to #FFFFFF.")
+        if str(policy.get("caliber_tile_bg") or "").strip().upper() != "#FFFFFF":
+            errors.append("Caliber v2.0 registry policy must set caliber_tile_bg to #FFFFFF.")
+        if str(policy.get("automatest_plate_bg") or "").strip().upper() != "#FFFFFF":
+            errors.append("Caliber v2.0 registry policy must set automatest_plate_bg to #FFFFFF.")
 
     fp_meta = _canonical_first_party_hashes(reg)
     alias_map = _build_tool_alias_map(reg)
@@ -472,13 +474,13 @@ def validate_registry_and_pack(registry_path: Path, pack_dir: Path, plan_path: P
             if ":" in str(logo):
                 referenced_brands.add(str(logo).split(":", 1)[0].lower())
         for logo in beat.get("logos_shown") or []:
-            low = str(logo).lower()
-            if "chaosengine" in low:
+            compact = re.sub(r"[\s-]+", "", str(logo).lower())
+            if "chaosengine" in compact:
                 referenced_brands.add("chaosengine")
-            if "shaft" in low:
+            if "shaft" in compact:
                 referenced_brands.add("shaft-engine")
             for sibling in ("chaosterminal", "chaoscontrol", "chaoscut", "chaoshub"):
-                if sibling in low:
+                if sibling in compact:
                     referenced_brands.add(sibling)
 
     fp_brands = reg.get("first_party_brands") or {}
