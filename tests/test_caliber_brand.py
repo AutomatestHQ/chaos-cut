@@ -266,6 +266,96 @@ class TestCaliberBrand(unittest.TestCase):
         self.assertIn("safeLightWashHex", tsx)
         self.assertNotIn("${lightWashHex}", tsx)
 
+    def test_rejects_legacy_hex_in_templates_and_navy_dark_slab(self) -> None:
+        with tempfile.TemporaryDirectory() as td:
+            root = Path(td)
+            _copy_brand_subset(root)
+            (root / "shared" / "remotion").mkdir(parents=True)
+            (root / "shared" / "remotion" / "Leak.tsx").write_text(
+                'export const C = { bg: "#00263F", fg: "rgba(6, 8, 13, 0.9)" };\n',
+                encoding="utf-8",
+            )
+            dark_svg = root / "docs" / "brand" / "lockup-dark.svg"
+            dark_svg.write_text(
+                dark_svg.read_text(encoding="utf-8").replace(
+                    '<rect width="2400" height="1024" fill="#0F172A"/>',
+                    '<rect width="2400" height="1024" fill="#00335C"/>',
+                ),
+                encoding="utf-8",
+            )
+            findings = caliber_mod.audit_caliber_brand(root)
+            self.assertTrue(any("Leak.tsx: banned legacy hex(es)" in f and "#00263F" in f and "#06080D" in f for f in findings), findings)
+            self.assertTrue(any("full dark-mode background slab uses #00335C" in f for f in findings), findings)
+
+    def test_rejects_legacy_hex_in_neutral_brand_json(self) -> None:
+        with tempfile.TemporaryDirectory() as td:
+            root = Path(td)
+            _copy_brand_subset(root)
+            bj = root / "shared" / "brand" / "brand.json"
+            data = json.loads(bj.read_text(encoding="utf-8"))
+            data["colors"]["primary"] = "#0060A8"
+            bj.write_text(json.dumps(data, indent=2), encoding="utf-8")
+            findings = caliber_mod.audit_caliber_brand(root)
+            self.assertTrue(any("shared/brand/brand.json: banned legacy hex #0060A8" in f for f in findings), findings)
+
+    def test_scanner_handles_alpha_hsl_docs_svg_slabs_and_symlinks(self) -> None:
+        with tempfile.TemporaryDirectory() as td:
+            root = Path(td)
+            _copy_brand_subset(root)
+            rem = root / "shared" / "remotion"
+            rem.mkdir(parents=True)
+            (rem / "AlphaHsl.tsx").write_text(
+                'export const C = { a: "#06080DE6", b: "hsl(203.8, 100%, 12.35%)" };\n',
+                encoding="utf-8",
+            )
+            outside = root / "outside.tsx"
+            outside.write_text("export const x = 1;\n", encoding="utf-8")
+            (rem / "escape.tsx").symlink_to(outside)
+
+            # Extended banned hex inside docs/brand/*.svg must be caught
+            sym = root / "docs" / "brand" / "symbol-primary.svg"
+            sym.write_text(sym.read_text(encoding="utf-8").replace("#00335C", "#0060A8"), encoding="utf-8")
+
+            # Strip rect (height=20) and zero viewBox must NOT false-positive as full #00335C slab
+            logos = root / "shared" / "brand-logos"
+            strip_svg = logos / "strip-dark.svg"
+            strip_svg.write_text(
+                '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100">'
+                '<rect width="100%" height="20" fill="#00335C"/></svg>',
+                encoding="utf-8",
+            )
+            zero_vb = logos / "zero-dark.svg"
+            zero_vb.write_text(
+                '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 0 0">'
+                '<rect width="10" height="10" fill="#00335C"/></svg>',
+                encoding="utf-8",
+            )
+            mixed_slab = logos / "mixed-dark.svg"
+            mixed_slab.write_text(
+                '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 2400 1024">'
+                '<rect width="2400px" height="100%" style="fill:#00335C"/></svg>',
+                encoding="utf-8",
+            )
+            css_slab = logos / "css-dark.svg"
+            css_slab.write_text(
+                '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100">'
+                '<style>.bg{fill:#00335C}</style>'
+                '<rect class="bg" style="width:100%;height:100%"/></svg>',
+                encoding="utf-8",
+            )
+            bad_xml = logos / "broken-dark.svg"
+            bad_xml.write_text('<svg xmlns="http://www.w3.org/2000/svg"><rect>', encoding="utf-8")
+
+            findings = caliber_mod.audit_caliber_brand(root)
+            self.assertTrue(any("AlphaHsl.tsx" in f and "#06080D" in f and "#00263F" in f for f in findings), findings)
+            self.assertTrue(any("escape.tsx: symlink forbidden" in f for f in findings), findings)
+            self.assertTrue(any("symbol-primary.svg: banned legacy hex(es) ['#0060A8']" in f for f in findings), findings)
+            self.assertTrue(any("mixed-dark.svg: full dark-mode background slab uses #00335C" in f for f in findings), findings)
+            self.assertTrue(any("css-dark.svg: full dark-mode background slab uses #00335C" in f for f in findings), findings)
+            self.assertTrue(any("broken-dark.svg: invalid XML" in f for f in findings), findings)
+            self.assertFalse(any("strip-dark.svg" in f for f in findings), findings)
+            self.assertFalse(any("zero-dark.svg" in f for f in findings), findings)
+
 
 if __name__ == "__main__":
     unittest.main()

@@ -135,7 +135,7 @@ def _make_animated_gfx_mp4(path, dur=DUR, fps=FPS):
         _kit_rgb('automatest', 'grid'),
         _kit_rgb('quantum', 'bgTop'),
         _kit_rgb('quantum', 'grid'),
-        _kit_rgb('quantum', 'accent'),
+        _kit_rgb('quantum', 'danger'),
     ]
     accent = _kit_rgb('automatest', 'accent')
     ink = _kit_rgb('automatest', 'ink')

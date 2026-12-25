@@ -37,8 +37,8 @@ Moves between visible states use a 15-frame spring. Into or out of S3, S5 and S0
 
 ## Palettes
 - Source of truth: `brand-kit.json` (scenes and QA contrast pairs read it; no colour literals in scene code).
-- **Automatest:** #00335C, #00263F, #0060A8, #F2F7FC, amber #FFB547, red #AF0505.
-- **Quantum:** #06080D, #10141C, #F2F7FF, ion #2F7DFF, cyan #61D4FF, red #FF3B4D.
+- **Automatest:** #0F172A, #0B1120, #162033, #005596, #FFFFFF, accent #CBD5E1, danger #C4162A.
+- **Quantum:** #0F172A, #162033, #1E293B, #FFFFFF, titanium #526378, accent #CBD5E1, danger #C4162A.
 - **Font:** IBM Plex Sans.
 
 ## Backgrounds and inserts

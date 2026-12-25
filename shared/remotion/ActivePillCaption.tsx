@@ -30,7 +30,7 @@ export const ActivePillCaption: React.FC<{
 }> = ({
   pills,
   highlightHex = "#FFD54F",
-  pillBackground = "rgba(16, 20, 28, 0.86)",
+  pillBackground = "rgba(15, 23, 42, 0.86)",
   direction,
   bottomOffsetPx = 425,
   fontSizePx = 64,
@@ -85,7 +85,7 @@ export const ActivePillCaption: React.FC<{
           borderRadius: 20,
           backgroundColor: pillBackground,
           backdropFilter: "blur(12px)",
-          border: "3px solid #3A3F40",
+          border: "3px solid #334155",
           unicodeBidi: "plaintext",
           transform: `translateY(${(1 - pop) * 10}px) scale(${0.96 + 0.04 * pop})`,
         }}

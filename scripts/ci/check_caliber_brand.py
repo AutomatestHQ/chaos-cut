@@ -29,6 +29,49 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
 LEGACY_HEX = ("#06080D", "#10141C", "#FF3B4D")
+BANNED_LEGACY_HEX = frozenset(
+    {
+        "#06080D",
+        "#10141C",
+        "#161C28",
+        "#F2F7FF",
+        "#FF3B4D",
+        "#2F7DFF",
+        "#61D4FF",
+        "#1B5FD6",
+        "#0A6FBF",
+        "#0060A8",
+        "#006EC0",
+        "#0162AB",
+        "#00E5FF",
+        "#474747",
+        "#484848",
+        "#083344",
+        "#06B6D4",
+        "#0B1220",
+        "#07111F",
+        "#102A31",
+        "#00263F",
+        "#AF0505",
+        "#FFB547",
+        "#FFC46B",
+        "#7FD8C4",
+        "#4CC2FF",
+        "#8CC8FF",
+        "#7CC4FA",
+        "#F5FDFF",
+        "#DFF5F4",
+        "#0EA5E9",
+        "#14B8A6",
+    }
+)
+_TEMPLATE_SCAN_SPECS = (
+    ("shared/remotion", {".ts", ".tsx", ".css", ".json"}),
+    ("shared/remotion-template", {".ts", ".tsx", ".css", ".json"}),
+    ("shared/brand-logos", {".svg", ".json"}),
+    ("shared/templates", {".svg", ".json", ".ts", ".tsx", ".css", ".md"}),
+    ("skills/brand-kit-manifest/templates", {".json"}),
+)
 SAPPHIRE = "#005596"
 GARNET = "#C4162A"
 TITANIUM = "#526378"
@@ -47,8 +90,10 @@ _SMIL_TAGS = frozenset({"animate", "animatetransform", "animatemotion", "set"})
 _FORBIDDEN_URI_SCHEMES = ("javascript:", "vbscript:", "data:", "http://", "https://")
 _WS_CTRL_RE = re.compile(r"[\s\x00-\x1f]+")
 _HEX_RE = re.compile(r"(?<![0-9A-Za-z])#([0-9A-Fa-f]{8}|[0-9A-Fa-f]{6}|[0-9A-Fa-f]{3})(?![0-9A-Za-z])")
-_RGB_RE = re.compile(r"rgba?\(\s*([0-9.]+%?)\s*[,\s]\s*([0-9.]+%?)\s*[,\s]\s*([0-9.]+%?)(?:[^)]*)\)", re.I)
-_HSL_RE = re.compile(r"hsla?\(\s*([0-9.]+)(?:deg)?\s*[,\s]\s*([0-9.]+)%\s*[,\s]\s*([0-9.]+)%(?:[^)]*)\)", re.I)
+_RGB_RE = re.compile(r"rgba?\(\s*(\d+(?:\.\d+)?%?)(?:,\s*|\s+)(\d+(?:\.\d+)?%?)(?:,\s*|\s+)(\d+(?:\.\d+)?%?)(?:[^)]*)\)", re.I)
+_HSL_RE = re.compile(r"hsla?\(\s*(\d+(?:\.\d+)?)(?:deg)?(?:,\s*|\s+)(\d+(?:\.\d+)?)%(?:,\s*|\s+)(\d+(?:\.\d+)?)%(?:[^)]*)\)", re.I)
+_CSS_CLASS_RULE_RE = re.compile(r"\.([A-Za-z_][A-Za-z0-9_-]*)\s*\{([^}]*)\}")
+_CSS_DECL_RE = re.compile(r"\b(width|height|fill)\s*:\s*([^;]+)", re.I)
 _MEDIA_PRM_RE = re.compile(r"@media\s*\(\s*prefers-reduced-motion\s*:\s*no-preference\s*\)\s*\{", re.I)
 _CSS_ANIM_RE = re.compile(r"(?:@keyframes\b|\banimation(?:-name)?\s*:)", re.I)
 
@@ -193,6 +238,62 @@ def _png_dimensions(data: bytes) -> tuple[int, int] | None:
     return int(w), int(h)
 
 
+def _covers_axis(raw: str, vb_span: float | None) -> bool:
+    """Return True when an SVG rect axis dimension covers >= 90% of the canvas."""
+    s = str(raw or "").strip().lower()
+    if not s:
+        return False
+    if s.endswith("%"):
+        try:
+            return float(s[:-1]) >= 90.0
+        except ValueError:
+            return False
+    if s.endswith("px"):
+        s = s[:-2].strip()
+    try:
+        val = float(s)
+    except ValueError:
+        return False
+    return bool(vb_span is not None and vb_span > 0 and val >= 0.9 * vb_span)
+
+
+def _check_navy_dark_slab(tree: ET.Element, rel: str, findings: list[str]) -> None:
+    """Flag full-canvas #00335C background slabs inside *-dark.svg assets."""
+    vb_parts = (tree.attrib.get("viewBox") or "").replace(",", " ").split()
+    vb_w: float | None = None
+    vb_h: float | None = None
+    if len(vb_parts) == 4:
+        try:
+            cand_w, cand_h = float(vb_parts[2]), float(vb_parts[3])
+            if cand_w > 0 and cand_h > 0:
+                vb_w, vb_h = cand_w, cand_h
+        except ValueError:
+            vb_w, vb_h = None, None
+    css_class_fills: dict[str, set[str]] = {}
+    for elem in tree.iter():
+        if elem.tag.rsplit("}", 1)[-1] == "style" and elem.text:
+            cleaned_css, _ = _strip_css_comments(elem.text)
+            for m in _CSS_CLASS_RULE_RE.finditer(cleaned_css):
+                cls_name, body = m.group(1), m.group(2)
+                for dm in _CSS_DECL_RE.finditer(body):
+                    if dm.group(1).lower() == "fill":
+                        css_class_fills.setdefault(cls_name, set()).update(_extract_colors(dm.group(2)))
+    for elem in tree.iter():
+        if elem.tag.rsplit("}", 1)[-1] != "rect":
+            continue
+        style_text = str(elem.attrib.get("style") or "")
+        style_decls = {dm.group(1).lower(): dm.group(2).strip() for dm in _CSS_DECL_RE.finditer(style_text)}
+        fill_colors = _extract_colors(f"{elem.attrib.get('fill') or ''} {style_decls.get('fill') or ''}")
+        for cls_name in (elem.attrib.get("class") or "").split():
+            fill_colors.update(css_class_fills.get(cls_name, set()))
+        if "#00335C" not in fill_colors:
+            continue
+        raw_w = elem.attrib.get("width") or style_decls.get("width") or ""
+        raw_h = elem.attrib.get("height") or style_decls.get("height") or ""
+        if _covers_axis(raw_w, vb_w) and _covers_axis(raw_h, vb_h):
+            findings.append(f"{rel}: full dark-mode background slab uses #00335C instead of #0F172A Stealth Obsidian")
+
+
 def _audit_svg_tree(
     svg: Path,
     root: Path,
@@ -223,6 +324,9 @@ def _audit_svg_tree(
     has_path = False
     has_text = False
     has_unguarded_animation = False
+    is_dark_svg = svg.stem.endswith("-dark")
+    if is_dark_svg:
+        _check_navy_dark_slab(tree, rel, findings)
 
     for elem in tree.iter():
         tag = elem.tag.rsplit("}", 1)[-1]
@@ -232,7 +336,8 @@ def _audit_svg_tree(
         if low_tag in _SMIL_TAGS:
             findings.append(f"{rel}: forbidden SMIL animation element <{tag}>")
         if tag == "rect":
-            if str(elem.attrib.get("fill") or "").strip().upper() in ("#FFFFFF", "#FFF"):
+            rect_fill = str(elem.attrib.get("fill") or "").strip().upper()
+            if rect_fill in ("#FFFFFF", "#FFF"):
                 has_white_tile = True
         elif tag == "path":
             has_path = True
@@ -276,6 +381,9 @@ def _audit_svg_tree(
     for legacy in LEGACY_HEX:
         if legacy in colors:
             findings.append(f"{rel}: legacy Quantum Mandate hex {legacy} found")
+    extra_legacy = sorted((colors & BANNED_LEGACY_HEX) - set(LEGACY_HEX))
+    if extra_legacy:
+        findings.append(f"{rel}: banned legacy hex(es) {extra_legacy} found")
     if is_shaft:
         if GARNET in colors:
             findings.append(f"{rel}: forbidden Cyber Garnet {GARNET} in SHAFT asset")
@@ -460,6 +568,59 @@ def audit_caliber_brand(root: Path = ROOT) -> list[str]:
         for forbidden in ("drive_folder_id", "mohab", "omg-onemoregame", "one more game"):
             if forbidden in raw_neutral:
                 findings.append(f"shared/brand/brand.json contains non-neutral token {forbidden!r}")
+        neutral_legacy = sorted(_extract_colors(raw_neutral) & BANNED_LEGACY_HEX)
+        for bad_hex in neutral_legacy:
+            findings.append(f"shared/brand/brand.json: banned legacy hex {bad_hex} found")
+
+    # 6. Non-video templates, mentioned-tool SVGs, Remotion compositions & brand-kit examples
+    root_resolved = root.resolve()
+    for rel_dir, exts in _TEMPLATE_SCAN_SPECS:
+        base = root / rel_dir
+        if base.is_symlink():
+            findings.append(f"{rel_dir}: symlink forbidden for Caliber-scanned directory")
+            continue
+        if not base.is_dir():
+            continue
+        for fpath in sorted(base.rglob("*")):
+            rel_parts = fpath.relative_to(base).parts
+            if any(part in ("node_modules", "tests", "__pycache__") for part in rel_parts):
+                continue
+            if fpath.is_symlink():
+                rel_p = fpath.relative_to(root).as_posix()
+                findings.append(f"{rel_p}: symlink forbidden under Caliber-scanned directory")
+                continue
+            if not fpath.is_file() or fpath.suffix.lower() not in exts:
+                continue
+            if fpath.name == "package-lock.json":
+                continue
+            try:
+                fpath.resolve().relative_to(root_resolved)
+            except (OSError, ValueError):
+                rel_p = fpath.relative_to(root).as_posix()
+                findings.append(f"{rel_p}: path escapes repository root")
+                continue
+            rel_p = fpath.relative_to(root).as_posix()
+            is_extra_dark_svg = fpath.suffix.lower() == ".svg" and fpath.stem.endswith("-dark") and not (
+                rel_dir == "shared/brand-logos" and rel_parts and rel_parts[0] == "first-party"
+            )
+            if fpath.suffix.lower() == ".svg":
+                try:
+                    text = fpath.read_text(encoding="utf-8")
+                except UnicodeDecodeError as exc:
+                    findings.append(f"{rel_p}: invalid UTF-8 in SVG: {exc}")
+                    continue
+            else:
+                text = fpath.read_text(encoding="utf-8", errors="ignore")
+            hits = _extract_colors(text) & BANNED_LEGACY_HEX
+            if hits:
+                findings.append(f"{rel_p}: banned legacy hex(es) {sorted(hits)} found")
+            if is_extra_dark_svg:
+                try:
+                    tree = ET.fromstring(text)  # nosec B314 - repository brand SVGs only
+                except ET.ParseError as exc:
+                    findings.append(f"{rel_p}: invalid XML: {exc}")
+                    continue
+                _check_navy_dark_slab(tree, rel_p, findings)
 
     return findings
 

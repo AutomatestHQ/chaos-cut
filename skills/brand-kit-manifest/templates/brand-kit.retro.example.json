@@ -22,12 +22,12 @@
   },
   "colors": {
     "_note": "PLACEHOLDER palette - replace with the brand's real colours (from its logo/style guide). Keep text vs bg contrast >= 4.5:1.",
-    "bg": "#101418",
-    "surface": "#1A2026",
-    "line": "#2C353D",
-    "primary": "#3B82F6",
+    "bg": "#0F172A",
+    "surface": "#162033",
+    "line": "#334155",
+    "primary": "#334155",
     "text": "#FFFFFF",
-    "shadow": "#111111",
+    "shadow": "#0F172A",
     "gold": "#FACC15",
     "captionPlateRgb": [17, 17, 17],
     "captionDimOpacity": 0.62,
@@ -35,7 +35,7 @@
       "hot": "#F97316",
       "bad": "#EF4444",
       "good": "#22C55E",
-      "info": "#06B6D4"
+      "info": "#94A3B8"
     }
   },
   "fonts": {

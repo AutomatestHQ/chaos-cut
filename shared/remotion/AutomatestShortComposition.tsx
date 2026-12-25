@@ -27,13 +27,13 @@ export interface AutomatestShortProps {
 }
 
 export const AUTOMATEST_BRAND_V11 = {
-  blue: "#0060A8",
-  red: "#AF0505",
-  deepBlue: "#00335C",
-  nightNavy: "#00263F",
-  signalAmber: "#FFB547",
-  captionGold: "#FFD08A",
-  teal: "#00796B",
+  blue: "#005596",
+  red: "#C4162A",
+  deepBlue: "#162033",
+  nightNavy: "#0F172A",
+  signalAmber: "#FFFFFF",
+  captionGold: "#CBD5E1",
+  teal: "#334155",
 } as const;
 
 export const AutomatestShortComposition: React.FC<AutomatestShortProps> = ({
@@ -123,7 +123,7 @@ export const AutomatestShortComposition: React.FC<AutomatestShortProps> = ({
                   fontFamily: "'JetBrains Mono', monospace",
                   fontSize: 30,
                   lineHeight: 1.48,
-                  color: "#F2F5F8",
+                  color: "#FFFFFF",
                 }}
               >
                 {activeBeat.codeLines.slice(0, 7).map((ln, idx) => (
@@ -163,7 +163,7 @@ export const AutomatestShortComposition: React.FC<AutomatestShortProps> = ({
             width: 220,
             height: 220,
             borderRadius: 18,
-            backgroundColor: "rgba(0, 38, 63, 0.92)",
+            backgroundColor: "rgba(15, 23, 42, 0.92)",
             border: `3px solid ${isLedBlink ? AUTOMATEST_BRAND_V11.signalAmber : AUTOMATEST_BRAND_V11.blue}`,
             overflow: "hidden",
             transform: `translateY(${breatheOffsetPx}px)`,
@@ -184,7 +184,7 @@ export const AutomatestShortComposition: React.FC<AutomatestShortProps> = ({
             bottom: 430,
             left: 56,
             right: 162,
-            backgroundColor: "rgba(0, 38, 63, 0.95)",
+            backgroundColor: "rgba(15, 23, 42, 0.95)",
             borderRadius: 16,
             border: `2px solid ${AUTOMATEST_BRAND_V11.blue}`,
             padding: "18px 28px",
@@ -227,7 +227,7 @@ export const AutomatestShortComposition: React.FC<AutomatestShortProps> = ({
           style={{
             position: "absolute",
             top: 1090,
-            left: showRoboMohab ? 296 : 56,
+            left: activeBeat?.showRoboMohab && spriteCount > 0 ? 296 : 56,
             backgroundColor: AUTOMATEST_BRAND_V11.blue,
             color: "#FFFFFF",
             borderRadius: 999,
