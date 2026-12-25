@@ -43,6 +43,8 @@ __all__ = [
 ]
 
 _CTRL_RE = re.compile(r"[\x00-\x1F\x7F]")
+_FFMPEG_PROTO_RE = re.compile(r"^[A-Za-z][A-Za-z0-9+.-]*:")
+_FFMPEG_COMMA_PROTO_RE = re.compile(r"^[A-Za-z][A-Za-z0-9+.-]*,")
 
 
 def _as_finite_float(value: Any, name: str) -> float:
@@ -65,13 +67,30 @@ def _as_int(value: Any, name: str) -> int:
 
 def _validate_path_arg(path: str | Path, name: str) -> str:
     raw = os.fspath(path)
-    if not isinstance(raw, str) or not raw.strip():
+    if not isinstance(raw, str) or not raw:
         raise ValueError(f"{name} must be a non-empty path")
     if _CTRL_RE.search(raw):
         raise ValueError(f"{name} contains control characters")
-    if raw.startswith("-"):
+    if raw != raw.strip():
+        raise ValueError(f"{name} must not have leading or trailing whitespace")
+    if raw.lstrip().startswith("-"):
         raise ValueError(f"{name} must not start with '-' (option injection guard)")
+    if "://" in raw or _FFMPEG_PROTO_RE.match(raw) or _FFMPEG_COMMA_PROTO_RE.match(raw):
+        raise ValueError(f"{name} must be a local filesystem path, not a protocol/URI: {raw!r}")
+    parts = raw.replace("\\", "/").split("/")
+    if ".." in parts:
+        raise ValueError(f"{name} must not contain '..' path traversal components: {raw!r}")
     return raw
+
+
+def _norm_path_key(raw: str) -> str:
+    return os.path.normcase(os.path.normpath(os.path.abspath(raw)))
+
+
+def _require_distinct_paths(pairs: Sequence[tuple[str, str, str, str]]) -> None:
+    for a_name, a_val, b_name, b_val in pairs:
+        if _norm_path_key(a_val) == _norm_path_key(b_val):
+            raise ValueError(f"{a_name} and {b_name} must resolve to distinct paths ({a_val!r})")
 
 
 def _verify_regular_file(path: Path, name: str, *, require_nonempty: bool = False) -> os.stat_result:
@@ -96,8 +115,7 @@ def build_preclean_command(input_path: str | Path, output_path: str | Path) -> l
     """Build deterministic FFmpeg preclean command from house `cpu_failover_hd.preclean_vf`."""
     in_s = _validate_path_arg(input_path, "input_path")
     out_s = _validate_path_arg(output_path, "output_path")
-    if in_s == out_s:
-        raise ValueError("input_path and output_path must differ")
+    _require_distinct_paths([("input_path", in_s, "output_path", out_s)])
     vf = str(house_standards.get("cpu_failover_hd.preclean_vf"))
     return [
         "ffmpeg",
@@ -162,6 +180,21 @@ def build_stage3_audio_plan(
     bgm_out_s = _validate_path_arg(bgm_pocket_wav, "bgm_pocket_wav")
     mix_s = _validate_path_arg(mix_in, "mix_in")
     master_s = _validate_path_arg(master_out, "master_out")
+
+    _require_distinct_paths(
+        [
+            ("raw_media", raw_s, "voice_wav", voice_s),
+            ("raw_media", raw_s, "bgm_pocket_wav", bgm_out_s),
+            ("raw_media", raw_s, "master_out", master_s),
+            ("bgm_in", bgm_s, "bgm_pocket_wav", bgm_out_s),
+            ("bgm_in", bgm_s, "voice_wav", voice_s),
+            ("bgm_in", bgm_s, "master_out", master_s),
+            ("voice_wav", voice_s, "bgm_pocket_wav", bgm_out_s),
+            ("voice_wav", voice_s, "master_out", master_s),
+            ("bgm_pocket_wav", bgm_out_s, "master_out", master_s),
+            ("mix_in", mix_s, "master_out", master_s),
+        ]
+    )
 
     v_lufs = _as_finite_float(voice_target_lufs, "voice_target_lufs")
     if not (-24.0 <= v_lufs <= -10.0):
@@ -293,6 +326,22 @@ def build_srgb_luts(bins: Optional[int] = None) -> tuple[np.ndarray, np.ndarray]
     return np.clip(srgb_to_lin, 0.0, 1.0), np.clip(lin_to_srgb, 0.0, 1.0)
 
 
+def _apply_region_weighted_cas(lin: np.ndarray, cas_weight_map: np.ndarray) -> np.ndarray:
+    """Apply region-weighted AMD FidelityFX CAS in linear light (0.0 weight leaves pixels exact)."""
+    padded = np.pad(lin, ((1, 1), (1, 1), (0, 0)), mode="edge")
+    up = padded[:-2, 1:-1, :]
+    down = padded[2:, 1:-1, :]
+    left = padded[1:-1, :-2, :]
+    right = padded[1:-1, 2:, :]
+    mn = np.minimum(lin, np.minimum(np.minimum(up, down), np.minimum(left, right)))
+    mx = np.maximum(lin, np.maximum(np.maximum(up, down), np.maximum(left, right)))
+    amp = np.sqrt(np.clip(np.minimum(mn, 1.0 - mx) / np.maximum(mx, 1e-5), 0.0, 1.0))
+    w_map = np.clip(cas_weight_map.astype(np.float32), 0.0, 1.0)[:, :, None]
+    w_k = np.where(w_map > 0.0, -amp * (w_map * 0.20), 0.0)
+    sharpened = (lin + w_k * (up + down + left + right)) / (1.0 + 4.0 * w_k)
+    return np.where(w_map > 0.0, np.clip(sharpened, 0.0, 1.0), lin)
+
+
 def apply_formula_v93_frame_math(
     bgr_u8: np.ndarray,
     alpha_f32: np.ndarray,
@@ -305,13 +354,46 @@ def apply_formula_v93_frame_math(
     """Apply Formula v9.3 4-zone linear-light restoration, eyeglass guard, rim yellow despill & CAS."""
     if not isinstance(bgr_u8, np.ndarray) or bgr_u8.ndim != 3 or bgr_u8.shape[2] != 3:
         raise ValueError("bgr_u8 must be an (H, W, 3) ndarray")
+    if bgr_u8.dtype == np.bool_:
+        raise ValueError("bgr_u8 must be numeric, not bool")
     h, w = bgr_u8.shape[:2]
+    if h <= 0 or w <= 0:
+        raise ValueError("bgr_u8 must have positive width and height")
+    if not np.all(np.isfinite(bgr_u8)):
+        raise ValueError("bgr_u8 must contain only finite values")
     if not isinstance(alpha_f32, np.ndarray) or alpha_f32.shape != (h, w):
         raise ValueError("alpha_f32 must be an (H, W) ndarray matching bgr_u8")
-    if not np.all(np.isfinite(alpha_f32)):
-        raise ValueError("alpha_f32 must contain only finite values")
+    if alpha_f32.dtype == np.bool_ or not np.all(np.isfinite(alpha_f32)):
+        raise ValueError("alpha_f32 must contain only finite numeric values")
 
     hc = dict(house_standards.get("cpu_failover_hd")) if cfg is None else dict(cfg)
+    a_mot = _as_finite_float(hc["ema_alpha_motion"], "ema_alpha_motion")
+    a_hold = _as_finite_float(hc["ema_alpha_hold"], "ema_alpha_hold")
+    thr = _as_finite_float(hc["ema_diff_threshold"], "ema_diff_threshold")
+    if not (0.0 <= a_mot <= 1.0 and 0.0 <= a_hold <= 1.0 and 0.0 <= thr <= 1.0):
+        raise ValueError("ema_alpha_motion, ema_alpha_hold, and ema_diff_threshold must be in [0.0, 1.0]")
+
+    wb_raw = hc["wb_gains_bgr"]
+    if not isinstance(wb_raw, (list, tuple)) or len(wb_raw) != 3:
+        raise ValueError("wb_gains_bgr must be a 3-element BGR gain sequence")
+    wb_vals = [_as_finite_float(x, f"wb_gains_bgr[{i}]") for i, x in enumerate(wb_raw)]
+    if any(v <= 0.0 for v in wb_vals):
+        raise ValueError("wb_gains_bgr gains must be strictly positive")
+    wb = np.array(wb_vals, dtype=np.float32)
+
+    knee = _as_finite_float(hc["glare_knee_lin"], "glare_knee_lin")
+    if not (0.0 < knee < 1.0):
+        raise ValueError("glare_knee_lin must be strictly in (0.0, 1.0)")
+
+    cas = hc["cas_strengths"]
+    if not isinstance(cas, Mapping):
+        raise ValueError("cas_strengths must be a mapping")
+    s_detail = _as_finite_float(cas["detail"], "cas.detail")
+    s_torso = _as_finite_float(cas["torso"], "cas.torso")
+    s_skin = _as_finite_float(cas["skin"], "cas.skin")
+    if not (0.0 <= s_detail <= 1.0 and 0.0 <= s_torso <= 1.0 and 0.0 <= s_skin <= 1.0):
+        raise ValueError("cas_strengths values must be in [0.0, 1.0]")
+
     s2l, l2s = build_srgb_luts(_as_int(hc["lut_bins"], "lut_bins"))
     lut_max = float(len(s2l) - 1)
 
@@ -336,13 +418,10 @@ def apply_formula_v93_frame_math(
     if prev_alpha_f32 is not None:
         if prev_alpha_f32.shape != (h, w):
             raise ValueError("prev_alpha_f32 shape mismatch")
-        if not np.all(np.isfinite(prev_alpha_f32)):
-            raise ValueError("prev_alpha_f32 must contain only finite values")
+        if prev_alpha_f32.dtype == np.bool_ or not np.all(np.isfinite(prev_alpha_f32)):
+            raise ValueError("prev_alpha_f32 must contain only finite numeric values")
         prev_a = np.clip(prev_alpha_f32.astype(np.float32), 0.0, 1.0)
         diff = np.abs(alpha - prev_a)
-        a_mot = _as_finite_float(hc["ema_alpha_motion"], "ema_alpha_motion")
-        a_hold = _as_finite_float(hc["ema_alpha_hold"], "ema_alpha_hold")
-        thr = _as_finite_float(hc["ema_diff_threshold"], "ema_diff_threshold")
         ema_w = np.where(diff > thr, a_mot, a_hold).astype(np.float32)
         alpha = np.clip(ema_w * alpha + (1.0 - ema_w) * prev_a, 0.0, 1.0)
 
@@ -360,7 +439,6 @@ def apply_formula_v93_frame_math(
     lin = np.stack([b_ch, g_ch, r_ch], axis=-1)
 
     # 5. EMA Neutral Daylight WB + exposure lock
-    wb = np.array([_as_finite_float(x, "wb_gains_bgr") for x in hc["wb_gains_bgr"]], dtype=np.float32)
     target_face_lin = _as_finite_float(hc["target_face_lin"], "target_face_lin")
     if raw_face_lin is not None:
         face_l = _as_finite_float(raw_face_lin, "raw_face_lin")
@@ -372,22 +450,36 @@ def apply_formula_v93_frame_math(
     exp_gain = float(np.clip(target_face_lin / face_l, 1.15, 1.75))
     lin = lin * (wb[None, None, :] * exp_gain)
 
-    # 6. A0 shadow delight gated by black_anchor + 0.76 tanh eyeglass glare knee
+    # 6. A0 shadow delight gated by black_anchor + tanh eyeglass glare knee
     luma_lin = 0.0722 * lin[:, :, 0] + 0.7152 * lin[:, :, 1] + 0.2126 * lin[:, :, 2]
     black_anchor = np.clip((luma_lin - 0.012) / 0.042, 0.20, 1.0)
     shadow_lift = 1.0 + 0.08 * black_anchor * np.clip(1.0 - luma_lin / 0.25, 0.0, 1.0)
     lin = lin * shadow_lift[:, :, None]
 
-    knee = _as_finite_float(hc["glare_knee_lin"], "glare_knee_lin")
     over = np.maximum(0.0, lin - knee)
     lin = np.where(lin > knee, knee + (1.0 - knee) * np.tanh(over / max(1e-4, 1.0 - knee)), lin)
     lin = np.clip(lin, 0.0, 1.0)
 
-    # 7. Region-weighted CAS strictly LAST (0.0 background)
-    cas = hc["cas_strengths"]
-    s_detail = _as_finite_float(cas["detail"], "cas.detail")
-    s_torso = _as_finite_float(cas["torso"], "cas.torso")
-    s_skin = _as_finite_float(cas["skin"], "cas.skin")
+    # 7. Region-weighted AMD FidelityFX CAS strictly LAST (0.0 background)
+    cas_map = np.zeros((h, w), dtype=np.float32)
+    fg_mask = alpha > 0.02
+    cas_map[fg_mask] = s_torso
+    if face_box is not None:
+        fx, fy, fw, fh = (_as_int(v, "face_box") for v in face_box)
+        fy0, fy1 = max(0, fy), min(h, fy + max(0, fh))
+        fx0, fx1 = max(0, fx), min(w, fx + max(0, fw))
+        if fy1 > fy0 and fx1 > fx0:
+            skin_roi = np.zeros((h, w), dtype=bool)
+            skin_roi[fy0:fy1, fx0:fx1] = True
+            cas_map[skin_roi & fg_mask] = s_skin
+            # Eyes + lower-face detail band inside face_box gets s_detail
+            dy0 = max(0, fy + int(round(fh * 0.20)))
+            dy1 = min(h, fy + int(round(fh * 0.52)))
+            detail_roi = np.zeros((h, w), dtype=bool)
+            if dy1 > dy0:
+                detail_roi[dy0:dy1, fx0:fx1] = True
+            cas_map[detail_roi & fg_mask] = s_detail
+    lin = _apply_region_weighted_cas(lin, cas_map)
 
     lin_idx = np.clip(np.rint(lin * lut_max).astype(np.int32), 0, int(lut_max))
     srgb = l2s[lin_idx]
@@ -397,7 +489,10 @@ def apply_formula_v93_frame_math(
     y_plane = 0.0722 * out_u8[:, :, 0] + 0.7152 * out_u8[:, :, 1] + 0.2126 * out_u8[:, :, 2]
     fg_y = y_plane[alpha > 0.88]
     face_y_mean = float(np.mean(fg_y)) if fg_y.size else 0.0
-    rim_vals = (0.5 * (out_u8[:, :, 2].astype(np.float32) + out_u8[:, :, 1].astype(np.float32)) - out_u8[:, :, 0].astype(np.float32))[edge_band]
+    rim_vals = (
+        0.5 * (out_u8[:, :, 2].astype(np.float32) + out_u8[:, :, 1].astype(np.float32))
+        - out_u8[:, :, 0].astype(np.float32)
+    )[edge_band]
     rim_yellow_mean = float(np.mean(rim_vals)) if rim_vals.size else 0.0
 
     return {
@@ -411,34 +506,55 @@ def apply_formula_v93_frame_math(
 
 
 def cleanup_raw_after_preclean(
-    raw_path: Path,
-    preclean_path: Path,
+    raw_path: str | Path,
+    preclean_path: str | Path,
     *,
     enabled: bool = False,
-    allowed_root: Optional[Path] = None,
+    allowed_root: Optional[str | Path] = None,
 ) -> dict[str, Any]:
     """Unlink raw take ONLY when enabled, preclean is verified non-empty regular file, and raw is safe."""
     if not isinstance(enabled, bool):
         raise ValueError("enabled must be a bool")
     if not enabled:
         return {"deleted": False, "reason": "disabled"}
-    if raw_path.is_symlink():
-        raise ValueError(f"Refusing to unlink symlink raw_path: {raw_path}")
-    if preclean_path.is_symlink():
-        raise ValueError(f"Refusing symlink preclean_path: {preclean_path}")
-    raw_res = raw_path.resolve()
-    pre_res = preclean_path.resolve()
+    raw_p = Path(raw_path)
+    pre_p = Path(preclean_path)
+    if raw_p.is_symlink():
+        raise ValueError(f"Refusing to unlink symlink raw_path: {raw_p}")
+    if pre_p.is_symlink():
+        raise ValueError(f"Refusing symlink preclean_path: {pre_p}")
+    raw_res = raw_p.resolve()
+    pre_res = pre_p.resolve()
     if raw_res == pre_res:
         raise ValueError("raw_path and preclean_path must differ")
     if allowed_root is not None:
-        root_res = allowed_root.resolve()
+        root_res = Path(allowed_root).resolve()
         try:
             raw_res.relative_to(root_res)
         except ValueError as exc:
-            raise ValueError(f"raw_path escapes allowed_root: {raw_path}") from exc
-    _verify_regular_file(preclean_path, "preclean_path", require_nonempty=True)
-    _verify_regular_file(raw_path, "raw_path", require_nonempty=False)
-    raw_path.unlink()
+            raise ValueError(f"raw_path escapes allowed_root: {raw_p}") from exc
+        try:
+            pre_res.relative_to(root_res)
+        except ValueError as exc:
+            raise ValueError(f"preclean_path escapes allowed_root: {pre_p}") from exc
+    pre_st = _verify_regular_file(pre_p, "preclean_path", require_nonempty=True)
+    raw_st = _verify_regular_file(raw_p, "raw_path", require_nonempty=False)
+    if (raw_st.st_dev, raw_st.st_ino) == (pre_st.st_dev, pre_st.st_ino):
+        raise ValueError("raw_path and preclean_path refer to the same inode/hardlink")
+
+    dir_flags = os.O_RDONLY
+    if hasattr(os, "O_DIRECTORY"):
+        dir_flags |= os.O_DIRECTORY
+    if hasattr(os, "O_NOFOLLOW"):
+        dir_flags |= os.O_NOFOLLOW
+    dir_fd = os.open(os.fspath(raw_res.parent), dir_flags)
+    try:
+        cur_st = os.lstat(raw_res.name, dir_fd=dir_fd)
+        if not stat.S_ISREG(cur_st.st_mode) or (cur_st.st_dev, cur_st.st_ino) != (raw_st.st_dev, raw_st.st_ino):
+            raise ValueError(f"raw_path changed before unlink: {raw_p}")
+        os.unlink(raw_res.name, dir_fd=dir_fd)
+    finally:
+        os.close(dir_fd)
     return {"deleted": True, "reason": "verified_preclean_unlink", "unlinked": str(raw_res)}
 
 
@@ -454,6 +570,13 @@ def build_dual_delivery_commands(
     in_s = _validate_path_arg(master_in, "master_in")
     st_s = _validate_path_arg(studio_master_out, "studio_master_out")
     rpc_s = _validate_path_arg(rpc_out, "rpc_out")
+    _require_distinct_paths(
+        [
+            ("master_in", in_s, "studio_master_out", st_s),
+            ("master_in", in_s, "rpc_out", rpc_s),
+            ("studio_master_out", st_s, "rpc_out", rpc_s),
+        ]
+    )
     s_crf = _as_int(studio_crf, "studio_crf")
     r_crf = _as_int(rpc_crf, "rpc_crf")
     if not (10 <= s_crf <= 28) or not (16 <= r_crf <= 32):

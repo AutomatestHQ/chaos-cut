@@ -40,7 +40,9 @@ _KEY_HEX_RE = re.compile(r"^0x[0-9A-Fa-f]{6}$")
 _BIDI_AND_ZW_RE = re.compile(r"[\u200B\u200C\u200D\u2060\uFEFF\u202A-\u202E\u2066-\u2069]")
 _CTRL_CHARS_RE = re.compile(r"[\x00-\x1F\x7F]")
 _CLOUD_LOCKIN_KEYS = frozenset({"atlascloud_api_key", "atlas_cloud_api_key", "cloud_provider"})
+_VALID_BEAT_MODES = frozenset({"A", "B", "C", "Host"})
 _MAX_MASK_DIM = 4096
+_MAX_FPS = 10000
 
 NARRATIVE_ARCS_14: Dict[str, Dict[str, Any]] = {
     "hook_payoff": {"label": "Hook-Payoff", "beats": [
@@ -141,6 +143,43 @@ def _as_int(value: Any, name: str) -> int:
     return value
 
 
+def _validate_alpha_mask(mask: Sequence[Sequence[int]], name: str) -> tuple[int, int]:
+    if isinstance(mask, (str, bytes)):
+        raise ValueError(f"{name} must be a 2D sequence of ints")
+    h = len(mask)
+    if h > _MAX_MASK_DIM:
+        raise ValueError(f"{name} height exceeds {_MAX_MASK_DIM}")
+    w = len(mask[0]) if h else 0
+    if w > _MAX_MASK_DIM:
+        raise ValueError(f"{name} width exceeds {_MAX_MASK_DIM}")
+    for y, row in enumerate(mask):
+        if isinstance(row, (str, bytes)) or len(row) != w:
+            raise ValueError(f"Ragged or invalid row at index {y} in {name}")
+        for x, px in enumerate(row):
+            if isinstance(px, bool) or not isinstance(px, int) or not (0 <= px <= 255):
+                raise ValueError(f"Mask pixel at ({y},{x}) must be int in [0, 255], got {px!r}")
+    return h, w
+
+
+def _scan_cloud_lockin(obj: Any, idx: int, errors: List[str], depth: int = 0) -> None:
+    if depth > 32:
+        errors.append(f"beat_nesting_depth_exceeded:{idx}")
+        return
+    if isinstance(obj, Mapping):
+        for k, v in obj.items():
+            if isinstance(k, str):
+                kl = k.strip().lower()
+                if kl in _CLOUD_LOCKIN_KEYS or "atlascloud" in kl:
+                    errors.append(f"cloud_lockin_forbidden:{idx}:{k}")
+            _scan_cloud_lockin(v, idx, errors, depth + 1)
+    elif isinstance(obj, (list, tuple)):
+        for item in obj:
+            _scan_cloud_lockin(item, idx, errors, depth + 1)
+    elif isinstance(obj, str):
+        if "atlascloud" in obj.lower():
+            errors.append(f"cloud_lockin_forbidden:{idx}:value")
+
+
 def _strip_ass_override_tags(text: str) -> str:
     """Strip libass {...} override blocks containing '\\' on a single line in O(N) time."""
     out: List[str] = []
@@ -202,10 +241,16 @@ def resolve_style_world(config: Mapping[str, Any]) -> Dict[str, Any]:
 
 def validate_arc_plan(
     arc_id: str,
-    beats: Sequence[Mapping[str, Any]],
+    beats: Iterable[Mapping[str, Any]],
     source_aroll_ids: Optional[Iterable[str]] = None,
     hook_max_s: Optional[float] = None,
 ) -> Dict[str, Any]:
+    if isinstance(beats, (str, bytes, Mapping)):
+        raise ValueError("beats must be a sequence/iterable of beat mappings")
+    if source_aroll_ids is not None and isinstance(source_aroll_ids, (str, bytes, Mapping)):
+        raise ValueError("source_aroll_ids must be an iterable of ID strings, not a bare string/mapping")
+    beat_list = list(beats)
+
     cfg = house_standards.get("explainer.collage_explainer")
     max_hook = _as_finite_float(cfg["hook_max_s"] if hook_max_s is None else hook_max_s, "hook_max_s")
     if max_hook <= 0.0:
@@ -213,18 +258,16 @@ def validate_arc_plan(
     errors: List[str] = []
     if not isinstance(arc_id, str) or arc_id not in NARRATIVE_ARCS_14:
         errors.append(f"unknown_arc:{arc_id}")
-    if not beats:
+    if not beat_list:
         return {"ok": False, "errors": errors + ["empty_beats"], "arc_id": arc_id, "beat_count": 0}
     total_dur = 0.0
     prev_cam: Optional[str] = None
     seen_aroll: set[str] = set()
-    for idx, beat in enumerate(beats):
+    for idx, beat in enumerate(beat_list):
         if not isinstance(beat, Mapping):
             errors.append(f"invalid_beat:{idx}")
             continue
-        for k in beat:
-            if isinstance(k, str) and k.strip().lower() in _CLOUD_LOCKIN_KEYS:
-                errors.append(f"cloud_lockin_forbidden:{idx}:{k}")
+        _scan_cloud_lockin(beat, idx, errors)
         try:
             dur = _as_finite_float(beat.get("duration_s", 0.0), f"beats[{idx}].duration_s")
         except ValueError:
@@ -238,17 +281,39 @@ def validate_arc_plan(
         elif dur <= 0.0:
             errors.append(f"beat_nonpositive_duration:{idx}")
         total_dur += max(0.0, dur)
-        mode, cam = str(beat.get("mode", "B")), beat.get("camera_move")
-        if cam is not None and prev_cam is not None and cam == prev_cam:
-            errors.append(f"adjacent_camera_repeat:{idx}:{cam}")
-        prev_cam = cam if cam is not None else prev_cam
-        if mode == "C" and cfg.get("require_anchor_freeze_on_croll", True) and not bool(beat.get("anchor_freeze", False)):
+
+        raw_mode = beat.get("mode", "B")
+        mode = raw_mode.strip() if isinstance(raw_mode, str) else ""
+        if mode not in _VALID_BEAT_MODES:
+            errors.append(f"invalid_beat_mode:{idx}:{raw_mode!r}")
+
+        cam = beat.get("camera_move")
+        if cam is not None:
+            if not isinstance(cam, str) or not cam.strip():
+                errors.append(f"invalid_camera_move:{idx}")
+            else:
+                cam_norm = cam.strip().casefold()
+                if prev_cam is not None and cam_norm == prev_cam:
+                    errors.append(f"adjacent_camera_repeat:{idx}:{cam_norm}")
+                prev_cam = cam_norm
+
+        if mode == "C" and cfg.get("require_anchor_freeze_on_croll", True) and beat.get("anchor_freeze") is not True:
             errors.append(f"croll_missing_anchor_freeze:{idx}")
         if mode == "A":
             seen_aroll.add(str(beat.get("id", f"beat_{idx}")))
-        wm = _CTRL_CHARS_RE.sub("", str(beat.get("watermark", ""))).strip()
-        if wm and cfg.get("forbid_vendor_watermark", True):
-            errors.append(f"vendor_watermark_forbidden:{idx}:{wm}")
+
+        wm_raw = beat.get("watermark", None)
+        if wm_raw not in (None, False, ""):
+            wm_str = _CTRL_CHARS_RE.sub("", str(wm_raw)).strip()
+            if (wm_str or wm_raw is True) and cfg.get("forbid_vendor_watermark", True):
+                errors.append(f"vendor_watermark_forbidden:{idx}:{wm_str or 'true'}")
+
+    if not math.isfinite(total_dur):
+        errors.append("total_duration_overflow")
+        safe_total = 0.0
+    else:
+        safe_total = round(total_dur, 4)
+
     if source_aroll_ids is not None and cfg.get("forbid_dropped_aroll_beats", True):
         dropped = sorted({str(x) for x in source_aroll_ids} - seen_aroll)
         if dropped:
@@ -257,8 +322,8 @@ def validate_arc_plan(
         "ok": not errors,
         "errors": errors,
         "arc_id": arc_id,
-        "beat_count": len(beats),
-        "total_duration_s": round(total_dur, 4),
+        "beat_count": len(beat_list),
+        "total_duration_s": safe_total,
     }
 
 
@@ -323,11 +388,7 @@ def box_blur_alpha(mask: Sequence[Sequence[int]], radius: int = 2) -> List[List[
     rad = _as_int(radius, "radius")
     if rad < 0:
         raise ValueError("radius must be >= 0")
-    h = len(mask)
-    w = len(mask[0]) if h else 0
-    for idx, row in enumerate(mask):
-        if len(row) != w:
-            raise ValueError(f"Ragged mask row at index {idx}: expected {w}, got {len(row)}")
+    h, w = _validate_alpha_mask(mask, "mask")
     if rad == 0 or h == 0 or w == 0:
         return [list(r) for r in mask]
     horiz = [
@@ -370,14 +431,11 @@ class ShadowCache:
         op = _as_finite_float(opacity, "opacity")
         if rad < 0 or not (0.0 <= op <= 1.0):
             raise ValueError("blur_radius must be >= 0 and opacity in [0.0, 1.0]")
-        h = len(mask)
-        w = len(mask[0]) if h else 0
+        h, w = _validate_alpha_mask(mask, "mask")
         hasher = hashlib.sha256()
         hasher.update(f"{layer_id}:{h}x{w}:{rad}:{op:.4f}:".encode("utf-8"))
         for row in mask:
-            if len(row) != w:
-                raise ValueError("Ragged mask in ShadowCache")
-            hasher.update(bytes(max(0, min(255, int(px))) for px in row))
+            hasher.update(bytes(row))
         key = hasher.hexdigest()[:24]
         if key in self._store:
             self.hit_count += 1
@@ -430,14 +488,20 @@ def quantize_stop_motion_time(
     mfps = _as_int(cfg["master_fps"] if master_fps is None else master_fps, "master_fps")
     pfps = _as_int(cfg["posterize_fps"] if posterize_fps is None else posterize_fps, "posterize_fps")
     t_val = _as_finite_float(t_s, "t_s")
-    if mfps <= 0 or pfps <= 0 or pfps > mfps or t_val < 0.0:
+    if not (1 <= mfps <= _MAX_FPS) or not (1 <= pfps <= _MAX_FPS) or pfps > mfps or t_val < 0.0:
         raise ValueError("Invalid fps or negative time")
-    scaled = t_val * pfps
-    if not math.isfinite(scaled):
-        raise ValueError("t_s * posterize_fps overflow")
-    step = math.floor(scaled + 1e-9)
-    master_frame = int(math.floor((step / float(pfps)) * mfps + 1e-9))
-    return round(master_frame / float(mfps), 6)
+    try:
+        scaled = t_val * pfps
+        if not math.isfinite(scaled):
+            raise ValueError("t_s * posterize_fps overflow")
+        step = math.floor(scaled + 1e-9)
+        master_frame = (step * mfps) // pfps
+        out = master_frame / float(mfps)
+    except OverflowError as exc:
+        raise ValueError("stop-motion time quantization overflow") from exc
+    if not math.isfinite(out):
+        raise ValueError("quantized time overflow")
+    return round(out, 6)
 
 
 def build_dual_plate_host_filtergraph(
@@ -534,6 +598,7 @@ def compute_bilingual_stepper_hud(
 
     house_x_max = cw - safe_right_margin
     house_y_max = ch - safe_bottom_margin
+    house_max_pills = _as_int(stepper["max_pills"], "house.max_pills")
 
     x_min = _as_int(stepper["safe_x_min_px"] if safe_x_min is None else safe_x_min, "safe_x_min")
     x_max_default = min(_as_int(stepper["safe_x_max_px"], "safe_x_max_px"), house_x_max)
@@ -541,11 +606,13 @@ def compute_bilingual_stepper_hud(
     y_min = _as_int(stepper["safe_y_min_px"] if safe_y_min is None else safe_y_min, "safe_y_min")
     y_max_default = min(_as_int(stepper["safe_y_max_px"], "safe_y_max_px"), house_y_max)
     y_max = y_max_default if safe_y_max is None else _as_int(safe_y_max, "safe_y_max")
-    cap_pills = _as_int(stepper["max_pills"] if max_pills is None else max_pills, "max_pills")
+    cap_pills = _as_int(house_max_pills if max_pills is None else max_pills, "max_pills")
     n_pills = _as_int(total_pills, "total_pills")
     active = _as_int(active_index, "active_index")
 
-    if cap_pills < 1 or not (1 <= n_pills <= cap_pills) or not (1 <= active <= n_pills):
+    if not (1 <= cap_pills <= house_max_pills):
+        raise ValueError(f"max_pills must be in [1, {house_max_pills}], got {cap_pills}")
+    if not (1 <= n_pills <= cap_pills) or not (1 <= active <= n_pills):
         raise ValueError("Invalid pill count or active index")
     if x_min < safe_left_margin or x_max > house_x_max or x_min >= x_max:
         raise ValueError(

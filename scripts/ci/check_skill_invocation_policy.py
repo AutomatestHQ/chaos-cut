@@ -8,6 +8,7 @@ Pure-stdlib utility disjoint from scripts/ci/check_l1_skill_budget.py.
 from __future__ import annotations
 
 import argparse
+import errno
 import hashlib
 import json
 import os
@@ -32,10 +33,14 @@ PRIMARY_ROUTERS = frozenset(
 
 NAME_RE = re.compile(r"^name\s*:\s*(.+?)\s*$", re.MULTILINE)
 DESC_RE = re.compile(r"^description\s*:\s*(.+?)\s*$", re.MULTILINE)
-DMI_RE = re.compile(r"^disable-model-invocation\s*:\s*(.+?)\s*$", re.MULTILINE)
-ALLOW_IMPLICIT_RE = re.compile(
-    r"^\s*allow_implicit_invocation\s*:\s*(.+?)\s*$", re.MULTILINE
-)
+DMI_RE = re.compile(r"^disable-model-invocation\s*:\s*(.*)$", re.MULTILINE)
+POLICY_HEADER_RE = re.compile(r"^policy\s*:\s*(?:#.*)?$")
+ALLOW_IMPLICIT_LINE_RE = re.compile(r"^([ \t]+)allow_implicit_invocation\s*:\s*(.*)$")
+ANY_ALLOW_IMPLICIT_RE = re.compile(r"^[ \t]*allow_implicit_invocation\s*:", re.MULTILINE)
+
+
+class _SymlinkError(ValueError):
+    """Internal sentinel distinguishing symlink rejections from I/O or non-regular errors."""
 
 
 def _read_regular_bytes(path: Path, max_bytes: int = MAX_READ_BYTES) -> bytes:
@@ -45,7 +50,12 @@ def _read_regular_bytes(path: Path, max_bytes: int = MAX_READ_BYTES) -> bytes:
         flags |= os.O_NOFOLLOW
     if hasattr(os, "O_NONBLOCK"):
         flags |= os.O_NONBLOCK
-    fd = os.open(os.fspath(path), flags)
+    try:
+        fd = os.open(os.fspath(path), flags)
+    except OSError as exc:
+        if exc.errno == errno.ELOOP:
+            raise _SymlinkError(f"Symlink file forbidden: {path}") from exc
+        raise
     try:
         st = os.fstat(fd)
         if not stat.S_ISREG(st.st_mode):
@@ -71,20 +81,45 @@ def _read_regular_text(path: Path) -> str:
     return _read_regular_bytes(path).decode("utf-8")
 
 
-def _extract_frontmatter(md_text: str) -> str:
-    if not md_text.startswith("---\n"):
+def _strip_yaml_inline_comment(raw: str) -> str:
+    """Strip unquoted inline YAML `# ...` comment while preserving quoted scalars."""
+    s = raw.strip()
+    if not s:
         return ""
-    end = md_text.find("\n---\n", 4)
-    if end == -1:
-        return ""
-    return md_text[4:end]
+    if s[0] in ('"', "'"):
+        quote = s[0]
+        escaped = False
+        for i in range(1, len(s)):
+            ch = s[i]
+            if quote == '"' and ch == "\\" and not escaped:
+                escaped = True
+                continue
+            if ch == quote and not escaped:
+                return s[: i + 1]
+            escaped = False
+        return s
+    # Unquoted scalar: strip `#` preceded by whitespace (or at start)
+    m = re.search(r"(?:^|\s)#", s)
+    if m:
+        return s[: m.start()].strip()
+    return s
+
+
+def _extract_frontmatter(md_text: str) -> str | None:
+    norm = md_text.replace("\r\n", "\n").replace("\r", "\n")
+    if not norm.startswith("---\n"):
+        return None
+    rest = norm[4:]
+    # Accept closing `\n---\n`, `\n---` at EOF, or `\n---   \n`
+    m = re.search(r"(?:^|\n)---[ \t]*(?:\n|$)", rest)
+    if not m:
+        return None
+    return rest[: m.start()]
 
 
 def _unquote(val: str) -> str:
-    val = val.strip()
-    if (val.startswith('"') and val.endswith('"')) or (
-        val.startswith("'") and val.endswith("'")
-    ):
+    val = _strip_yaml_inline_comment(val)
+    if len(val) >= 2 and ((val.startswith('"') and val.endswith('"')) or (val.startswith("'") and val.endswith("'"))):
         return val[1:-1]
     return val
 
@@ -92,26 +127,41 @@ def _unquote(val: str) -> str:
 def _parse_skill_meta(md_path: Path) -> dict[str, Any]:
     text = _read_regular_text(md_path)
     fm = _extract_frontmatter(text)
+    if fm is None:
+        return {
+            "frontmatter_ok": False,
+            "name": md_path.parent.name,
+            "description": "",
+            "description_bytes": 0,
+            "dmi_raw": None,
+            "dmi_state": "invalid_frontmatter",
+        }
     name_m = NAME_RE.search(fm)
     desc_m = DESC_RE.search(fm)
-    dmi_m = DMI_RE.search(fm)
+    dmi_matches = list(DMI_RE.finditer(fm))
 
     name = _unquote(name_m.group(1)) if name_m else md_path.parent.name
     desc = _unquote(desc_m.group(1)) if desc_m else ""
-    dmi_raw = dmi_m.group(1).strip() if dmi_m else None
 
-    if dmi_raw is None:
+    if len(dmi_matches) == 0:
+        dmi_raw: str | None = None
         dmi_state = "missing"
-    elif dmi_raw == "true":
-        dmi_state = "true"
-    elif dmi_raw == "false":
-        dmi_state = "false"
-    elif dmi_raw.lower() in ('"true"', "'true'", '"false"', "'false'"):
-        dmi_state = "quoted_bool"
+    elif len(dmi_matches) > 1:
+        dmi_raw = ", ".join(_strip_yaml_inline_comment(m.group(1)) for m in dmi_matches)
+        dmi_state = "duplicate"
     else:
-        dmi_state = "invalid"
+        dmi_raw = _strip_yaml_inline_comment(dmi_matches[0].group(1))
+        if dmi_raw == "true":
+            dmi_state = "true"
+        elif dmi_raw == "false":
+            dmi_state = "false"
+        elif dmi_raw.lower() in ('"true"', "'true'", '"false"', "'false'"):
+            dmi_state = "quoted_bool"
+        else:
+            dmi_state = "invalid"
 
     return {
+        "frontmatter_ok": True,
         "name": name,
         "description": desc,
         "description_bytes": len(desc.encode("utf-8")),
@@ -125,13 +175,61 @@ def _check_codex_sidecar(skill_dir: Path) -> str:
     sidecar = agents_dir / "openai.yaml"
     if agents_dir.is_symlink() or sidecar.is_symlink():
         return "symlink_forbidden"
-    if not sidecar.is_file():
+    try:
+        st = os.lstat(sidecar)
+    except FileNotFoundError:
         return "missing"
-    text = _read_regular_text(sidecar)
-    m = ALLOW_IMPLICIT_RE.search(text)
-    if not m:
+    except OSError:
+        return "unreadable"
+    if stat.S_ISLNK(st.st_mode):
+        return "symlink_forbidden"
+    if not stat.S_ISREG(st.st_mode):
+        return "non_regular_file"
+    try:
+        text = _read_regular_text(sidecar)
+    except _SymlinkError:
+        return "symlink_forbidden"
+    except (ValueError, OSError, UnicodeDecodeError):
+        return "unreadable"
+
+    norm = text.replace("\r\n", "\n").replace("\r", "\n")
+    lines = norm.split("\n")
+
+    policy_blocks = 0
+    in_policy = False
+    policy_indent: int | None = None
+    found_values: list[str] = []
+
+    for line in lines:
+        stripped = line.strip()
+        if not stripped or stripped.startswith("#"):
+            continue
+        indent = len(line) - len(line.lstrip(" \t"))
+        if indent == 0:
+            if POLICY_HEADER_RE.match(line):
+                policy_blocks += 1
+                in_policy = True
+                policy_indent = None
+            else:
+                in_policy = False
+                policy_indent = None
+            continue
+        if in_policy:
+            if policy_indent is None:
+                policy_indent = indent
+            m = ALLOW_IMPLICIT_LINE_RE.match(line)
+            if m and len(m.group(1)) == policy_indent:
+                found_values.append(_strip_yaml_inline_comment(m.group(2)))
+
+    if policy_blocks > 1 or len(found_values) > 1:
+        return "duplicate_policy_key"
+    # Reject stray allow_implicit_invocation outside the policy: block if also present
+    total_mentions = len(ANY_ALLOW_IMPLICIT_RE.findall(norm))
+    if total_mentions > len(found_values):
+        return "invalid"
+    if not found_values:
         return "missing_policy_key"
-    raw = m.group(1).strip()
+    raw = found_values[0]
     if raw == "false":
         return "false"
     if raw == "true":
@@ -142,8 +240,6 @@ def _check_codex_sidecar(skill_dir: Path) -> str:
 def audit_skill_invocation_policy(repo_root: Path = REPO_ROOT) -> dict[str, Any]:
     root = repo_root.resolve()
     skills_dir = root / "skills"
-    skill_dir_entries = sorted(skills_dir.glob("*/SKILL.md")) if skills_dir.is_dir() else []
-    skill_paths = [root / "SKILL.md", *skill_dir_entries]
 
     routers: list[dict[str, Any]] = []
     leaf_skills: list[dict[str, Any]] = []
@@ -151,9 +247,57 @@ def audit_skill_invocation_policy(repo_root: Path = REPO_ROOT) -> dict[str, Any]
     projected_l1_savings_bytes = 0
     total_leaf_count = 0
 
+    skill_dir_entries: list[Path] = []
+    if skills_dir.is_symlink():
+        violations.append(
+            {
+                "path": "skills",
+                "code": "SYMLINK_FORBIDDEN",
+                "message": "skills/ directory must not be a symlink",
+            }
+        )
+    elif skills_dir.is_dir():
+        for child in sorted(skills_dir.iterdir()):
+            if child.is_symlink():
+                violations.append(
+                    {
+                        "path": child.relative_to(root).as_posix(),
+                        "code": "SYMLINK_FORBIDDEN",
+                        "message": f"Skill directory {child.name} must not be a symlink",
+                    }
+                )
+                continue
+            if child.is_dir():
+                cand = child / "SKILL.md"
+                try:
+                    os.lstat(cand)
+                except FileNotFoundError:
+                    continue
+                skill_dir_entries.append(cand)
+
+    skill_paths: list[Path] = []
+    root_skill = root / "SKILL.md"
+    try:
+        os.lstat(root_skill)
+        skill_paths.append(root_skill)
+    except FileNotFoundError:
+        pass
+    skill_paths.extend(skill_dir_entries)
+
     for sf in skill_paths:
-        if sf.is_symlink() or (sf != root / "SKILL.md" and sf.parent.is_symlink()):
-            rel = sf.relative_to(root).as_posix()
+        rel = sf.relative_to(root).as_posix()
+        try:
+            st = os.lstat(sf)
+        except OSError as exc:
+            violations.append(
+                {
+                    "path": rel,
+                    "code": "UNREADABLE_OR_NON_REGULAR_FILE",
+                    "message": f"Cannot stat {rel}: {exc}",
+                }
+            )
+            continue
+        if stat.S_ISLNK(st.st_mode) or (sf != root_skill and sf.parent.is_symlink()):
             violations.append(
                 {
                     "path": rel,
@@ -162,28 +306,74 @@ def audit_skill_invocation_policy(repo_root: Path = REPO_ROOT) -> dict[str, Any]
                 }
             )
             continue
-        if not sf.is_file():
+        if not stat.S_ISREG(st.st_mode):
+            violations.append(
+                {
+                    "path": rel,
+                    "code": "UNREADABLE_OR_NON_REGULAR_FILE",
+                    "message": f"Skill file {rel} must be a regular file",
+                }
+            )
             continue
-        rel = sf.relative_to(root).as_posix()
-        meta = _parse_skill_meta(sf)
-        is_router = sf == root / "SKILL.md" or meta["name"] in PRIMARY_ROUTERS
+        try:
+            meta = _parse_skill_meta(sf)
+        except _SymlinkError:
+            violations.append(
+                {
+                    "path": rel,
+                    "code": "SYMLINK_FORBIDDEN",
+                    "message": f"Skill file {rel} must be a regular file, not a symlink",
+                }
+            )
+            continue
+        except (ValueError, OSError, UnicodeDecodeError) as exc:
+            violations.append(
+                {
+                    "path": rel,
+                    "code": "UNREADABLE_OR_NON_REGULAR_FILE",
+                    "message": f"Failed reading {rel}: {exc}",
+                }
+            )
+            continue
+
+        if not meta["frontmatter_ok"]:
+            violations.append(
+                {
+                    "path": rel,
+                    "code": "INVALID_FRONTMATTER",
+                    "message": f"Skill file {rel} is missing or has unterminated YAML frontmatter",
+                }
+            )
+            continue
+
+        is_router = (sf == root_skill) or (
+            sf.parent.name in PRIMARY_ROUTERS and meta["name"] == sf.parent.name
+        )
 
         if is_router:
             routers.append({"path": rel, **meta})
-            if meta["dmi_state"] == "quoted_bool":
-                violations.append(
-                    {
-                        "path": rel,
-                        "code": "INVALID_DISABLE_MODEL_INVOCATION_TYPE",
-                        "message": f"Quoted boolean {meta['dmi_raw']} forbidden",
-                    }
-                )
-            elif meta["dmi_state"] == "true":
+            if meta["dmi_state"] == "true":
                 violations.append(
                     {
                         "path": rel,
                         "code": "PRIMARY_ROUTER_HIDDEN",
                         "message": f"Primary router {meta['name']} must remain model-visible",
+                    }
+                )
+            elif meta["dmi_state"] == "duplicate":
+                violations.append(
+                    {
+                        "path": rel,
+                        "code": "DUPLICATE_DISABLE_MODEL_INVOCATION",
+                        "message": f"Duplicate disable-model-invocation key in {rel}",
+                    }
+                )
+            elif meta["dmi_state"] not in ("missing", "false"):
+                violations.append(
+                    {
+                        "path": rel,
+                        "code": "INVALID_DISABLE_MODEL_INVOCATION_TYPE",
+                        "message": f"Invalid disable-model-invocation value {meta['dmi_raw']!r} in router {rel}",
                     }
                 )
             continue
@@ -195,11 +385,12 @@ def audit_skill_invocation_policy(repo_root: Path = REPO_ROOT) -> dict[str, Any]
 
         if meta["dmi_state"] != "true":
             projected_l1_savings_bytes += meta["description_bytes"]
-            code = (
-                "INVALID_DISABLE_MODEL_INVOCATION_TYPE"
-                if meta["dmi_state"] == "quoted_bool"
-                else "LEAF_SKILL_MISSING_DISABLE_MODEL_INVOCATION"
-            )
+            if meta["dmi_state"] == "duplicate":
+                code = "DUPLICATE_DISABLE_MODEL_INVOCATION"
+            elif meta["dmi_state"] in ("quoted_bool", "invalid"):
+                code = "INVALID_DISABLE_MODEL_INVOCATION_TYPE"
+            else:
+                code = "LEAF_SKILL_MISSING_DISABLE_MODEL_INVOCATION"
             violations.append(
                 {
                     "path": rel,
@@ -211,19 +402,28 @@ def audit_skill_invocation_policy(repo_root: Path = REPO_ROOT) -> dict[str, Any]
                 }
             )
         if sidecar_state != "false":
+            code = (
+                "SYMLINK_FORBIDDEN"
+                if sidecar_state == "symlink_forbidden"
+                else (
+                    "DUPLICATE_CODEX_SIDECAR_POLICY"
+                    if sidecar_state == "duplicate_policy_key"
+                    else "LEAF_SKILL_MISSING_CODEX_SIDECAR"
+                )
+            )
             violations.append(
                 {
                     "path": rel,
-                    "code": "LEAF_SKILL_MISSING_CODEX_SIDECAR",
+                    "code": code,
                     "message": (
                         f"Leaf skill {meta['name']} requires agents/openai.yaml "
-                        "with allow_implicit_invocation: false"
+                        f"with policy.allow_implicit_invocation: false (got {sidecar_state})"
                     ),
                 }
             )
 
     return {
-        "skill_count": len([p for p in skill_paths if p.is_file() and not p.is_symlink()]),
+        "skill_count": len(routers) + total_leaf_count,
         "skills_dir_count": len(skill_dir_entries),
         "router_count": len(routers),
         "leaf_count": total_leaf_count,
@@ -235,10 +435,10 @@ def audit_skill_invocation_policy(repo_root: Path = REPO_ROOT) -> dict[str, Any]
 
 
 def _tree_digest(directory: Path) -> str:
-    """Deterministic SHA-256 over regular files only; rejects symlinks inside the tree."""
+    """Deterministic length-prefixed SHA-256 over regular files only; rejects symlinks."""
     hasher = hashlib.sha256()
     if directory.is_symlink():
-        raise ValueError(f"Symlink directory forbidden: {directory}")
+        raise _SymlinkError(f"Symlink directory forbidden: {directory}")
     if not directory.is_dir():
         return ""
     rel_files: list[tuple[str, Path]] = []
@@ -247,19 +447,25 @@ def _tree_digest(directory: Path) -> str:
         cur_path = Path(cur_root)
         for dname in dirnames:
             if (cur_path / dname).is_symlink():
-                raise ValueError(f"Symlink directory forbidden: {cur_path / dname}")
+                raise _SymlinkError(f"Symlink directory forbidden: {cur_path / dname}")
         for fname in sorted(filenames):
             fpath = cur_path / fname
             if fpath.is_symlink():
-                raise ValueError(f"Symlink file forbidden: {fpath}")
+                raise _SymlinkError(f"Symlink file forbidden: {fpath}")
             rel = fpath.relative_to(directory).as_posix()
             rel_files.append((rel, fpath))
     rel_files.sort(key=lambda item: item[0])
     for rel, fpath in rel_files:
-        hasher.update(rel.encode("utf-8"))
-        hasher.update(b"\0")
-        hasher.update(_read_regular_bytes(fpath))
-        hasher.update(b"\0")
+        rel_bytes = rel.encode("utf-8")
+        data = _read_regular_bytes(fpath)
+        hasher.update(
+            f"{len(rel_bytes)}:".encode("ascii")
+            + rel_bytes
+            + b"\0"
+            + f"{len(data)}:".encode("ascii")
+            + data
+            + b"\0"
+        )
     return hasher.hexdigest()
 
 
@@ -278,8 +484,15 @@ def check_installed_cache_parity(source_dir: Path, installed_dir: Path) -> dict[
         return {"in_sync": False, "reason": "SOURCE_MISSING", "source_sha256": None, "installed_sha256": None}
     try:
         src_digest = _tree_digest(src)
-    except ValueError:
+    except _SymlinkError:
         return {"in_sync": False, "reason": "SYMLINK_FORBIDDEN", "source_sha256": None, "installed_sha256": None}
+    except (ValueError, OSError):
+        return {
+            "in_sync": False,
+            "reason": "UNREADABLE_OR_NON_REGULAR_FILE",
+            "source_sha256": None,
+            "installed_sha256": None,
+        }
     if not inst.is_dir():
         return {
             "in_sync": False,
@@ -289,10 +502,17 @@ def check_installed_cache_parity(source_dir: Path, installed_dir: Path) -> dict[
         }
     try:
         inst_digest = _tree_digest(inst)
-    except ValueError:
+    except _SymlinkError:
         return {
             "in_sync": False,
             "reason": "SYMLINK_FORBIDDEN",
+            "source_sha256": src_digest,
+            "installed_sha256": None,
+        }
+    except (ValueError, OSError):
+        return {
+            "in_sync": False,
+            "reason": "UNREADABLE_OR_NON_REGULAR_FILE",
             "source_sha256": src_digest,
             "installed_sha256": None,
         }

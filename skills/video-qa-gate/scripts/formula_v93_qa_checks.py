@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 # SPDX-License-Identifier: Apache-2.0
-"""Shift-right Formula v9.3 QA Gate (audio crest/LUFS/TP, 4-zone face Y & rim yellow, end-card, firewall, RPC size)."""
+"""Shift-right Formula v9.3 QA Gate (audio crest/LUFS/TP/level=0, 4-zone face Y & rim yellow, end-card, firewall, RPC size)."""
 from __future__ import annotations
 
 import argparse
@@ -8,9 +8,11 @@ import json
 import math
 import os
 from pathlib import Path
+import re
 import stat
 import sys
 from typing import Any, Mapping, Optional, Sequence
+import unicodedata
 
 _REPO_ROOT = Path(__file__).resolve().parents[3]
 _SHARED_SCRIPTS = str(_REPO_ROOT / "shared" / "scripts")
@@ -21,6 +23,9 @@ import house_standards  # noqa: E402
 __all__ = ["evaluate_formula_v93_metrics"]
 
 MAX_JSON_BYTES = 2 * 1024 * 1024
+_NORMALIZE_STRIP_RE = re.compile(r"[\u200B-\u200F\u202A-\u202E\u2060\u2066-\u2069\uFEFF\u064B-\u065F\u0670\u0640]")
+_ALIMITER_SEGMENT_RE = re.compile(r"\balimiter(?:\s*=\s*([^,;]*))?", re.IGNORECASE)
+_LEVEL_DISABLED_VALS = frozenset({"0", "false", "disabled"})
 
 
 def _as_finite_float(value: Any, name: str) -> float:
@@ -45,6 +50,37 @@ def _as_strict_bool(value: Any, name: str) -> bool:
     if not isinstance(value, bool):
         raise ValueError(f"{name} must be a strict bool, got {type(value).__name__}")
     return value
+
+
+def _normalize_arabic_text(text: str) -> str:
+    """Normalize Unicode, strip BiDi/ZW/tashkeel/tatweel, collapse whitespace, casefold."""
+    nfkc = unicodedata.normalize("NFKC", text)
+    stripped = _NORMALIZE_STRIP_RE.sub("", nfkc)
+    return " ".join(stripped.split()).casefold()
+
+
+def _check_alimiter_filter_level_zero(filter_str: str) -> list[str]:
+    """Require explicit `alimiter=...level=0|false|disabled` (fail closed when `level=` omitted)."""
+    matches = list(_ALIMITER_SEGMENT_RE.finditer(filter_str))
+    if not matches:
+        return ["alimiter_filter_missing_alimiter"]
+    errs: list[str] = []
+    for idx, m in enumerate(matches):
+        opts_raw = m.group(1)
+        if opts_raw is None or not opts_raw.strip():
+            errs.append(f"alimiter_filter_missing_explicit_level_0:{idx}")
+            continue
+        level_vals: list[str] = []
+        for token in opts_raw.split(":"):
+            tok = token.strip()
+            if "=" not in tok:
+                continue
+            k, v = tok.split("=", 1)
+            if k.strip().lower() == "level":
+                level_vals.append(v.strip().lower())
+        if not level_vals or any(v not in _LEVEL_DISABLED_VALS for v in level_vals):
+            errs.append(f"alimiter_filter_missing_explicit_level_0:{idx}")
+    return errs
 
 
 def _stat_regular_size(path: Path, name: str) -> int:
@@ -98,14 +134,24 @@ def evaluate_formula_v93_metrics(
     metrics: Mapping[str, Any],
     *,
     rpc_mp4_path: Optional[Path] = None,
+    strict_lufs: bool = False,
 ) -> dict[str, Any]:
-    """Evaluate all 8 Formula v9.3 shift-right gates against shared/house-standards.json."""
+    """Evaluate all Formula v9.3 shift-right gates against shared/house-standards.json."""
     if not isinstance(metrics, Mapping):
         raise ValueError("metrics must be a mapping")
+    if not isinstance(strict_lufs, bool):
+        raise ValueError("strict_lufs must be a bool")
 
     house_lufs = _as_finite_float(house_standards.get("loudness.integrated_lufs"), "house.integrated_lufs")
     house_tp = _as_finite_float(house_standards.get("loudness.true_peak_max_dbtp"), "house.true_peak_max_dbtp")
-    lufs_half_band = 0.5
+    house_lufs_tol = _as_finite_float(house_standards.get("qa_thresholds.loudness_tol_lu"), "house.loudness_tol_lu")
+    house_strict_tol = _as_finite_float(
+        house_standards.get("loudness.master_lufs_tol_strict"), "house.master_lufs_tol_strict"
+    )
+    house_alimiter_auto = house_standards.get("loudness.alimiter_auto_level")
+
+    active_lufs_tol = house_strict_tol if strict_lufs else house_lufs_tol
+
     crest_min = _as_finite_float(house_standards.get("cpu_failover_hd.crest_db_min"), "house.crest_db_min")
     face_y_lo, face_y_hi = (
         _as_finite_float(x, "house.face_y_mean_range")
@@ -115,7 +161,7 @@ def evaluate_formula_v93_metrics(
         house_standards.get("cpu_failover_hd.rim_yellow_mean_max"), "house.rim_yellow_mean_max"
     )
     rpc_max_bytes = _as_int(house_standards.get("delivery.drive_rpc_max_bytes"), "house.drive_rpc_max_bytes")
-    banned_subtitles = [str(s) for s in house_standards.get("end_card.banned_subtitles")]
+    banned_subtitles = [_normalize_arabic_text(str(s)) for s in house_standards.get("end_card.banned_subtitles")]
 
     integrated_lufs = _as_finite_float(metrics["integrated_lufs"], "integrated_lufs")
     true_peak_dbtp = _as_finite_float(metrics["true_peak_dbtp"], "true_peak_dbtp")
@@ -132,7 +178,20 @@ def evaluate_formula_v93_metrics(
 
     failures: list[str] = []
 
-    lufs_lo, lufs_hi = house_lufs - lufs_half_band, house_lufs + lufs_half_band
+    if house_alimiter_auto is not False:
+        failures.append("house_alimiter_auto_level_not_false")
+    if "alimiter_auto_level" in metrics:
+        auto_lvl = _as_strict_bool(metrics["alimiter_auto_level"], "alimiter_auto_level")
+        if auto_lvl is not False:
+            failures.append("alimiter_auto_level_enabled")
+    for filter_key in ("master_filter", "alimiter_filter"):
+        if filter_key in metrics and metrics[filter_key] is not None:
+            fval = metrics[filter_key]
+            if not isinstance(fval, str):
+                raise ValueError(f"{filter_key} must be a string")
+            failures.extend(_check_alimiter_filter_level_zero(fval))
+
+    lufs_lo, lufs_hi = house_lufs - active_lufs_tol, house_lufs + active_lufs_tol
     if not (lufs_lo <= integrated_lufs <= lufs_hi):
         failures.append(f"integrated_lufs_out_of_range:{integrated_lufs:.2f} not in [{lufs_lo:.2f},{lufs_hi:.2f}]")
     if true_peak_dbtp > house_tp:
@@ -152,8 +211,9 @@ def evaluate_formula_v93_metrics(
         for txt in extra_texts:
             if not isinstance(txt, str):
                 raise ValueError("end_card_texts entries must be strings")
+            norm_txt = _normalize_arabic_text(txt)
             for banned in banned_subtitles:
-                if banned and banned in txt:
+                if banned and banned in norm_txt:
                     failures.append("end_card_banned_series_subtitle_text_detected")
                     break
     if not firewall_pass:
@@ -165,13 +225,16 @@ def evaluate_formula_v93_metrics(
         "ok": not failures,
         "failures": failures,
         "thresholds": {
-            "integrated_lufs_range": [lufs_lo, lufs_hi],
+            "integrated_lufs_range": [round(lufs_lo, 4), round(lufs_hi, 4)],
+            "loudness_tol_lu": house_lufs_tol,
+            "master_lufs_tol_strict": house_strict_tol,
+            "strict_lufs": strict_lufs,
             "true_peak_max_dbtp": house_tp,
             "crest_db_min": crest_min,
             "face_y_mean_range": [face_y_lo, face_y_hi],
             "rim_yellow_mean_max": rim_yellow_max,
             "drive_rpc_max_bytes": rpc_max_bytes,
-            "alimiter_auto_level": bool(house_standards.get("loudness.alimiter_auto_level")),
+            "alimiter_auto_level": house_alimiter_auto,
         },
         "measured": {
             "integrated_lufs": integrated_lufs,
@@ -190,11 +253,12 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
     ap = argparse.ArgumentParser(description="Formula v9.3 shift-right QA gate")
     ap.add_argument("--metrics-json", type=Path, required=True, help="JSON file with measured episode metrics")
     ap.add_argument("--rpc-mp4", type=Path, default=None, help="Optional Drive-RPC MP4 path to verify byte size")
+    ap.add_argument("--strict-lufs", action="store_true", help="Enforce house loudness.master_lufs_tol_strict")
     args = ap.parse_args(argv)
     try:
         metrics = _read_regular_json(args.metrics_json, "metrics_json")
-        report = evaluate_formula_v93_metrics(metrics, rpc_mp4_path=args.rpc_mp4)
-    except (OSError, ValueError, KeyError, json.JSONDecodeError) as exc:
+        report = evaluate_formula_v93_metrics(metrics, rpc_mp4_path=args.rpc_mp4, strict_lufs=args.strict_lufs)
+    except (OSError, ValueError, KeyError, json.JSONDecodeError, RecursionError) as exc:
         print(json.dumps({"ok": False, "error": str(exc)}))
         return 2
     print(json.dumps(report, indent=2))

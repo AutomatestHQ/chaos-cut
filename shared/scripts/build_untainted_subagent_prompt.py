@@ -23,8 +23,29 @@ WIKIMEDIA_API_ENDPOINT = "https://commons.wikimedia.org/w/api.php"
 ARCHIVE_SEARCH_ENDPOINT = "https://archive.org/advancedsearch.php"
 DARK_PREVIEW_BG_HEX = "#090D16"
 
-_CTRL_RE = re.compile(r"[\x00-\x1F\x7F]")
+MAX_GAME_TITLE_LEN = 120
+MAX_TOPIC_LEN = 240
+MAX_LOGO_LEN = 80
+MAX_LOGOS_COUNT = 20
+
+_CTRL_STRICT_RE = re.compile(r"[\x00-\x1F\x7F]")
+_CTRL_TRANSCRIPT_RE = re.compile(r"[\x00-\x08\x0B\x0C\x0E-\x1F\x7F]")
 _BIDI_ZW_RE = re.compile(r"[\u200B\u200C\u200D\u2060\uFEFF\u202A-\u202E\u2066-\u2069]")
+_PROMPT_BREAKOUT_RE = re.compile(r"[`\[\](){}#*<>\\]")
+_URL_SCHEME_RE = re.compile(r"https?://", re.IGNORECASE)
+_SECRET_RE = re.compile(
+    r"(?:"
+    r"gh" + r"p_[0-9A-Za-z_-]{8,}"
+    r"|github" + r"_pat_[0-9A-Za-z_-]{8,}"
+    r"|\bsk-[0-9A-Za-z_-]{8,}"
+    r"|AI" + r"za[0-9A-Za-z_-]{8,}"
+    r"|AKIA[0-9A-Z]{8,}"
+    r"|ATLASCLOUD_API_KEY"
+    r"|\bBearer\s+\S+"
+    r"|-----BEGIN\s+[A-Z ]*PRIVATE KEY-----"
+    r")",
+    re.IGNORECASE,
+)
 
 
 def _as_int(value: Any, name: str) -> int:
@@ -45,10 +66,10 @@ def _as_finite_float(value: Any, name: str) -> float:
     return out
 
 
-def _clean_text(value: Any, name: str) -> str:
+def _clean_transcript(value: Any, name: str) -> str:
     if not isinstance(value, str):
         raise ValueError(f"{name} must be a string")
-    if _CTRL_RE.search(value):
+    if _CTRL_TRANSCRIPT_RE.search(value):
         raise ValueError(f"{name} contains forbidden control characters")
     cleaned = " ".join(_BIDI_ZW_RE.sub("", value).split())
     if not cleaned:
@@ -56,16 +77,43 @@ def _clean_text(value: Any, name: str) -> str:
     return cleaned
 
 
+def _clean_prompt_field(
+    value: Any,
+    name: str,
+    *,
+    max_len: int,
+    forbid_comma: bool = False,
+) -> str:
+    if not isinstance(value, str):
+        raise ValueError(f"{name} must be a string")
+    if _CTRL_STRICT_RE.search(value):
+        raise ValueError(f"{name} contains forbidden control characters")
+    cleaned = " ".join(_BIDI_ZW_RE.sub("", value).split())
+    if not cleaned:
+        raise ValueError(f"{name} must be non-empty")
+    if len(cleaned) > max_len:
+        raise ValueError(f"{name} exceeds max length {max_len}")
+    if _PROMPT_BREAKOUT_RE.search(cleaned):
+        raise ValueError(f"{name} contains forbidden prompt-delimiter or Markdown-breakout characters")
+    if forbid_comma and "," in cleaned:
+        raise ValueError(f"{name} must not contain ','")
+    if _URL_SCHEME_RE.search(cleaned):
+        raise ValueError(f"{name} must not contain raw URLs")
+    if _SECRET_RE.search(cleaned):
+        raise ValueError(f"{name} contains forbidden credential/secret material")
+    return cleaned
+
+
 def audit_mentioned_only_logos(transcript: str, requested_logos: Sequence[str]) -> dict[str, Any]:
     """Enforce Mentioned-Only Logo Firewall: every requested logo must appear in spoken transcript."""
-    clean_tx = _clean_text(transcript, "transcript")
+    clean_tx = _clean_transcript(transcript, "transcript")
     if isinstance(requested_logos, (str, bytes)):
         raise ValueError("requested_logos must be a sequence of logo strings, not a bare string")
     mentioned: list[str] = []
     unmentioned: list[str] = []
     seen: set[str] = set()
     for idx, raw_logo in enumerate(requested_logos):
-        logo = _clean_text(raw_logo, f"requested_logos[{idx}]")
+        logo = _clean_prompt_field(raw_logo, f"requested_logos[{idx}]", max_len=MAX_LOGO_LEN, forbid_comma=True)
         key = logo.casefold()
         if key in seen:
             continue
@@ -93,13 +141,24 @@ def compile_untainted_subagent_prompt(
     hud_crop_min_scale: float = 1.30,
 ) -> dict[str, Any]:
     """Compile the deterministic Turn-1 Untainted Network Subagent brief for Formula v9.3."""
-    game = _clean_text(game_title, "game_title")
-    topic = _clean_text(episode_topic, "episode_topic")
+    game = _clean_prompt_field(game_title, "game_title", max_len=MAX_GAME_TITLE_LEN)
+    topic = _clean_prompt_field(episode_topic, "episode_topic", max_len=MAX_TOPIC_LEN)
     if isinstance(mentioned_logos, (str, bytes)):
         raise ValueError("mentioned_logos must be a sequence of strings")
-    logos = [_clean_text(x, f"mentioned_logos[{i}]") for i, x in enumerate(mentioned_logos)]
-    if not logos:
-        raise ValueError("mentioned_logos must contain at least one spoken logo/title")
+    raw_logos = list(mentioned_logos)
+    if not raw_logos or len(raw_logos) > MAX_LOGOS_COUNT:
+        raise ValueError(f"mentioned_logos must contain 1..{MAX_LOGOS_COUNT} spoken logo entries")
+
+    logos: list[str] = []
+    seen_logos: set[str] = set()
+    for idx, item in enumerate(raw_logos):
+        clean_logo = _clean_prompt_field(
+            item, f"mentioned_logos[{idx}]", max_len=MAX_LOGO_LEN, forbid_comma=True
+        )
+        key = clean_logo.casefold()
+        if key not in seen_logos:
+            seen_logos.add(key)
+            logos.append(clean_logo)
 
     n_clips = _as_int(clip_count, "clip_count")
     if not (1 <= n_clips <= 12):

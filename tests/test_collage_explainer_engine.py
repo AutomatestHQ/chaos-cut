@@ -4,7 +4,6 @@
 from __future__ import annotations
 
 import importlib.util
-import json
 import math
 from pathlib import Path
 import sys
@@ -39,34 +38,62 @@ class CollageExplainerEngineTests(unittest.TestCase):
 
     def test_validate_arc_plan_enforces_hook_camera_croll_aroll_watermark_and_cloud_lockin(self) -> None:
         good = [
-            {"id": "a1", "mode": "A", "duration_s": 2.4, "camera_move": "push_in"},
-            {"id": "b1", "mode": "B", "duration_s": 4.0, "camera_move": "pan_left"},
-            {"id": "c1", "mode": "C", "duration_s": 4.5, "camera_move": "static", "anchor_freeze": True},
+            {"id": "a1", "mode": "A", "duration_s": 2.4, "camera_move": "push_in", "watermark": False},
+            {"id": "b1", "mode": "B", "duration_s": 4.0, "camera_move": "pan_left", "watermark": None},
+            {"id": "c1", "mode": "C", "duration_s": 4.5, "camera_move": "static", "anchor_freeze": True, "watermark": ""},
             {"id": "h1", "mode": "Host", "duration_s": 3.0, "camera_move": "pull_out"},
         ]
-        res = cee.validate_arc_plan("hook_payoff", good, source_aroll_ids=["a1"])
+        # Generator input materialized cleanly (P1-1)
+        res = cee.validate_arc_plan("hook_payoff", (b for b in good), source_aroll_ids=["a1"])
         self.assertTrue(res["ok"], res)
+        self.assertEqual(res["beat_count"], 4)
 
         bad = [
             {
                 "id": "a1",
                 "mode": "A",
                 "duration_s": 3.8,
-                "camera_move": "push_in",
-                "watermark": "Made with Atlas Cloud",
-                "ATLASCLOUD_API_KEY": "forbidden",
+                "camera_move": " Push_In ",
+                "watermark": True,
+                "nested": {"meta": [{"provider": "AtlasCloud-v2"}]},
             },
-            {"id": "c1", "mode": "C", "duration_s": 3.0, "camera_move": "push_in", "anchor_freeze": False},
+            {
+                "id": "c1",
+                "mode": "C",
+                "duration_s": 3.0,
+                "camera_move": "push_in",
+                "anchor_freeze": "false",  # truthy non-bool must be rejected!
+            },
+            {"id": "x1", "mode": "Z_INVALID", "duration_s": 2.0, "camera_move": "static"},
         ]
         res_bad = cee.validate_arc_plan("hook_payoff", bad, source_aroll_ids=["a1", "a2"])
         self.assertFalse(res_bad["ok"])
         joined = " ".join(res_bad["errors"])
         self.assertIn("beat1_hook_exceeds_max", joined)
-        self.assertIn("adjacent_camera_repeat", joined)
-        self.assertIn("croll_missing_anchor_freeze", joined)
-        self.assertIn("vendor_watermark_forbidden", joined)
-        self.assertIn("cloud_lockin_forbidden", joined)
+        self.assertIn("adjacent_camera_repeat:1:push_in", joined)
+        self.assertIn("croll_missing_anchor_freeze:1", joined)
+        self.assertIn("vendor_watermark_forbidden:0", joined)
+        self.assertIn("cloud_lockin_forbidden:0", joined)
+        self.assertIn("invalid_beat_mode:2", joined)
         self.assertIn("dropped_aroll_beats:a2", joined)
+
+        # Bare string/mapping rejected for beats and source_aroll_ids (P1-1)
+        with self.assertRaises(ValueError):
+            cee.validate_arc_plan("hook_payoff", "not-a-list")  # type: ignore[arg-type]
+        with self.assertRaises(ValueError):
+            cee.validate_arc_plan("hook_payoff", {"id": "a1"})  # type: ignore[arg-type]
+        with self.assertRaises(ValueError):
+            cee.validate_arc_plan("hook_payoff", good, source_aroll_ids="a1")  # type: ignore[arg-type]
+
+        # Overflowing total_dur caught cleanly (P1-1)
+        huge = [
+            {"id": "a1", "mode": "A", "duration_s": 1.0},
+            {"id": "b1", "mode": "B", "duration_s": 1e308},
+            {"id": "b2", "mode": "B", "duration_s": 1e308},
+        ]
+        res_ov = cee.validate_arc_plan("hook_payoff", huge)
+        self.assertFalse(res_ov["ok"])
+        self.assertIn("total_duration_overflow", res_ov["errors"])
 
     def test_single_key_style_world_registry(self) -> None:
         self.assertEqual(len(cee.PAPER_STYLE_WORLDS_10), 10)
@@ -93,7 +120,7 @@ class CollageExplainerEngineTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             cee.generate_torn_paper_mask(64, 64, roughness=math.nan)
 
-    def test_shadow_cache_once_per_layer_and_content_invalidation(self) -> None:
+    def test_shadow_cache_once_per_layer_content_invalidation_and_mask_validation(self) -> None:
         mask = cee.generate_torn_paper_mask(64, 64, tear_px=6, seed=7)
         mask_mut = cee.generate_torn_paper_mask(64, 64, tear_px=6, seed=8)
         cache = cee.ShadowCache()
@@ -105,14 +132,24 @@ class CollageExplainerEngineTests(unittest.TestCase):
         self.assertEqual(cache.build_count, 2)
         self.assertEqual(cache.hit_count, 1)
 
-    def test_stop_motion_quantization_12fps_on_30fps(self) -> None:
+        # P2-4: reject bool pixels and out-of-range pixels in box_blur_alpha & ShadowCache
+        for bad_mask in ([[True, 0]], [[-1, 0]], [[256, 0]], [[12.5, 0]]):
+            with self.assertRaises(ValueError):
+                cee.box_blur_alpha(bad_mask, radius=1)  # type: ignore[arg-type]
+            with self.assertRaises(ValueError):
+                cache.get_or_build("bad", bad_mask)  # type: ignore[arg-type]
+
+    def test_stop_motion_quantization_12fps_on_30fps_and_bounds(self) -> None:
         self.assertAlmostEqual(cee.quantize_stop_motion_time(0.00, 30, 12), 0.0, places=5)
         self.assertAlmostEqual(cee.quantize_stop_motion_time(0.04, 30, 12), 0.0, places=5)
         self.assertAlmostEqual(cee.quantize_stop_motion_time(0.09, 30, 12), 2.0 / 30.0, places=5)
         self.assertAlmostEqual(cee.quantize_stop_motion_time(0.25, 30, 12), 7.0 / 30.0, places=5)
-        for bad_t in (math.nan, math.inf, -0.1, True):
+        for bad_t in (math.nan, math.inf, -0.1, True, 1e308):
             with self.assertRaises(ValueError):
                 cee.quantize_stop_motion_time(bad_t)  # type: ignore[arg-type]
+        # P1-2: fps cap <= 10000
+        with self.assertRaises(ValueError):
+            cee.quantize_stop_motion_time(1.0, master_fps=10001, posterize_fps=12)
 
     def test_easings_endpoints_and_finite_guard(self) -> None:
         for name in cee.EASINGS:
@@ -183,6 +220,9 @@ class CollageExplainerEngineTests(unittest.TestCase):
         for stale_xmax in (1016, 1216):
             with self.assertRaises(ValueError):
                 cee.compute_bilingual_stepper_hud(7, 1, "إضافات", "plugins", safe_x_max=stale_xmax)
+        # P2-4: cannot exceed house max_pills (9)
+        with self.assertRaises(ValueError):
+            cee.compute_bilingual_stepper_hud(10, 1, "إضافات", "plugins", max_pills=10)
         # Bool params rejected
         with self.assertRaises(ValueError):
             cee.compute_bilingual_stepper_hud(True, 1, "إضافات", "plugins")  # type: ignore[arg-type]
