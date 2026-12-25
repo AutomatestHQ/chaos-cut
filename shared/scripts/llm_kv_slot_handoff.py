@@ -29,12 +29,24 @@ MAX_SHARED_VRAM_MIB = 4740
 EXIT_YIELD_NATIVE = 75
 
 
+def _is_nonbool_int(val: Any) -> bool:
+    return isinstance(val, int) and not isinstance(val, bool)
+
+
+def _is_finite_nonbool_num(val: Any) -> bool:
+    return isinstance(val, (int, float)) and not isinstance(val, bool) and math.isfinite(float(val))
+
+
 @dataclass(frozen=True)
 class ParkedPrefixSlot:
     slot_id: str
     descriptor_sha256: str
     token_ids: tuple[int, ...]
     kv_bytes: int
+
+    def __post_init__(self) -> None:
+        if not _is_nonbool_int(self.kv_bytes) or self.kv_bytes < 0:
+            raise ValueError(f"kv_bytes must be a non-negative integer, got {self.kv_bytes!r}")
 
     @property
     def total_bytes(self) -> int:
@@ -50,6 +62,8 @@ def compute_descriptor_sha256(
     recurrent_gdn_layers: int = 0,
 ) -> str:
     """Canonical SHA-256 fingerprint for cross-turn KV/recurrent slot reuse."""
+    if not _is_nonbool_int(recurrent_gdn_layers) or recurrent_gdn_layers < 0:
+        raise ValueError(f"recurrent_gdn_layers must be a non-negative integer, got {recurrent_gdn_layers!r}")
     payload = {
         "model_id": model_id,
         "quant_codec": quant_codec,
@@ -90,6 +104,10 @@ class PrefixSlotLeaseTable:
     """Bounded host-RAM prefix-slot parking table with LRU media-stage eviction."""
 
     def __init__(self, max_host_mib: int = MAX_HOST_PARKED_MIB) -> None:
+        if not _is_nonbool_int(max_host_mib) or not (1 <= max_host_mib <= MAX_HOST_PARKED_MIB):
+            raise ValueError(
+                f"max_host_mib must be an integer in [1, {MAX_HOST_PARKED_MIB}], got {max_host_mib!r}"
+            )
         self.max_host_bytes = max_host_mib * 1024 * 1024
         self._slots: OrderedDict[str, ParkedPrefixSlot] = OrderedDict()
 
@@ -121,8 +139,15 @@ class PrefixSlotLeaseTable:
         vram_cap_mib: int = MAX_SHARED_VRAM_MIB,
     ) -> dict[str, Any]:
         """Determine whether resident LLM KV slots must drain before ASR/TTS/dereverb."""
-        if resident_llm_vram_mib < 0 or media_stage_vram_mib < 0:
-            raise ValueError("VRAM figures must be non-negative")
+        if (
+            not _is_nonbool_int(resident_llm_vram_mib)
+            or not _is_nonbool_int(media_stage_vram_mib)
+            or resident_llm_vram_mib < 0
+            or media_stage_vram_mib < 0
+        ):
+            raise ValueError("VRAM figures must be non-negative integers")
+        if not _is_nonbool_int(vram_cap_mib) or vram_cap_mib <= 0:
+            raise ValueError(f"vram_cap_mib must be a positive integer, got {vram_cap_mib!r}")
         combined = resident_llm_vram_mib + media_stage_vram_mib
         if combined <= vram_cap_mib:
             return {"evict_vram_slots": False, "parked_slots": len(self._slots), "combined_vram_mib": combined}
@@ -146,15 +171,33 @@ def plan_batch_caption_decode(
     vram_cap_mib: int = MAX_SHARED_VRAM_MIB,
 ) -> dict[str, Any]:
     """Select native MTP vs external speculative decode under shared-GPU VRAM caps."""
+    if (
+        not _is_nonbool_int(llm_vram_mib)
+        or not _is_nonbool_int(media_reserved_vram_mib)
+        or llm_vram_mib < 0
+        or media_reserved_vram_mib < 0
+    ):
+        raise ValueError("VRAM figures must be non-negative integers")
+    if not _is_nonbool_int(vram_cap_mib) or vram_cap_mib <= 0:
+        raise ValueError(f"vram_cap_mib must be a positive integer, got {vram_cap_mib!r}")
+    if (
+        not _is_finite_nonbool_num(plain_step_ms)
+        or not _is_finite_nonbool_num(verify_step_ms)
+        or not _is_finite_nonbool_num(expected_accepted)
+        or not _is_finite_nonbool_num(draft_overhead_delta)
+        or float(plain_step_ms) <= 0.0
+        or float(verify_step_ms) <= 0.0
+        or float(expected_accepted) < 0.0
+        or float(draft_overhead_delta) < 0.0
+    ):
+        return {"mode": "native", "exit_code": EXIT_YIELD_NATIVE, "reason": "INVALID_TIMING"}
     if llm_vram_mib + media_reserved_vram_mib > vram_cap_mib:
         return {"mode": "yield", "exit_code": EXIT_YIELD_NATIVE, "reason": "SHARED_VRAM_CAP_EXCEEDED"}
     if native_mtp_active:
         return {"mode": "native_mtp", "exit_code": EXIT_YIELD_NATIVE, "reason": "YIELD_TO_NATIVE_MTP"}
-    if plain_step_ms <= 0 or verify_step_ms <= 0 or not math.isfinite(plain_step_ms):
-        return {"mode": "native", "exit_code": EXIT_YIELD_NATIVE, "reason": "INVALID_TIMING"}
-    c_w = verify_step_ms / plain_step_ms
-    threshold = c_w - 1.0 + draft_overhead_delta
-    if expected_accepted <= threshold:
+    c_w = float(verify_step_ms) / float(plain_step_ms)
+    threshold = c_w - 1.0 + float(draft_overhead_delta)
+    if float(expected_accepted) <= threshold:
         return {"mode": "native", "exit_code": EXIT_YIELD_NATIVE, "reason": "COST_INEQUALITY_UNPROFITABLE"}
-    speedup = (1.0 + expected_accepted) / (1.0 + c_w - 1.0 + draft_overhead_delta)
+    speedup = (1.0 + float(expected_accepted)) / (c_w + float(draft_overhead_delta))
     return {"mode": "splice", "exit_code": 0, "speedup": round(speedup, 4), "reason": "DRAFT_PROFITABLE"}

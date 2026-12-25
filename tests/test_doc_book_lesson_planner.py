@@ -2,7 +2,9 @@
 """Tests for shared/scripts/doc_book_lesson_planner.py."""
 from __future__ import annotations
 
-import sys, unittest
+import sys
+import time
+import unittest
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "shared" / "scripts"))
@@ -13,9 +15,9 @@ class DocBookLessonPlannerTest(unittest.TestCase):
     def test_spdx_gate(self) -> None:
         for ok in ("MIT", "Apache-2.0", "BSD-2-Clause", "BSD-3-Clause", "CC-BY-4.0", "CC0-1.0"):
             self.assertEqual(planner.validate_source_spdx(ok), ok)
-        for bad in ("AGPL-3.0", "GPL-3.0", "CC-BY-NC-4.0", "NOASSERTION", ""):
+        for bad in ("AGPL-3.0", "GPL-3.0", "CC-BY-NC-4.0", "NOASSERTION", "", 123, None):
             with self.assertRaises(ValueError):
-                planner.validate_source_spdx(bad)
+                planner.validate_source_spdx(bad)  # type: ignore[arg-type]
 
     def test_atomic_code_math_and_hud_breadcrumbs(self) -> None:
         md = "# Guide\n\nIntro.\n\n$$\na^2 + b^2 = c^2\n$$\n\n## Auth\n\n```python\n" + "\n".join(f"x{i}={i}" for i in range(8)) + "\n```\n"
@@ -35,6 +37,20 @@ class DocBookLessonPlannerTest(unittest.TestCase):
         for b in plan["beats"]:
             self.assertIn("| K | V |\n| --- | --- |", b["text"])
             self.assertGreater(b["est_seconds"], 0)
+
+    def test_table_div_redos_linear_and_param_validation(self) -> None:
+        evil = "| --- " * 4000 + "x"
+        t0 = time.monotonic()
+        self.assertFalse(planner._is_table_div(evil))
+        self.assertLess(time.monotonic() - t0, 0.1)
+
+        for bad_kwargs in (
+            {"source_id": 123},
+            {"source_id": "ok", "max_beat_tokens": True},
+            {"source_id": "ok", "wpm": float("nan")},
+        ):
+            with self.assertRaises(ValueError):
+                planner.plan_lesson_beats("hi", spdx="MIT", **bad_kwargs)  # type: ignore[arg-type]
 
 
 if __name__ == "__main__":

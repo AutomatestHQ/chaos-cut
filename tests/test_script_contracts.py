@@ -66,6 +66,12 @@ class TestScriptContracts(unittest.TestCase):
         brief_doc = json.loads(brief.stdout)
         self.assertTrue(brief_doc["ok"])
 
+        sc = spec_contract.introspect_script(REPO_ROOT / "shared/scripts/stage_contract.py", repo_root=REPO_ROOT)
+        self.assertEqual(sc["dry_run"]["mode"], "none")
+        self.assertIn("run", sc["input_schema"]["subcommand_schemas"])
+        self.assertNotIn("cmd", sc["input_schema"]["required"])
+        self.assertIn("cmd", sc["input_schema"]["subcommand_schemas"]["run"]["required"])
+
     def test_parser_tested_try_failure_doc(self) -> None:
         ap = argparse.ArgumentParser(prog="demo")
         ap.add_argument("--input", required=True)

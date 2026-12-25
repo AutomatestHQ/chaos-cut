@@ -3,15 +3,21 @@
 """Generate a single-file offline HTML episode review page with safe-zone overlay & multi-mark prompt builder (#FFM-CUT-E1).
 
 Reads safe_zones_1080x1920 / safe_zones_1920x1080 directly from shared/house-standards.json,
-emits zero external network requests, supports mixed Arabic/English RTL/LTR cues (dir="auto"),
-and requires --overwrite to replace an existing review/index.html snapshot.
+emits zero external network requests, enforces a strict offline CSP, supports mixed
+Arabic/English RTL/LTR cues (dir="auto"), and requires --overwrite to replace an existing
+review/index.html snapshot.
 """
 from __future__ import annotations
 
 import argparse
 import html
 import json
+import math
+import os
+import posixpath
+import re
 import sys
+import tempfile
 from pathlib import Path
 from typing import Any, Sequence
 
@@ -20,18 +26,70 @@ if str(_HERE) not in sys.path:
     sys.path.insert(0, str(_HERE))
 import house_standards  # noqa: E402
 
+MAX_JSON_BYTES = 16 * 1024 * 1024
+_URI_SCHEME_RE = re.compile(r"^[a-zA-Z][a-zA-Z0-9+.-]*:")
+_CTRL_CHAR_RE = re.compile(r"[\x00-\x1f\x7f]")
+_CSP_POLICY = (
+    "default-src 'none'; img-src 'self'; media-src 'self'; "
+    "style-src 'unsafe-inline'; script-src 'unsafe-inline'; "
+    "base-uri 'none'; form-action 'none'"
+)
+
 
 def _fmt_ts(sec: float) -> str:
-    sec = max(0.0, float(sec))
-    mins = int(sec // 60)
-    rem = sec - mins * 60
+    val = float(sec)
+    if not math.isfinite(val):
+        raise ValueError(f"Timestamp must be finite, got {sec!r}")
+    val = max(0.0, val)
+    mins = int(val // 60)
+    rem = val - mins * 60
     return f"{mins:02d}:{rem:05.2f}"
+
+
+def _finite_float_or_default(raw: Any, default: float) -> float:
+    if raw is None or isinstance(raw, bool):
+        return float(default)
+    try:
+        val = float(raw)
+    except (TypeError, ValueError):
+        return float(default)
+    return val if math.isfinite(val) else float(default)
+
+
+def _sanitize_local_rel_url(raw: str | None, *, max_up_levels: int = 1) -> str | None:
+    """Validate that a media/image src is a safe local relative path (no schemes, //, \\, leading /, ctrl chars, or escape)."""
+    if raw is None:
+        return None
+    s = str(raw).strip()
+    if not s:
+        return None
+    if _CTRL_CHAR_RE.search(s):
+        raise ValueError(f"Unsafe control character in local URL: {raw!r}")
+    if "\\" in s or s.startswith("/") or s.startswith("//") or _URI_SCHEME_RE.match(s):
+        raise ValueError(f"Unsafe non-local URL rejected: {raw!r}")
+    norm = posixpath.normpath(s)
+    parts = [p for p in norm.split("/") if p and p != "."]
+    up = 0
+    for p in parts:
+        if p == "..":
+            up += 1
+        else:
+            break
+    if up > max_up_levels or ".." in parts[up:]:
+        raise ValueError(f"Path traversal rejected in local URL: {raw!r}")
+    return norm
 
 
 def _read_json_optional(path: Path | None) -> dict[str, Any]:
     if path is None or not path.is_file():
         return {}
-    return json.loads(path.read_text(encoding="utf-8"))
+    size = path.stat().st_size
+    if size > MAX_JSON_BYTES:
+        raise ValueError(f"JSON file exceeds {MAX_JSON_BYTES} byte cap: {path} ({size} bytes)")
+    data = json.loads(path.read_text(encoding="utf-8"))
+    if not isinstance(data, dict):
+        raise ValueError(f"Expected JSON object in {path}")
+    return data
 
 
 def load_safe_zones(orientation: str = "9:16") -> dict[str, int]:
@@ -66,7 +124,12 @@ def build_review_html(
     waveform_rel: str | None = None,
     orientation: str = "9:16",
 ) -> str:
-    """Build a self-contained offline HTML review page with zero external URLs."""
+    """Build a self-contained offline HTML review page with zero external URLs and strict CSP."""
+    safe_video = _sanitize_local_rel_url(video_rel)
+    if not safe_video:
+        raise ValueError(f"Invalid video_rel: {video_rel!r}")
+    safe_wave = _sanitize_local_rel_url(waveform_rel) if waveform_rel is not None else None
+
     zones = load_safe_zones(orientation)
     w, h = zones["width"], zones["height"]
     top_pct = round(zones["top"] / h * 100.0, 3)
@@ -76,8 +139,16 @@ def build_review_html(
 
     master = master_stamp or {}
     measured = master.get("measured") or master.get("loudness") or {}
-    lufs_val = measured.get("integrated_lufs", house_standards.get("loudness.integrated_lufs"))
-    tp_val = measured.get("true_peak_dbtp", house_standards.get("loudness.true_peak_max_dbtp"))
+    if not isinstance(measured, dict):
+        measured = {}
+    lufs_num = _finite_float_or_default(
+        measured.get("integrated_lufs"), float(house_standards.get("loudness.integrated_lufs"))
+    )
+    tp_num = _finite_float_or_default(
+        measured.get("true_peak_dbtp"), float(house_standards.get("loudness.true_peak_max_dbtp"))
+    )
+    lufs_esc = html.escape(f"{lufs_num:g}", quote=True)
+    tp_esc = html.escape(f"{tp_num:g}", quote=True)
 
     clips = list(plan.get("clips") or plan.get("beats") or [])
     captions = list(plan.get("captions") or plan.get("cues") or [])
@@ -85,22 +156,28 @@ def build_review_html(
     clip_rows: list[str] = []
     for idx, c in enumerate(clips, start=1):
         cid = str(c.get("id") or f"C{idx}")
-        start_s = float(c.get("start_s", c.get("start", 0.0)))
-        end_s = float(c.get("end_s", c.get("end", start_s)))
-        label = html.escape(str(c.get("label") or c.get("title") or cid))
-        thumb = c.get("thumb") or c.get("still") or ""
+        start_s = _finite_float_or_default(c.get("start_s", c.get("start", 0.0)), 0.0)
+        end_s = _finite_float_or_default(c.get("end_s", c.get("end", start_s)), start_s)
+        label = html.escape(str(c.get("label") or c.get("title") or cid), quote=True)
+        raw_thumb = c.get("thumb") or c.get("still")
+        safe_thumb: str | None = None
+        if raw_thumb:
+            try:
+                safe_thumb = _sanitize_local_rel_url(str(raw_thumb))
+            except ValueError:
+                safe_thumb = None
         thumb_html = (
-            f'<img class="thumb" src="{html.escape(str(thumb))}" alt="{html.escape(cid)}">'
-            if thumb and not str(thumb).startswith(("http://", "https://", "//"))
+            f'<img class="thumb" src="{html.escape(safe_thumb, quote=True)}" alt="{html.escape(cid, quote=True)}">'
+            if safe_thumb
             else '<div class="thumb placeholder">STILL</div>'
         )
         ts_range = f"{_fmt_ts(start_s)}–{_fmt_ts(end_s)}"
         clip_rows.append(
             f'<button class="mark-btn clip-card" type="button" '
-            f'data-mark="{html.escape(cid)}" data-range="{ts_range}" data-lang="CLIP" '
+            f'data-mark="{html.escape(cid, quote=True)}" data-range="{ts_range}" data-lang="CLIP" '
             f'data-seek="{start_s:.3f}">'
             f"{thumb_html}"
-            f'<span class="tag">{html.escape(cid)}</span>'
+            f'<span class="tag">{html.escape(cid, quote=True)}</span>'
             f'<span class="ts">{ts_range}</span>'
             f'<span class="lbl" dir="auto">{label}</span>'
             f"</button>"
@@ -109,39 +186,41 @@ def build_review_html(
     cap_rows: list[str] = []
     for idx, t in enumerate(captions, start=1):
         tid = str(t.get("id") or f"T{idx}")
-        start_s = float(t.get("start_s", t.get("start", 0.0)))
-        end_s = float(t.get("end_s", t.get("end", start_s)))
-        lang = html.escape(str(t.get("lang") or "AR/EN"))
-        text = html.escape(str(t.get("text") or ""))
+        start_s = _finite_float_or_default(t.get("start_s", t.get("start", 0.0)), 0.0)
+        end_s = _finite_float_or_default(t.get("end_s", t.get("end", start_s)), start_s)
+        lang = html.escape(str(t.get("lang") or "AR/EN"), quote=True)
+        text = html.escape(str(t.get("text") or ""), quote=True)
         ts_range = f"{_fmt_ts(start_s)}–{_fmt_ts(end_s)}"
         cap_rows.append(
             f'<button class="mark-btn cap-row" type="button" '
-            f'data-mark="{html.escape(tid)}" data-range="{ts_range}" data-lang="{lang}" '
+            f'data-mark="{html.escape(tid, quote=True)}" data-range="{ts_range}" data-lang="{lang}" '
             f'data-seek="{start_s:.3f}">'
-            f'<span class="tag">{html.escape(tid)}</span>'
+            f'<span class="tag">{html.escape(tid, quote=True)}</span>'
             f'<span class="ts">{ts_range}</span>'
             f'<span class="cap-text" dir="auto">{text}</span>'
             f"</button>"
         )
 
     wave_html = (
-        f'<div class="wave-wrap"><img class="wave" src="{html.escape(waveform_rel)}" alt="waveform"></div>'
-        if waveform_rel and not waveform_rel.startswith(("http://", "https://", "//"))
+        f'<div class="wave-wrap"><img class="wave" src="{html.escape(safe_wave, quote=True)}" alt="waveform"></div>'
+        if safe_wave
         else ""
     )
 
     safe_meta = html.escape(
         f"safe_zones({w}x{h}): top={zones['top']}px bottom={zones['bottom']}px "
-        f"left={zones['left']}px right={zones['right']}px"
+        f"left={zones['left']}px right={zones['right']}px",
+        quote=True,
     )
     aspect_css = "9 / 16" if orientation != "16:9" else "16 / 9"
-    slug_esc = html.escape(episode_slug)
-    video_esc = html.escape(video_rel)
+    slug_esc = html.escape(episode_slug, quote=True)
+    video_esc = html.escape(safe_video, quote=True)
 
     return f"""<!DOCTYPE html>
 <html lang="en">
 <head>
 <meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="{_CSP_POLICY}">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>ChaosCut Review — {slug_esc}</title>
 <style>
@@ -180,14 +259,14 @@ def build_review_html(
 <body>
 <header>
   <strong>{slug_esc}</strong>
-  <span class="pill" data-loudness-lufs="{lufs_val}">Loudness: {lufs_val} LUFS</span>
-  <span class="pill" data-loudness-tp="{tp_val}">True Peak: {tp_val} dBTP</span>
+  <span class="pill" data-loudness-lufs="{lufs_esc}">Loudness: {lufs_esc} LUFS</span>
+  <span class="pill" data-loudness-tp="{tp_esc}">True Peak: {tp_esc} dBTP</span>
   <span class="pill" data-safe-zones="{safe_meta}">{safe_meta}</span>
   <label class="pill"><input id="toggle-safe" type="checkbox" checked> Safe-zone overlay</label>
 </header>
 <main>
   <section>
-    <div class="viewport" data-orientation="{html.escape(orientation)}">
+    <div class="viewport" data-orientation="{html.escape(orientation, quote=True)}">
       <video id="player" controls preload="metadata" src="{video_esc}"></video>
       <div id="safe-mask" class="safe-mask"
            data-top="{zones['top']}" data-bottom="{zones['bottom']}"
@@ -253,11 +332,22 @@ def write_review_page(
     orientation: str = "9:16",
     overwrite: bool = False,
 ) -> Path:
-    """Write episodes/<slug>/review/index.html, refusing to clobber without overwrite=True."""
+    """Atomically write episodes/<slug>/review/index.html, refusing symlinks/escapes and clobbering without overwrite=True."""
     ep = Path(episode_dir).resolve()
-    dest = Path(out_path).resolve() if out_path else (ep / "review" / "index.html")
-    if dest.exists() and not overwrite:
-        raise FileExistsError(f"Review snapshot already exists (pass --overwrite to replace): {dest}")
+    raw_dest = Path(out_path) if out_path else (ep / "review" / "index.html")
+    if raw_dest.is_symlink():
+        raise ValueError(f"Refused symlink output destination: {raw_dest}")
+    if (raw_dest.exists() or raw_dest.is_symlink()) and not overwrite:
+        raise FileExistsError(f"Review snapshot already exists (pass --overwrite to replace): {raw_dest}")
+    if out_path is None:
+        dest_parent = raw_dest.parent.resolve()
+        if not dest_parent.is_relative_to(ep):
+            raise ValueError(f"Review directory escapes episode root: {dest_parent}")
+    else:
+        dest_parent = raw_dest.parent.resolve()
+        if raw_dest.parent.is_symlink() and not dest_parent.is_relative_to(ep):
+            raise ValueError(f"Symlink parent escapes episode root: {raw_dest.parent}")
+    dest = dest_parent / raw_dest.name
 
     plan = _read_json_optional(Path(plan_path) if plan_path else ep / "plan.json")
     master = _read_json_optional(Path(master_stamp_path) if master_stamp_path else ep / "stages" / "master.done.json")
@@ -269,10 +359,10 @@ def write_review_page(
         try:
             return pp.relative_to(dest.parent).as_posix()
         except ValueError:
-            return Path(
-                *([".."] * len(dest.parent.relative_to(ep).parts) if dest.parent.is_relative_to(ep) else []),
-                pp.relative_to(ep).as_posix() if pp.is_relative_to(ep) else pp.name,
-            ).as_posix()
+            if dest.parent.is_relative_to(ep) and pp.is_relative_to(ep):
+                depth = len(dest.parent.relative_to(ep).parts)
+                return Path(*([".."] * depth), pp.relative_to(ep).as_posix()).as_posix()
+            return pp.name
 
     video_rel = _rel_to_dest(video_path) or Path(video_path).name
     wave_rel = _rel_to_dest(waveform_path) if waveform_path else None
@@ -286,7 +376,15 @@ def write_review_page(
         orientation=orientation,
     )
     dest.parent.mkdir(parents=True, exist_ok=True)
-    dest.write_text(doc, encoding="utf-8")
+    fd, tmp_name = tempfile.mkstemp(prefix=f".{dest.name}.", suffix=".tmp", dir=str(dest.parent))
+    try:
+        with os.fdopen(fd, "w", encoding="utf-8") as fh:
+            fh.write(doc)
+        os.replace(tmp_name, dest)
+    except BaseException:
+        if os.path.exists(tmp_name):
+            os.unlink(tmp_name)
+        raise
     return dest
 
 

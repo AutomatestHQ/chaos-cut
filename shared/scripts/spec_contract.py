@@ -34,8 +34,8 @@ _ANALYSIS_ONLY_HINTS = (
     "report",
     "planner",
     "handoff",
-    "contract",
 )
+_MUTATING_SUBCOMMANDS = frozenset({"run", "write", "render", "export", "apply", "masked-still"})
 
 _HOUSE_KEY_RE = re.compile(r"""house_standards\.get\(\s*['"]([A-Za-z0-9_.-]+)['"]\s*\)""")
 
@@ -68,11 +68,25 @@ def _infer_type_name(node: ast.AST | None, action: str | None) -> str:
 
 
 def _extract_argparse_schema(tree: ast.AST) -> dict[str, Any]:
-    """Extract CLI input_schema, subcommands, and flags via static AST inspection."""
+    """Extract CLI input_schema, subcommands (isolated per-subcommand), and flags via static AST inspection."""
     properties: dict[str, dict[str, Any]] = {}
     required: list[str] = []
-    subcommands: list[str] = []
+    subcommand_schemas: dict[str, dict[str, Any]] = {}
+    subparser_vars: dict[str, str] = {}
     has_argparse = False
+
+    for node in ast.walk(tree):
+        if isinstance(node, ast.Assign) and len(node.targets) == 1 and isinstance(node.targets[0], ast.Name):
+            if (
+                isinstance(node.value, ast.Call)
+                and isinstance(node.value.func, ast.Attribute)
+                and node.value.func.attr == "add_parser"
+                and node.value.args
+            ):
+                sname = _ast_const_str(node.value.args[0])
+                if sname:
+                    subparser_vars[node.targets[0].id] = sname
+                    subcommand_schemas.setdefault(sname, {"properties": {}, "required": []})
 
     for node in ast.walk(tree):
         if isinstance(node, ast.Call) and isinstance(node.func, ast.Attribute):
@@ -81,7 +95,7 @@ def _extract_argparse_schema(tree: ast.AST) -> dict[str, Any]:
             elif node.func.attr == "add_parser" and node.args:
                 sname = _ast_const_str(node.args[0])
                 if sname:
-                    subcommands.append(sname)
+                    subcommand_schemas.setdefault(sname, {"properties": {}, "required": []})
             elif node.func.attr == "add_argument":
                 has_argparse = True
                 flags = [s for s in (_ast_const_str(a) for a in node.args) if s]
@@ -114,14 +128,23 @@ def _extract_argparse_schema(tree: ast.AST) -> dict[str, Any]:
                     prop["enum"] = choices
                 if "default" in kw:
                     prop["default"] = _ast_const_val(kw["default"])
-                properties[key] = prop
-                if is_req and key not in required:
-                    required.append(key)
+
+                owner_var = node.func.value.id if isinstance(node.func.value, ast.Name) else None
+                if owner_var and owner_var in subparser_vars:
+                    sc = subcommand_schemas[subparser_vars[owner_var]]
+                    sc["properties"][key] = prop
+                    if is_req and key not in sc["required"]:
+                        sc["required"].append(key)
+                else:
+                    properties[key] = prop
+                    if is_req and key not in required:
+                        required.append(key)
 
     return {
         "type": "object",
         "has_argparse": has_argparse,
-        "subcommands": sorted(set(subcommands)),
+        "subcommands": sorted(subcommand_schemas.keys()),
+        "subcommand_schemas": subcommand_schemas,
         "properties": properties,
         "required": required,
     }
@@ -132,7 +155,10 @@ def _extract_house_keys(source: str) -> list[str]:
 
 
 def _classify_dry_run(rel_path: str, schema: dict[str, Any]) -> dict[str, Any]:
-    """Classify script dry-run semantics: analysis_only for probes/gates, none for writers."""
+    """Classify script dry-run semantics: analysis_only for probes/gates, none for writers/mutating CLIs."""
+    subcmds = set(schema.get("subcommands") or [])
+    if subcmds & _MUTATING_SUBCOMMANDS:
+        return {"supported": True, "mode": "none"}
     stem = Path(rel_path).stem.lower()
     props = schema.get("properties") or {}
     if "dry_run" in props or "check" in props:

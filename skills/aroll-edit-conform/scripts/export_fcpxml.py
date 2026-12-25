@@ -14,6 +14,7 @@ import argparse
 import json
 import math
 import os
+import re
 import shutil
 import subprocess
 import sys
@@ -75,8 +76,8 @@ def parse_fps(fps: Any) -> tuple[int, int]:
     else:
         val = float(fps)
 
-    if val <= 0:
-        raise ValueError(f"fps must be positive, got {fps!r}")
+    if not math.isfinite(val) or val <= 0:
+        raise ValueError(f"fps must be positive and finite, got {fps!r}")
     if abs(val - round(val)) < 1e-6:
         return int(round(val)), 1
     for approx, pair in _NTSC_RATES:
@@ -201,7 +202,21 @@ def _audio_layout(channels: int) -> str | None:
     return None
 
 
+_XML_ILLEGAL_CTRL_RE = re.compile(r"[\x00-\x08\x0b\x0c\x0e-\x1f]")
+
+
+def _sanitize_xml_attr(val: str) -> str:
+    return _XML_ILLEGAL_CTRL_RE.sub("", str(val))
+
+
 def _serialize_fcpxml(root: ET.Element) -> str:
+    for elem in root.iter():
+        if elem.text:
+            elem.text = _sanitize_xml_attr(elem.text)
+        if elem.tail:
+            elem.tail = _sanitize_xml_attr(elem.tail)
+        for k, v in list(elem.attrib.items()):
+            elem.attrib[k] = _sanitize_xml_attr(v)
     ET.indent(root, space="  ")
     return '<?xml version="1.0" encoding="UTF-8"?>\n<!DOCTYPE fcpxml>\n' + ET.tostring(root, encoding="unicode") + "\n"
 

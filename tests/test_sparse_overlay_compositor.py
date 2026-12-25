@@ -60,6 +60,11 @@ class TestSparseOverlayCompositor(unittest.TestCase):
         self.assertEqual(dense_plan["windows"], [{"start_frame": 0, "end_frame": 100}])
         self.assertEqual(dense_plan["sparse_stats"]["saved_ratio"], 0.0)
 
+        with self.assertRaises(ValueError):
+            soc.coalesce_active_spans(events, total_frames=True)  # type: ignore[arg-type]
+        with self.assertRaises(soc.ffmpeg_safe.FFmpegGuardError):
+            soc._parse_positive_fps_fraction("0/0")
+
     def test_sparse_matches_full_frame_exact_ssim_1(self) -> None:
         if not shutil.which("ffmpeg") or not shutil.which("ffprobe"):
             self.skipTest("ffmpeg/ffprobe unavailable")

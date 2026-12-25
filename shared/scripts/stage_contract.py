@@ -39,6 +39,8 @@ class StageContractError(RuntimeError):
 
 def sha256_head_tail(path: str | Path, chunk_bytes: int = 65536) -> str:
     """Fast head+tail+size SHA-256 fingerprint for plan-input drift detection."""
+    if isinstance(chunk_bytes, bool) or not isinstance(chunk_bytes, int) or chunk_bytes < 1:
+        raise ValueError(f"chunk_bytes must be a positive non-bool integer, got {chunk_bytes!r}")
     p = Path(path)
     st = p.stat()
     size = st.st_size
@@ -93,9 +95,22 @@ def check_plan_inputs(
     expected_fingerprints: dict[str, dict[str, Any]],
 ) -> None:
     """Fail closed with plan_inputs_changed if upstream stage artifacts changed without invalidation."""
-    ep = Path(episode_dir)
+    ep_root = Path(episode_dir).resolve()
     for rel_key, expected in expected_fingerprints.items():
-        p = Path(rel_key) if Path(rel_key).is_absolute() else (ep / rel_key)
+        if not isinstance(rel_key, str) or not rel_key.strip():
+            raise StageContractError("plan_inputs_invalid_path", f"Invalid input key: {rel_key!r}")
+        if Path(rel_key).is_absolute():
+            raise StageContractError("plan_inputs_invalid_path", f"Absolute input path forbidden: {rel_key!r}")
+        if not isinstance(expected, dict):
+            raise StageContractError("plan_inputs_invalid", f"Expected fingerprint mapping for {rel_key!r}")
+        p = (ep_root / rel_key).resolve()
+        try:
+            p.relative_to(ep_root)
+        except ValueError as exc:
+            raise StageContractError(
+                "plan_inputs_invalid_path",
+                f"Input path {rel_key!r} escapes episode_dir {ep_root}",
+            ) from exc
         if not p.is_file():
             raise StageContractError("plan_inputs_changed", f"Missing upstream input {rel_key}")
         actual = input_fingerprint(p)

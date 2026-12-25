@@ -32,6 +32,13 @@ class LlmKvSlotHandoffTest(unittest.TestCase):
         self.assertEqual((False, "DESCRIPTOR_MISMATCH"), (bad["compatible"], bad["reason"]))
 
     def test_lease_table_host_cap_and_lru_eviction(self) -> None:
+        for bad_cap in (0, -1, 2049, True):
+            with self.assertRaises(ValueError):
+                handoff.PrefixSlotLeaseTable(max_host_mib=bad_cap)  # type: ignore[arg-type]
+        for bad_kv in (-1, True):
+            with self.assertRaises(ValueError):
+                handoff.ParkedPrefixSlot("bad", "sha", (1,), kv_bytes=bad_kv)  # type: ignore[arg-type]
+
         table = handoff.PrefixSlotLeaseTable(max_host_mib=1)
         huge = handoff.ParkedPrefixSlot("s0", "sha", (1, 2), kv_bytes=2 * 1024 * 1024)
         self.assertEqual((False, "HOST_PREFIX_CAP_EXCEEDED"), table.park(huge))
@@ -46,12 +53,19 @@ class LlmKvSlotHandoffTest(unittest.TestCase):
         ev = table.evict_for_media_stage(resident_llm_vram_mib=3800, media_stage_vram_mib=1500)
         self.assertTrue(ev["evict_vram_slots"])
         self.assertEqual(560, ev["overflow_mib"])
+        with self.assertRaises(ValueError):
+            table.evict_for_media_stage(resident_llm_vram_mib=100, media_stage_vram_mib=100, vram_cap_mib=0)
 
     def test_batch_caption_decode_yields_to_native_mtp_and_vram_cap(self) -> None:
         mtp = handoff.plan_batch_caption_decode(
             plain_step_ms=8.0, verify_step_ms=10.0, expected_accepted=1.8, native_mtp_active=True
         )
         self.assertEqual((75, "YIELD_TO_NATIVE_MTP"), (mtp["exit_code"], mtp["reason"]))
+
+        bad_nan = handoff.plan_batch_caption_decode(
+            plain_step_ms=10.0, verify_step_ms=float("nan"), expected_accepted=1.8, native_mtp_active=False, llm_vram_mib=3200
+        )
+        self.assertEqual((75, "INVALID_TIMING"), (bad_nan["exit_code"], bad_nan["reason"]))
 
         over = handoff.plan_batch_caption_decode(
             plain_step_ms=8.0,

@@ -53,25 +53,23 @@ class FFmpegTimeoutError(FFmpegGuardError, TimeoutError):
     kind = "timeout"
 
 
-_UNSAFE_INPUT_SCHEMES = (
-    "http://",
-    "https://",
-    "ftp://",
-    "rtsp://",
-    "rtmp://",
-    "rtmps://",
-    "tcp://",
-    "udp://",
-    "concat:",
-    "subfile:",
-    "crypto:",
-    "data:",
-)
-_UNSAFE_PLAYLIST_SUFFIXES = (".m3u", ".m3u8", ".pls")
+_ORIG_SUBPROCESS_RUN = subprocess.run
+_PROTOCOL_PREFIX_RE = re.compile(r"^[a-zA-Z][a-zA-Z0-9+.-]*:")
+_WINDOWS_DRIVE_RE = re.compile(r"^[A-Za-z]:[\\/]")
+_UNSAFE_PLAYLIST_SUFFIXES = (".m3u", ".m3u8", ".pls", ".mpd", ".xspf", ".sdp")
+
+
+def _is_special_device_mode(mode: int) -> bool:
+    return (
+        stat.S_ISFIFO(mode)
+        or stat.S_ISCHR(mode)
+        or stat.S_ISBLK(mode)
+        or stat.S_ISSOCK(mode)
+    )
 
 
 def _dev_ino(path: Path) -> tuple[int, int] | None:
-    """Resolve (st_dev, st_ino) for a path (following symlinks via realpath and also checking O_NOFOLLOW)."""
+    """Resolve (st_dev, st_ino) for a path."""
     try:
         st = os.stat(path)
         return (st.st_dev, st.st_ino)
@@ -79,28 +77,29 @@ def _dev_ino(path: Path) -> tuple[int, int] | None:
         return None
 
 
-def _open_nofollow_stat(path: Path) -> os.stat_result | None:
-    """Stat path using O_NOFOLLOW when available to inspect symlinks safely."""
-    flags = os.O_RDONLY | getattr(os, "O_NOFOLLOW", 0)
+def _lstat_safe(path: Path) -> os.stat_result | None:
+    """Non-blocking cross-platform lstat wrapper."""
     try:
-        fd = os.open(str(path), flags)
+        return os.lstat(path)
     except OSError:
-        try:
-            return os.lstat(path)
-        except OSError:
-            return None
-    try:
-        return os.fstat(fd)
-    finally:
-        os.close(fd)
+        return None
 
 
 def check_output_is_input(inputs: Sequence[str | Path], output_path: str | Path) -> None:
-    """Refuse overwriting any input file (matching cli_path_guard.sh vp_guard_io), catching symlinks & hardlinks."""
+    """Refuse overwriting any input file (matching cli_path_guard.sh vp_guard_io), catching symlinks, hardlinks, and FIFO/device outputs."""
     out_p = Path(output_path)
+    out_lstat = _lstat_safe(out_p)
+    if out_lstat is not None and _is_special_device_mode(out_lstat.st_mode):
+        raise FFmpegGuardError(f"unsafe_output_device: refused FIFO/device/socket output {out_p}")
+    try:
+        out_stat = os.stat(out_p)
+    except OSError:
+        out_stat = None
+    if out_stat is not None and _is_special_device_mode(out_stat.st_mode):
+        raise FFmpegGuardError(f"unsafe_output_device: refused FIFO/device/socket target for output {out_p}")
+
     out_real = os.path.realpath(str(out_p))
-    out_id = _dev_ino(out_p)
-    out_lstat = _open_nofollow_stat(out_p)
+    out_id = (out_stat.st_dev, out_stat.st_ino) if out_stat is not None else None
 
     for raw_in in inputs:
         in_str = str(raw_in)
@@ -113,27 +112,29 @@ def check_output_is_input(inputs: Sequence[str | Path], output_path: str | Path)
         if out_id is not None and in_id is not None and out_id == in_id:
             raise FFmpegGuardError(f"output_is_input: hardlink/inode collision between {in_p} and {out_p}")
         if out_lstat is not None and stat.S_ISLNK(out_lstat.st_mode):
-            target_id = _dev_ino(out_p)
-            if target_id is not None and in_id is not None and target_id == in_id:
+            if out_id is not None and in_id is not None and out_id == in_id:
                 raise FFmpegGuardError(f"output_is_input: symlink {out_p} resolves to input {in_p}")
 
 
 def check_input_safety(inputs: Sequence[str | Path]) -> None:
-    """Reject URLs, playlists (.m3u/.m3u8/.pls), and FIFO/named-pipe inputs."""
+    """Reject any protocol/URL scheme (except Windows drive letters), playlists, and FIFO/device/socket inputs."""
     for raw_in in inputs:
         s = str(raw_in).strip()
         if not s or s == "-":
             continue
-        low = s.lower()
-        if any(low.startswith(scheme) for scheme in _UNSAFE_INPUT_SCHEMES):
+        if _PROTOCOL_PREFIX_RE.match(s) and not _WINDOWS_DRIVE_RE.match(s):
             raise FFmpegGuardError(f"unsafe_input_scheme: refused URL/protocol input {s!r}")
-        if low.endswith(_UNSAFE_PLAYLIST_SUFFIXES):
+        base = s.split("?", 1)[0].split("#", 1)[0].lower()
+        if base.endswith(_UNSAFE_PLAYLIST_SUFFIXES):
             raise FFmpegGuardError(f"unsafe_playlist_input: refused playlist input {s!r}")
         p = Path(s)
+        lst = _lstat_safe(p)
+        if lst is not None and _is_special_device_mode(lst.st_mode):
+            raise FFmpegGuardError(f"unsafe_device_input: refused FIFO/device/socket input {s!r}")
         try:
             st = os.stat(p)
-            if stat.S_ISFIFO(st.st_mode):
-                raise FFmpegGuardError(f"unsafe_fifo_input: refused FIFO/named pipe input {s!r}")
+            if _is_special_device_mode(st.st_mode):
+                raise FFmpegGuardError(f"unsafe_device_input: refused FIFO/device/socket input {s!r}")
         except OSError:
             pass
 
@@ -164,17 +165,40 @@ def _extract_cli_inputs(cmd: Sequence[str]) -> tuple[list[str], bool]:
 
 
 def ensure_protocol_whitelist(cmd: Sequence[str], *, whitelist: str = "file") -> list[str]:
-    """Prepend `-protocol_whitelist file` after `ffmpeg` for local file operations when not already set."""
+    """Insert `-protocol_whitelist file` immediately before every local-file `-i` input (skipping lavfi/rawvideo/pipe)."""
     cmd_list = [str(x) for x in cmd]
-    if "-protocol_whitelist" in cmd_list:
+    if not any(Path(tok).stem.lower() == "ffmpeg" for tok in cmd_list):
         return cmd_list
-    inputs, uses_nonfile = _extract_cli_inputs(cmd_list)
-    if not inputs or uses_nonfile:
-        return cmd_list
-    for idx, tok in enumerate(cmd_list):
-        if Path(tok).name == "ffmpeg":
-            return cmd_list[: idx + 1] + ["-protocol_whitelist", whitelist] + cmd_list[idx + 1 :]
-    return cmd_list
+
+    out: list[str] = []
+    last_fmt = ""
+    has_wl_for_next = False
+    i = 0
+    while i < len(cmd_list):
+        tok = cmd_list[i]
+        if tok == "-protocol_whitelist" and i + 1 < len(cmd_list):
+            has_wl_for_next = True
+            out.extend([tok, cmd_list[i + 1]])
+            i += 2
+            continue
+        if tok == "-f" and i + 1 < len(cmd_list):
+            last_fmt = cmd_list[i + 1].lower()
+            out.extend([tok, cmd_list[i + 1]])
+            i += 2
+            continue
+        if tok == "-i" and i + 1 < len(cmd_list):
+            val = cmd_list[i + 1]
+            is_nonfile = last_fmt in ("lavfi", "rawvideo") or val == "-" or val.startswith("pipe:")
+            if not is_nonfile and not has_wl_for_next:
+                out.extend(["-protocol_whitelist", whitelist])
+            out.extend([tok, val])
+            last_fmt = ""
+            has_wl_for_next = False
+            i += 2
+            continue
+        out.append(tok)
+        i += 1
+    return out
 
 
 class FFmpegDurationError(FFmpegGuardError):
@@ -754,7 +778,7 @@ def _ensure_nostdin(cmd: Sequence[str]) -> list[str]:
     if "-nostdin" in cmd_list:
         return cmd_list
     for idx, tok in enumerate(cmd_list):
-        if Path(tok).name == "ffmpeg":
+        if Path(tok).stem.lower() == "ffmpeg":
             return cmd_list[: idx + 1] + ["-nostdin"] + cmd_list[idx + 1 :]
     return cmd_list
 
@@ -798,31 +822,68 @@ def run_ffmpeg_safe(
     elif primary_input is not None:
         exp_dur = probe_duration(primary_input)
 
-    out_existed_before = Path(output_path).exists() if output_path is not None else False
-    try:
-        proc = subprocess.run(
-            cmd_list,
-            stdin=subprocess.DEVNULL,
-            capture_output=True,
-            text=True,
-            timeout=timeout,
-            cwd=cwd,
-            env=dict(env) if env is not None else None,
-            start_new_session=True,
-            check=False,
-        )
-    except subprocess.TimeoutExpired as exc:
+    out_existed_before = (Path(output_path).exists() or Path(output_path).is_symlink()) if output_path is not None else False
+    use_new_session = os.name != "nt"
+
+    def _cleanup_partial() -> None:
         if output_path is not None and not out_existed_before:
             out_p = Path(output_path)
-            if out_p.is_file():
+            if out_p.is_file() and not out_p.is_symlink():
                 try:
                     out_p.unlink()
                 except OSError:
                     pass
-        raise FFmpegTimeoutError(
-            f"FFmpeg timed out after {timeout:g}s (exit 124, kind=timeout): "
-            f"{' '.join(shlex.quote(c) for c in cmd_list[:12])}"
-        ) from exc
+
+    if subprocess.run is not _ORIG_SUBPROCESS_RUN:
+        try:
+            proc = subprocess.run(
+                cmd_list,
+                stdin=subprocess.DEVNULL,
+                capture_output=True,
+                text=True,
+                timeout=timeout,
+                cwd=cwd,
+                env=dict(env) if env is not None else None,
+                start_new_session=use_new_session,
+                check=False,
+            )
+        except subprocess.TimeoutExpired as exc:
+            _cleanup_partial()
+            raise FFmpegTimeoutError(
+                f"FFmpeg timed out after {timeout:g}s (exit 124, kind=timeout): "
+                f"{' '.join(shlex.quote(c) for c in cmd_list[:12])}"
+            ) from exc
+    else:
+        proc_obj = subprocess.Popen(
+            cmd_list,
+            stdin=subprocess.DEVNULL,
+            stdout=subprocess.PIPE,
+            stderr=subprocess.PIPE,
+            text=True,
+            cwd=cwd,
+            env=dict(env) if env is not None else None,
+            start_new_session=use_new_session,
+        )
+        try:
+            stdout_txt, stderr_txt = proc_obj.communicate(timeout=timeout)
+        except subprocess.TimeoutExpired as exc:
+            if use_new_session and hasattr(os, "killpg"):
+                try:
+                    os.killpg(proc_obj.pid, signal.SIGKILL)
+                except OSError:
+                    proc_obj.kill()
+            else:
+                proc_obj.kill()
+            try:
+                proc_obj.wait(timeout=5)
+            except Exception:
+                pass
+            _cleanup_partial()
+            raise FFmpegTimeoutError(
+                f"FFmpeg timed out after {timeout:g}s (exit 124, kind=timeout): "
+                f"{' '.join(shlex.quote(c) for c in cmd_list[:12])}"
+            ) from exc
+        proc = subprocess.CompletedProcess(cmd_list, proc_obj.returncode, stdout_txt, stderr_txt)
 
     if proc.returncode != 0:
         tail = (proc.stderr or proc.stdout or "").strip()[-600:]

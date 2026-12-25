@@ -11,6 +11,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import os
 import shutil
 import subprocess
 import sys
@@ -31,6 +32,18 @@ SPARSE_COVERAGE_LIMIT = 0.75
 ALLOWED_KINDS = frozenset({"caption", "hud", "callout", "stinger"})
 
 
+def _require_nonbool_int(val: Any, name: str) -> int:
+    if isinstance(val, bool) or not isinstance(val, int):
+        raise ValueError(f"{name} must be a non-bool integer, got {val!r}")
+    return val
+
+
+def _safe_cli_path(path: str | Path) -> str:
+    """Resolve path so leading '-' filenames can never be parsed as FFmpeg CLI flags."""
+    s = str(Path(path).resolve())
+    return f"./{s}" if s.startswith("-") else s
+
+
 def coalesce_active_spans(
     events: Sequence[dict[str, Any]],
     total_frames: int,
@@ -39,6 +52,9 @@ def coalesce_active_spans(
     merge_gap: int = DEFAULT_MERGE_GAP,
 ) -> list[tuple[int, int]]:
     """Merge overlapping or < merge_gap-frame-adjacent overlay spans into disjoint [start, end) windows."""
+    total_frames = _require_nonbool_int(total_frames, "total_frames")
+    pad_frames = _require_nonbool_int(pad_frames, "pad_frames")
+    merge_gap = _require_nonbool_int(merge_gap, "merge_gap")
     if total_frames <= 0:
         raise ValueError(f"total_frames must be positive, got {total_frames}")
     if pad_frames < 0 or merge_gap < 0:
@@ -49,8 +65,8 @@ def coalesce_active_spans(
         kind = str(ev.get("kind", "caption"))
         if kind not in ALLOWED_KINDS:
             raise ValueError(f"unsupported overlay event kind {kind!r}; expected one of {sorted(ALLOWED_KINDS)}")
-        s = int(ev["start_frame"])
-        e = int(ev["end_frame"])
+        s = _require_nonbool_int(ev["start_frame"], "start_frame")
+        e = _require_nonbool_int(ev["end_frame"], "end_frame")
         if e <= s:
             continue
         a = max(0, s - pad_frames)
@@ -121,7 +137,7 @@ def probe_source_plate(source_video: str | Path, *, timeout: float = 15.0) -> di
         "stream=width,height,r_frame_rate,nb_frames,nb_read_frames,pix_fmt,color_transfer,color_space,color_primaries",
         "-of",
         "json",
-        str(p),
+        _safe_cli_path(p),
     ]
     proc = subprocess.run(cmd, stdin=subprocess.DEVNULL, capture_output=True, text=True, timeout=timeout, check=False)
     if proc.returncode != 0:
@@ -164,6 +180,8 @@ def _render_span_mov(
     timeout: float = 120.0,
 ) -> Path:
     """Pack a sequence of RGBA PNGs (frame_000000.png ..) into a lossless transparent .mov."""
+    if out_mov.is_symlink():
+        raise ffmpeg_safe.FFmpegGuardError(f"Refused symlink graphics output: {out_mov}")
     cmd = [
         "ffmpeg",
         "-nostdin",
@@ -175,17 +193,27 @@ def _render_span_mov(
         "-start_number",
         "0",
         "-i",
-        str(png_dir / "frame_%06d.png"),
+        _safe_cli_path(png_dir / "frame_%06d.png"),
         "-frames:v",
         str(span_len),
         "-c:v",
         "png",
         "-pix_fmt",
         "rgba",
-        str(out_mov),
+        _safe_cli_path(out_mov),
     ]
     ffmpeg_safe.run_ffmpeg_safe(cmd, output_path=out_mov, timeout=timeout, check_protocol_whitelist=False)
     return out_mov
+
+
+def _parse_positive_fps_fraction(fps_str: str) -> Fraction:
+    try:
+        frac = Fraction(str(fps_str).strip())
+    except (ValueError, ZeroDivisionError) as exc:
+        raise ffmpeg_safe.FFmpegGuardError(f"Invalid r_frame_rate {fps_str!r}") from exc
+    if frac <= 0:
+        raise ffmpeg_safe.FFmpegGuardError(f"Non-positive r_frame_rate {fps_str!r}")
+    return frac
 
 
 def composite_sparse_overlays(
@@ -204,11 +232,13 @@ def composite_sparse_overlays(
     """Render active overlay spans and composite them frame-accurately onto source_video."""
     src = Path(source_video)
     out = Path(output_video)
+    if out.is_symlink():
+        raise ffmpeg_safe.FFmpegGuardError(f"Refused symlink output path: {out}")
     ffmpeg_safe.check_output_is_input([src], out)
     info = probe_source_plate(src)
     total_frames = info["nb_frames"]
     fps_str = info["r_frame_rate"]
-    fps_frac = Fraction(fps_str)
+    fps_frac = _parse_positive_fps_fraction(fps_str)
     width, height = info["width"], info["height"]
     pix_fmt = info["pix_fmt"]
 
@@ -225,7 +255,15 @@ def composite_sparse_overlays(
     kept_graphics: list[str] = []
 
     if not windows:
-        shutil.copy2(src, out)
+        fd, tmp_name = tempfile.mkstemp(prefix=f".{out.name}.", suffix=".tmp", dir=str(out.parent))
+        os.close(fd)
+        try:
+            shutil.copyfile(src, tmp_name)
+            os.replace(tmp_name, out)
+        except BaseException:
+            if os.path.exists(tmp_name):
+                os.unlink(tmp_name)
+            raise
         plan["kept_graphics"] = kept_graphics
         plan["output_video"] = str(out)
         return plan
@@ -241,14 +279,17 @@ def composite_sparse_overlays(
             span_dir.mkdir(parents=True, exist_ok=True)
             render_span_fn(a, b, span_dir, width, height)
             mov_path = graphics_root / f"overlay_span_{idx:03d}_{a}_{b}.mov"
+            if mov_path.is_symlink():
+                raise ffmpeg_safe.FFmpegGuardError(f"Refused symlink graphics output: {mov_path}")
+            ffmpeg_safe.check_output_is_input([src], mov_path)
             _render_span_mov(span_dir, b - a, fps_str, mov_path, timeout=timeout)
             span_inputs.append((a, b, mov_path))
             if keep_graphics_dir:
                 kept_graphics.append(str(mov_path))
 
-        cmd: list[str] = ["ffmpeg", "-nostdin", "-v", "error", "-y", "-i", str(src)]
+        cmd: list[str] = ["ffmpeg", "-nostdin", "-v", "error", "-y", "-i", _safe_cli_path(src)]
         for _, _, mov_path in span_inputs:
-            cmd.extend(["-i", str(mov_path)])
+            cmd.extend(["-i", _safe_cli_path(mov_path)])
 
         fps_num = fps_frac.numerator
         fps_den = fps_frac.denominator
@@ -267,7 +308,7 @@ def composite_sparse_overlays(
         cmd.extend(["-filter_complex", ";".join(filter_parts), "-map", cur_label])
         cmd.extend(["-map", "0:a?", "-c:a", "copy"])
         cmd.extend(_encode_args(codec, pix_fmt))
-        cmd.extend(["-frames:v", str(total_frames), str(out)])
+        cmd.extend(["-frames:v", str(total_frames), _safe_cli_path(out)])
 
         ffmpeg_safe.run_ffmpeg_safe(cmd, output_path=out, timeout=timeout)
 
@@ -284,9 +325,9 @@ def measure_video_ssim(video_a: str | Path, video_b: str | Path, *, timeout: flo
         "-v",
         "info",
         "-i",
-        str(video_a),
+        _safe_cli_path(video_a),
         "-i",
-        str(video_b),
+        _safe_cli_path(video_b),
         "-lavfi",
         "ssim",
         "-f",

@@ -80,6 +80,41 @@ class TestEpisodeReviewPage(unittest.TestCase):
         out2 = erp.write_review_page(ep, video_path=video, orientation="16:9", overwrite=True)
         self.assertIn('data-orientation="16:9"', out2.read_text(encoding="utf-8"))
 
+    def test_csp_xss_url_sanitization_and_dangling_symlink_refusal(self) -> None:
+        ep = self.tmp / "ep-sec"
+        (ep / "stages").mkdir(parents=True)
+        (ep / "review").mkdir(parents=True)
+        video = ep / "final.mp4"
+        video.write_bytes(b"fake-mp4")
+
+        plan = {
+            "clips": [
+                {"id": "C1", "start_s": 0.0, "end_s": 1.0, "thumb": "javascript:alert(1)"},
+                {"id": "C2", "start_s": 1.0, "end_s": 2.0, "thumb": "  https://evil.example/x.png"},
+                {"id": "C3", "start_s": 2.0, "end_s": 3.0, "thumb": "../../escape.png"},
+            ],
+            "captions": [],
+        }
+        master = {"measured": {"integrated_lufs": '"><script>alert(1)</script>', "true_peak_dbtp": float("nan")}}
+        html_doc = erp.build_review_html(episode_slug="ep-sec", video_rel="../final.mp4", plan=plan, master_stamp=master)
+        self.assertIn('http-equiv="Content-Security-Policy"', html_doc)
+        self.assertNotIn("<script>alert(1)</script>", html_doc)
+        self.assertNotIn("javascript:alert(1)", html_doc)
+        self.assertNotIn("evil.example", html_doc)
+        self.assertNotIn("../../escape.png", html_doc)
+
+        for bad_url in ("javascript:alert(1)", "  https://x/a.mp4", "//cdn/x.mp4", "\\\\srv\\x", "/etc/passwd", "../../a.mp4", "a\nb.mp4"):
+            with self.assertRaises(ValueError):
+                erp._sanitize_local_rel_url(bad_url)
+
+        with self.assertRaises(ValueError):
+            erp._fmt_ts(float("nan"))
+
+        dangling = ep / "review" / "index.html"
+        dangling.symlink_to(self.tmp / "nonexistent-target.html")
+        with self.assertRaises(ValueError):
+            erp.write_review_page(ep, video_path=video, overwrite=True)
+
 
 if __name__ == "__main__":
     unittest.main()
