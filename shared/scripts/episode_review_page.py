@@ -18,6 +18,7 @@ import posixpath
 import re
 import sys
 import tempfile
+import urllib.parse
 from pathlib import Path
 from typing import Any, Sequence
 
@@ -57,27 +58,45 @@ def _finite_float_or_default(raw: Any, default: float) -> float:
 
 
 def _sanitize_local_rel_url(raw: str | None, *, max_up_levels: int = 1) -> str | None:
-    """Validate that a media/image src is a safe local relative path (no schemes, //, \\, leading /, ctrl chars, or escape)."""
+    """Validate that a media/image src is a safe local relative path across raw, decoded, and normalized forms."""
     if raw is None:
         return None
-    s = str(raw).strip()
+    raw_str = str(raw)
+    if _CTRL_CHAR_RE.search(raw_str):
+        raise ValueError(f"Unsafe control character in local URL: {raw!r}")
+    s = raw_str.strip()
     if not s:
         return None
-    if _CTRL_CHAR_RE.search(s):
-        raise ValueError(f"Unsafe control character in local URL: {raw!r}")
-    if "\\" in s or s.startswith("/") or s.startswith("//") or _URI_SCHEME_RE.match(s):
-        raise ValueError(f"Unsafe non-local URL rejected: {raw!r}")
-    norm = posixpath.normpath(s)
-    parts = [p for p in norm.split("/") if p and p != "."]
-    up = 0
-    for p in parts:
-        if p == "..":
-            up += 1
-        else:
+
+    decoded = s
+    for _ in range(2):
+        nxt = urllib.parse.unquote(decoded)
+        if nxt == decoded:
             break
-    if up > max_up_levels or ".." in parts[up:]:
-        raise ValueError(f"Path traversal rejected in local URL: {raw!r}")
-    return norm
+        decoded = nxt
+
+    forms = (s, decoded, posixpath.normpath(s), posixpath.normpath(decoded))
+    for form in forms:
+        if not form or form in (".", ".."):
+            raise ValueError(f"Unsafe bare relative path rejected: {raw!r}")
+        if _CTRL_CHAR_RE.search(form):
+            raise ValueError(f"Unsafe control character in local URL: {raw!r}")
+        if "\\" in form or form.startswith("/") or form.startswith("//") or _URI_SCHEME_RE.match(form):
+            raise ValueError(f"Unsafe non-local URL rejected: {raw!r}")
+        parts = [p for p in form.split("/") if p and p != "."]
+        if not parts:
+            raise ValueError(f"Unsafe empty relative path rejected: {raw!r}")
+        if ":" in parts[0]:
+            raise ValueError(f"Unsafe scheme/colon in first path segment rejected: {raw!r}")
+        up = 0
+        for p in parts:
+            if p == "..":
+                up += 1
+            else:
+                break
+        if up > max_up_levels or ".." in parts[up:] or up == len(parts):
+            raise ValueError(f"Path traversal rejected in local URL: {raw!r}")
+    return posixpath.normpath(s)
 
 
 def _read_json_optional(path: Path | None) -> dict[str, Any]:
@@ -339,14 +358,10 @@ def write_review_page(
         raise ValueError(f"Refused symlink output destination: {raw_dest}")
     if (raw_dest.exists() or raw_dest.is_symlink()) and not overwrite:
         raise FileExistsError(f"Review snapshot already exists (pass --overwrite to replace): {raw_dest}")
-    if out_path is None:
-        dest_parent = raw_dest.parent.resolve()
-        if not dest_parent.is_relative_to(ep):
-            raise ValueError(f"Review directory escapes episode root: {dest_parent}")
-    else:
-        dest_parent = raw_dest.parent.resolve()
-        if raw_dest.parent.is_symlink() and not dest_parent.is_relative_to(ep):
-            raise ValueError(f"Symlink parent escapes episode root: {raw_dest.parent}")
+    raw_parent_abs = Path(os.path.abspath(raw_dest.parent))
+    dest_parent = raw_dest.parent.resolve()
+    if (out_path is None or raw_parent_abs.is_relative_to(ep) or raw_dest.parent.is_symlink()) and not dest_parent.is_relative_to(ep):
+        raise ValueError(f"Review directory escapes episode root: {raw_dest.parent} -> {dest_parent}")
     dest = dest_parent / raw_dest.name
 
     plan = _read_json_optional(Path(plan_path) if plan_path else ep / "plan.json")

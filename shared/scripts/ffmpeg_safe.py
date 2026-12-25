@@ -139,6 +139,12 @@ def check_input_safety(inputs: Sequence[str | Path]) -> None:
             pass
 
 
+def _is_ffmpeg_bin(tok: str) -> bool:
+    """Return True if tok refers to an ffmpeg binary (e.g. ffmpeg, /usr/bin/ffmpeg, C:\\bin\\ffmpeg.exe)."""
+    leaf = re.split(r"[/\\]", str(tok))[-1]
+    return Path(leaf).stem.lower() == "ffmpeg"
+
+
 def _extract_cli_inputs(cmd: Sequence[str]) -> tuple[list[str], bool]:
     """Return (input_paths, uses_lavfi_or_pipe) from an FFmpeg argv list."""
     inputs: list[str] = []
@@ -153,7 +159,7 @@ def _extract_cli_inputs(cmd: Sequence[str]) -> tuple[list[str], bool]:
             continue
         if tok == "-i" and i + 1 < len(cmd):
             val = str(cmd[i + 1])
-            if last_fmt in ("lavfi", "rawvideo") or val == "-" or val.startswith("pipe:"):
+            if last_fmt == "lavfi" or val == "-" or val.startswith("pipe:"):
                 uses_nonfile_demuxer = True
             else:
                 inputs.append(val)
@@ -165,9 +171,9 @@ def _extract_cli_inputs(cmd: Sequence[str]) -> tuple[list[str], bool]:
 
 
 def ensure_protocol_whitelist(cmd: Sequence[str], *, whitelist: str = "file") -> list[str]:
-    """Insert `-protocol_whitelist file` immediately before every local-file `-i` input (skipping lavfi/rawvideo/pipe)."""
+    """Insert `-protocol_whitelist file` immediately before every local-file `-i` input (skipping lavfi/pipe)."""
     cmd_list = [str(x) for x in cmd]
-    if not any(Path(tok).stem.lower() == "ffmpeg" for tok in cmd_list):
+    if not any(_is_ffmpeg_bin(tok) for tok in cmd_list):
         return cmd_list
 
     out: list[str] = []
@@ -188,7 +194,7 @@ def ensure_protocol_whitelist(cmd: Sequence[str], *, whitelist: str = "file") ->
             continue
         if tok == "-i" and i + 1 < len(cmd_list):
             val = cmd_list[i + 1]
-            is_nonfile = last_fmt in ("lavfi", "rawvideo") or val == "-" or val.startswith("pipe:")
+            is_nonfile = last_fmt == "lavfi" or val == "-" or val.startswith("pipe:")
             if not is_nonfile and not has_wl_for_next:
                 out.extend(["-protocol_whitelist", whitelist])
             out.extend([tok, val])
@@ -243,7 +249,7 @@ def _analyze_inputs_and_outputs(tokens: Sequence[str]) -> tuple[list[dict[str, A
     # Skip leading wrapper binaries/args up to `ffmpeg`
     start = 0
     for idx, tok in enumerate(tokens):
-        if Path(tok).name == "ffmpeg" or tok == "ffmpeg":
+        if _is_ffmpeg_bin(tok):
             start = idx + 1
             break
 
@@ -285,7 +291,7 @@ def check_command_loop_safety(cmd: str | Sequence[str]) -> str | None:
     Returns None when safe.
     """
     tokens = _tokenize_cmd(cmd)
-    if not any(Path(t).name == "ffmpeg" or _FFMPEG_CMD_RE.fullmatch(t) for t in tokens):
+    if not any(_is_ffmpeg_bin(t) or _FFMPEG_CMD_RE.fullmatch(t) for t in tokens):
         return None
 
     inputs, output_opts = _analyze_inputs_and_outputs(tokens)
@@ -375,7 +381,7 @@ def _is_docstring_stmt(stmt: ast.stmt, idx: int) -> bool:
 
 
 def _is_ffmpeg_tokens(toks: Sequence[str]) -> bool:
-    return any(t == "ffmpeg" or t.endswith("/ffmpeg") for t in toks)
+    return any(_is_ffmpeg_bin(t) for t in toks)
 
 
 def _extract_python_scope_commands(
@@ -778,7 +784,7 @@ def _ensure_nostdin(cmd: Sequence[str]) -> list[str]:
     if "-nostdin" in cmd_list:
         return cmd_list
     for idx, tok in enumerate(cmd_list):
-        if Path(tok).stem.lower() == "ffmpeg":
+        if _is_ffmpeg_bin(tok):
             return cmd_list[: idx + 1] + ["-nostdin"] + cmd_list[idx + 1 :]
     return cmd_list
 
@@ -807,7 +813,7 @@ def run_ffmpeg_safe(
     cli_inputs, _ = _extract_cli_inputs(cmd_list)
     if cli_inputs:
         check_input_safety(cli_inputs)
-    if output_path is not None and cli_inputs:
+    if output_path is not None:
         check_output_is_input(cli_inputs, output_path)
     if check_protocol_whitelist:
         cmd_list = ensure_protocol_whitelist(cmd_list)

@@ -103,8 +103,24 @@ class TestEpisodeReviewPage(unittest.TestCase):
         self.assertNotIn("evil.example", html_doc)
         self.assertNotIn("../../escape.png", html_doc)
 
-        for bad_url in ("javascript:alert(1)", "  https://x/a.mp4", "//cdn/x.mp4", "\\\\srv\\x", "/etc/passwd", "../../a.mp4", "a\nb.mp4"):
-            with self.assertRaises(ValueError):
+        for bad_url in (
+            "javascript:alert(1)",
+            "./javascript:alert(1)",
+            "./data:text/html,<h1>x</h1>",
+            "a/../https://evil.example/x.mp4",
+            "%2e%2e/%2e%2e/etc/passwd",
+            "%252e%252e/%252e%252e/etc/passwd",
+            "\nfinal.mp4",
+            "  https://x/a.mp4",
+            "//cdn/x.mp4",
+            "\\\\srv\\x",
+            "/etc/passwd",
+            "../../a.mp4",
+            "a\nb.mp4",
+            ".",
+            "..",
+        ):
+            with self.assertRaises(ValueError, msg=f"Should reject {bad_url!r}"):
                 erp._sanitize_local_rel_url(bad_url)
 
         with self.assertRaises(ValueError):
@@ -114,6 +130,13 @@ class TestEpisodeReviewPage(unittest.TestCase):
         dangling.symlink_to(self.tmp / "nonexistent-target.html")
         with self.assertRaises(ValueError):
             erp.write_review_page(ep, video_path=video, overwrite=True)
+
+        # Nested ancestor symlink inside episode dir escaping outside episode root
+        outside = self.tmp / "outside_dir"
+        outside.mkdir()
+        (ep / "sym").symlink_to(outside)
+        with self.assertRaises(ValueError):
+            erp.write_review_page(ep, video_path=video, out_path=ep / "sym" / "nested" / "index.html", overwrite=True)
 
 
 if __name__ == "__main__":

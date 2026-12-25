@@ -102,15 +102,27 @@ class TestXmlAndGuardsFuzz(unittest.TestCase):
         # Windows drive letters must NOT be rejected as protocol schemes
         ffmpeg_safe.check_input_safety(["C:\\videos\\clip.mp4"])
 
-        # Multi-input: -protocol_whitelist file inserted before EVERY local-file -i
+        # Multi-input: -protocol_whitelist file inserted before EVERY local-file -i (including -f rawvideo local files)
         wl_cmd = ffmpeg_safe.ensure_protocol_whitelist(
-            ["ffmpeg", "-i", str(src), "-i", str(src2), str(self.tmp / "out.mp4")]
+            ["ffmpeg", "-i", str(src), "-f", "rawvideo", "-i", str(src2), str(self.tmp / "out.mp4")]
         )
         wl_positions = [i for i, t in enumerate(wl_cmd) if t == "-protocol_whitelist"]
         self.assertEqual(len(wl_positions), 2)
         for pos in wl_positions:
             self.assertEqual(wl_cmd[pos + 1], "file")
             self.assertEqual(wl_cmd[pos + 2], "-i")
+
+        # -f rawvideo URL input must be caught by _extract_cli_inputs + check_input_safety
+        raw_inputs, _ = ffmpeg_safe._extract_cli_inputs(["ffmpeg", "-f", "rawvideo", "-i", "http://evil.example/x.raw", "out.mp4"])
+        self.assertEqual(raw_inputs, ["http://evil.example/x.raw"])
+        with self.assertRaises(ffmpeg_safe.FFmpegGuardError):
+            ffmpeg_safe.check_input_safety(raw_inputs)
+
+        # ffmpeg.exe must NOT bypass loop-safety guard
+        err = ffmpeg_safe.check_command_loop_safety(
+            ["C:\\tools\\ffmpeg.exe", "-loop", "1", "-i", "mask.png", "-i", "vid.mp4", "-filter_complex", "[0:v][1:v]overlay", "out.mp4"]
+        )
+        self.assertIsNotNone(err)
 
         if shutil.which("ffmpeg"):
             a_mkv = self.tmp / "a.mkv"
@@ -138,6 +150,13 @@ class TestXmlAndGuardsFuzz(unittest.TestCase):
         src.write_bytes(b"ok")
         with self.assertRaises(ffmpeg_safe.FFmpegGuardError):
             ffmpeg_safe.check_output_is_input([src], fifo)
+        # FIFO output_path must be refused even when inputs are synthetic (-f lavfi)
+        with self.assertRaises(ffmpeg_safe.FFmpegGuardError):
+            ffmpeg_safe.run_ffmpeg_safe(
+                ["ffmpeg", "-f", "lavfi", "-i", "color=c=black:s=32x32:d=0.1", str(fifo)],
+                output_path=fifo,
+                timeout=5.0,
+            )
 
     @unittest.skipUnless(hasattr(signal, "pause"), "signal.pause unavailable on platform")
     def test_ffmpeg_timeout_kills_tree_and_unlinks_partial(self) -> None:
