@@ -95,6 +95,12 @@ class CctStudioEnhancementsTests(unittest.TestCase):
         ):
             with self.assertRaises(ValueError, msg=f"expected ValueError for {bad_fps!r}"):
                 cct.parse_rational_fps(bad_fps)  # type: ignore[arg-type]
+        # P2-2: overflow when scaling clip timestamps by target FPS raises ValueError
+        with self.assertRaises(ValueError):
+            cct.verify_rational_fps_and_seam_continuity(
+                [{"id": "ovf", "fps": "30/1", "start_s": 0.0, "end_s": 1e308}],
+                target_fps="30/1",
+            )
 
     def test_srt_sanitizer_strips_ass_override_tags_and_preserves_arabic_bidi(self) -> None:
         dirty = "{\\an8}{\\pos(540,1500)}ليه\u200b \u061cResident Evil غيّرت الرعب؟"
@@ -111,14 +117,25 @@ class CctStudioEnhancementsTests(unittest.TestCase):
         for safe_ch in ("\u061c", "\u200e", "\u200f"):
             self.assertIn(safe_ch, bidi_clean)
 
-        # P0-2: strictly linear single-line regex on nested/unclosed braces & multiline text
+        # P1-1: nested/smuggled ASS overrides stripped after zero-width/BiDi strip; benign braces & multiline kept
+        self.assertEqual(cct.sanitize_srt_override_tags("{\\an8{\\x}}hello"), "hello")
+        self.assertEqual(cct.sanitize_srt_override_tags("{{\\x}\\an8}hello"), "hello")
+        self.assertEqual(cct.sanitize_srt_override_tags("{\\{\\a}{\\b}an8}text"), "text")
+        self.assertEqual(cct.sanitize_srt_override_tags("{\u200b\\an8}hello"), "hello")
+        self.assertEqual(cct.sanitize_srt_override_tags("{\u202e\\pos(0,0)}hello"), "hello")
+        self.assertEqual(cct.sanitize_srt_override_tags("{\\a\\b{x}}"), "")
+        self.assertEqual(cct.sanitize_srt_override_tags("{note}"), "{note}")
+        self.assertEqual(cct.sanitize_srt_override_tags("{note{\\x}}"), "{note}")
+
         multi = "{\\an8\nkeep line 2}"
-        self.assertIn("keep line 2", cct.sanitize_srt_override_tags(multi))
+        self.assertEqual(cct.sanitize_srt_override_tags(multi), "{\\an8\nkeep line 2}")
         t0 = time.perf_counter()
-        stress = "{\\" * 20000 + "hello"
-        out = cct.sanitize_srt_override_tags(stress)
-        self.assertLess(time.perf_counter() - t0, 0.5)
-        self.assertIn("hello", out)
+        out_open = cct.sanitize_srt_override_tags("{\\" * 40000 + "hello")
+        out_nested = cct.sanitize_srt_override_tags("{\\" * 20000 + "}" * 20000 + "hello")
+        elapsed_ms = (time.perf_counter() - t0) * 1000.0
+        self.assertLess(elapsed_ms, 500.0)
+        self.assertIn("hello", out_open)
+        self.assertEqual(out_nested, "hello")
         with self.assertRaises(TypeError):
             cct.sanitize_srt_override_tags(123)  # type: ignore[arg-type]
 

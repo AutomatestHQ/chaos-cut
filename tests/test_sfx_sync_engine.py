@@ -269,6 +269,21 @@ class TestSfxSyncEngine(unittest.TestCase):
                     visual_s=1.0,
                     playback_rate=1e-308,
                 )
+            # P2-1: sync_land_s overflow, malformed parts, missing sync['at'] / timing keys
+            with self.assertRaises(ValueError):
+                plan_sfx_cue(
+                    {"id": "land_ovf", "sync": {"at": 1e308, "meets": "instant"}},
+                    visual_s=1e308,
+                    first_transient_s=1e308,
+                )
+            with self.assertRaises(ValueError):
+                plan_sfx_cue({"id": "no_at", "sync": {"meets": "instant"}}, visual_s=1.0)
+            with self.assertRaises(ValueError):
+                plan_sfx_cue({"id": "no_onset", "timing": {"body_end": 0.5}}, visual_s=1.0)
+            with self.assertRaises(ValueError):
+                plan_sfx_cue({"id": "bad_part", "parts": ["not-a-map"]}, visual_s=1.0)
+            with self.assertRaises(ValueError):
+                plan_sfx_cue({"id": "bad_part_key", "parts": [{}]}, visual_s=1.0)
 
     def test_pack_sha256_provenance_pins_and_traversal_symlink_hardening(self) -> None:
         self.assertEqual(WYZOWL_SFX_KIT_TAG, "v1.0.0")

@@ -27,7 +27,6 @@ if _SCRIPT_DIR not in sys.path:
     sys.path.insert(0, _SCRIPT_DIR)
 import house_standards  # noqa: E402
 
-_ASS_OVERRIDE_TAG_RE = re.compile(r"\{\\[^}{\r\n]*\}")
 _ZERO_WIDTH_JUNK_RE = re.compile(r"[\u200B\u200C\u200D\u2060\uFEFF\u202A-\u202E\u2066-\u2069]")
 _NON_WORD_TOKEN_RE = re.compile(r"[^\w\u0600-\u06FF]+")
 _MULTI_SPACE_RE = re.compile(r"[ \t]{2,}")
@@ -273,8 +272,12 @@ def verify_rational_fps_and_seam_continuity(
         end_s = _as_finite_float(clip["end_s"], f"clips[{idx}].end_s")
         if start_s < 0.0 or end_s < start_s:
             raise ValueError(f"Invalid clip timing for {cid}: start_s={start_s}, end_s={end_s}")
-        start_f = int(math.floor(start_s * target_float + 1e-9))
-        end_f = int(math.floor(end_s * target_float + 1e-9))
+        start_scaled = start_s * target_float + 1e-9
+        end_scaled = end_s * target_float + 1e-9
+        if not (math.isfinite(start_scaled) and math.isfinite(end_scaled)):
+            raise ValueError(f"Clip timing overflows frame index for {cid}: start_s={start_s}, end_s={end_s}")
+        start_f = int(math.floor(start_scaled))
+        end_f = int(math.floor(end_scaled))
         if prev_end_frame is not None and start_f > prev_end_frame:
             seam_black_flash_gaps.append({"clip": cid, "gap_frames": start_f - prev_end_frame})
         prev_end_frame = end_f
@@ -287,13 +290,40 @@ def verify_rational_fps_and_seam_continuity(
     }
 
 
+def _strip_ass_override_tags(text: str) -> str:
+    """Single-line O(N) stack stripper for nested/smuggled ASS override blocks like {\\an8{\\x}}."""
+    if "{" not in text or "}" not in text or "\\" not in text:
+        return text
+    out: list[str] = []
+    open_braces: list[int] = []
+    for ch in text:
+        if ch in ("\r", "\n"):
+            open_braces.clear()
+            out.append(ch)
+        elif ch == "{":
+            open_braces.append(len(out))
+            out.append(ch)
+        elif ch == "}":
+            if open_braces:
+                pos = open_braces.pop()
+                if pos + 1 < len(out) and out[pos + 1] == "\\":
+                    del out[pos:]
+                else:
+                    out.append(ch)
+            else:
+                out.append(ch)
+        else:
+            out.append(ch)
+    return "".join(out)
+
+
 def sanitize_srt_override_tags(caption_text: str) -> str:
-    """Strip ASS/SRT override blocks like {\\an8} and zero-width/BiDi-override junk while keeping Arabic BiDi marks."""
+    """Strip zero-width/BiDi-override junk then ASS/SRT override blocks while keeping Arabic BiDi marks."""
     if not isinstance(caption_text, str):
         raise TypeError(f"caption_text must be str, got {type(caption_text).__name__}")
-    no_tags = _ASS_OVERRIDE_TAG_RE.sub("", caption_text)
-    no_zw = _ZERO_WIDTH_JUNK_RE.sub("", no_tags)
-    return _MULTI_SPACE_RE.sub(" ", no_zw).strip()
+    no_zw = _ZERO_WIDTH_JUNK_RE.sub("", caption_text)
+    no_tags = _strip_ass_override_tags(no_zw)
+    return _MULTI_SPACE_RE.sub(" ", no_tags).strip()
 
 
 def _box_intersection_area(a: tuple[float, float, float, float], b: tuple[float, float, float, float]) -> float:

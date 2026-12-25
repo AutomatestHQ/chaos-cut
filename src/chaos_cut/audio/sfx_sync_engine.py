@@ -449,8 +449,8 @@ def plan_sfx_cue(
     duck_target = _as_finite_float(target_duck_db, "target_duck_db")
 
     sync = meta.get("sync") if meta.get("sync") is not None else {"at": 0.0, "meets": "instant"}
-    if not isinstance(sync, Mapping):
-        raise ValueError("meta.sync must be a mapping")
+    if not isinstance(sync, Mapping) or "at" not in sync:
+        raise ValueError("meta.sync must be a mapping containing 'at'")
     sync_at = _as_finite_float(sync["at"], "sync.at")
     if sync_at < 0.0:
         raise ValueError(f"sync.at must be non-negative, got {sync_at}")
@@ -464,10 +464,13 @@ def plan_sfx_cue(
     start_s = vis - scaled_sync + first_tr
     if not math.isfinite(start_s):
         raise ValueError(f"Computed cue start_s is not finite: {start_s}")
+    sync_land_s = start_s + scaled_sync
+    if not math.isfinite(sync_land_s):
+        raise ValueError(f"Computed sync_land_s is not finite: {sync_land_s}")
 
     t = meta.get("timing") if meta.get("timing") is not None else {"onset": 0.0, "body_end": meta.get("duration_s", 0.0)}
-    if not isinstance(t, Mapping):
-        raise ValueError("meta.timing must be a mapping")
+    if not isinstance(t, Mapping) or "onset" not in t or "body_end" not in t:
+        raise ValueError("meta.timing must be a mapping containing 'onset' and 'body_end'")
     onset_s = _as_finite_float(t["onset"], "timing.onset")
     body_end_s = _as_finite_float(t["body_end"], "timing.body_end")
     if onset_s < 0.0 or body_end_s < onset_s:
@@ -494,6 +497,8 @@ def plan_sfx_cue(
     sub_db = _as_finite_float(meta.get("sub_bass_db", -30.0), "sub_bass_db")
     parts_abs: list[float] = []
     for idx, p in enumerate(meta.get("parts") or ()):
+        if not isinstance(p, Mapping) or "at" not in p:
+            raise ValueError(f"parts[{idx}] must be a mapping containing 'at'")
         p_at = _as_finite_float(p["at"], f"parts[{idx}].at")
         p_abs = start_s + p_at / rate
         if not math.isfinite(p_abs):
@@ -503,7 +508,7 @@ def plan_sfx_cue(
     return {
         "id": meta.get("id", ""),
         "start_s": round(start_s, 4),
-        "sync_land_s": round(start_s + scaled_sync, 4),
+        "sync_land_s": round(sync_land_s, 4),
         "overlaps_speech": overlaps,
         "under_voiceover_db": duck_db,
         "sub_bass_shelf_hz": 110 if (overlaps and sub_db > -18.0) else None,
