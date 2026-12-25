@@ -2,7 +2,9 @@
 
 # ChaosCut `v4.0.0` - Commercial-Safe AI Video & Studio Engine
 
-[![By Automatest](https://img.shields.io/badge/By-Automatest-0060A8?labelColor=00263F&style=flat-square)](https://www.automatest.org/)
+[![By Automatest](https://img.shields.io/badge/By-Automatest-005596?labelColor=00335C&style=flat-square)](https://www.automatest.org/) [![Caliber v2.0](https://img.shields.io/badge/Design-Caliber%20v2.0-C4162A?labelColor=00335C&style=flat-square)](docs/brand/BRAND.md)
+
+![ChaosCut Studio Pipeline](docs/brand/chaoscut-pipeline.svg)
 
 **ChaosCut** by **[Automatest](https://www.automatest.org/)** (formerly *Video Producer*) is a commercial-safe, modular AI video production engine built for **6 GB VRAM Linux Mint workstations** (`<= 4.8 GB` hard stage ceiling on RTX 3060), combining **ffmpeg**, **100% permissive open-source AI** (`MIT`, `Apache-2.0`, `BSD-3-Clause`, `LGPL-2.1+`), **fframes**, **Motion Canvas**, and **Remotion** broadcast compositions.
 
@@ -104,6 +106,7 @@ chaos-cut/
 │   ├── test_bgm_zen_48.py
 │   ├── test_brand_logo_authenticity.py
 │   ├── test_brand_overlay.py
+│   ├── test_caliber_brand.py
 │   ├── test_camera_fx.py
 │   ├── test_captions_hyphen_51.py
 │   ├── test_cards.py

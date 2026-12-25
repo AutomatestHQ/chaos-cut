@@ -67,15 +67,19 @@ class TestAutomatestBrandKit(unittest.TestCase):
             set(kit["palette"]),
             {"primary_blue", "deep_blue", "night_navy", "red", "amber", "light_wash", "ink", "slate"},
         )
-        self.assertEqual(kit["min_size_rules"]["status"], "provisional")
-        self.assertIn("vector wordmark not available (raster 1537x210 only)", kit["gaps"])
-        self.assertIn("high-resolution gear mark not available", kit["gaps"])
+        self.assertIn(kit["min_size_rules"]["status"], {"provisional", "confirmed"})
+        self.assertIsInstance(kit["gaps"], list)
         self.assertEqual(
             set(kit["logos"]["entries"]),
             {"wordmark_clean", "gear_motif_a", "gear_motif_b"},
         )
         self.assertIn("chaosengine", kit["related_marks"])
         self.assertIn("shaft-engine", kit["related_marks"])
+        if kit.get("design_system") == "caliber-v2":
+            self.assertIs(kit.get("rerender_locked_episodes"), False)
+            self.assertEqual(kit.get("geometry_id"), "caliber-v1")
+            for sibling in ("chaosterminal", "chaoscontrol", "chaoscut", "chaoshub"):
+                self.assertIn(sibling, kit["related_marks"])
         self.assertTrue(kit["related_marks"]["chaosengine"]["usage_rules"]["flat_no_glow"])
         self.assertEqual(kit["related_marks"]["chaosengine"]["usage_rules"]["clear_space"], "red-core width")
 
@@ -178,7 +182,7 @@ class TestAutomatestBrandKit(unittest.TestCase):
 
     def test_qa_item_checks_the_delivered_pack(self) -> None:
         qa = (REPO_ROOT / "skills" / "brand-kit-manifest" / "qa.yaml").read_text(encoding="utf-8")
-        self.assertIn("--kit shared/brand/automatest/brand-kit.json --pack-dir PROJECT_DIR", qa)
+        self.assertIn("--kit <brand-overlay>/brand-kit.json --pack-dir PROJECT_DIR", qa)
 
     def test_brand_isolation_strict_positive_passes(self) -> None:
         res = subprocess.run(

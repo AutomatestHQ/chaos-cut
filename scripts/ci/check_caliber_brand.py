@@ -1,0 +1,357 @@
+#!/usr/bin/env python3
+# SPDX-License-Identifier: Apache-2.0
+"""CI validator for Caliber Design System v2.0 (caliber-v1) brand assets in ChaosCut (#43).
+
+Enforces:
+- docs/brand/palette.json schemaVersion == 4 with canonical Caliber v2.0 tokens
+- docs/brand/*.svg root <svg> has data-geometry="caliber-v1", data-product="chaos-cut",
+  valid viewBox, pure M/L/H/V/Z paths, zero forbidden tags/handlers/URIs,
+  0% legacy Quantum Mandate hexes (#06080D, #10141C, #FF3B4D), 0% Krypton Sapphire (#005596),
+  and @media (prefers-reduced-motion: no-preference) guard on animated SVGs
+- Bidirectional docs/brand/brand-manifest.json <-> on-disk SVG coverage, SHA-256, and viewBox parity
+- Remotion Studio public/favicon.svg byte parity with docs/brand/favicon.svg and
+  public/apple-touch-icon.png 180x180 PNG SHA-256 parity
+- shared/brand-logos/first-party/{chaosengine,chaoscontrol,chaosterminal,chaoscut,chaoshub,shaft-engine}/*.svg
+  Caliber v2.0 XML/color-partition/MLHVZ/white-tile/dual-region-lockup and 100% SHA-256 parity with registry.json
+- shared/brand/brand.json stays strictly OSS-neutral ("Example Studio")
+"""
+from __future__ import annotations
+
+import argparse
+import colorsys
+import hashlib
+import json
+import re
+import struct
+import sys
+import xml.etree.ElementTree as ET
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[2]
+LEGACY_HEX = ("#06080D", "#10141C", "#FF3B4D")
+SAPPHIRE = "#005596"
+GARNET = "#C4162A"
+TITANIUM = "#526378"
+FIRST_PARTY_CALIBER_BRANDS = (
+    "chaosengine",
+    "chaoscontrol",
+    "chaosterminal",
+    "chaoscut",
+    "chaoshub",
+    "shaft-engine",
+)
+_PATH_CMD_RE = re.compile(r"[A-Za-z]")
+_ALLOWED_PATH_CMDS = frozenset("MLHVZ")
+_FORBIDDEN_TAGS = frozenset({"script", "foreignobject", "image", "iframe"})
+_HEX_RE = re.compile(r"(?<![0-9A-Za-z])#([0-9A-Fa-f]{8}|[0-9A-Fa-f]{6}|[0-9A-Fa-f]{3})(?![0-9A-Za-z])")
+_RGB_RE = re.compile(r"rgba?\(\s*([0-9.]+%?)\s*[,\s]\s*([0-9.]+%?)\s*[,\s]\s*([0-9.]+%?)(?:[^)]*)\)", re.I)
+_HSL_RE = re.compile(r"hsla?\(\s*([0-9.]+)(?:deg)?\s*[,\s]\s*([0-9.]+)%\s*[,\s]\s*([0-9.]+)%(?:[^)]*)\)", re.I)
+_EXT_URI_RE = re.compile(r"https?://", re.I)
+
+
+def _chan(token: str) -> int:
+    val = float(token[:-1]) * 2.55 if token.endswith("%") else float(token)
+    return max(0, min(255, int(round(val))))
+
+
+def _extract_colors(text: str) -> set[str]:
+    out: set[str] = set()
+    for m in _HEX_RE.finditer(text):
+        h = m.group(1).upper()
+        if len(h) == 3:
+            h = "".join(c * 2 for c in h)
+        elif len(h) == 8:
+            h = h[:6]
+        out.add(f"#{h}")
+    for m in _RGB_RE.finditer(text):
+        r, g, b = (_chan(m.group(i)) for i in (1, 2, 3))
+        out.add(f"#{r:02X}{g:02X}{b:02X}")
+    for m in _HSL_RE.finditer(text):
+        hue = (float(m.group(1)) % 360.0) / 360.0
+        sat = max(0.0, min(1.0, float(m.group(2)) / 100.0))
+        lit = max(0.0, min(1.0, float(m.group(3)) / 100.0))
+        r, g, b = colorsys.hls_to_rgb(hue, lit, sat)
+        out.add(f"#{int(round(r * 255)):02X}{int(round(g * 255)):02X}{int(round(b * 255)):02X}")
+    return out
+
+
+def _png_dimensions(data: bytes) -> tuple[int, int] | None:
+    if len(data) < 24 or data[:8] != b"\x89PNG\r\n\x1a\n" or data[12:16] != b"IHDR":
+        return None
+    w, h = struct.unpack(">II", data[16:24])
+    return int(w), int(h)
+
+
+def _audit_svg_tree(
+    svg: Path,
+    root: Path,
+    *,
+    is_shaft: bool,
+    expected_product: str | None = None,
+    require_white_tile: bool = True,
+    require_dual_region_lockup: bool = False,
+) -> list[str]:
+    rel = svg.relative_to(root).as_posix()
+    findings: list[str] = []
+    text = svg.read_text(encoding="utf-8")
+    try:
+        tree = ET.fromstring(text)  # nosec B314 - repository brand SVGs only
+    except ET.ParseError as exc:
+        return [f"{rel}: invalid XML: {exc}"]
+    if tree.tag.rsplit("}", 1)[-1] != "svg":
+        findings.append(f"{rel}: root element is not <svg>")
+    if tree.attrib.get("data-geometry") != "caliber-v1":
+        findings.append(f'{rel}: root <svg> missing data-geometry="caliber-v1"')
+    if expected_product and tree.attrib.get("data-product") != expected_product:
+        findings.append(f'{rel}: root <svg> expected data-product="{expected_product}"')
+    if not (tree.attrib.get("viewBox") or "").strip():
+        findings.append(f"{rel}: root <svg> missing viewBox")
+
+    color_chunks: list[str] = []
+    has_white_tile = False
+    has_path = False
+    has_text = False
+    has_animation = False
+    has_reduced_motion_guard = False
+
+    for elem in tree.iter():
+        tag = elem.tag.rsplit("}", 1)[-1]
+        if tag.casefold() in _FORBIDDEN_TAGS:
+            findings.append(f"{rel}: forbidden SVG element <{tag}>")
+        if tag == "rect":
+            if str(elem.attrib.get("fill") or "").strip().upper() in ("#FFFFFF", "#FFF"):
+                has_white_tile = True
+        elif tag == "path":
+            has_path = True
+            bad_cmds = {cmd for cmd in _PATH_CMD_RE.findall(elem.attrib.get("d", "")) if cmd not in _ALLOWED_PATH_CMDS}
+            if bad_cmds:
+                findings.append(f"{rel}: non-MLHVZ path commands {sorted(bad_cmds)}")
+        elif tag == "text" and (elem.text or "").strip():
+            has_text = True
+        elif tag == "g" and str(elem.attrib.get("id") or "").strip().lower() == "wordmark":
+            if any(ch.tag.rsplit("}", 1)[-1] == "path" for ch in elem.iter()):
+                has_text = True
+        for attr_k, attr_v in elem.attrib.items():
+            local_k = attr_k.rsplit("}", 1)[-1].casefold()
+            if local_k.startswith("on"):
+                findings.append(f"{rel}: forbidden event handler attribute {local_k}")
+            if "javascript:" in attr_v.casefold():
+                findings.append(f"{rel}: forbidden javascript: URI in {local_k}")
+            if _EXT_URI_RE.search(attr_v):
+                findings.append(f"{rel}: forbidden external URI in {local_k}")
+            color_chunks.append(attr_v)
+        for txt in (elem.text, elem.tail):
+            if txt:
+                if "javascript:" in txt.casefold():
+                    findings.append(f"{rel}: forbidden javascript: in <{tag}> text")
+                if _EXT_URI_RE.search(txt):
+                    findings.append(f"{rel}: forbidden external URI in <{tag}> text")
+                if tag == "style":
+                    if "@keyframes" in txt or "animation:" in txt:
+                        has_animation = True
+                    if "@media (prefers-reduced-motion: no-preference)" in txt:
+                        has_reduced_motion_guard = True
+                color_chunks.append(txt)
+
+    if require_white_tile and not has_white_tile:
+        findings.append(f"{rel}: missing #FFFFFF Calm Canvas tile plate")
+    if require_dual_region_lockup and not (has_path and has_text):
+        findings.append(f"{rel}: horizontal lockup failed dual-region ink recall (missing symbol path or wordmark text)")
+    if has_animation and not has_reduced_motion_guard:
+        findings.append(f"{rel}: CSS animation must be wrapped in @media (prefers-reduced-motion: no-preference)")
+
+    colors = _extract_colors("\n".join(color_chunks))
+    for legacy in LEGACY_HEX:
+        if legacy in colors:
+            findings.append(f"{rel}: legacy Quantum Mandate hex {legacy} found")
+    if is_shaft:
+        if GARNET in colors:
+            findings.append(f"{rel}: forbidden Cyber Garnet {GARNET} in SHAFT asset")
+        if TITANIUM in colors:
+            findings.append(f"{rel}: forbidden Anodized Titanium {TITANIUM} in SHAFT asset")
+    elif SAPPHIRE in colors:
+        findings.append(f"{rel}: forbidden Krypton Sapphire {SAPPHIRE} in Chaos* asset")
+    return findings
+
+
+def audit_caliber_brand(root: Path = ROOT) -> list[str]:
+    findings: list[str] = []
+    brand_dir = root / "docs" / "brand"
+
+    # 1. docs/brand/palette.json
+    palette_path = brand_dir / "palette.json"
+    if not palette_path.is_file():
+        findings.append("missing docs/brand/palette.json")
+    else:
+        pal = json.loads(palette_path.read_text(encoding="utf-8"))
+        if pal.get("schemaVersion") != 4:
+            findings.append(f"docs/brand/palette.json schemaVersion={pal.get('schemaVersion')}, expected 4")
+        colors = pal.get("colors") or {}
+        expected_hex = {
+            "calmCanvas": "#FFFFFF",
+            "tileKeyline": "#CBD5E1",
+            "deepNavy": "#00335C",
+            "kryptonSapphire": "#005596",
+            "cyberGarnet": "#C4162A",
+            "anodizedTitanium": "#526378",
+            "stealthObsidian": "#0F172A",
+        }
+        for key, wanted in expected_hex.items():
+            if str(colors.get(key) or "").upper() != wanted:
+                findings.append(f"palette.json missing/mismatched token {key} != {wanted}")
+
+    # 2. docs/brand/*.svg audit
+    brand_svgs = sorted(brand_dir.glob("*.svg")) if brand_dir.is_dir() else []
+    if not brand_svgs:
+        findings.append("no SVGs found under docs/brand")
+    for svg in brand_svgs:
+        findings.extend(
+            _audit_svg_tree(
+                svg,
+                root,
+                is_shaft=False,
+                expected_product="chaos-cut",
+                require_white_tile=True,
+                require_dual_region_lockup="lockup" in svg.stem,
+            )
+        )
+
+    # 3. docs/brand/brand-manifest.json bidirectional SVG coverage, SHA-256, viewBox, and Remotion Studio favicon/PNG
+    manifest_path = brand_dir / "brand-manifest.json"
+    if not manifest_path.is_file():
+        findings.append("missing docs/brand/brand-manifest.json")
+    else:
+        manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
+        if manifest.get("geometry") != "caliber-v1":
+            findings.append(f"brand-manifest.json geometry={manifest.get('geometry')!r}, expected 'caliber-v1'")
+        if manifest.get("rerender_locked_episodes") is not False:
+            findings.append("brand-manifest.json rerender_locked_episodes must be false")
+        assets = manifest.get("assets") or {}
+        manifest_svgs: set[str] = set()
+        for label, entry in assets.items():
+            if not isinstance(entry, dict):
+                continue
+            rel_p = Path(str(entry.get("path") or "")).as_posix()
+            manifest_svgs.add(rel_p)
+            target = brand_dir / rel_p
+            if not target.is_file():
+                findings.append(f"brand-manifest:{label}: missing docs/brand/{rel_p}")
+                continue
+            raw = target.read_bytes()
+            sha = hashlib.sha256(raw).hexdigest()
+            if sha != entry.get("sha256"):
+                findings.append(f"brand-manifest:{label}: sha256 mismatch for {rel_p}")
+            try:
+                vb = ET.fromstring(raw.decode("utf-8")).attrib.get("viewBox")  # nosec B314
+            except (UnicodeError, ET.ParseError):
+                vb = None
+            if vb != entry.get("viewBox"):
+                findings.append(f"brand-manifest:{label}: viewBox mismatch for {rel_p}")
+        disk_svgs = {p.relative_to(brand_dir).as_posix() for p in brand_dir.rglob("*.svg")}
+        for unlisted in sorted(disk_svgs - manifest_svgs):
+            findings.append(f"brand-manifest: unlisted SVG docs/brand/{unlisted}")
+
+        rem = manifest.get("remotion_studio_public") or {}
+        fav_entry = rem.get("favicon_svg") or {}
+        fav_path = root / str(fav_entry.get("path") or "")
+        docs_fav = brand_dir / "favicon.svg"
+        if not fav_path.is_file():
+            findings.append(f"missing Remotion Studio favicon: {fav_entry.get('path')}")
+        else:
+            fav_bytes = fav_path.read_bytes()
+            if hashlib.sha256(fav_bytes).hexdigest() != fav_entry.get("sha256"):
+                findings.append("Remotion Studio public/favicon.svg sha256 mismatch")
+            if docs_fav.is_file() and fav_bytes != docs_fav.read_bytes():
+                findings.append("Remotion Studio public/favicon.svg does not match docs/brand/favicon.svg")
+
+        apple_entry = rem.get("apple_touch_icon_png") or {}
+        apple_path = root / str(apple_entry.get("path") or "")
+        if not apple_path.is_file():
+            findings.append(f"missing Remotion Studio apple-touch-icon.png: {apple_entry.get('path')}")
+        else:
+            apple_bytes = apple_path.read_bytes()
+            if hashlib.sha256(apple_bytes).hexdigest() != apple_entry.get("sha256"):
+                findings.append("Remotion Studio public/apple-touch-icon.png sha256 mismatch")
+            if _png_dimensions(apple_bytes) != (180, 180):
+                findings.append(f"Remotion Studio apple-touch-icon.png expected 180x180, got {_png_dimensions(apple_bytes)}")
+
+    # 4. shared/brand-logos/registry.json & first-party Caliber v2.0 SVGs
+    reg_path = root / "shared" / "brand-logos" / "registry.json"
+    if not reg_path.is_file():
+        findings.append("missing shared/brand-logos/registry.json")
+    else:
+        reg = json.loads(reg_path.read_text(encoding="utf-8"))
+        pol = reg.get("policy") or {}
+        if pol.get("design_system") != "caliber-v2":
+            findings.append(f"registry policy.design_system={pol.get('design_system')!r}, expected 'caliber-v2'")
+        if pol.get("geometry_id") != "caliber-v1":
+            findings.append(f"registry policy.geometry_id={pol.get('geometry_id')!r}, expected 'caliber-v1'")
+        if str(pol.get("board_bg") or "").upper() != "#0F172A":
+            findings.append(f"registry policy.board_bg={pol.get('board_bg')!r}, expected '#0F172A'")
+        if str(pol.get("automatest_plate_bg") or "").upper() != "#FFFFFF":
+            findings.append(f"registry policy.automatest_plate_bg={pol.get('automatest_plate_bg')!r}, expected '#FFFFFF'")
+
+        fp = reg.get("first_party_brands") or {}
+        logos_root = reg_path.parent
+        for brand_key in FIRST_PARTY_CALIBER_BRANDS:
+            binfo = fp.get(brand_key)
+            if not isinstance(binfo, dict):
+                findings.append(f"registry missing first_party_brands.{brand_key}")
+                continue
+            if binfo.get("geometry_id") != "caliber-v1":
+                findings.append(f"registry first_party_brands.{brand_key}.geometry_id != 'caliber-v1'")
+            is_shaft = brand_key == "shaft-engine"
+            for vkey, vinfo in binfo.items():
+                if not isinstance(vinfo, dict) or "file" not in vinfo or "sha256" not in vinfo:
+                    continue
+                target = logos_root / vinfo["file"]
+                if not target.is_file():
+                    findings.append(f"registry:{brand_key}.{vkey}: missing {vinfo['file']}")
+                    continue
+                got_sha = hashlib.sha256(target.read_bytes()).hexdigest()
+                if got_sha != vinfo["sha256"]:
+                    findings.append(f"registry:{brand_key}.{vkey}: sha256 mismatch for {vinfo['file']}")
+                if target.suffix.lower() == ".svg":
+                    findings.extend(
+                        _audit_svg_tree(
+                            target,
+                            root,
+                            is_shaft=is_shaft,
+                            require_white_tile=True,
+                            require_dual_region_lockup="lockup" in vkey,
+                        )
+                    )
+
+    # 5. shared/brand/brand.json stays strictly OSS-neutral
+    neutral_path = root / "shared" / "brand" / "brand.json"
+    if not neutral_path.is_file():
+        findings.append("missing shared/brand/brand.json")
+    else:
+        neutral = json.loads(neutral_path.read_text(encoding="utf-8"))
+        if neutral.get("brandName") != "Example Studio":
+            findings.append(f"shared/brand/brand.json brandName={neutral.get('brandName')!r}, expected 'Example Studio'")
+        if neutral.get("shortName") != "DEMO":
+            findings.append(f"shared/brand/brand.json shortName={neutral.get('shortName')!r}, expected 'DEMO'")
+        raw_neutral = json.dumps(neutral).lower()
+        for forbidden in ("drive_folder_id", "mohab", "omg-onemoregame", "one more game"):
+            if forbidden in raw_neutral:
+                findings.append(f"shared/brand/brand.json contains non-neutral token {forbidden!r}")
+
+    return findings
+
+
+def main(argv: list[str] | None = None) -> int:
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--root", type=Path, default=ROOT)
+    args = parser.parse_args(argv)
+    findings = audit_caliber_brand(args.root)
+    if findings:
+        for item in findings:
+            print(f"FAIL: {item}", file=sys.stderr)
+        return 1
+    print("OK: ChaosCut Caliber Design System v2.0 (caliber-v1) brand audit passed.")
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

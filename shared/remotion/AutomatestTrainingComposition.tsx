@@ -68,6 +68,7 @@ export interface AutomatestTrainingProps {
   presenterVideoSrc?: string | null;
   masterAudioSrc?: string | null;
   wordmarkPngSrc: string;
+  lightWashHex?: string;
   segments: TrainingBroadcastSegment[];
 }
 
@@ -79,6 +80,7 @@ export const AutomatestTrainingComposition: React.FC<AutomatestTrainingProps> = 
   presenterVideoSrc,
   masterAudioSrc,
   wordmarkPngSrc,
+  lightWashHex = "#F2F7FC",
   segments,
 }) => {
   const frame = useCurrentFrame();
@@ -123,7 +125,7 @@ export const AutomatestTrainingComposition: React.FC<AutomatestTrainingProps> = 
       style={{
         width: 1920,
         height: 1080,
-        background: "linear-gradient(180deg, #E6F0F8 0%, #F2F7FC 52%, #FFFFFF 100%)",
+        background: `linear-gradient(180deg, #E6F0F8 0%, ${lightWashHex} 52%, #FFFFFF 100%)`,
         overflow: "hidden",
       }}
     >

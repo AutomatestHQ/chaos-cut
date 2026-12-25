@@ -12,16 +12,27 @@ Exit codes:
 from __future__ import annotations
 
 import argparse
+import colorsys
 import hashlib
 import json
 import re
 import sys
+import xml.etree.ElementTree as ET
 from pathlib import Path
 from typing import Any
 
 REPO_ROOT = Path(__file__).resolve().parents[3]
 DEFAULT_REGISTRY = REPO_ROOT / "shared" / "brand-logos" / "registry.json"
 HEX_COLOR_RE = re.compile(r"^#(?:[0-9A-Fa-f]{3}|[0-9A-Fa-f]{6})$")
+_SVG_HEX_RE = re.compile(r"(?<![0-9A-Za-z])#([0-9A-Fa-f]{8}|[0-9A-Fa-f]{6}|[0-9A-Fa-f]{3})(?![0-9A-Za-z])")
+_SVG_RGB_RE = re.compile(r"rgba?\(\s*([0-9.]+%?)\s*[,\s]\s*([0-9.]+%?)\s*[,\s]\s*([0-9.]+%?)(?:[^)]*)\)", re.I)
+_SVG_HSL_RE = re.compile(r"hsla?\(\s*([0-9.]+)(?:deg)?\s*[,\s]\s*([0-9.]+)%\s*[,\s]\s*([0-9.]+)%(?:[^)]*)\)", re.I)
+_PATH_CMD_RE = re.compile(r"[A-Za-z]")
+_ALLOWED_CALIBER_CMDS = frozenset("MLHVZ")
+_CALIBER_LEGACY_HEX = ("#06080D", "#10141C", "#FF3B4D")
+_CALIBER_SAPPHIRE = "#005596"
+_CALIBER_GARNET = "#C4162A"
+_CALIBER_TITANIUM = "#526378"
 
 sys.path.insert(0, str(REPO_ROOT / "shared" / "scripts"))
 import brand_overlay_paths  # noqa: E402  (brand logos may live in a private overlay)
@@ -267,6 +278,140 @@ def _check_fonts(kit: dict, root: Path, failures: list[str], stats: dict[str, in
             failures.append(f"fonts.{slot}: licence file does not exist ({lic})")
 
 
+def _extract_svg_colors(text: str) -> set[str]:
+    out: set[str] = set()
+    for m in _SVG_HEX_RE.finditer(text):
+        h = m.group(1).upper()
+        if len(h) == 3:
+            h = "".join(c * 2 for c in h)
+        elif len(h) == 8:
+            h = h[:6]
+        out.add(f"#{h}")
+    for m in _SVG_RGB_RE.finditer(text):
+        rgb = [
+            max(0, min(255, int(round(float(m.group(i)[:-1]) * 2.55 if m.group(i).endswith("%") else float(m.group(i))))))
+            for i in (1, 2, 3)
+        ]
+        out.add(f"#{rgb[0]:02X}{rgb[1]:02X}{rgb[2]:02X}")
+    for m in _SVG_HSL_RE.finditer(text):
+        hue = (float(m.group(1)) % 360.0) / 360.0
+        sat = max(0.0, min(1.0, float(m.group(2)) / 100.0))
+        lit = max(0.0, min(1.0, float(m.group(3)) / 100.0))
+        r, g, b = colorsys.hls_to_rgb(hue, lit, sat)
+        out.add(f"#{int(round(r * 255)):02X}{int(round(g * 255)):02X}{int(round(b * 255)):02X}")
+    return out
+
+
+def _check_caliber_svg(svg_path: Path, label: str, *, is_shaft: bool, is_lockup: bool, failures: list[str]) -> None:
+    try:
+        tree = ET.fromstring(svg_path.read_text(encoding="utf-8"))
+    except (OSError, UnicodeError, ET.ParseError) as exc:
+        failures.append(f"caliber:{label}: unreadable/invalid SVG ({exc})")
+        return
+    if tree.tag.rsplit("}", 1)[-1] != "svg":
+        failures.append(f"caliber:{label}: root element is not <svg>")
+        return
+    if tree.attrib.get("data-geometry") != "caliber-v1":
+        failures.append(f'caliber:{label}: missing root data-geometry="caliber-v1"')
+    vb = (tree.attrib.get("viewBox") or "").strip()
+    if not vb:
+        failures.append(f"caliber:{label}: missing viewBox")
+
+    has_white_tile = False
+    has_symbol_shape = False
+    has_wordmark = False
+    color_chunks: list[str] = []
+    for elem in tree.iter():
+        tag = elem.tag.rsplit("}", 1)[-1]
+        if tag == "rect":
+            fill = str(elem.attrib.get("fill") or "").strip().upper()
+            if fill in ("#FFFFFF", "#FFF"):
+                has_white_tile = True
+        elif tag == "path":
+            has_symbol_shape = True
+            bad = {c for c in _PATH_CMD_RE.findall(elem.attrib.get("d", "")) if c not in _ALLOWED_CALIBER_CMDS}
+            if bad:
+                failures.append(f"caliber:{label}: non-MLHVZ path commands {sorted(bad)}")
+        elif tag == "text" and (elem.text or "").strip():
+            has_wordmark = True
+        elif tag == "g" and str(elem.attrib.get("id") or "").strip().lower() == "wordmark":
+            if any(ch.tag.rsplit("}", 1)[-1] == "path" for ch in elem.iter()):
+                has_wordmark = True
+        for v in elem.attrib.values():
+            color_chunks.append(v)
+        if elem.text:
+            color_chunks.append(elem.text)
+
+    if not has_white_tile:
+        failures.append(f"caliber:{label}: missing #FFFFFF Calm Canvas tile plate")
+    if is_lockup and not (has_symbol_shape and has_wordmark):
+        failures.append(f"caliber:{label}: horizontal lockup failed dual-region ink recall (missing symbol or wordmark)")
+
+    colors = _extract_svg_colors("\n".join(color_chunks))
+    for legacy in _CALIBER_LEGACY_HEX:
+        if legacy in colors:
+            failures.append(f"caliber:{label}: forbidden legacy Quantum Mandate hex {legacy}")
+    if is_shaft:
+        if _CALIBER_GARNET in colors:
+            failures.append(f"caliber:{label}: forbidden Cyber Garnet {_CALIBER_GARNET} in SHAFT mark")
+        if _CALIBER_TITANIUM in colors:
+            failures.append(f"caliber:{label}: forbidden Anodized Titanium {_CALIBER_TITANIUM} in SHAFT mark")
+    elif _CALIBER_SAPPHIRE in colors:
+        failures.append(f"caliber:{label}: forbidden Krypton Sapphire {_CALIBER_SAPPHIRE} in Chaos* mark")
+
+
+def _check_caliber_v2(kit: dict[str, Any], root: Path, failures: list[str]) -> None:
+    """Enforce Caliber Design System v2.0 invariants when declared on a brand kit."""
+    is_caliber = (
+        str(kit.get("design_system") or "").strip().lower() == "caliber-v2"
+        or str(kit.get("geometry_id") or "").strip().lower() == "caliber-v1"
+    )
+    if not is_caliber:
+        return
+
+    if kit.get("rerender_locked_episodes") is not False:
+        failures.append("caliber: rerender_locked_episodes must be false")
+
+    cal_pal = kit.get("caliber_palette")
+    if isinstance(cal_pal, dict):
+        if str(cal_pal.get("calm_canvas") or "").strip().upper() != "#FFFFFF":
+            failures.append("caliber: caliber_palette.calm_canvas must be #FFFFFF")
+        if str(cal_pal.get("tile_keyline") or "").strip().upper() != "#CBD5E1":
+            failures.append("caliber: caliber_palette.tile_keyline must be #CBD5E1")
+
+    usage = (kit.get("logos") or {}).get("usage_rules") if isinstance(kit.get("logos"), dict) else None
+    if isinstance(usage, dict):
+        if str(usage.get("plate_background") or "").strip().upper() != "#FFFFFF":
+            failures.append("caliber: logos.usage_rules.plate_background must be #FFFFFF")
+
+    related = kit.get("related_marks")
+    if isinstance(related, dict):
+        for brand_key, brand_block in related.items():
+            if not isinstance(brand_block, dict):
+                continue
+            entries = brand_block.get("entries")
+            if not isinstance(entries, dict):
+                continue
+            is_shaft = "shaft" in str(brand_key).lower()
+            for entry_key, entry in entries.items():
+                if not isinstance(entry, dict):
+                    continue
+                rel_p = entry.get("path")
+                if not isinstance(rel_p, str) or not rel_p.lower().endswith(".svg"):
+                    continue
+                fpath = Path(rel_p)
+                if not fpath.is_absolute():
+                    fpath = brand_overlay_paths.legacy_path(rel_p, root)
+                if fpath.is_file():
+                    _check_caliber_svg(
+                        fpath,
+                        f"related_marks.{brand_key}.{entry_key}",
+                        is_shaft=is_shaft,
+                        is_lockup="lockup" in str(entry_key).lower(),
+                        failures=failures,
+                    )
+
+
 def _check_pack_dir(pack_dir: Path, reg_by_hash: dict, registry_name: str, failures: list[str], stats: dict[str, int]) -> None:
     """Every delivered logo file (png or svg under PACK/brand) must be byte-identical to an official registry entry."""
     brand_dir = pack_dir / "brand"
@@ -346,7 +491,7 @@ def validate_kit(
 
         file_path = Path(rel_path)
         if not file_path.is_absolute():
-            file_path = root / file_path
+            file_path = brand_overlay_paths.legacy_path(rel_path, root)
         if not file_path.is_file():
             failures.append(f"{label}: logo file does not exist ({rel_path})")
             continue
@@ -413,6 +558,7 @@ def validate_kit(
             )
 
     _check_fonts(kit, root, failures, stats)
+    _check_caliber_v2(kit, root, failures)
     if pack_dir is not None:
         _check_pack_dir(pack_dir, reg_by_hash, registry_path.name, failures, stats)
 
