@@ -123,6 +123,12 @@ py-modules = [
   "rdw9_motion_qa",
   "voice_weights_firewall",
   "voice_studio_runtime",
+  "doc_book_lesson_planner",
+  "episode_review_page",
+  "llm_kv_slot_handoff",
+  "sparse_overlay_compositor",
+  "spec_contract",
+  "xml_safe",
 ]
 
 [project.scripts]

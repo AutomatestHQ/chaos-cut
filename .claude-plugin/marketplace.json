@@ -1,0 +1,20 @@
+{
+  "name": "chaos-cut",
+  "description": "ChaosCut by Automatest \u2014 single-router agentic video studio entry point (+0 B L1 explosion protection over 73 stage sub-skills).",
+  "owner": {
+    "name": "Automatest",
+    "url": "https://www.automatest.org/"
+  },
+  "plugins": [
+    {
+      "name": "video-producer",
+      "description": "Top-level ChaosCut studio router dispatching Level-1 media cards, Level-2 aspect cards, and Level-3 stage skills on demand.",
+      "source": ".",
+      "skills": [
+        "."
+      ],
+      "license": "Apache-2.0",
+      "strict": false
+    }
+  ]
+}
