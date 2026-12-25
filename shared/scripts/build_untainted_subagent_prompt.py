@@ -32,7 +32,10 @@ _CTRL_STRICT_RE = re.compile(r"[\x00-\x1F\x7F]")
 _CTRL_TRANSCRIPT_RE = re.compile(r"[\x00-\x08\x0B\x0C\x0E-\x1F\x7F]")
 _BIDI_ZW_RE = re.compile(r"[\u200B\u200C\u200D\u2060\uFEFF\u202A-\u202E\u2066-\u2069]")
 _PROMPT_BREAKOUT_RE = re.compile(r"[`\[\](){}#*<>\\]")
-_URL_SCHEME_RE = re.compile(r"https?://", re.IGNORECASE)
+_URL_SCHEME_RE = re.compile(
+    r"(?:[a-z][a-z0-9+.-]*://|(?:^|[\s\"'=])//\S|\bwww\.[a-z0-9-]+(?:\.[a-z0-9-]+)+)",
+    re.IGNORECASE,
+)
 _SECRET_RE = re.compile(
     r"(?:"
     r"gh" + r"p_[0-9A-Za-z_-]{8,}"
@@ -42,6 +45,8 @@ _SECRET_RE = re.compile(
     r"|AKIA[0-9A-Z]{8,}"
     r"|ATLASCLOUD_API_KEY"
     r"|\bBearer\s+\S+"
+    r"|\bBasic\s+\S+"
+    r"|\bPRIVATE\s+KEY\b"
     r"|-----BEGIN\s+[A-Z ]*PRIVATE KEY-----"
     r")",
     re.IGNORECASE,

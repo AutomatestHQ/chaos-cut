@@ -84,7 +84,7 @@ def _validate_path_arg(path: str | Path, name: str) -> str:
 
 
 def _norm_path_key(raw: str) -> str:
-    return os.path.normcase(os.path.normpath(os.path.abspath(raw)))
+    return os.path.normcase(os.path.normpath(os.path.realpath(raw)))
 
 
 def _require_distinct_paths(pairs: Sequence[tuple[str, str, str, str]]) -> None:
@@ -416,8 +416,8 @@ def apply_formula_v93_frame_math(
 
     # 2. Adaptive temporal EMA (motion vs hold)
     if prev_alpha_f32 is not None:
-        if prev_alpha_f32.shape != (h, w):
-            raise ValueError("prev_alpha_f32 shape mismatch")
+        if not isinstance(prev_alpha_f32, np.ndarray) or prev_alpha_f32.shape != (h, w):
+            raise ValueError("prev_alpha_f32 must be an (H, W) ndarray matching bgr_u8")
         if prev_alpha_f32.dtype == np.bool_ or not np.all(np.isfinite(prev_alpha_f32)):
             raise ValueError("prev_alpha_f32 must contain only finite numeric values")
         prev_a = np.clip(prev_alpha_f32.astype(np.float32), 0.0, 1.0)

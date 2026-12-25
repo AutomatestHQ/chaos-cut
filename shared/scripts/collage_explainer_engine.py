@@ -433,7 +433,8 @@ class ShadowCache:
             raise ValueError("blur_radius must be >= 0 and opacity in [0.0, 1.0]")
         h, w = _validate_alpha_mask(mask, "mask")
         hasher = hashlib.sha256()
-        hasher.update(f"{layer_id}:{h}x{w}:{rad}:{op:.4f}:".encode("utf-8"))
+        lid = layer_id.encode("utf-8")
+        hasher.update(f"{len(lid)}:".encode("ascii") + lid + f"\0{h}x{w}:{rad}:{op.hex()}\0".encode("ascii"))
         for row in mask:
             hasher.update(bytes(row))
         key = hasher.hexdigest()[:24]

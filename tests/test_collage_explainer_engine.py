@@ -132,6 +132,12 @@ class CollageExplainerEngineTests(unittest.TestCase):
         self.assertEqual(cache.build_count, 2)
         self.assertEqual(cache.hit_count, 1)
 
+        # P2-1: length-prefixed layer_id + exact op.hex() prevent key collision
+        s_a = cache.get_or_build("a", mask, blur_radius=2, opacity=0.40001)
+        s_b = cache.get_or_build("a", mask, blur_radius=2, opacity=0.40002)
+        self.assertIsNot(s_a, s_b)
+        self.assertEqual(cache.build_count, 4)
+
         # P2-4: reject bool pixels and out-of-range pixels in box_blur_alpha & ShadowCache
         for bad_mask in ([[True, 0]], [[-1, 0]], [[256, 0]], [[12.5, 0]]):
             with self.assertRaises(ValueError):

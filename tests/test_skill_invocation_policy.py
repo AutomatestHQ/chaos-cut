@@ -57,8 +57,25 @@ class TestSkillInvocationPolicy(unittest.TestCase):
             (leaf_dir / "agents" / "openai.yaml").write_text(
                 "policy:\n  allow_implicit_invocation: false # codex guard\n", encoding="utf-8"
             )
+            # P1-1: Quoted YAML keys also matched cleanly
+            quoted_dir = root / "skills" / "quoted-leaf"
+            (quoted_dir / "agents").mkdir(parents=True)
+            (quoted_dir / "SKILL.md").write_text(
+                '---\nname: quoted-leaf\ndescription: Quoted key leaf.\n"disable-model-invocation": true\n---\n',
+                encoding="utf-8",
+            )
+            (quoted_dir / "agents" / "openai.yaml").write_text(
+                "'policy':\n  \"allow_implicit_invocation\": false\n", encoding="utf-8"
+            )
             rc = MOD.main(["--repo-root", str(root), "--enforce"])
             self.assertEqual(rc, 0)
+
+            # P1-1: Leading tab indentation in openai.yaml rejected as invalid
+            (quoted_dir / "agents" / "openai.yaml").write_text(
+                "policy:\n\tallow_implicit_invocation: false\n", encoding="utf-8"
+            )
+            self.assertEqual(MOD._check_codex_sidecar(quoted_dir), "invalid")
+            self.assertEqual(MOD.main(["--repo-root", str(root), "--enforce"]), 1)
 
     def test_enforce_catches_spoofed_router_duplicates_bad_yaml_and_symlinks(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:

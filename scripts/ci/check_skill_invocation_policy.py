@@ -33,10 +33,18 @@ PRIMARY_ROUTERS = frozenset(
 
 NAME_RE = re.compile(r"^name\s*:\s*(.+?)\s*$", re.MULTILINE)
 DESC_RE = re.compile(r"^description\s*:\s*(.+?)\s*$", re.MULTILINE)
-DMI_RE = re.compile(r"^disable-model-invocation\s*:\s*(.*)$", re.MULTILINE)
-POLICY_HEADER_RE = re.compile(r"^policy\s*:\s*(?:#.*)?$")
-ALLOW_IMPLICIT_LINE_RE = re.compile(r"^([ \t]+)allow_implicit_invocation\s*:\s*(.*)$")
-ANY_ALLOW_IMPLICIT_RE = re.compile(r"^[ \t]*allow_implicit_invocation\s*:", re.MULTILINE)
+DMI_RE = re.compile(
+    r"""^(?:disable-model-invocation|"disable-model-invocation"|'disable-model-invocation')\s*:\s*(.*)$""",
+    re.MULTILINE,
+)
+POLICY_HEADER_RE = re.compile(r"""^(?:policy|"policy"|'policy')\s*:\s*(?:#.*)?$""")
+ALLOW_IMPLICIT_LINE_RE = re.compile(
+    r"""^([ ]+)(?:allow_implicit_invocation|"allow_implicit_invocation"|'allow_implicit_invocation')\s*:\s*(.*)$"""
+)
+ANY_ALLOW_IMPLICIT_RE = re.compile(
+    r"""^[ \t]*(?:allow_implicit_invocation|"allow_implicit_invocation"|'allow_implicit_invocation')\s*:""",
+    re.MULTILINE,
+)
 
 
 class _SymlinkError(ValueError):
@@ -204,7 +212,10 @@ def _check_codex_sidecar(skill_dir: Path) -> str:
         stripped = line.strip()
         if not stripped or stripped.startswith("#"):
             continue
-        indent = len(line) - len(line.lstrip(" \t"))
+        leading = line[: len(line) - len(line.lstrip(" \t"))]
+        if "\t" in leading:
+            return "invalid"
+        indent = len(leading)
         if indent == 0:
             if POLICY_HEADER_RE.match(line):
                 policy_blocks += 1

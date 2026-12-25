@@ -110,6 +110,17 @@ class TestCloudVmOmgProducer(unittest.TestCase):
         with self.assertRaises(ValueError):
             producer.build_dual_delivery_commands("master.mp4", "out.mp4", "./out.mp4")
 
+        # P1-2: symlink resolving to same target path rejected by _norm_path_key (realpath)
+        with tempfile.TemporaryDirectory() as td:
+            real_f = Path(td) / "real.mp4"
+            real_f.write_bytes(b"x")
+            link_f = Path(td) / "alias.mp4"
+            link_f.symlink_to(real_f)
+            with self.assertRaises(ValueError):
+                producer.build_preclean_command(real_f, link_f)
+            with self.assertRaises(ValueError):
+                producer.build_dual_delivery_commands(real_f, link_f, Path(td) / "rpc.mp4")
+
     def test_chunk_workers_luts_and_4zone_frame_math_with_active_cas(self) -> None:
         chunks = producer.plan_chunk_workers(100)
         self.assertEqual(len(chunks), 2)
@@ -173,6 +184,9 @@ class TestCloudVmOmgProducer(unittest.TestCase):
         bad_wb["wb_gains_bgr"] = [1.0, -0.5, 1.0]
         with self.assertRaises(ValueError):
             producer.apply_formula_v93_frame_math(bgr, alpha, cfg=bad_wb)
+        # P1-2: non-ndarray prev_alpha_f32 raises ValueError (not AttributeError)
+        with self.assertRaises(ValueError):
+            producer.apply_formula_v93_frame_math(bgr, alpha, prev_alpha_f32=[[0.5]])  # type: ignore[arg-type]
 
     def test_cleanup_raw_after_preclean_safety_and_hardlinks(self) -> None:
         with tempfile.TemporaryDirectory() as td:
@@ -267,8 +281,13 @@ class TestUntaintedSubagentPrompt(unittest.TestCase):
             "Game [link](evil)",
             "Game # Heading",
             "https://evil.example/game",
+            "ftp://evil.example/game",
+            "//evil.example/path",
+            "visit www.evil.example now",
             "Game ATLASCLOUD_API_KEY",
             "Game Bearer secret123",
+            "Game Basic dXNlcjpwYXNz",
+            "Game PRIVATE KEY leak",
             "Game sk-1234567890abcdef",
             "X" * 121,
         ):
@@ -339,9 +358,9 @@ class TestFormulaV93QaChecks(unittest.TestCase):
             self.assertTrue(any(code in f for f in rep["failures"]), msg=(key, rep["failures"]))
 
     def test_normalized_arabic_banned_text_cli_and_recursion_guard(self) -> None:
-        # P1-4: Tashkeel, tatweel, BiDi marks & extra whitespace still detected!
+        # P1-4 + P2-2: Tashkeel, tatweel, ALM (\u061C), SHY (\u00AD), BiDi & extra spaces still detected!
         m = self._good_metrics()
-        m["end_card_texts"] = ["\u200f\u0642\u0650\u0635\u0651\u0640\u0629   \u0644\u064f\u0639\u0652\u0628\u064e\u0629"]
+        m["end_card_texts"] = ["\u061c\u0642\u00ad\u0650\u0635\u0651\u0640\u0629   \u0644\u064f\u0639\u0652\u0628\u064e\u0629"]
         rep = qa_mod.evaluate_formula_v93_metrics(m)
         self.assertFalse(rep["ok"])
         self.assertIn("end_card_banned_series_subtitle_text_detected", rep["failures"])

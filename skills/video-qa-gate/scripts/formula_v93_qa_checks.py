@@ -23,7 +23,7 @@ import house_standards  # noqa: E402
 __all__ = ["evaluate_formula_v93_metrics"]
 
 MAX_JSON_BYTES = 2 * 1024 * 1024
-_NORMALIZE_STRIP_RE = re.compile(r"[\u200B-\u200F\u202A-\u202E\u2060\u2066-\u2069\uFEFF\u064B-\u065F\u0670\u0640]")
+_NORMALIZE_STRIP_RE = re.compile(r"[\u00AD\u061C\u064B-\u065F\u0670\u0640]")
 _ALIMITER_SEGMENT_RE = re.compile(r"\balimiter(?:\s*=\s*([^,;]*))?", re.IGNORECASE)
 _LEVEL_DISABLED_VALS = frozenset({"0", "false", "disabled"})
 
@@ -53,9 +53,10 @@ def _as_strict_bool(value: Any, name: str) -> bool:
 
 
 def _normalize_arabic_text(text: str) -> str:
-    """Normalize Unicode, strip BiDi/ZW/tashkeel/tatweel, collapse whitespace, casefold."""
+    """Normalize Unicode, strip all Cf format chars & Arabic tashkeel/tatweel, collapse whitespace, casefold."""
     nfkc = unicodedata.normalize("NFKC", text)
-    stripped = _NORMALIZE_STRIP_RE.sub("", nfkc)
+    no_cf = "".join(ch for ch in nfkc if unicodedata.category(ch) != "Cf")
+    stripped = _NORMALIZE_STRIP_RE.sub("", no_cf)
     return " ".join(stripped.split()).casefold()
 
 
