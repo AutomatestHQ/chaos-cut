@@ -130,6 +130,9 @@ py-modules = [
   "spec_contract",
   "xml_safe",
   "cct_studio_enhancements",
+  "collage_explainer_engine",
+  "cloud_vm_omg_producer",
+  "build_untainted_subagent_prompt",
 ]
 
 [project.scripts]

@@ -52,3 +52,5 @@ python3 shared/scripts/house_standards.py get style_packs
 ## Level 3 detail (scripts, templates, field lessons)
 - `skills/shorts-producer`, `skills/brand-overlay-loader/SKILL.md`, `skills/brand-overlay-loader/SKILL.md` (brand flavours, history)
 - `skills/brand-kit-manifest`
+- Bilingual RTL+LTR `N`-pill progress stepper (`01..N`, max 9 pills, `x in [64, 936]` aligned to `safe_zones_1080x1920.right`, `y in [220, 1500]`, Unicode isolate marks for RTL Arabic badge beside LTR token): `shared/scripts/collage_explainer_engine.py` `compute_bilingual_stepper_hud` (keys `shorts_formula.rapid_catalog.n_pill_stepper`).
+- [ ] bilingual `N`-pill stepper stays strictly inside safe zone (`x <= 936`, `y in [220, 1500]`) with isolated RTL/LTR tokens

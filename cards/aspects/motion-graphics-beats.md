@@ -74,3 +74,5 @@ cp skills/motion-graphics-beats/templates/Beats.tsx remotion/src/   # imports ./
 - `skills/motion-graphics-beats/templates/Beats.tsx`
 - `skills/retro-sfx-synth`
 - Rapid-catalog (`N`-in-`40s`) 9:16 archetype (owned by `shorts-formula` card, keys `shorts_formula.rapid_catalog`): `shared/scripts/rapid_catalog_layout.py` and `shared/scripts/shorts_screen_center_gate.py --check-rapid-catalog` (companion packages resolved via `$CHAOSCUT_BRAND_OVERLAY_PATH`).
+- Torn-paper collage explainer (14 arcs, 10 single-key `style_world` presets, seeded deckle mask, `ShadowCache`, `12fps`-on-`30fps` stop-motion holds, dual-plate `#00B140` chroma-key/despill into `podcast_voice_isolator.py --studio-dereverb` + two-pass `master_linear.sh`): `shared/scripts/collage_explainer_engine.py` (keys `explainer.collage_explainer`).
+- [ ] collage explainer passes `validate_arc_plan` (hook within `explainer.collage_explainer.hook_max_s`, no adjacent camera repeat, C-roll `anchor_freeze`, 0 dropped A-roll beats, 0 vendor watermark) and `12fps`-on-`30fps` holds

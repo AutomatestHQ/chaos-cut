@@ -22,6 +22,7 @@ The ONLY place this aspect's rules and numbers live. Numbers are read from `shar
 | `explainer.graphics_lead_s` | a graphic enters this long before the word it shows |
 | `explainer.film_words_max_90s` | word budget for a narrated piece up to 90 s |
 | `explainer.onscreen_words_max` | most words in one on-screen statement |
+| `explainer.collage_explainer` | torn-paper collage explainer cadence, deckle tear, hook cap, C-roll anchor freeze, A-roll integrity & watermark ban (`shared/scripts/collage_explainer_engine.py`) |
 
 ## Rules
 - Beat order (HyperFrames story.md, Herk playbook, mromidev STYLE_BIBLE, OpenMontage storytelling): hook (the absurd fact or result, shown not said first) -> context in 1-2 lines -> tension / open loop -> 3-4 escalating beats, each one worked example -> payoff once, about two thirds in -> callback to the hook -> end card. Reveal pieces across the back half, not all in the first quarter.
