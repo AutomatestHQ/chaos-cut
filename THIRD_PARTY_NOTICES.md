@@ -29,6 +29,7 @@ Clean-room study pins. No third-party source lines are copied into this reposito
 | Alisa0808/vox-director @ 6a85a7c34161 | MIT | clean-room study pin: 14 arcs, 10 paper styles, dual-plate host; Atlas Cloud API & watermark firewalled |
 | anthropics/claude-code-playground @ 569c5283d9a0 | Apache-2.0 | clean-room study pin: `replay-theater` turn-diff stepper HUD concept |
 | cursor/plugins (pstack v0.15.51) @ 200f83121db3, backnotprop/pstack @ 240423f15587 & ahmedbenaw/pstack @ d478a0dd244b | MIT | clean-room study pins: router-vs-leaf `disable-model-invocation`, Codex `allow_implicit_invocation` sidecars & plugin cache digest parity |
+| colbymchenry/codegraph v1.6.7 @ 1dd70eb2f9987e2110f8962557f467f6107a94ae (main @ 7e146f14258673120bc8bbe4c52489c9c3fbb6c3) | MIT | clean-room study pin: cross-language Remotion/brand/audio impact gate, 2.25-char/tok slicing, `O_NOFOLLOW`/`S_ISREG` guards & cycle detection (0 copied lines; Copyright (c) 2026 Colby Mchenry) |
 
 Blocked from standalone episode_pack redistribution: Mixkit Sound Effects Free License, Arphic Public License strokes, Clawd fan assets, and unattributed CC-BY files.
 Prefer earshot MIT synth and CC0 or public-domain stems.
