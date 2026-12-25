@@ -27,14 +27,33 @@ if _SCRIPT_DIR not in sys.path:
     sys.path.insert(0, _SCRIPT_DIR)
 import house_standards  # noqa: E402
 
-_ASS_OVERRIDE_TAG_RE = re.compile(r"\{\\[^}]*\}")
-_ZERO_WIDTH_JUNK_RE = re.compile(r"[\u200B\u200C\u200D\u2060\uFEFF]")
+_ASS_OVERRIDE_TAG_RE = re.compile(r"\{\\[^}{\r\n]*\}")
+_ZERO_WIDTH_JUNK_RE = re.compile(r"[\u200B\u200C\u200D\u2060\uFEFF\u202A-\u202E\u2066-\u2069]")
 _NON_WORD_TOKEN_RE = re.compile(r"[^\w\u0600-\u06FF]+")
 _MULTI_SPACE_RE = re.compile(r"[ \t]{2,}")
 _SHA256_HEX_RE = re.compile(r"[0-9a-f]{64}")
 _PATH_SEP_RE = re.compile(r"[/\\]")
+_FPS_INT_RE = re.compile(r"^[0-9]+$")
+_FPS_DEC_RE = re.compile(r"^[0-9]+(?:\.[0-9]+)?$")
+_SHELL_META_RE = re.compile(r"[;&|`$<>()!*?\"'\n\r\t]")
 _DEFAULT_FILLERS = frozenset({"um", "uh", "erm", "hmm"})
+_ALLOWED_BROWSER_BASENAMES = frozenset(
+    {
+        "chrome",
+        "chrome.exe",
+        "chromium",
+        "chromium.exe",
+        "chromium-browser",
+        "google-chrome",
+        "google-chrome-stable",
+        "chrome-headless-shell",
+        "chrome-headless-shell.exe",
+        "headless-shell",
+        "headless-shell.exe",
+    }
+)
 _MAX_FPS_STR_LEN = 64
+_MAX_FPS_NUM = 10**9
 _MAX_FPS_DENOM = 1_000_000
 
 
@@ -45,7 +64,10 @@ def _has_ctrl_chars(value: str) -> bool:
 def _as_finite_float(value: Any, name: str) -> float:
     if isinstance(value, bool) or not isinstance(value, (int, float)):
         raise ValueError(f"{name} must be a finite real number, got {type(value).__name__}")
-    out = float(value)
+    try:
+        out = float(value)
+    except OverflowError as exc:
+        raise ValueError(f"{name} overflows float: {value!r}") from exc
     if not math.isfinite(out):
         raise ValueError(f"{name} must be finite, got {value!r}")
     return out
@@ -125,8 +147,9 @@ def plan_phrase_boundary_cuts(
     for ws, we in filtered[1:]:
         gap = ws - cur_e
         if gap > dead_air:
-            keep_spans.append((round(cur_s, 4), round(cur_e + half_pad, 4)))
-            cur_s = max(cur_e + half_pad, ws - half_pad)
+            pad = min(half_pad, gap * 0.5)
+            keep_spans.append((round(cur_s, 4), round(cur_e + pad, 4)))
+            cur_s = max(cur_e + pad, ws - pad)
             cur_e = we
         else:
             cur_e = max(cur_e, we)
@@ -174,6 +197,12 @@ def compute_line_gain_peak_limited(
     }
 
 
+def _validate_fps_fraction(val: Fraction, raw: Any) -> Fraction:
+    if val <= 0 or val.numerator > _MAX_FPS_NUM or val.denominator > _MAX_FPS_DENOM:
+        raise ValueError(f"rational fps out of bounds: {raw!r}")
+    return val
+
+
 def parse_rational_fps(rate: str | tuple[int, int] | int | float) -> Fraction:
     """Parse '30000/1001' or (30000, 1001) into an exact Fraction without integer FPS rounding."""
     if isinstance(rate, bool):
@@ -183,29 +212,43 @@ def parse_rational_fps(rate: str | tuple[int, int] | int | float) -> Fraction:
             raise ValueError(f"invalid fps tuple: {rate!r}")
         num = _as_int(rate[0], "fps[0]")
         den = _as_int(rate[1], "fps[1]")
-        if num <= 0 or den <= 0:
+        if not (1 <= num <= _MAX_FPS_NUM) or not (1 <= den <= _MAX_FPS_DENOM):
             raise ValueError(f"invalid fps tuple: {rate!r}")
-        return Fraction(num, den)
+        return _validate_fps_fraction(Fraction(num, den), rate)
     if isinstance(rate, (int, float)):
         fval = _as_finite_float(rate, "fps")
-        if fval <= 0.0:
+        if fval <= 0.0 or fval > float(_MAX_FPS_NUM):
             raise ValueError(f"invalid scalar fps: {rate!r}")
-        return Fraction(str(fval)).limit_denominator(_MAX_FPS_DENOM)
+        val = Fraction(fval).limit_denominator(_MAX_FPS_DENOM)
+        return _validate_fps_fraction(val, rate)
     if not isinstance(rate, str):
         raise ValueError(f"unsupported fps type: {type(rate).__name__}")
+    if not rate.isascii() or _has_ctrl_chars(rate):
+        raise ValueError(f"invalid rational fps: {rate!r}")
     text = rate.strip()
-    if not text or len(text) > _MAX_FPS_STR_LEN or _has_ctrl_chars(rate):
+    if not text or len(text) > _MAX_FPS_STR_LEN:
         raise ValueError(f"invalid rational fps: {rate!r}")
     if "/" in text:
         n_str, d_str = text.split("/", 1)
-        num, den = int(n_str.strip()), int(d_str.strip())
-        if num <= 0 or den <= 0:
+        n_s, d_s = n_str.strip(), d_str.strip()
+        if not _FPS_INT_RE.fullmatch(n_s) or not _FPS_INT_RE.fullmatch(d_s):
             raise ValueError(f"invalid rational fps: {rate!r}")
-        return Fraction(num, den)
-    val = Fraction(text)
-    if val <= 0:
+        num, den = int(n_s), int(d_s)
+        if not (1 <= num <= _MAX_FPS_NUM) or not (1 <= den <= _MAX_FPS_DENOM):
+            raise ValueError(f"invalid rational fps: {rate!r}")
+        return _validate_fps_fraction(Fraction(num, den), rate)
+    if not _FPS_DEC_RE.fullmatch(text):
         raise ValueError(f"invalid scalar fps: {rate!r}")
-    return val
+    try:
+        fval = float(text)
+    except OverflowError as exc:
+        raise ValueError(f"invalid scalar fps: {rate!r}") from exc
+    if not math.isfinite(fval) or fval <= 0.0 or fval > float(_MAX_FPS_NUM):
+        raise ValueError(f"invalid scalar fps: {rate!r}")
+    val = Fraction(text)
+    if val.denominator > _MAX_FPS_DENOM:
+        val = val.limit_denominator(_MAX_FPS_DENOM)
+    return _validate_fps_fraction(val, rate)
 
 
 def verify_rational_fps_and_seam_continuity(
@@ -245,7 +288,7 @@ def verify_rational_fps_and_seam_continuity(
 
 
 def sanitize_srt_override_tags(caption_text: str) -> str:
-    """Strip ASS/SRT override blocks like {\\an8} and zero-width junk while keeping Arabic BiDi marks."""
+    """Strip ASS/SRT override blocks like {\\an8} and zero-width/BiDi-override junk while keeping Arabic BiDi marks."""
     if not isinstance(caption_text, str):
         raise TypeError(f"caption_text must be str, got {type(caption_text).__name__}")
     no_tags = _ASS_OVERRIDE_TAG_RE.sub("", caption_text)
@@ -282,7 +325,9 @@ def detect_speaker_face_occlusion(
         if not face:
             continue
         fx0, fy0, fx1, fy1 = _validate_bbox(face, f"frame_samples[{idx}].face_bbox")
-        face_area = max(1.0, (fx1 - fx0) * (fy1 - fy0))
+        face_area = (fx1 - fx0) * (fy1 - fy0)
+        if face_area <= 0.0:
+            continue
         for ov_idx, ov in enumerate(sample.get("overlays") or ()):
             ob = ov.get("bbox")
             if not ob:
@@ -406,6 +451,25 @@ def resolve_orthogonal_thumbnail_spec(
     }
 
 
+def _is_valid_browser_executable(browser_executable: str) -> bool:
+    if (
+        not browser_executable
+        or not browser_executable.isascii()
+        or _has_ctrl_chars(browser_executable)
+        or browser_executable != browser_executable.strip()
+        or browser_executable.startswith("-")
+        or _SHELL_META_RE.search(browser_executable)
+    ):
+        return False
+    parts = _PATH_SEP_RE.split(browser_executable)
+    if any(p == ".." for p in parts):
+        return False
+    exe_base = parts[-1].lower()
+    if not exe_base or exe_base.startswith("-"):
+        return False
+    return exe_base in _ALLOWED_BROWSER_BASENAMES
+
+
 def preflight_headless_render_and_preview_host(
     *,
     cpu_cores: int,
@@ -426,22 +490,13 @@ def preflight_headless_render_and_preview_host(
         raise TypeError("host_header must be str")
 
     errors: list[str] = []
-    if _has_ctrl_chars(browser_executable):
+    if not _is_valid_browser_executable(browser_executable):
         errors.append("missing_local_headless_browser_executable")
-    else:
-        stripped_exe = browser_executable.strip()
-        exe_base = _PATH_SEP_RE.split(stripped_exe)[-1].lower() if stripped_exe else ""
-        if not exe_base or (
-            "headless-shell" not in exe_base
-            and "chromium" not in exe_base
-            and "chrome" not in exe_base
-        ):
-            errors.append("missing_local_headless_browser_executable")
 
     concurrency = 1 if cores <= 2 else min(4, max(1, cores // 2))
     valid_hosts = {f"127.0.0.1:{port}", f"localhost:{port}"}
-    if _has_ctrl_chars(host_header) or host_header.strip().lower() not in valid_hosts:
-        errors.append(f"dns_rebinding_host_rejected:{host_header}")
+    if not host_header.isascii() or _has_ctrl_chars(host_header) or host_header.lower() not in valid_hosts:
+        errors.append(f"dns_rebinding_host_rejected:{host_header!r}")
     return {
         "ok": not errors,
         "recommended_concurrency": concurrency,

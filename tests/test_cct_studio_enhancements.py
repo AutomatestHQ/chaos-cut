@@ -39,6 +39,17 @@ class CctStudioEnhancementsTests(unittest.TestCase):
         self.assertEqual(plan["excised_fillers"], ["uh"])
         self.assertEqual(len(plan["keep_spans"]), 2)
         self.assertEqual(len(plan["seam_windows_frames"]), 1)
+
+        # P2-1: pad clamps to gap * 0.5 when natural_beat_keep_s > dead_air_threshold_s
+        tight = [
+            {"word": "A", "start": 0.0, "end": 1.0},
+            {"word": "B", "start": 1.5, "end": 2.0},
+        ]
+        tight_plan = cct.plan_phrase_boundary_cuts(
+            tight, dead_air_threshold_s=0.4, natural_beat_keep_s=2.0
+        )
+        self.assertEqual(tight_plan["keep_spans"], [(0.0, 1.25), (1.25, 2.0)])
+
         with self.assertRaises(ValueError):
             cct.plan_phrase_boundary_cuts(words, atempo=1.15)
         with self.assertRaises(ValueError):
@@ -53,7 +64,8 @@ class CctStudioEnhancementsTests(unittest.TestCase):
         self.assertEqual(res["desired_gain_db"], 5.0)
         self.assertEqual(res["applied_gain_db"], 2.5)
         self.assertTrue(res["peak_limited"])
-        for bad in (True, math.nan, math.inf, -math.inf):
+        # P1-1: bool, NaN, Inf, and huge int OverflowError -> ValueError
+        for bad in (True, math.nan, math.inf, -math.inf, 10**400):
             with self.assertRaises(ValueError):
                 cct.compute_line_gain_peak_limited(bad, -4.0)  # type: ignore[arg-type]
 
@@ -66,12 +78,23 @@ class CctStudioEnhancementsTests(unittest.TestCase):
         self.assertFalse(rep["ok"])
         self.assertEqual(len(rep["fps_mismatches"]), 1)
         self.assertEqual(rep["seam_black_flash_gaps"][0]["gap_frames"], 1)
-        with self.assertRaises(ValueError):
-            cct.parse_rational_fps(True)  # type: ignore[arg-type]
-        with self.assertRaises(ValueError):
-            cct.parse_rational_fps((True, 1))  # type: ignore[arg-type]
-        with self.assertRaises(ValueError):
-            cct.parse_rational_fps("0/1")
+        # P1-1: strict bounds, scientific notation, underscore, tiny float rounding to 0, overflow
+        for bad_fps in (
+            True,
+            (True, 1),
+            "0/1",
+            "1e5",
+            "30_000/1001",
+            "1000000001/1",
+            "1/1000001",
+            (10**9 + 1, 1),
+            (1, 10**6 + 1),
+            1e-9,
+            "0.000000001",
+            10**400,
+        ):
+            with self.assertRaises(ValueError, msg=f"expected ValueError for {bad_fps!r}"):
+                cct.parse_rational_fps(bad_fps)  # type: ignore[arg-type]
 
     def test_srt_sanitizer_strips_ass_override_tags_and_preserves_arabic_bidi(self) -> None:
         dirty = "{\\an8}{\\pos(540,1500)}ليه\u200b \u061cResident Evil غيّرت الرعب؟"
@@ -79,7 +102,18 @@ class CctStudioEnhancementsTests(unittest.TestCase):
         self.assertNotIn("an8", clean)
         self.assertNotIn("\u200b", clean)
         self.assertIn("\u061c", clean)
-        # Linear-time regex guard on pathological unclosed override braces
+
+        # P0-2: strip Trojan-Source BiDi overrides/isolates while preserving safe Arabic BiDi marks
+        bidi_dirty = "A\u202eB\u2066C\u2069 \u061c\u200e\u200fOK"
+        bidi_clean = cct.sanitize_srt_override_tags(bidi_dirty)
+        for bad_ch in ("\u202e", "\u2066", "\u2069"):
+            self.assertNotIn(bad_ch, bidi_clean)
+        for safe_ch in ("\u061c", "\u200e", "\u200f"):
+            self.assertIn(safe_ch, bidi_clean)
+
+        # P0-2: strictly linear single-line regex on nested/unclosed braces & multiline text
+        multi = "{\\an8\nkeep line 2}"
+        self.assertIn("keep line 2", cct.sanitize_srt_override_tags(multi))
         t0 = time.perf_counter()
         stress = "{\\" * 20000 + "hello"
         out = cct.sanitize_srt_override_tags(stress)
@@ -99,6 +133,28 @@ class CctStudioEnhancementsTests(unittest.TestCase):
         res = cct.detect_speaker_face_occlusion(samples, max_face_covered_ratio=0.05)
         self.assertFalse(res["ok"])
         self.assertEqual(res["violations"][0]["frame"], 42)
+
+        # P1-3: degenerate zero-area face bbox is skipped (no max(1.0, ...) distortion)
+        zero_face = [
+            {
+                "frame": 7,
+                "face_bbox": [100, 100, 100, 200],
+                "overlays": [{"id": "ov", "bbox": [90, 90, 200, 220]}],
+            }
+        ]
+        self.assertTrue(cct.detect_speaker_face_occlusion(zero_face)["ok"])
+        # Small valid sub-pixel face box still computes true ratio (not diluted by max(1.0, ...))
+        tiny_face = [
+            {
+                "frame": 8,
+                "face_bbox": [0.0, 0.0, 0.5, 0.5],
+                "overlays": [{"id": "ov", "bbox": [0.0, 0.0, 0.5, 0.5]}],
+            }
+        ]
+        tiny_res = cct.detect_speaker_face_occlusion(tiny_face, max_face_covered_ratio=0.5)
+        self.assertFalse(tiny_res["ok"])
+        self.assertEqual(tiny_res["violations"][0]["face_covered_ratio"], 1.0)
+
         with self.assertRaises(ValueError):
             cct.detect_speaker_face_occlusion(samples, max_face_covered_ratio=1.5)
         with self.assertRaises(ValueError):
@@ -155,15 +211,35 @@ class CctStudioEnhancementsTests(unittest.TestCase):
         )
         self.assertFalse(pf["ok"])
         self.assertEqual(pf["recommended_concurrency"], 1)
-
-        spoof = cct.preflight_headless_render_and_preview_host(
+        # P1-2: repr-escaped host header error & strict no-strip / ASCII check
+        self.assertIn("dns_rebinding_host_rejected:'evil.rebind.invalid:4321'", pf["errors"])
+        ws_host = cct.preflight_headless_render_and_preview_host(
             cpu_cores=4,
-            browser_executable="/tmp/chromium/not_a_browser",
-            host_header="127.0.0.1:4321",
+            browser_executable="/opt/chrome-headless-shell",
+            host_header=" 127.0.0.1:4321 ",
             listen_port=4321,
         )
-        self.assertFalse(spoof["ok"])
-        self.assertIn("missing_local_headless_browser_executable", spoof["errors"])
+        self.assertFalse(ws_host["ok"])
+        self.assertIn("dns_rebinding_host_rejected:' 127.0.0.1:4321 '", ws_host["errors"])
+
+        # P0-1: exact allowlist, reject .., leading -, shell metachars, whitespace, non-ASCII, spoofed names
+        for bad_exe in (
+            "/tmp/chromium/not_a_browser",
+            "/opt/evil-chrome-wrapper",
+            "/opt/../bin/chrome",
+            "-chrome",
+            " /opt/chrome",
+            "/opt/chrome;id",
+            "/opt/chr\u00f6me",
+        ):
+            res = cct.preflight_headless_render_and_preview_host(
+                cpu_cores=4,
+                browser_executable=bad_exe,
+                host_header="127.0.0.1:4321",
+                listen_port=4321,
+            )
+            self.assertFalse(res["ok"], f"expected reject for {bad_exe!r}")
+            self.assertIn("missing_local_headless_browser_executable", res["errors"])
 
         ok_pf = cct.preflight_headless_render_and_preview_host(
             cpu_cores=4,

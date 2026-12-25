@@ -84,7 +84,13 @@ class TestSfxSyncEngine(unittest.TestCase):
             self.assertTrue(chk["ok"], chk)
             self.assertLessEqual(abs(chk["error_ms"]), 10.0)
 
-    def test_24bit_pcm_and_antiphase_stereo_correlation_negative(self) -> None:
+            # P1-5: hop_ms < 0.5 rejected
+            with self.assertRaises(ValueError):
+                analyze_wav_envelope_and_sync(ref, hop_ms=0.1)
+            with self.assertRaises(ValueError):
+                verify_rendered_cue_sync(ren, ref, expected_start_s=0.25, hop_ms=0.1)
+
+    def test_24bit_pcm_stereo_correlation_edge_cases_and_malformed_wav(self) -> None:
         sr = 48000
         samples = [
             (0.5 * math.sin(2 * math.pi * 440 * i / sr), -0.5 * math.sin(2 * math.pi * 440 * i / sr))
@@ -101,7 +107,38 @@ class TestSfxSyncEngine(unittest.TestCase):
             meta24 = analyze_wav_envelope_and_sync(wp24)
             self.assertLess(meta24["stereo_correlation"], -0.95)
 
-    def test_adapt_filter_untuned_vs_pitched_and_sub_bass_shelf(self) -> None:
+            # P2-3: both silent -> 1.0, one channel silent -> 0.0
+            silent = Path(td) / "silent.wav"
+            _write_wav(silent, [(0.0, 0.0)] * 480, sr=sr)
+            self.assertEqual(analyze_wav_envelope_and_sync(silent)["stereo_correlation"], 1.0)
+
+            one_side = Path(td) / "one_side.wav"
+            _write_wav(one_side, [(0.5 * math.sin(2 * math.pi * 440 * i / sr), 0.0) for i in range(480)], sr=sr)
+            self.assertEqual(analyze_wav_envelope_and_sync(one_side)["stereo_correlation"], 0.0)
+
+            # P2-3: reject nch > 2
+            quad = Path(td) / "quad.wav"
+            with wave.open(str(quad), "wb") as wf:
+                wf.setnchannels(4)
+                wf.setsampwidth(2)
+                wf.setframerate(sr)
+                wf.writeframes(b"\x00\x00" * 4 * 10)
+            with self.assertRaises(ValueError):
+                analyze_wav_envelope_and_sync(quad)
+
+            # P1-5: malformed and truncated WAVs raise ValueError
+            bad_wav = Path(td) / "bad.wav"
+            bad_wav.write_bytes(b"NOT_A_WAV_HEADER")
+            with self.assertRaises(ValueError):
+                analyze_wav_envelope_and_sync(bad_wav)
+
+            trunc = Path(td) / "trunc.wav"
+            raw_good = wp.read_bytes()
+            trunc.write_bytes(raw_good[:-5])
+            with self.assertRaises(ValueError):
+                analyze_wav_envelope_and_sync(trunc)
+
+    def test_adapt_filter_untuned_vs_pitched_atempo_chaining_and_bounds(self) -> None:
         u = build_sfx_adapt_filter_args(sample_rate=48000, playback_rate=1.2, tuning="untuned")
         self.assertIn("asetrate=57600", u[1])
         p = build_sfx_adapt_filter_args(
@@ -121,23 +158,50 @@ class TestSfxSyncEngine(unittest.TestCase):
         )
         self.assertIn("asetrate=", t[1])
         self.assertIn("atempo=", t[1])
+
+        # P1-4: atempo chaining outside [0.5, 2.0] and strict parameter bounds
+        fast = build_sfx_adapt_filter_args(
+            sample_rate=48000,
+            playback_rate=4.0,
+            tuning="C major",
+            adapt_rate_bounds=(0.25, 4.0),
+        )
+        self.assertEqual(fast[1], "atempo=2.00000,atempo=2.00000")
+        slow = build_sfx_adapt_filter_args(
+            sample_rate=48000,
+            playback_rate=0.25,
+            tuning="C major",
+            adapt_rate_bounds=(0.25, 4.0),
+        )
+        self.assertEqual(slow[1], "atempo=0.50000,atempo=0.50000")
+
         with self.assertRaises(ValueError):
             build_sfx_adapt_filter_args(sample_rate=48000, playback_rate=2.0, tuning="untuned")
         with self.assertRaises(ValueError):
             build_sfx_adapt_filter_args(sample_rate=True, playback_rate=1.0)  # type: ignore[arg-type]
         with self.assertRaises(ValueError):
             build_sfx_adapt_filter_args(sample_rate=48000, playback_rate=math.nan)
+        with self.assertRaises(ValueError):
+            build_sfx_adapt_filter_args(sample_rate=1_000_000)
+        with self.assertRaises(ValueError):
+            build_sfx_adapt_filter_args(sample_rate=48000, adapt_rate_bounds=(0.01, 2.0))
+        with self.assertRaises(ValueError):
+            build_sfx_adapt_filter_args(sample_rate=48000, under_voiceover_db=50.0)
+        with self.assertRaises(ValueError):
+            build_sfx_adapt_filter_args(sample_rate=48000, sub_bass_db=-200.0)
 
-    def test_catalog_two_tier_and_plan_speech_overlap(self) -> None:
+    def test_catalog_two_tier_validation_spdx_and_plan_speech_overlap(self) -> None:
         with tempfile.TemporaryDirectory() as td:
             cat_p = Path(td) / "sounds.json"
             cat_p.write_text(
                 json.dumps(
                     {
+                        "spdx": "CC0-1.0",
                         "sounds": [
                             {
                                 "id": "tick_01",
                                 "category": "ui",
+                                "file": "ui/tick_01.wav",
                                 "duration_s": 0.2,
                                 "tuning": "untuned",
                                 "timing": {"onset": 0.01, "body_end": 0.08},
@@ -145,7 +209,7 @@ class TestSfxSyncEngine(unittest.TestCase):
                                 "parts": [{"at": 0.01}],
                                 "sub_bass_db": -14.0,
                             }
-                        ]
+                        ],
                     }
                 ),
                 encoding="utf-8",
@@ -163,10 +227,48 @@ class TestSfxSyncEngine(unittest.TestCase):
             self.assertTrue(plan["overlaps_speech"])
             self.assertEqual(plan["under_voiceover_db"], -6.0)
             self.assertEqual(plan["sub_bass_shelf_hz"], 110)
+
+            # P1-6: TypeError on non-str category, reject bad id / sync / traversal file / disallowed SPDX
+            with self.assertRaises(TypeError):
+                idx.query(category=123)  # type: ignore[arg-type]
             with self.assertRaises(ValueError):
                 idx.query(limit=True)  # type: ignore[arg-type]
+
+            for bad_payload in (
+                {"sounds": [{"id": "../bad"}]},
+                {"sounds": [{"id": "ok", "sync": "not-a-map"}]},
+                {"sounds": [{"id": "ok", "file": "../escape.wav"}]},
+                {"sounds": [{"id": "ok", "license": "Mixkit Sound Effects Free License"}]},
+                {"sounds": [{"id": "ok", "spdx": "GPL-3.0"}]},
+                {"spdx": "NOASSERTION", "sounds": [{"id": "ok"}]},
+            ):
+                bad_p = Path(td) / "bad_cat.json"
+                bad_p.write_text(json.dumps(bad_payload), encoding="utf-8")
+                with self.assertRaises(ValueError, msg=f"expected ValueError for {bad_payload!r}"):
+                    SfxCatalogIndex.from_json(bad_p)
+
+            # P2-2: onset/body_end order, 2-element speech segment, finite start_s, overflow int
             with self.assertRaises(ValueError):
                 plan_sfx_cue(idx.get("tick_01"), visual_s=math.inf)
+            with self.assertRaises(ValueError):
+                plan_sfx_cue(idx.get("tick_01"), visual_s=10**400)  # type: ignore[arg-type]
+            with self.assertRaises(ValueError):
+                plan_sfx_cue(
+                    {"id": "bad_t", "timing": {"onset": 0.5, "body_end": 0.2}},
+                    visual_s=1.0,
+                )
+            with self.assertRaises(ValueError):
+                plan_sfx_cue(
+                    idx.get("tick_01"),
+                    visual_s=2.0,
+                    speech_segments=[(1.0, 2.0, 3.0)],  # type: ignore[list-item]
+                )
+            with self.assertRaises(ValueError):
+                plan_sfx_cue(
+                    {"id": "ovf", "sync": {"at": 1e308, "meets": "instant"}},
+                    visual_s=1.0,
+                    playback_rate=1e-308,
+                )
 
     def test_pack_sha256_provenance_pins_and_traversal_symlink_hardening(self) -> None:
         self.assertEqual(WYZOWL_SFX_KIT_TAG, "v1.0.0")
@@ -174,28 +276,42 @@ class TestSfxSyncEngine(unittest.TestCase):
         self.assertEqual(len(WYZOWL_SFX_KIT_COMMIT), 40)
         with tempfile.TemporaryDirectory() as td:
             root = Path(td)
-            wp = root / "a.wav"
+            sub = root / "ui"
+            sub.mkdir()
+            wp = sub / "a.wav"
             sha = _write_wav(wp, [0.1, 0.2, 0.0])
-            self.assertEqual(verify_pack_manifest_sha256(root, {"a.wav": sha}), [])
-            self.assertEqual(len(verify_pack_manifest_sha256(root, {"a.wav": "0" * 64})), 1)
+            self.assertEqual(verify_pack_manifest_sha256(root, {"ui/a.wav": sha}), [])
+            self.assertEqual(len(verify_pack_manifest_sha256(root, {"ui/a.wav": "0" * 64})), 1)
 
-            # Reject path traversal and absolute paths
+            # P0-3: reject traversal, absolute, empty/dot segments, colons/drive letters, ctrl chars
             errs = verify_pack_manifest_sha256(
                 root,
-                {"../outside.wav": sha, "/etc/passwd": sha, "a.wav\x00.png": sha},
+                {
+                    "../outside.wav": sha,
+                    "/etc/passwd": sha,
+                    "a.wav\x00.png": sha,
+                    "ui//a.wav": sha,
+                    "ui/./a.wav": sha,
+                    "C:a.wav": sha,
+                },
             )
-            self.assertEqual(len(errs), 3)
+            self.assertEqual(len(errs), 6)
             self.assertTrue(all("unsafe path" in e for e in errs))
 
-            # Reject symlinks inside pack_dir and direct WAV/JSON reads
+            # Reject symlinks inside pack_dir, symlinked pack_dir, and direct WAV reads
             link = root / "sym.wav"
+            dir_link = root / "sym_pack"
             try:
                 os.symlink(wp, link)
+                os.symlink(sub, dir_link)
             except OSError:
                 self.skipTest("symlinks unavailable on this platform")
             sym_errs = verify_pack_manifest_sha256(root, {"sym.wav": sha})
             self.assertEqual(len(sym_errs), 1)
             self.assertIn("symlink refused", sym_errs[0])
+            pack_sym_errs = verify_pack_manifest_sha256(dir_link, {"a.wav": sha})
+            self.assertEqual(len(pack_sym_errs), 1)
+            self.assertIn("symlink pack_dir refused", pack_sym_errs[0])
             with self.assertRaises(ValueError):
                 analyze_wav_envelope_and_sync(link)
 
