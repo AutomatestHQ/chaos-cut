@@ -7,7 +7,11 @@ Clean-room study pins. No third-party source lines are copied into this reposito
 | juansebsol/re-pixel v0.4.0 | MIT OR Apache-2.0 | detail probe, tile drift, 16-bit alpha ingest |
 | AcademySoftwareFoundation/OpenTimelineIO v0.18.1 | Apache-2.0 | vendor-neutral timeline |
 | openfilm/openfilm v0.5.8 | MIT | overrides and segment resume pattern |
-| heygen-com/hyperframes v0.10.52 | Apache-2.0 | pre-extracted frame cache and Arabic split-letter lint |
+| heygen-com/hyperframes v0.10.65 @ 969264f883a8 | Apache-2.0 | pre-extracted frame cache, Arabic split-letter lint, SRT override strip & brief face-occlusion check |
+| nateherkai/herk-edit-kit @ 10511e5af86f | MIT | phrase-boundary breath-cut, bilateral-silence filler rule & peak-limited line leveling |
+| Vincentwei1021/video-shotcraft @ 91678a4e27c0 & doorlessai/stickman-video-director @ fe587eb7ffb7 | Apache-2.0 / MIT | 3-wall headless Chromium preflight & orthogonal video-x-layout-x-thumbnail matrix |
+| AgriciDaniel/claude-shorts @ a369fad9d842 & Jakeschincariol/instagram-agent-skill @ d03c56bb598b | MIT | 5D Shorts candidate rubric, jerk-clamped cursor pan & Arabic-safe zero-width caption strip |
+| wyzowl/sfx-kit v1.0.0 @ 71815349a59f | CC0-1.0 | on-demand 320-WAV procedural SFX pack (0 binaries in git; SHA-256 verified) |
 | browser-use/video-use @ 43cfc56 | MIT | packed take transcript pattern |
 | patch-gg/pixelfx | MIT | seeded sprite acting buffers |
 | Kdenlive 26.12.0 | GPL-3.0 subprocess | arms-length melt/MLT desktop fallback; not vendored |
@@ -25,3 +29,5 @@ Clean-room study pins. No third-party source lines are copied into this reposito
 
 Blocked from standalone episode_pack redistribution: Mixkit Sound Effects Free License, Arphic Public License strokes, Clawd fan assets, and unattributed CC-BY files.
 Prefer earshot MIT synth and CC0 or public-domain stems.
+
+Firewalled (0 lines copied/linked): OpenMontageInc/OpenMontage (AGPL-3.0), remotion-dev/skills (NOASSERTION Issue #31), and joeseesun/qiaomu-anything-to-notebooklm (paywall-spoof fetch_url.sh).

@@ -129,6 +129,7 @@ py-modules = [
   "sparse_overlay_compositor",
   "spec_contract",
   "xml_safe",
+  "cct_studio_enhancements",
 ]
 
 [project.scripts]
