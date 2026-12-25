@@ -1813,6 +1813,11 @@
       },
       "c2pa": {
         "ingredient_title_contains": "Grok",
+        "signing_mode": "local_dev_ca",
+        "signing_modes_allowed": [
+          "local_dev_ca",
+          "public_trust_cert"
+        ],
         "accepted_validation_failure": "signingCredential.untrusted (local test CA, no public trust list yet; issue #74)"
       },
       "decided": "owner 2026-12-14 18:40: hidden markers, no visible credit; owner 2026-12-15 09:52 (pt167u): keep the mark but only on the first and last few frames, implemented once in the shared delivery step, and remove the watermark rule and its enforcement (no merge, delivery, CI or QA gate, no PSNR or SSIM thresholds)"

@@ -40,8 +40,49 @@ def grid_for(w: int, h: int) -> tuple[int, int]:
     return (gw, gh) if h >= w else (gh, gw)
 
 
+def load_flash_thresholds(house_data: dict | None = None) -> dict[str, float]:
+    """Load flash-screen thresholds strictly from house-standards.json (single source of truth)."""
+    if house_data is None:
+        hs = house_standards.get
+        return {
+            "decode_fps": float(hs("publish_gate.flash_decode_fps")),
+            "luminance_delta": float(hs("ambient.flash_luminance_delta")),
+            "dark_luminance_below": float(hs("ambient.flash_dark_luminance_below")),
+            "wcag_max_per_second": float(hs("ambient.flash_max_per_second")),
+            "house_max_per_second": float(hs("ambient.flash_house_max_per_second")),
+            "area_pct_max": float(hs("ambient.flash_area_pct_max")),
+        }
+    amb = house_data["ambient"]
+    pg = house_data["publish_gate"]
+    return {
+        "decode_fps": float(pg["flash_decode_fps"]),
+        "luminance_delta": float(amb["flash_luminance_delta"]),
+        "dark_luminance_below": float(amb["flash_dark_luminance_below"]),
+        "wcag_max_per_second": float(amb["flash_max_per_second"]),
+        "house_max_per_second": float(amb["flash_house_max_per_second"]),
+        "area_pct_max": float(amb["flash_area_pct_max"]),
+    }
+
+
+def evaluate_flash_stats(worst: dict[str, float], thresholds: dict[str, float] | None = None) -> list[str]:
+    """Evaluate worst-window flash stats against house and WCAG 2.3.1 thresholds."""
+    thr = load_flash_thresholds() if thresholds is None else thresholds
+    wc = float(thr["wcag_max_per_second"])
+    hw = float(thr["house_max_per_second"])
+    area = float(thr["area_pct_max"])
+    problems: list[str] = []
+    if worst["worst_flashes_per_s"] > wc and worst["area_pct_over_wcag"] >= area:
+        problems.append(f"more than {wc:g} flashes per second over {worst['area_pct_over_wcag']:.0f} percent of the frame (WCAG 2.3.1)")
+    if worst["global_flashes_per_s"] > wc:
+        problems.append(f"whole-frame luminance flashes {worst['global_flashes_per_s']:.1f} per second (WCAG 2.3.1)")
+    if worst["area_pct_over_house"] >= area or worst["global_flashes_per_s"] > hw:
+        problems.append(f"flashes above the house limit of {hw:g} per second (house key ambient.flash_house_max_per_second)")
+    return problems
+
+
 def screen(path: str, fps: int | None = None) -> dict:
-    fps = fps or int(house_standards.get("publish_gate.flash_decode_fps"))
+    thresholds = load_flash_thresholds()
+    fps = fps or int(thresholds["decode_fps"])
     w, h = probe(path)
     gw, gh = grid_for(w, h)
     frame_bytes = gw * gh * 3
@@ -80,14 +121,7 @@ def screen(path: str, fps: int | None = None) -> dict:
         raise RuntimeError(f"cannot decode {path} (frames {total}, ffmpeg exit {proc.returncode})")
     run(buf)
     hs = house_standards.get
-    wc, hw, area = float(hs("ambient.flash_max_per_second")), float(hs("ambient.flash_house_max_per_second")), float(hs("ambient.flash_area_pct_max"))
-    problems = []
-    if worst["worst_flashes_per_s"] > wc and worst["area_pct_over_wcag"] >= area:
-        problems.append(f"more than {wc:g} flashes per second over {worst['area_pct_over_wcag']:.0f} percent of the frame (WCAG 2.3.1)")
-    if worst["global_flashes_per_s"] > wc:
-        problems.append(f"whole-frame luminance flashes {worst['global_flashes_per_s']:.1f} per second (WCAG 2.3.1)")
-    if worst["area_pct_over_house"] >= area or worst["global_flashes_per_s"] > hw:
-        problems.append(f"flashes above the house limit of {hw:g} per second (house key ambient.flash_house_max_per_second)")
+    problems = evaluate_flash_stats(worst, thresholds)
     return {"file": str(path), "decode_fps": fps, "grid": [gw, gh], "frames": total, "seconds": round(total / fps, 2),
             "method": "wcag_concurrent_region_v1",
             "stats": {k: round(v, 3) for k, v in worst.items()}, "worst_window_starts_s": worst_at["seconds"], "window_s": WINDOW_S, "problems": problems, "ok": not problems,
