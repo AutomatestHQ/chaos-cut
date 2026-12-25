@@ -162,7 +162,7 @@ export const MattedPresenter: React.FC<{
               right: 0,
               top: deskTopY,
               height: 1920 - deskTopY,
-              background: "linear-gradient(180deg, #1A1F29 0%, #10141C 18%, #0B0E14 100%)",
+              background: "linear-gradient(180deg, #1E293B 0%, #162033 18%, #0F172A 100%)",
               borderTop: `6px solid ${accentColor}`,
               boxShadow: "0px -10px 24px rgba(0, 0, 0, 0.55)",
               zIndex: 14,
@@ -175,7 +175,7 @@ export const MattedPresenter: React.FC<{
                 right: 48,
                 top: 18,
                 height: 4,
-                backgroundColor: "#2D3545",
+                backgroundColor: "#334155",
               }}
             />
           </div>

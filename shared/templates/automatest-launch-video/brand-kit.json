@@ -2,22 +2,22 @@
  "schema": "automatest-launch-video/brand-kit/v1",
  "_doc": "Launch-video palette (Automatest world + ChaosEngine Quantum world). Single source for scene colours and QA contrast pairs. Official logo files are hash-checked separately.",
  "automatest": {
-  "bgTop": "#00335C",
-  "bgBottom": "#00263F",
-  "grid": "#0060A8",
-  "ink": "#F2F7FC",
-  "accent": "#FFB547",
-  "danger": "#AF0505",
-  "panel": "#00263F"
+  "bgTop": "#0F172A",
+  "bgBottom": "#0B1120",
+  "grid": "#005596",
+  "ink": "#FFFFFF",
+  "accent": "#CBD5E1",
+  "danger": "#C4162A",
+  "panel": "#162033"
  },
  "quantum": {
-  "bgTop": "#10141C",
-  "bgBottom": "#06080D",
-  "grid": "#2F7DFF",
-  "ink": "#F2F7FF",
-  "accent": "#61D4FF",
-  "danger": "#FF3B4D",
-  "panel": "#10141C"
+  "bgTop": "#162033",
+  "bgBottom": "#0F172A",
+  "grid": "#526378",
+  "ink": "#FFFFFF",
+  "accent": "#CBD5E1",
+  "danger": "#C4162A",
+  "panel": "#1E293B"
  },
  "contrast_pairs": {
   "automatest pill ink/panel": [

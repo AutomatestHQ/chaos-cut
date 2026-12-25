@@ -73,7 +73,7 @@ export interface AutomatestTrainingProps {
 }
 
 const SCOPE_STEPS = ["1. Why", "2. Architecture", "3. Code", "4. Live Run", "5. Verify"] as const;
-const DEFAULT_LIGHT_WASH_HEX = "#F2F7FC";
+const DEFAULT_LIGHT_WASH_HEX = "#FFFFFF";
 const HEX_COLOR_RE = /^#(?:[0-9A-Fa-f]{3}|[0-9A-Fa-f]{6})$/;
 
 export const AutomatestTrainingComposition: React.FC<AutomatestTrainingProps> = ({
@@ -130,7 +130,7 @@ export const AutomatestTrainingComposition: React.FC<AutomatestTrainingProps> = 
       style={{
         width: 1920,
         height: 1080,
-        background: `linear-gradient(180deg, #E6F0F8 0%, ${safeLightWashHex} 52%, #FFFFFF 100%)`,
+        background: `linear-gradient(180deg, #F1F5F9 0%, ${safeLightWashHex} 52%, #FFFFFF 100%)`,
         overflow: "hidden",
       }}
     >
@@ -156,7 +156,7 @@ export const AutomatestTrainingComposition: React.FC<AutomatestTrainingProps> = 
               bottom: 0,
               height: 6,
               width: `${(progress * 100).toFixed(2)}%`,
-              backgroundColor: "#FFB547",
+              backgroundColor: "#005596",
             }}
           />
         </AbsoluteFill>
@@ -170,7 +170,7 @@ export const AutomatestTrainingComposition: React.FC<AutomatestTrainingProps> = 
           left: 0,
           width: 1920,
           height: 76,
-          backgroundColor: "#00335C",
+          backgroundColor: "#0F172A",
           display: "flex",
           alignItems: "center",
           justifyContent: "space-between",
@@ -185,7 +185,7 @@ export const AutomatestTrainingComposition: React.FC<AutomatestTrainingProps> = 
           </div>
           <span
             style={{
-              color: "#FFB547",
+              color: "#CBD5E1",
               fontFamily: "'JetBrains Mono', monospace",
               fontWeight: 700,
               fontSize: 18,
@@ -215,8 +215,8 @@ export const AutomatestTrainingComposition: React.FC<AutomatestTrainingProps> = 
                 style={{
                   padding: "6px 14px",
                   borderRadius: 999,
-                  backgroundColor: active ? "#FFB547" : "rgba(255, 255, 255, 0.10)",
-                  color: active ? "#00263F" : "#D6E4F0",
+                  backgroundColor: active ? "#FFFFFF" : "rgba(255, 255, 255, 0.10)",
+                  color: active ? "#0F172A" : "#CBD5E1",
                   fontFamily: "'Lato', sans-serif",
                   fontWeight: active ? 800 : 600,
                   fontSize: 16,
@@ -225,8 +225,7 @@ export const AutomatestTrainingComposition: React.FC<AutomatestTrainingProps> = 
                 {label}
               </div>
             );
-            ) : null}
-          </div>
+          })}
         </div>
       </div>
       )}
@@ -240,8 +239,8 @@ export const AutomatestTrainingComposition: React.FC<AutomatestTrainingProps> = 
                 height: 830,
                 borderRadius: 24,
                 overflow: "hidden",
-                backgroundColor: "#00263F",
-                border: "3px solid #0060A8",
+                backgroundColor: "#0F172A",
+                border: "3px solid #005596",
               }}
             >
               <OffthreadVideo
@@ -256,14 +255,14 @@ export const AutomatestTrainingComposition: React.FC<AutomatestTrainingProps> = 
               flex: 1,
               backgroundColor: "#FFFFFF",
               borderRadius: 24,
-              border: "2px solid #C8DDF0",
+              border: "2px solid #CBD5E1",
               padding: "44px 48px",
             }}
           >
             <h2 style={{ margin: 0, color: "#00335C", fontFamily: "'Roboto Slab', serif", fontSize: 42 }}>
               {seg.stageTitle ?? topicTitle}
             </h2>
-            <ul style={{ marginTop: 28, color: "#1A2B3C", fontFamily: "'Lato', 'Cairo', sans-serif", fontSize: 28, lineHeight: 1.6 }}>
+            <ul style={{ marginTop: 28, color: "#0F172A", fontFamily: "'Lato', 'Cairo', sans-serif", fontSize: 28, lineHeight: 1.6 }}>
               {(seg.stageBullets ?? []).map((item, idx) => (
                 <li key={idx}>{item}</li>
               ))}
@@ -282,7 +281,7 @@ export const AutomatestTrainingComposition: React.FC<AutomatestTrainingProps> = 
             height: 824,
             backgroundColor: "#FFFFFF",
             borderRadius: 24,
-            border: "2px solid #C8DDF0",
+            border: "2px solid #CBD5E1",
             padding: "44px 56px",
             boxSizing: "border-box",
           }}
@@ -290,7 +289,7 @@ export const AutomatestTrainingComposition: React.FC<AutomatestTrainingProps> = 
           <h2 style={{ margin: 0, color: "#00335C", fontFamily: "'Roboto Slab', 'Cairo', serif", fontSize: 44 }}>
             {seg.stageTitle ?? topicTitle}
           </h2>
-          <ul style={{ marginTop: 28, color: "#1A2B3C", fontFamily: "'Lato', 'Cairo', sans-serif", fontSize: 30, lineHeight: 1.65 }}>
+          <ul style={{ marginTop: 28, color: "#0F172A", fontFamily: "'Lato', 'Cairo', sans-serif", fontSize: 30, lineHeight: 1.65 }}>
             {(seg.stageBullets ?? []).map((b, idx) => (
               <li key={idx}>{b}</li>
             ))}
@@ -299,7 +298,7 @@ export const AutomatestTrainingComposition: React.FC<AutomatestTrainingProps> = 
       )}
 
       {seg?.state === "fullscreen_live_code_run" && (
-        <div style={{ position: "absolute", top: 76, left: 0, width: 1920, height: 1004, backgroundColor: "#001B2E", overflow: "hidden" }}>
+        <div style={{ position: "absolute", top: 76, left: 0, width: 1920, height: 1004, backgroundColor: "#0F172A", overflow: "hidden" }}>
           <div
             style={{
               position: "absolute",
@@ -325,9 +324,9 @@ export const AutomatestTrainingComposition: React.FC<AutomatestTrainingProps> = 
                   top: activeFocusBox.y - 76,
                   width: activeFocusBox.width,
                   height: activeFocusBox.height,
-                  border: "3px solid #FFB547",
+                  border: "3px solid #FFFFFF",
                   borderRadius: 12,
-                  boxShadow: "0 0 0 9999px rgba(0, 22, 38, 0.34)",
+                  boxShadow: "0 0 0 9999px rgba(15, 23, 42, 0.44)",
                   pointerEvents: "none",
                 }}
               />
@@ -338,7 +337,7 @@ export const AutomatestTrainingComposition: React.FC<AutomatestTrainingProps> = 
               style={{
                 position: "absolute",
                 inset: 0,
-                backgroundColor: "rgba(0, 22, 38, 0.78)",
+                backgroundColor: "rgba(15, 23, 42, 0.78)",
                 display: "flex",
                 alignItems: "center",
                 justifyContent: "center",
@@ -347,7 +346,7 @@ export const AutomatestTrainingComposition: React.FC<AutomatestTrainingProps> = 
                 pointerEvents: "none",
               }}
             >
-              <div style={{ color: "#FFB547", fontFamily: "'JetBrains Mono', monospace", fontSize: 22, fontWeight: 700 }}>
+              <div style={{ color: "#FFFFFF", fontFamily: "'JetBrains Mono', monospace", fontSize: 22, fontWeight: 700 }}>
                 {seg.screenshotShowcase.title ?? "EVIDENCE SHOWCASE"}
               </div>
             </div>
@@ -358,11 +357,11 @@ export const AutomatestTrainingComposition: React.FC<AutomatestTrainingProps> = 
                 position: "absolute",
                 top: 18,
                 right: 22,
-                backgroundColor: "rgba(0, 51, 92, 0.92)",
-                border: "2px solid #FFB547",
+                backgroundColor: "rgba(15, 23, 42, 0.92)",
+                border: "2px solid #005596",
                 borderRadius: 999,
                 padding: "6px 14px",
-                color: "#FFB547",
+                color: "#FFFFFF",
                 fontFamily: "'JetBrains Mono', monospace",
                 fontWeight: 800,
                 fontSize: 16,
@@ -391,16 +390,16 @@ export const AutomatestTrainingComposition: React.FC<AutomatestTrainingProps> = 
           <div
             dir="ltr"
             style={{
-              backgroundColor: "#F7E6E6",
-              border: "3px solid #AF0505",
+              backgroundColor: "#FFFFFF",
+              border: "3px solid #C4162A",
               borderRadius: 20,
               padding: "28px 32px",
               fontFamily: "'JetBrains Mono', monospace",
               fontSize: 24,
-              color: "#3A0D0D",
+              color: "#0F172A",
             }}
           >
-            <div style={{ fontWeight: 800, color: "#AF0505", marginBottom: 16 }}>ANTI-PATTERN</div>
+            <div style={{ fontWeight: 800, color: "#C4162A", marginBottom: 16 }}>ANTI-PATTERN</div>
             {(seg.antiPatternLines ?? []).map((ln, idx) => (
               <div key={idx}>{ln}</div>
             ))}
@@ -408,16 +407,16 @@ export const AutomatestTrainingComposition: React.FC<AutomatestTrainingProps> = 
           <div
             dir="ltr"
             style={{
-              backgroundColor: "#00335C",
-              border: "3px solid #7FD8C4",
+              backgroundColor: "#0F172A",
+              border: "3px solid #005596",
               borderRadius: 20,
               padding: "28px 32px",
               fontFamily: "'JetBrains Mono', monospace",
               fontSize: 24,
-              color: "#F2F5F8",
+              color: "#FFFFFF",
             }}
           >
-            <div style={{ fontWeight: 800, color: "#7FD8C4", marginBottom: 16 }}>CLEAN PATTERN</div>
+            <div style={{ fontWeight: 800, color: "#CBD5E1", marginBottom: 16 }}>CLEAN PATTERN</div>
             {(seg.cleanPatternLines ?? []).map((ln, idx) => (
               <div key={idx}>{ln}</div>
             ))}
@@ -433,7 +432,7 @@ export const AutomatestTrainingComposition: React.FC<AutomatestTrainingProps> = 
             left: 64,
             width: 1368,
             bottom: 48,
-            backgroundColor: "rgba(0, 38, 63, 0.95)",
+            backgroundColor: "rgba(15, 23, 42, 0.95)",
             borderRadius: 16,
             padding: "16px 26px 20px 26px",
             boxSizing: "border-box",
@@ -462,7 +461,7 @@ export const AutomatestTrainingComposition: React.FC<AutomatestTrainingProps> = 
                       unicodeBidi: "isolate",
                       fontFamily: "'JetBrains Mono', monospace",
                       fontWeight: 700,
-                      color: "#8CC8FF",
+                      color: "#CBD5E1",
                     }}
                   >
                     {tok.value}
@@ -477,7 +476,9 @@ export const AutomatestTrainingComposition: React.FC<AutomatestTrainingProps> = 
                     style={{
                       direction: "ltr",
                       unicodeBidi: "isolate",
-                      color: "#FFD08A",
+                      color: "#FFFFFF",
+                      textDecoration: "underline",
+                      textDecorationColor: "#005596",
                     }}
                   >
                     {tok.value}
@@ -494,7 +495,7 @@ export const AutomatestTrainingComposition: React.FC<AutomatestTrainingProps> = 
               bottom: 0,
               height: 4,
               width: `${Math.round(progress * 100)}%`,
-              backgroundColor: "#FFB547",
+              backgroundColor: "#005596",
             }}
           />
         </div>
@@ -510,9 +511,9 @@ export const AutomatestTrainingComposition: React.FC<AutomatestTrainingProps> = 
             height: pipHeight,
             borderRadius: 18,
             overflow: "hidden",
-            backgroundColor: "#00263F",
-            border: "3px solid #0060A8",
-            boxShadow: "0 14px 36px rgba(0, 26, 46, 0.36)",
+            backgroundColor: "#0F172A",
+            border: "3px solid #005596",
+            boxShadow: "0 14px 36px rgba(15, 23, 42, 0.36)",
             zIndex: 25,
           }}
         >
@@ -526,8 +527,8 @@ export const AutomatestTrainingComposition: React.FC<AutomatestTrainingProps> = 
               position: "absolute",
               top: 10,
               left: 10,
-              backgroundColor: "rgba(0, 51, 92, 0.88)",
-              color: "#FFB547",
+              backgroundColor: "rgba(15, 23, 42, 0.88)",
+              color: "#FFFFFF",
               padding: "3px 10px",
               borderRadius: 999,
               fontFamily: "'Lato', sans-serif",
