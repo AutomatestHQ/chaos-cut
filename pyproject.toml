@@ -138,6 +138,7 @@ py-modules = [
   "cloud_vm_omg_producer",
   "build_untainted_subagent_prompt",
   "owner_gate_harness",
+  "codegraph_remotion_impact_gate",
 ]
 
 [project.scripts]
