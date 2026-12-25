@@ -250,6 +250,8 @@ chaos-cut/
 │   ├── test_silero_onnx_vad.py
 │   ├── test_vocal_dereverb.py
 │   ├── test_backlog_mega_20261223.py
+│   ├── test_cct_studio_enhancements.py
+│   ├── test_sfx_sync_engine.py
 │   └── test_oss_demo_smoke.py
 ```
 
