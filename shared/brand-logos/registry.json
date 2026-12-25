@@ -7,7 +7,7 @@
     "automatest_white_plate_mandatory": true,
     "automatest_plate_bg": "#FFFFFF",
     "board_bg": "#0F172A",
-    "badge_label_color": "#F2F7FF",
+    "badge_label_color": "#FFFFFF",
     "design_system": "caliber-v2",
     "geometry_id": "caliber-v1",
     "caliber_tile_bg": "#FFFFFF",
@@ -86,12 +86,12 @@
       "shaft_standard_png": {
         "file": "first-party/shaft-engine/shaft_standard.png",
         "source_url": "https://raw.githubusercontent.com/AutomatestHQ/shaft/main/shaft-engine/src/main/resources/images/shaft_standard.png",
-        "sha256": "a6c7e3d504674183acfd4cc13f513ded403dd2cf95baf3d9c5859514db61ad70"
+        "sha256": "2b092be3c418613b19ad816c61acd180b238b4b4f170e71c6785765292c012fb"
       },
       "shaft_white_png": {
         "file": "first-party/shaft-engine/shaft_white.png",
         "source_url": "https://raw.githubusercontent.com/AutomatestHQ/shaft/main/shaft-engine/src/main/resources/images/shaft_white.png",
-        "sha256": "591c9c535ac6e021198a4986204365513d7db1ec37126d0c924a84f735788fd7"
+        "sha256": "7f1c03c40fc752ff806f810d3655c4d1961b366e81d67b110faface535470b57"
       },
       "symbol_dark": {
         "file": "first-party/shaft-engine/shaft-symbol-dark.svg",
