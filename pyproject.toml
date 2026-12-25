@@ -133,6 +133,7 @@ py-modules = [
   "collage_explainer_engine",
   "cloud_vm_omg_producer",
   "build_untainted_subagent_prompt",
+  "owner_gate_harness",
 ]
 
 [project.scripts]

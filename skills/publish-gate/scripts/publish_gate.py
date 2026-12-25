@@ -49,6 +49,9 @@ REMINDER = ("REMINDER for the owner: the YouTube 'altered or synthetic content' 
 THIRD_PARTY = {"royalty-free", "public-domain", "cc-by", "cc-by-sa"}
 
 
+_MISSING = object()
+
+
 def hs(key: str):
     return house_standards.get(key)
 
@@ -558,7 +561,11 @@ class Gate:
             det = wm.get("detected_in_final")
             self.add("wm_detect", "FAIL" if det is False else ("WARN" if det is None else "PASS"), f"watermark detected in the final file: {det!r}", "Run the detector on the final audio and record the result")
         if not self.uses_ai():
-            if self.require_trusted_c2pa:
+            try:
+                raw_mode = hs("publish_gate.hidden_markers.c2pa.signing_mode")
+            except KeyError:
+                raw_mode = _MISSING
+            if self.require_trusted_c2pa or (raw_mode is not _MISSING and raw_mode != "local_dev_ca"):
                 self._check_trusted_c2pa([])
             else:
                 self.add("embedded", "PASS", "no voice clone, AI dub or realistic AI media declared: no provenance mark required")
@@ -578,7 +585,12 @@ class Gate:
         if rep["ok"] and ep.get("digital_source_type"):
             self.ok("type_matches", ep["digital_source_type"] == rep["xmp_digital_source_type"], "manifest digital_source_type matches the file", "Fix the manifest or re-embed")
         self.add("mdta", "PASS" if rep.get("mdta_tag") else "WARN", f"mdta tag {rep.get('mdta_tag')!r} (second, simpler copy of the mark)")
-        if self.require_trusted_c2pa:
+        try:
+            raw_mode = hs("publish_gate.hidden_markers.c2pa.signing_mode")
+        except KeyError:
+            raw_mode = _MISSING
+        force_c2pa = bool(self.require_trusted_c2pa or (raw_mode is not _MISSING and raw_mode != "local_dev_ca"))
+        if force_c2pa:
             self._check_trusted_c2pa(methods)
             if a.get("ai_presenter") is True:
                 self.hidden_markers(a)
@@ -590,6 +602,23 @@ class Gate:
 
     def _check_trusted_c2pa(self, methods: list[str]) -> None:
         strict = self.require_trusted_c2pa
+        try:
+            raw_mode = hs("publish_gate.hidden_markers.c2pa.signing_mode")
+        except KeyError:
+            raw_mode = _MISSING
+        if raw_mode is not _MISSING:
+            import owner_gate_harness as ogh
+            try:
+                mode = ogh.parse_signing_mode(raw_mode)
+            except ValueError as exc:
+                self.add("c2pa_signing_mode", "FAIL", str(exc), "Set c2pa.signing_mode to 'local_dev_ca' or 'public_trust_cert'")
+                return
+            if mode == "public_trust_cert":
+                strict = True
+                cert_res = ogh.resolve_c2pa_signing_config(house_path=house_standards.PATH, signing_mode_override=mode)
+                if not cert_res["ok"]:
+                    self.add("c2pa_signing_mode", "FAIL", "; ".join(cert_res["errors"]), "Configure an external non-symlink 0o600/0o400 PEM cert chain outside the repo and clear accepted_validation_failure")
+                    return
         if strict:
             try:
                 acc = hs("publish_gate.hidden_markers.c2pa.accepted_validation_failure")

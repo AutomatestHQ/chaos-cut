@@ -27,6 +27,25 @@ def inspect_owner_gates(house_path: Path = HOUSE_JSON) -> dict[str, Any]:
     data = json.loads(house_path.read_text(encoding="utf-8"))
     open_gates: list[dict[str, str]] = []
 
+    c2pa_obj = _get(data, "publish_gate.hidden_markers.c2pa")
+    if isinstance(c2pa_obj, dict) and "signing_mode" in c2pa_obj:
+        c2pa_mode = c2pa_obj["signing_mode"]
+        if isinstance(c2pa_mode, bool) or not isinstance(c2pa_mode, str) or not c2pa_mode or c2pa_mode != c2pa_mode.strip():
+            open_gates.append({
+                "id": "c2pa.signing_mode.schema",
+                "detail": f"invalid c2pa.signing_mode value: {c2pa_mode!r}",
+            })
+        elif c2pa_mode == "local_dev_ca":
+            open_gates.append({
+                "id": "c2pa.signing_mode",
+                "detail": "signing_mode=local_dev_ca (pending public_trust_cert enrollment)",
+            })
+        elif c2pa_mode != "public_trust_cert":
+            open_gates.append({
+                "id": "c2pa.signing_mode.schema",
+                "detail": f"unknown c2pa.signing_mode value: {c2pa_mode!r}",
+            })
+
     c2pa_acc = _get(data, "publish_gate.hidden_markers.c2pa.accepted_validation_failure")
     if not isinstance(c2pa_acc, str) or not c2pa_acc.strip():
         open_gates.append({
