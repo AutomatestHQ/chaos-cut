@@ -187,7 +187,14 @@ chaos-cut/
 │   ├── test_broll_sourcing_precheck.py
 │   ├── test_camera_c1_bidi.py
 │   ├── test_cpu_fx_ops.py
+│   ├── test_doc_book_lesson_planner.py
+│   ├── test_episode_review_page.py
 │   ├── test_listening_room_and_chunks.py
+│   ├── test_llm_kv_slot_handoff.py
+│   ├── test_script_contracts.py
+│   ├── test_skills_discovery_contract.py
+│   ├── test_sparse_overlay_compositor.py
+│   ├── test_xml_and_timecode_fuzz.py
 │   ├── test_pace_and_join_audit.py
 │   ├── test_critic_hsv_compare.py
 │   ├── test_dub_cue_manifest.py

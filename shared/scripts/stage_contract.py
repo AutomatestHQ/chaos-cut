@@ -24,8 +24,89 @@ from pathlib import Path
 from typing import Any, Callable
 
 ALLOWED_CAPABILITIES = ("cpu", "gpu-optional", "network")
+VDC_STATES = ("measured", "not_measured", "unverified")
 DEFAULT_CHUNK_S = 30.0
 DEFAULT_CONCURRENCY = 4
+
+
+class StageContractError(RuntimeError):
+    """Raised when stage input fingerprints, output identity, or VDC checks fail closed."""
+
+    def __init__(self, reason: str, message: str) -> None:
+        super().__init__(f"{reason}: {message}")
+        self.reason = reason
+
+
+def sha256_head_tail(path: str | Path, chunk_bytes: int = 65536) -> str:
+    """Fast head+tail+size SHA-256 fingerprint for plan-input drift detection."""
+    p = Path(path)
+    st = p.stat()
+    size = st.st_size
+    h = hashlib.sha256()
+    h.update(f"size:{size}\n".encode("ascii"))
+    with open(p, "rb") as fh:
+        if size <= chunk_bytes * 2:
+            h.update(fh.read())
+        else:
+            h.update(fh.read(chunk_bytes))
+            fh.seek(max(0, size - chunk_bytes))
+            h.update(fh.read(chunk_bytes))
+    return h.hexdigest()
+
+
+def output_identity(path: str | Path) -> str:
+    """Return '{size}:{mtime_ns}' identity stamp for a stage output file."""
+    st = Path(path).stat()
+    return f"{st.st_size}:{st.st_mtime_ns}"
+
+
+def input_fingerprint(path: str | Path) -> dict[str, Any]:
+    """Return size + sha256_head_tail fingerprint dict for a stage input."""
+    p = Path(path)
+    return {"size": p.stat().st_size, "sha256_head_tail": sha256_head_tail(p)}
+
+
+def validate_vdc_checks(vdc_checks: list[dict[str, Any]] | None) -> list[dict[str, Any]]:
+    """Validate VDC 3-state rows (measured | not_measured | unverified); fail closed on not_measured."""
+    if not vdc_checks:
+        return []
+    validated: list[dict[str, Any]] = []
+    for idx, row in enumerate(vdc_checks):
+        if not isinstance(row, dict):
+            raise StageContractError("vdc_invalid", f"vdc_checks[{idx}] must be a mapping")
+        state = str(row.get("state") or "")
+        name = str(row.get("name") or f"check_{idx}")
+        if state not in VDC_STATES:
+            raise StageContractError(
+                "vdc_invalid_state",
+                f"VDC check {name!r} has invalid state {state!r}; expected one of {VDC_STATES}",
+            )
+        if state == "not_measured":
+            reason = str(row.get("reason") or "required measurement was not performed")
+            raise StageContractError("vdc_not_measured", f"VDC check {name!r} is not_measured: {reason}")
+        validated.append(dict(row))
+    return validated
+
+
+def check_plan_inputs(
+    episode_dir: str | Path,
+    expected_fingerprints: dict[str, dict[str, Any]],
+) -> None:
+    """Fail closed with plan_inputs_changed if upstream stage artifacts changed without invalidation."""
+    ep = Path(episode_dir)
+    for rel_key, expected in expected_fingerprints.items():
+        p = Path(rel_key) if Path(rel_key).is_absolute() else (ep / rel_key)
+        if not p.is_file():
+            raise StageContractError("plan_inputs_changed", f"Missing upstream input {rel_key}")
+        actual = input_fingerprint(p)
+        if (
+            actual["size"] != expected.get("size")
+            or actual["sha256_head_tail"] != expected.get("sha256_head_tail")
+        ):
+            raise StageContractError(
+                "plan_inputs_changed",
+                f"Upstream input {rel_key} changed (expected {expected}, got {actual})",
+            )
 
 _HOME_PATH_RE = re.compile(r"(?:^|[\s'\"=])(" + "/" + r"home/|" + "/" + r"Users/|" + "/" + r"media/)[A-Za-z0-9._-]+")
 _SECRET_RE = re.compile(
@@ -161,6 +242,10 @@ def stage_is_fresh(
         return False, stamp
     cur_in = {_rel(ep, p): sha256_file(p) for p in in_paths}
     cur_out = {_rel(ep, p): sha256_file(p) for p in out_paths}
+    cur_out_id = {_rel(ep, p): output_identity(p) for p in out_paths}
+    recorded_out_id = stamp.get("output_identity")
+    if isinstance(recorded_out_id, dict) and recorded_out_id != cur_out_id:
+        return False, stamp
     if stamp.get("inputs") == cur_in and stamp.get("outputs") == cur_out:
         return True, stamp
     return False, stamp
@@ -176,6 +261,8 @@ def run_stage(
     action: Callable[[], None],
     tool_versions: dict[str, str] | None = None,
     host_class: str | None = None,
+    expected_input_fingerprints: dict[str, dict[str, Any]] | None = None,
+    vdc_checks: list[dict[str, Any]] | None = None,
 ) -> dict[str, Any]:
     """Run stage only on input/output hash change, then atomically write stages/<stage>.done.json."""
     if capability not in ALLOWED_CAPABILITIES:
@@ -186,6 +273,9 @@ def run_stage(
     for p in in_paths:
         if not p.is_file():
             raise FileNotFoundError(f"stage {stage}: missing input {p}")
+    if expected_input_fingerprints:
+        check_plan_inputs(ep, expected_input_fingerprints)
+    validated_vdc = validate_vdc_checks(vdc_checks)
 
     fresh, existing = stage_is_fresh(ep, stage, in_paths, out_paths)
     if fresh and existing is not None:
@@ -193,11 +283,13 @@ def run_stage(
 
     started = _now_iso_offset()
     in_hashes = {_rel(ep, p): sha256_file(p) for p in in_paths}
+    in_fps = {_rel(ep, p): input_fingerprint(p) for p in in_paths}
     action()
     missing_out = [str(p) for p in out_paths if not p.is_file()]
     if missing_out:
         raise RuntimeError(f"stage {stage} finished without writing outputs: {missing_out}")
     out_hashes = {_rel(ep, p): sha256_file(p) for p in out_paths}
+    out_ids = {_rel(ep, p): output_identity(p) for p in out_paths}
     finished = _now_iso_offset()
 
     stamp = {
@@ -208,7 +300,10 @@ def run_stage(
         "started_at": started,
         "finished_at": finished,
         "inputs": in_hashes,
+        "input_fingerprints": in_fps,
         "outputs": out_hashes,
+        "output_identity": out_ids,
+        "vdc_checks": validated_vdc,
         "tool_versions": dict(tool_versions or {"python": platform.python_version()}),
     }
     sp = _stamp_path(ep, stage)

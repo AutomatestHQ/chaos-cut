@@ -16,11 +16,17 @@ import math
 import os
 import shutil
 import subprocess
+import sys
 import tempfile
 import xml.etree.ElementTree as ET
 from fractions import Fraction
 from pathlib import Path
 from typing import Any
+
+_SHARED_SCRIPTS = Path(__file__).resolve().parents[3] / "shared" / "scripts"
+if str(_SHARED_SCRIPTS) not in sys.path:
+    sys.path.insert(0, str(_SHARED_SCRIPTS))
+import xml_safe  # noqa: E402
 
 SUPPORTED_VERSIONS = ("1.9", "1.10", "1.11")
 _NTSC_RATES = (
@@ -198,6 +204,11 @@ def _audio_layout(channels: int) -> str | None:
 def _serialize_fcpxml(root: ET.Element) -> str:
     ET.indent(root, space="  ")
     return '<?xml version="1.0" encoding="UTF-8"?>\n<!DOCTYPE fcpxml>\n' + ET.tostring(root, encoding="unicode") + "\n"
+
+
+def parse_fcpxml_safe(xml_input: str | bytes | Path) -> ET.Element:
+    """Round-trip FCPXML reader/validator using XXE-hardened xml_safe (refuses ENTITY and external DOCTYPE)."""
+    return xml_safe.read_fcpxml_no_entities(xml_input)
 
 
 def _build_fcpxml_tree(
