@@ -40,6 +40,7 @@ MAX_FIXTURE_BYTES: int = 2 * 1024 * 1024
 MAX_CERT_BYTES: int = 256 * 1024
 MAX_SAMPLES: int = 10_000
 MAX_SERIES_LEN: int = 100_000
+MAX_JSON_DEPTH: int = 64
 
 _PEM_BLOCK_RE = re.compile(
     r"-----BEGIN ([A-Z0-9 ]+)-----\r?\n([A-Za-z0-9+/=\r\n]+?)\r?\n-----END \1-----"
@@ -62,13 +63,35 @@ def _validate_path_obj(raw: str | Path, label: str) -> Path:
     return Path(text)
 
 
+def _reject_symlink_ancestors(path: Path, *, include_self: bool = True, label: str = "path") -> None:
+    """Walk every existing component of abspath(path) and reject any symlink."""
+    abs_p = Path(os.path.abspath(os.fspath(path)))
+    parts = abs_p.parts if include_self else abs_p.parent.parts
+    if not parts:
+        return
+    cur = Path(parts[0])
+    darwin_sys_links = {"/tmp", "/var", "/etc"} if sys.platform == "darwin" else set()
+    for idx, part in enumerate(parts):
+        if idx > 0:
+            cur = cur / part
+        cur_str = os.fspath(cur)
+        if cur_str in darwin_sys_links:
+            continue
+        if cur.is_symlink():
+            raise ValueError(f"Symlink component forbidden in {label}: {cur}")
+
+
 def _read_regular_file(
     path: Path,
     *,
     max_bytes: int,
     allowed_modes: frozenset[int] | None = None,
+    require_owner: bool = False,
+    reject_symlink_ancestors: bool = False,
 ) -> tuple[bytes, os.stat_result]:
-    """Read a regular non-symlink file via O_NOFOLLOW|O_NONBLOCK with bounded size and optional mode check."""
+    """Read a regular non-symlink file via O_NOFOLLOW|O_NONBLOCK with bounded size and optional mode/owner checks."""
+    if reject_symlink_ancestors:
+        _reject_symlink_ancestors(path, include_self=True, label="file path")
     if path.is_symlink():
         raise ValueError(f"Symlink file forbidden: {path}")
     flags = os.O_RDONLY
@@ -86,6 +109,10 @@ def _read_regular_file(
         st = os.fstat(fd)
         if not stat.S_ISREG(st.st_mode):
             raise ValueError(f"Non-regular file rejected: {path}")
+        if require_owner and hasattr(os, "geteuid"):
+            euid = os.geteuid()
+            if st.st_uid != euid:
+                raise ValueError(f"File owner uid {st.st_uid} does not match current euid {euid}: {path}")
         if allowed_modes is not None:
             mode = stat.S_IMODE(st.st_mode)
             if mode not in allowed_modes:
@@ -116,6 +143,8 @@ def _atomic_write_json(
 ) -> Path:
     """Atomically write deterministic JSON with 0o600 permissions, strictly distinct from forbidden paths."""
     target = _validate_path_obj(out_path, "out_path")
+    abs_target = Path(os.path.abspath(os.fspath(target)))
+    _reject_symlink_ancestors(abs_target.parent, include_self=True, label="output directory")
     if target.is_symlink():
         raise ValueError(f"Refusing to write through symlink output path: {target}")
     if target.exists() and not target.is_file():
@@ -139,12 +168,9 @@ def _atomic_write_json(
             except OSError:
                 pass
 
-    parent = target.parent
-    if not os.fspath(parent):
-        parent = Path(".")
+    parent = abs_target.parent
     parent.mkdir(parents=True, exist_ok=True)
-    if parent.is_symlink():
-        raise ValueError(f"Refusing to write into symlinked output directory: {parent}")
+    _reject_symlink_ancestors(parent, include_self=True, label="output directory")
 
     target_key = _norm_path_key(target)
     for other in blocked:
@@ -153,15 +179,21 @@ def _atomic_write_json(
 
     encoded = json.dumps(payload, indent=2, sort_keys=True, ensure_ascii=False) + "\n"
     fd, tmp_name = tempfile.mkstemp(prefix=".owner-gate.", suffix=".tmp", dir=str(parent))
+    fd_owned = True
     try:
         os.fchmod(fd, 0o600)
         with os.fdopen(fd, "w", encoding="utf-8") as fh:
+            fd_owned = False
             fh.write(encoded)
             fh.flush()
             os.fsync(fh.fileno())
         os.replace(tmp_name, target)
-        os.chmod(target, 0o600)
     except BaseException:
+        if fd_owned:
+            try:
+                os.close(fd)
+            except OSError:
+                pass
         try:
             os.unlink(tmp_name)
         except OSError:
@@ -250,6 +282,8 @@ def _validate_der_sequence(der: bytes) -> bool:
     nlen = first_len & 0x7F
     if nlen < 1 or nlen > 4 or len(der) < 2 + nlen:
         return False
+    if der[2] == 0x00:
+        return False
     body_len = int.from_bytes(der[2 : 2 + nlen], "big")
     if body_len < 0x80:
         return False
@@ -257,19 +291,21 @@ def _validate_der_sequence(der: bytes) -> bool:
 
 
 def _ensure_outside_repo(cert_path: Path, repo_root: Path) -> str:
-    repo_real = os.path.realpath(os.fspath(repo_root))
-    cand_abs = os.path.abspath(os.fspath(cert_path))
-    cand_real = os.path.realpath(os.fspath(cert_path))
-    for cand in (cand_abs, cand_real):
-        try:
-            common = os.path.commonpath([repo_real, cand])
-        except ValueError:
-            continue
-        if common == repo_real:
-            raise ValueError(
-                f"Public-trust cert path must reside strictly outside repository root ({repo_real}): {cert_path}"
-            )
-    return cand_real
+    repo_abs = os.path.normcase(os.path.abspath(os.fspath(repo_root)))
+    repo_real = os.path.normcase(os.path.realpath(os.fspath(repo_root)))
+    cand_abs = os.path.normcase(os.path.abspath(os.fspath(cert_path)))
+    cand_real = os.path.normcase(os.path.realpath(os.fspath(cert_path)))
+    for r in (repo_abs, repo_real):
+        for c in (cand_abs, cand_real):
+            try:
+                common = os.path.commonpath([r, c])
+            except ValueError:
+                continue
+            if common == r:
+                raise ValueError(
+                    f"Public-trust cert path must reside strictly outside repository root ({repo_real}): {cert_path}"
+                )
+    return os.path.realpath(os.fspath(cert_path))
 
 
 def validate_external_cert_chain(
@@ -283,10 +319,15 @@ def validate_external_cert_chain(
             f"public_trust_cert mode requires an external cert/chain path (--cert-chain or {C2PA_CERT_CHAIN_ENV})"
         )
     p = _validate_path_obj(cert_path, "cert_chain_path")
-    if p.is_symlink():
-        raise ValueError(f"Symlink cert/chain path forbidden: {p}")
+    _reject_symlink_ancestors(p, include_self=True, label="cert_chain_path")
     resolved = _ensure_outside_repo(p, repo_root)
-    raw, st = _read_regular_file(p, max_bytes=MAX_CERT_BYTES, allowed_modes=ALLOWED_CERT_FILE_MODES)
+    raw, st = _read_regular_file(
+        p,
+        max_bytes=MAX_CERT_BYTES,
+        allowed_modes=ALLOWED_CERT_FILE_MODES,
+        require_owner=True,
+        reject_symlink_ancestors=True,
+    )
     try:
         text = raw.decode("utf-8")
     except UnicodeDecodeError as exc:
@@ -665,7 +706,11 @@ def collect_provisional_inventory(
 
     items: list[dict[str, Any]] = []
 
-    def _walk(node: Any, prefix: str) -> None:
+    def _walk(node: Any, prefix: str, depth: int = 0) -> None:
+        if depth > MAX_JSON_DEPTH:
+            raise ValueError(
+                f"house-standards.json nesting depth exceeds {MAX_JSON_DEPTH} at {prefix or '<root>'}"
+            )
         if not isinstance(node, dict):
             return
         for key in sorted(node.keys()):
@@ -710,9 +755,9 @@ def collect_provisional_inventory(
                         })
                 else:
                     raise ValueError(f"Unexpected provisional value type at {dotted}: {val!r}")
-            _walk(val, dotted)
+            _walk(val, dotted, depth + 1)
 
-    _walk(house_data, "")
+    _walk(house_data, "", 0)
     items.sort(key=lambda row: row["key"])
 
     report: dict[str, Any] = {

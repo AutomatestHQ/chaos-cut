@@ -12,6 +12,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import math
 import subprocess
 import sys
 from pathlib import Path
@@ -40,27 +41,54 @@ def grid_for(w: int, h: int) -> tuple[int, int]:
     return (gw, gh) if h >= w else (gh, gw)
 
 
+def _strict_pos_float(val: object, key: str) -> float:
+    if isinstance(val, bool) or not isinstance(val, (int, float)) or not math.isfinite(float(val)) or float(val) <= 0.0:
+        raise ValueError(f"Flash threshold {key} must be a finite positive non-bool number, got {val!r}")
+    return float(val)
+
+
 def load_flash_thresholds(house_data: dict | None = None) -> dict[str, float]:
     """Load flash-screen thresholds strictly from house-standards.json (single source of truth)."""
     if house_data is None:
         hs = house_standards.get
         return {
-            "decode_fps": float(hs("publish_gate.flash_decode_fps")),
-            "luminance_delta": float(hs("ambient.flash_luminance_delta")),
-            "dark_luminance_below": float(hs("ambient.flash_dark_luminance_below")),
-            "wcag_max_per_second": float(hs("ambient.flash_max_per_second")),
-            "house_max_per_second": float(hs("ambient.flash_house_max_per_second")),
-            "area_pct_max": float(hs("ambient.flash_area_pct_max")),
+            "decode_fps": _strict_pos_float(hs("publish_gate.flash_decode_fps"), "publish_gate.flash_decode_fps"),
+            "luminance_delta": _strict_pos_float(hs("ambient.flash_luminance_delta"), "ambient.flash_luminance_delta"),
+            "dark_luminance_below": _strict_pos_float(hs("ambient.flash_dark_luminance_below"), "ambient.flash_dark_luminance_below"),
+            "wcag_max_per_second": _strict_pos_float(hs("ambient.flash_max_per_second"), "ambient.flash_max_per_second"),
+            "house_max_per_second": _strict_pos_float(hs("ambient.flash_house_max_per_second"), "ambient.flash_house_max_per_second"),
+            "area_pct_max": _strict_pos_float(hs("ambient.flash_area_pct_max"), "ambient.flash_area_pct_max"),
         }
-    amb = house_data["ambient"]
-    pg = house_data["publish_gate"]
+    if not isinstance(house_data, dict):
+        raise ValueError(f"house_data must be a dict, got {type(house_data).__name__}")
+    amb = house_data.get("ambient")
+    pg = house_data.get("publish_gate")
+    if not isinstance(amb, dict):
+        raise ValueError("house_data['ambient'] must be a dict")
+    if not isinstance(pg, dict):
+        raise ValueError("house_data['publish_gate'] must be a dict")
+    missing = [
+        k for sec, prefix, keys in (
+            (pg, "publish_gate", ("flash_decode_fps",)),
+            (amb, "ambient", (
+                "flash_luminance_delta",
+                "flash_dark_luminance_below",
+                "flash_max_per_second",
+                "flash_house_max_per_second",
+                "flash_area_pct_max",
+            )),
+        )
+        for k in (f"{prefix}.{sub}" for sub in keys if sub not in sec)
+    ]
+    if missing:
+        raise ValueError(f"Missing required flash threshold key(s): {', '.join(missing)}")
     return {
-        "decode_fps": float(pg["flash_decode_fps"]),
-        "luminance_delta": float(amb["flash_luminance_delta"]),
-        "dark_luminance_below": float(amb["flash_dark_luminance_below"]),
-        "wcag_max_per_second": float(amb["flash_max_per_second"]),
-        "house_max_per_second": float(amb["flash_house_max_per_second"]),
-        "area_pct_max": float(amb["flash_area_pct_max"]),
+        "decode_fps": _strict_pos_float(pg["flash_decode_fps"], "publish_gate.flash_decode_fps"),
+        "luminance_delta": _strict_pos_float(amb["flash_luminance_delta"], "ambient.flash_luminance_delta"),
+        "dark_luminance_below": _strict_pos_float(amb["flash_dark_luminance_below"], "ambient.flash_dark_luminance_below"),
+        "wcag_max_per_second": _strict_pos_float(amb["flash_max_per_second"], "ambient.flash_max_per_second"),
+        "house_max_per_second": _strict_pos_float(amb["flash_house_max_per_second"], "ambient.flash_house_max_per_second"),
+        "area_pct_max": _strict_pos_float(amb["flash_area_pct_max"], "ambient.flash_area_pct_max"),
     }
 
 

@@ -27,8 +27,9 @@ def inspect_owner_gates(house_path: Path = HOUSE_JSON) -> dict[str, Any]:
     data = json.loads(house_path.read_text(encoding="utf-8"))
     open_gates: list[dict[str, str]] = []
 
-    c2pa_mode = _get(data, "publish_gate.hidden_markers.c2pa.signing_mode")
-    if c2pa_mode is not None:
+    c2pa_obj = _get(data, "publish_gate.hidden_markers.c2pa")
+    if isinstance(c2pa_obj, dict) and "signing_mode" in c2pa_obj:
+        c2pa_mode = c2pa_obj["signing_mode"]
         if isinstance(c2pa_mode, bool) or not isinstance(c2pa_mode, str) or not c2pa_mode or c2pa_mode != c2pa_mode.strip():
             open_gates.append({
                 "id": "c2pa.signing_mode.schema",

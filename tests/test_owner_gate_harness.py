@@ -489,5 +489,185 @@ class TestProvisionalThresholdInventory(unittest.TestCase):
                 ogh.collect_provisional_inventory(house_path=HOUSE_JSON, out_path=HOUSE_JSON)
 
 
+class TestCut48R1SecurityRegressions(unittest.TestCase):
+    def test_p1_1_rejects_symlink_ancestors_and_repo_alias_pairs(self) -> None:
+        with tempfile.TemporaryDirectory() as td:
+            root = Path(td)
+            real_dir = root / "real_dir"
+            real_dir.mkdir()
+            cert = real_dir / "chain.pem"
+            cert.write_text(_pem_cert(), encoding="utf-8")
+            os.chmod(cert, 0o600)
+
+            sym_parent = root / "sym_parent"
+            os.symlink(real_dir, sym_parent)
+            with self.assertRaises(ValueError) as ctx:
+                ogh.validate_external_cert_chain(sym_parent / "chain.pem", repo_root=root / "other_repo")
+            self.assertIn("Symlink component", str(ctx.exception))
+
+            # Cross-pair repo alias: symlinked repo_root pointing at real_dir must also block cert inside it.
+            link_repo = root / "link_repo"
+            os.symlink(real_dir, link_repo)
+            with self.assertRaises(ValueError) as ctx2:
+                ogh._ensure_outside_repo(cert, link_repo)
+            self.assertIn("outside repository root", str(ctx2.exception))
+
+    def test_p1_2_cert_chain_rejects_non_owner_uid(self) -> None:
+        with tempfile.TemporaryDirectory() as td:
+            root = Path(td)
+            cert = root / "chain.pem"
+            cert.write_text(_pem_cert(), encoding="utf-8")
+            os.chmod(cert, 0o600)
+            wrong_uid = os.geteuid() + 1 if hasattr(os, "geteuid") else 99999
+            with mock.patch.object(ogh.os, "geteuid", return_value=wrong_uid):
+                with self.assertRaises(ValueError) as ctx:
+                    ogh.validate_external_cert_chain(cert, repo_root=root / "other_repo")
+            self.assertIn("owner uid", str(ctx.exception))
+
+    def test_p1_3_atomic_write_rejects_symlink_ancestor_before_mkdir_and_closes_fd_on_fchmod_error(self) -> None:
+        with tempfile.TemporaryDirectory() as td:
+            root = Path(td)
+            real_target_dir = root / "real_out"
+            real_target_dir.mkdir()
+            sym_out_dir = root / "sym_out"
+            os.symlink(real_target_dir, sym_out_dir)
+
+            nested_out = sym_out_dir / "should_not_exist" / "out.json"
+            with self.assertRaises(ValueError) as ctx:
+                ogh._atomic_write_json(nested_out, {"ok": True})
+            self.assertIn("Symlink component", str(ctx.exception))
+            self.assertFalse((real_target_dir / "should_not_exist").exists())
+
+            # If os.fchmod raises before os.fdopen, fd is closed and temp file is removed.
+            clean_dir = root / "clean_out"
+            clean_dir.mkdir()
+            closed_fds: list[int] = []
+            orig_close = os.close
+
+            def _track_close(fd: int) -> None:
+                closed_fds.append(fd)
+                orig_close(fd)
+
+            with mock.patch.object(ogh.os, "fchmod", side_effect=PermissionError("denied")), \
+                 mock.patch.object(ogh.os, "close", side_effect=_track_close):
+                with self.assertRaises(PermissionError):
+                    ogh._atomic_write_json(clean_dir / "out.json", {"ok": True})
+            self.assertEqual(len(closed_fds), 1)
+            self.assertEqual(list(clean_dir.iterdir()), [])
+
+    def test_p1_4_explicit_null_signing_mode_fails_closed_and_passes_house_path(self) -> None:
+        with tempfile.TemporaryDirectory() as td:
+            root = Path(td)
+            hp_null = _write_house_clone(root, filename="house_null.json", signing_mode=None)
+            rep = cog.inspect_owner_gates(hp_null)
+            self.assertIn("c2pa.signing_mode.schema", {g["id"] for g in rep["open_gates"]})
+
+            # publish_gate: explicit None (from JSON null) fails closed on both non-AI and AI flows.
+            fake_mp4 = root / "final.mp4"
+            fake_mp4.write_bytes(b"ftypmp42")
+            non_ai_manifest = {
+                "schema": "video-producer/publish-manifest/v1",
+                "video_id": "v_null",
+                "brand": "retro",
+                "format": "short",
+                "platform": "youtube",
+                "publish": False,
+                "visibility": "private",
+                "metadata_file": "meta.json",
+                "games": [],
+                "rights": {"monetised": False, "commentary_present": True},
+                "ai": {},
+                "declarations": {},
+                "dubbing": {},
+                "captions": {},
+                "delivery": {"target": "drive-job-folder"},
+            }
+            orig_hs = pg.hs
+
+            def _hs_null(key: str):
+                if key == "publish_gate.hidden_markers.c2pa.signing_mode":
+                    return None
+                return orig_hs(key)
+
+            g = pg.Gate(non_ai_manifest, root, fake_mp4, "pre-delivery", pg.dt.date(2026, 12, 25), root / "out", None)
+            g.group = "ai.provenance"
+            with mock.patch.object(pg, "hs", side_effect=_hs_null):
+                g.ai_provenance()
+            self.assertTrue(any(r["id"] == "ai.provenance.c2pa_signing_mode" and r["status"] == "FAIL" for r in g.results))
+
+            # Verify publish_gate forwards house_standards.PATH into resolve_c2pa_signing_config.
+            def _hs_public(key: str):
+                if key == "publish_gate.hidden_markers.c2pa.signing_mode":
+                    return "public_trust_cert"
+                return orig_hs(key)
+
+            g2 = pg.Gate(non_ai_manifest, root, fake_mp4, "pre-delivery", pg.dt.date(2026, 12, 25), root / "out", None)
+            g2.group = "ai.provenance"
+            custom_house = root / "custom_house.json"
+            with mock.patch.object(pg, "hs", side_effect=_hs_public), \
+                 mock.patch.object(pg.house_standards, "PATH", custom_house), \
+                 mock.patch.object(ogh, "resolve_c2pa_signing_config", return_value={"ok": False, "errors": ["err"]}) as m_res:
+                import sys as _sys
+                with mock.patch.dict(_sys.modules, {"owner_gate_harness": ogh}):
+                    g2._check_trusted_c2pa(["xmp-iptc", "c2pa"])
+            m_res.assert_called_once_with(house_path=custom_house, signing_mode_override="public_trust_cert")
+
+    def test_p1_5_provisional_inventory_rejects_excessive_nesting_depth(self) -> None:
+        with tempfile.TemporaryDirectory() as td:
+            deep: dict = {"status": "interim"}
+            for _ in range(ogh.MAX_JSON_DEPTH + 4):
+                deep = {"nested": deep}
+            hp = Path(td) / "deep_house.json"
+            hp.write_text(json.dumps({"retro": {"promote_after_real_uses": 2}, "deep": deep}), encoding="utf-8")
+            with self.assertRaises(ValueError) as ctx:
+                ogh.collect_provisional_inventory(house_path=hp)
+            self.assertIn("nesting depth", str(ctx.exception))
+
+    def test_p2_1_der_validator_rejects_leading_zero_long_form_length(self) -> None:
+        # 0x30 0x82 0x00 0x80 + 128 bytes is non-canonical DER (leading 0x00 in length octets).
+        non_canon = bytes([0x30, 0x82, 0x00, 0x80]) + (b"\x01" * 128)
+        self.assertFalse(ogh._validate_der_sequence(non_canon))
+        canon = bytes([0x30, 0x81, 0x80]) + (b"\x01" * 128)
+        self.assertTrue(ogh._validate_der_sequence(canon))
+
+        with tempfile.TemporaryDirectory() as td:
+            root = Path(td)
+            p = root / "noncanon.pem"
+            b64 = base64.b64encode(non_canon).decode("ascii")
+            p.write_text(f"-----BEGIN CERTIFICATE-----\n{b64}\n-----END CERTIFICATE-----\n", encoding="utf-8")
+            os.chmod(p, 0o600)
+            with self.assertRaises(ValueError) as ctx:
+                ogh.validate_external_cert_chain(p, repo_root=root / "other_repo")
+            self.assertIn("ASN.1 DER SEQUENCE", str(ctx.exception))
+
+    def test_p2_2_flash_thresholds_validate_dicts_and_positive_finite_non_bool(self) -> None:
+        base_house = json.loads(HOUSE_JSON.read_text(encoding="utf-8"))
+        bad_docs = [
+            {**base_house, "ambient": "not-a-dict"},
+            {**base_house, "publish_gate": []},
+            {**base_house, "publish_gate": {**base_house["publish_gate"], "flash_decode_fps": True}},
+            {**base_house, "ambient": {**base_house["ambient"], "flash_luminance_delta": 0}},
+            {**base_house, "ambient": {**base_house["ambient"], "flash_max_per_second": -1.0}},
+            {**base_house, "ambient": {**base_house["ambient"], "flash_area_pct_max": float("nan")}},
+            {**base_house, "ambient": {k: v for k, v in base_house["ambient"].items() if k != "flash_house_max_per_second"}},
+        ]
+        for idx, doc in enumerate(bad_docs):
+            with self.assertRaises(ValueError, msg=f"Bad house doc {idx} must raise ValueError"):
+                fs.load_flash_thresholds(doc)
+
+        # CLI catches ValueError cleanly and exits 1.
+        with tempfile.TemporaryDirectory() as td:
+            root = Path(td)
+            bad_hp = root / "bad_house.json"
+            bad_hp.write_text(json.dumps({**base_house, "ambient": "oops"}), encoding="utf-8")
+            fix = root / "fix.json"
+            fix.write_text(json.dumps({"samples": [{"id": "s1", "label": "benign", "luminance_series": [0.2, 0.25]}]}), encoding="utf-8")
+            err = io.StringIO()
+            with redirect_stderr(err):
+                rc = ogh.main(["flash-calibrate", "--input", str(fix), "--out", str(root / "out.json"), "--house-json", str(bad_hp)])
+            self.assertEqual(rc, 1)
+            self.assertFalse(json.loads(err.getvalue())["ok"])
+
+
 if __name__ == "__main__":
     unittest.main()

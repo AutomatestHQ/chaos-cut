@@ -49,6 +49,9 @@ REMINDER = ("REMINDER for the owner: the YouTube 'altered or synthetic content' 
 THIRD_PARTY = {"royalty-free", "public-domain", "cc-by", "cc-by-sa"}
 
 
+_MISSING = object()
+
+
 def hs(key: str):
     return house_standards.get(key)
 
@@ -561,8 +564,8 @@ class Gate:
             try:
                 raw_mode = hs("publish_gate.hidden_markers.c2pa.signing_mode")
             except KeyError:
-                raw_mode = None
-            if self.require_trusted_c2pa or (raw_mode is not None and raw_mode != "local_dev_ca"):
+                raw_mode = _MISSING
+            if self.require_trusted_c2pa or (raw_mode is not _MISSING and raw_mode != "local_dev_ca"):
                 self._check_trusted_c2pa([])
             else:
                 self.add("embedded", "PASS", "no voice clone, AI dub or realistic AI media declared: no provenance mark required")
@@ -585,8 +588,8 @@ class Gate:
         try:
             raw_mode = hs("publish_gate.hidden_markers.c2pa.signing_mode")
         except KeyError:
-            raw_mode = None
-        force_c2pa = bool(self.require_trusted_c2pa or (raw_mode is not None and raw_mode != "local_dev_ca"))
+            raw_mode = _MISSING
+        force_c2pa = bool(self.require_trusted_c2pa or (raw_mode is not _MISSING and raw_mode != "local_dev_ca"))
         if force_c2pa:
             self._check_trusted_c2pa(methods)
             if a.get("ai_presenter") is True:
@@ -602,8 +605,8 @@ class Gate:
         try:
             raw_mode = hs("publish_gate.hidden_markers.c2pa.signing_mode")
         except KeyError:
-            raw_mode = None
-        if raw_mode is not None:
+            raw_mode = _MISSING
+        if raw_mode is not _MISSING:
             import owner_gate_harness as ogh
             try:
                 mode = ogh.parse_signing_mode(raw_mode)
@@ -612,7 +615,7 @@ class Gate:
                 return
             if mode == "public_trust_cert":
                 strict = True
-                cert_res = ogh.resolve_c2pa_signing_config(signing_mode_override=mode)
+                cert_res = ogh.resolve_c2pa_signing_config(house_path=house_standards.PATH, signing_mode_override=mode)
                 if not cert_res["ok"]:
                     self.add("c2pa_signing_mode", "FAIL", "; ".join(cert_res["errors"]), "Configure an external non-symlink 0o600/0o400 PEM cert chain outside the repo and clear accepted_validation_failure")
                     return
