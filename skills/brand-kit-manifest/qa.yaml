@@ -57,7 +57,7 @@ items:
     pass: exit code 0
 - id: brand-kit-manifest.logo_usage_check
   title: Canonical Automatest brand kit logos, hashes and contrast verified
-  description: Every logo path in <brand-overlay>/brand-kit.json exists with a SHA-256 matching both the kit and shared/brand-logos/registry.json, every contrast pair meets the WCAG floor, every font file and hash matches the fonts manifest and the lock, and every delivered logo asset under PROJECT_DIR/brand matches an official registry entry.
+  description: Every logo path in <brand-overlay>/brand-kit.json exists with a SHA-256 matching both the kit and shared/brand-logos/registry.json, every contrast pair meets the WCAG floor, Caliber v2.0 #FFFFFF-plated tiles, dual-region lockup ink recall, and rerender_locked_episodes=false pass, every font file and hash matches the fonts manifest and the lock, and every delivered logo asset under PROJECT_DIR/brand matches an official registry entry.
   kind: mechanical
   severity: blocker
   stage: plan

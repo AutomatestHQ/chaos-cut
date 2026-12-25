@@ -3,6 +3,7 @@ fan-zero, unknown sensors, strict FIFO queues per device, failure isolation, que
 All sensor readings are fakes; the queue tests run real (short) processes."""
 from __future__ import annotations
 
+import contextlib
 import json
 import os
 import signal
@@ -314,13 +315,31 @@ class QueueCase(unittest.TestCase):
         self.extra = []
 
     def tearDown(self):
+        my_pgid = os.getpgrp()
+        pids: list[int] = []
         for j in self.qs.read()["jobs"]:
-            for k in ("pid", "child_pid"):
-                if j.get(k) and j["state"] == "running":
+            if j["state"] != "running":
+                continue
+            for k in ("worker_pid", "pid", "child_pid"):
+                pid = j.get(k)
+                if not pid:
+                    continue
+                pids.append(int(pid))
+                with contextlib.suppress(ProcessLookupError, PermissionError, OSError):
+                    pgid = os.getpgid(int(pid))
+                    if pgid != my_pgid:
+                        os.killpg(pgid, signal.SIGKILL)
+        for pid in pids:
+            try:
+                os.waitpid(pid, 0)
+            except ChildProcessError:
+                deadline = time.time() + 2.0
+                while time.time() < deadline:
                     try:
-                        os.killpg(os.getpgid(j[k]), signal.SIGKILL)
-                    except (ProcessLookupError, PermissionError, OSError):
-                        pass
+                        os.kill(pid, 0)
+                    except (ProcessLookupError, PermissionError):
+                        break
+                    time.sleep(0.02)  # allow-sleep: poll non-child process exit after SIGKILL before tmpdir cleanup
         self.tmp.cleanup()
 
     def env(self):

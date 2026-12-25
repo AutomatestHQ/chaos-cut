@@ -1,0 +1,271 @@
+#!/usr/bin/env python3
+# SPDX-License-Identifier: Apache-2.0
+"""Tests for Caliber Design System v2.0 (caliber-v1) ChaosCut brand assets & validator (#43)."""
+from __future__ import annotations
+
+import importlib.util
+import json
+import shutil
+import tempfile
+import unittest
+from pathlib import Path
+
+REPO_ROOT = Path(__file__).resolve().parents[1]
+CHECK_PATH = REPO_ROOT / "scripts" / "ci" / "check_caliber_brand.py"
+LOGO_USAGE_PATH = REPO_ROOT / "skills" / "brand-kit-manifest" / "scripts" / "logo_usage_check.py"
+
+
+def _load(name: str, path: Path):
+    spec = importlib.util.spec_from_file_location(name, path)
+    assert spec and spec.loader
+    mod = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(mod)
+    return mod
+
+
+caliber_mod = _load("check_caliber_brand", CHECK_PATH)
+logo_usage_mod = _load("logo_usage_check_caliber", LOGO_USAGE_PATH)
+
+
+def _copy_brand_subset(dst_root: Path) -> None:
+    shutil.copytree(REPO_ROOT / "docs" / "brand", dst_root / "docs" / "brand")
+    shutil.copytree(REPO_ROOT / "shared" / "brand", dst_root / "shared" / "brand")
+    shutil.copytree(REPO_ROOT / "shared" / "brand-logos", dst_root / "shared" / "brand-logos")
+    shutil.copytree(
+        REPO_ROOT / "skills" / "remotion-vertical-short" / "templates" / "public",
+        dst_root / "skills" / "remotion-vertical-short" / "templates" / "public",
+    )
+
+
+class TestCaliberBrand(unittest.TestCase):
+    def test_repo_caliber_brand_audit_passes(self) -> None:
+        findings = caliber_mod.audit_caliber_brand(REPO_ROOT)
+        self.assertEqual(findings, [], f"Caliber brand audit findings: {findings}")
+
+    def test_rejects_sapphire_in_chaoscut_svg(self) -> None:
+        with tempfile.TemporaryDirectory() as td:
+            root = Path(td)
+            _copy_brand_subset(root)
+            sym = root / "docs" / "brand" / "symbol-primary.svg"
+            sym.write_text(sym.read_text(encoding="utf-8").replace("#00335C", "#005596"), encoding="utf-8")
+            findings = caliber_mod.audit_caliber_brand(root)
+            self.assertTrue(any("Krypton Sapphire" in f for f in findings), findings)
+
+    def test_rejects_garnet_in_shaft_svg(self) -> None:
+        with tempfile.TemporaryDirectory() as td:
+            root = Path(td)
+            _copy_brand_subset(root)
+            shaft = root / "shared" / "brand-logos" / "first-party" / "shaft-engine" / "shaft-mark-adaptive.svg"
+            shaft.write_text(shaft.read_text(encoding="utf-8").replace("#005596", "#C4162A"), encoding="utf-8")
+            findings = caliber_mod.audit_caliber_brand(root)
+            self.assertTrue(any("Cyber Garnet" in f for f in findings), findings)
+
+    def test_rejects_legacy_hex_and_unlisted_svg_and_script_tag(self) -> None:
+        with tempfile.TemporaryDirectory() as td:
+            root = Path(td)
+            _copy_brand_subset(root)
+            rogue = root / "docs" / "brand" / "rogue.svg"
+            rogue.write_text(
+                '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" data-geometry="caliber-v1" '
+                'data-product="chaos-cut"><rect width="64" height="64" fill="#06080D"/><script>alert(1)</script></svg>',
+                encoding="utf-8",
+            )
+            findings = caliber_mod.audit_caliber_brand(root)
+            self.assertTrue(any("legacy Quantum Mandate hex #06080D" in f for f in findings), findings)
+            self.assertTrue(any("forbidden SVG element <script>" in f for f in findings), findings)
+            self.assertTrue(any("unlisted SVG docs/brand/rogue.svg" in f for f in findings), findings)
+
+    def test_rejects_non_neutral_brand_json(self) -> None:
+        with tempfile.TemporaryDirectory() as td:
+            root = Path(td)
+            _copy_brand_subset(root)
+            bj = root / "shared" / "brand" / "brand.json"
+            data = json.loads(bj.read_text(encoding="utf-8"))
+            data["brandName"] = "Automatest Production"
+            bj.write_text(json.dumps(data, indent=2), encoding="utf-8")
+            findings = caliber_mod.audit_caliber_brand(root)
+            self.assertTrue(any("Example Studio" in f for f in findings), findings)
+
+    def test_logo_usage_check_rejects_rerender_locked_episodes_true(self) -> None:
+        failures: list[str] = []
+        kit = {
+            "design_system": "caliber-v2",
+            "geometry_id": "caliber-v1",
+            "rerender_locked_episodes": True,
+            "caliber_palette": {"calm_canvas": "#06080D", "tile_keyline": "#CBD5E1"},
+            "logos": {"usage_rules": {"plate_background": "#00335C"}},
+        }
+        logo_usage_mod._check_caliber_v2(kit, REPO_ROOT, failures)
+        self.assertTrue(any("rerender_locked_episodes" in f for f in failures), failures)
+        self.assertTrue(any("calm_canvas" in f for f in failures), failures)
+        self.assertTrue(any("plate_background" in f for f in failures), failures)
+
+    def test_nested_svg_under_docs_brand_sub_audited_and_flagged(self) -> None:
+        with tempfile.TemporaryDirectory() as td:
+            root = Path(td)
+            _copy_brand_subset(root)
+            sub = root / "docs" / "brand" / "sub"
+            sub.mkdir(parents=True)
+            evil = sub / "evil.svg"
+            evil.write_text(
+                '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" data-geometry="caliber-v1" '
+                'data-product="chaos-cut"><rect width="64" height="64" fill="#FFFFFF"/>'
+                '<feImage href="data:image/svg+xml,evil"/><animate attributeName="opacity" to="0"/></svg>',
+                encoding="utf-8",
+            )
+            findings = caliber_mod.audit_caliber_brand(root)
+            self.assertTrue(any("sub/evil.svg: forbidden SVG element <feImage>" in f for f in findings), findings)
+            self.assertTrue(any("sub/evil.svg: forbidden SMIL animation element <animate>" in f for f in findings), findings)
+            self.assertTrue(any("sub/evil.svg: forbidden URI scheme data:" in f for f in findings), findings)
+            self.assertTrue(any("unlisted SVG docs/brand/sub/evil.svg" in f for f in findings), findings)
+
+    def test_rejects_traversal_paths_in_manifest_and_registry(self) -> None:
+        with tempfile.TemporaryDirectory() as td:
+            root = Path(td)
+            _copy_brand_subset(root)
+            outside = root / "outside.svg"
+            outside.write_text((REPO_ROOT / "docs" / "brand" / "symbol-primary.svg").read_text(encoding="utf-8"), encoding="utf-8")
+
+            man_p = root / "docs" / "brand" / "brand-manifest.json"
+            man = json.loads(man_p.read_text(encoding="utf-8"))
+            man["assets"]["symbol_primary"]["path"] = "../../outside.svg"
+            man["remotion_studio_public"]["favicon_svg"]["path"] = "../outside.svg"
+            man_p.write_text(json.dumps(man, indent=2), encoding="utf-8")
+
+            reg_p = root / "shared" / "brand-logos" / "registry.json"
+            reg = json.loads(reg_p.read_text(encoding="utf-8"))
+            reg["first_party_brands"]["chaoscut"]["symbol_primary"]["file"] = "../../outside.svg"
+            reg_p.write_text(json.dumps(reg, indent=2), encoding="utf-8")
+
+            findings = caliber_mod.audit_caliber_brand(root)
+            self.assertTrue(any("brand-manifest:symbol_primary: unsafe or escaping path" in f for f in findings), findings)
+            self.assertTrue(any("favicon_svg: unsafe or escaping path" in f for f in findings), findings)
+            self.assertTrue(any("registry:chaoscut.symbol_primary: unsafe or escaping path" in f for f in findings), findings)
+
+    def test_rejects_obfuscated_uris_and_unguarded_css_animation(self) -> None:
+        with tempfile.TemporaryDirectory() as td:
+            root = Path(td)
+            _copy_brand_subset(root)
+            hero = root / "docs" / "brand" / "chaoscut-hero.svg"
+            hero.write_text(
+                '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" data-geometry="caliber-v1" '
+                'data-product="chaos-cut"><defs><style>@media (prefers-reduced-motion: no-preference){}'
+                '.x{animation:spin 1s infinite}</style></defs>'
+                '<rect width="64" height="64" fill="#FFFFFF" href="j a v a\tscript:alert(1)"/></svg>',
+                encoding="utf-8",
+            )
+            findings = caliber_mod.audit_caliber_brand(root)
+            self.assertTrue(any("forbidden URI scheme javascript:" in f for f in findings), findings)
+            self.assertTrue(any("CSS animation must be wrapped" in f for f in findings), findings)
+
+            # Comment-open, comment-brace, string-brace, and unclosed @media bypasses must all fail closed
+            css_bypasses = [
+                ("comment-open", "/* @media (prefers-reduced-motion: no-preference) { */ .x{animation:spin 1s infinite}"),
+                ("comment-brace", "@media (prefers-reduced-motion: no-preference){ /* { */ } .x{animation:spin 1s infinite}"),
+                ("string-brace", '@media (prefers-reduced-motion: no-preference){ .a::before{content:"{"} } .x{animation:spin 1s infinite}'),
+                ("unclosed-media", "@media (prefers-reduced-motion: no-preference){ .x{animation:spin 1s infinite}"),
+            ]
+            for label, css_body in css_bypasses:
+                hero.write_text(
+                    '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" data-geometry="caliber-v1" '
+                    f'data-product="chaos-cut"><defs><style>{css_body}</style></defs>'
+                    '<rect width="64" height="64" fill="#FFFFFF"/></svg>',
+                    encoding="utf-8",
+                )
+                bypass_findings = caliber_mod.audit_caliber_brand(root)
+                self.assertTrue(
+                    any("CSS animation must be wrapped" in f or "malformed or unclosed CSS" in f for f in bypass_findings),
+                    (label, bypass_findings),
+                )
+
+    def test_logo_usage_check_svg_security_traversal_and_list_entries(self) -> None:
+        with tempfile.TemporaryDirectory() as td:
+            root = Path(td)
+            bad_svg = root / "bad.svg"
+            bad_svg.write_text(
+                '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" data-geometry="caliber-v1">'
+                '<rect width="64" height="64" fill="#FFFFFF" onclick="x()"/>'
+                '<object data="vb script:evil"/><feImage href="https://evil.example/x.png"/>'
+                '<path d="M 0 0 H 10 Z" fill="#00335C"/>injected-tail</svg>',
+                encoding="utf-8",
+            )
+            failures: list[str] = []
+            logo_usage_mod._check_caliber_svg(bad_svg, "bad", scope="chaos", is_lockup=False, failures=failures)
+            self.assertTrue(any("forbidden SVG element <object>" in f for f in failures), failures)
+            self.assertTrue(any("forbidden SVG element <feImage>" in f for f in failures), failures)
+            self.assertTrue(any("forbidden event handler attribute onclick" in f for f in failures), failures)
+            self.assertTrue(any("forbidden URI scheme vbscript:" in f for f in failures), failures)
+            self.assertTrue(any("forbidden URI scheme https://" in f for f in failures), failures)
+            self.assertTrue(any("unexpected trailing text" in f for f in failures), failures)
+
+            # Parent Automatest scope permits #005596 Sapphire + #C4162A Garnet on #FFFFFF, forbids #526378 Titanium
+            auto_svg = root / "automatest-a-primary.svg"
+            auto_svg.write_text(
+                '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024" data-geometry="caliber-v1">'
+                '<rect width="1024" height="1024" rx="220" fill="#FFFFFF"/>'
+                '<path fill="#00335C" d="M 100 900 L 512 100 L 600 280 L 260 900 Z"/>'
+                '<path fill="#005596" d="M 512 100 L 924 900 L 764 900 L 512 380 Z"/>'
+                '<path fill="#C4162A" d="M 440 540 H 584 V 684 H 440 Z"/></svg>',
+                encoding="utf-8",
+            )
+            auto_failures: list[str] = []
+            auto_kit = {
+                "brand": {"id": "automatest"},
+                "design_system": "caliber-v2",
+                "geometry_id": "caliber-v1",
+                "rerender_locked_episodes": False,
+                "logos": {
+                    "usage_rules": {"plate_background": "#FFFFFF"},
+                    "caliber_v1": {"automatest_a_primary": {"path": "automatest-a-primary.svg"}},
+                },
+            }
+            logo_usage_mod._check_caliber_v2(auto_kit, root, auto_failures)
+            self.assertEqual(auto_failures, [], f"Automatest parent mark should pass: {auto_failures}")
+
+            auto_svg.write_text(auto_svg.read_text(encoding="utf-8").replace("#005596", "#526378"), encoding="utf-8")
+            auto_ti_failures: list[str] = []
+            logo_usage_mod._check_caliber_v2(auto_kit, root, auto_ti_failures)
+            self.assertTrue(any("Anodized Titanium" in f for f in auto_ti_failures), auto_ti_failures)
+
+            # P1-2 traversal + P2-2 list entries and logos.caliber_v1
+            failures2: list[str] = []
+            kit = {
+                "design_system": "caliber-v2",
+                "geometry_id": "caliber-v1",
+                "rerender_locked_episodes": False,
+                "logos": {
+                    "usage_rules": {"plate_background": "#FFFFFF"},
+                    "caliber_v1": {"bad_mark": {"path": "bad.svg"}},
+                },
+                "related_marks": {
+                    "chaoscut": {
+                        "entries": [
+                            {"name": "escape", "path": "../outside.svg"},
+                            {"name": "bad_list_svg", "path": "bad.svg"},
+                        ]
+                    }
+                },
+            }
+            logo_usage_mod._check_caliber_v2(kit, root, failures2)
+            self.assertTrue(any("unsafe or non-relative logo path" in f for f in failures2), failures2)
+            self.assertTrue(any("logos.caliber_v1.bad_mark" in f for f in failures2), failures2)
+            self.assertTrue(any("related_marks.chaoscut.bad_list_svg" in f for f in failures2), failures2)
+
+    def test_brand_overlay_paths_rejects_traversal_and_absolute(self) -> None:
+        bop = _load("brand_overlay_paths_sec", REPO_ROOT / "shared" / "scripts" / "brand_overlay_paths.py")
+        with self.assertRaises(ValueError):
+            bop.legacy_path("../outside.svg", REPO_ROOT)
+        with self.assertRaises(ValueError):
+            bop.legacy_path("/etc/passwd", REPO_ROOT)
+        with self.assertRaises(ValueError):
+            bop.registry_logo_path(REPO_ROOT / "shared" / "brand-logos" / "registry.json", "../../outside.svg")
+
+    def test_training_composition_validates_light_wash_hex(self) -> None:
+        tsx = (REPO_ROOT / "shared" / "remotion" / "AutomatestTrainingComposition.tsx").read_text(encoding="utf-8")
+        self.assertIn("HEX_COLOR_RE", tsx)
+        self.assertIn("safeLightWashHex", tsx)
+        self.assertNotIn("${lightWashHex}", tsx)
+
+
+if __name__ == "__main__":
+    unittest.main()

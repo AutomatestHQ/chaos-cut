@@ -32,7 +32,10 @@ import yaml
 
 REPO_ROOT = Path(__file__).resolve().parents[3]
 DEFAULT_REGISTRY = REPO_ROOT / "shared" / "brand-logos" / "registry.json"
-BRAND_MARK_RE = re.compile(r"\b(chaosengine|chaos\s*terminal|shaft(?:\s*engine)?|automatest)\b", re.IGNORECASE)
+BRAND_MARK_RE = re.compile(
+    r"\b(chaosengine|chaos\s*terminal|chaos\s*control|chaos\s*cut|chaos\s*hub|shaft(?:\s*engine)?|automatest)\b",
+    re.IGNORECASE,
+)
 SYNTHETIC_SHAPE_RE = re.compile(r"<(?:polygon|circle|rect|ellipse|path)\b", re.IGNORECASE)
 PLATE_TOKEN_RE = re.compile(
     r"\b(?:plate_?bg|plate_?background|white_?plate(?:_?bg)?|automatest_?plate(?:_?bg)?)\b",
@@ -71,7 +74,20 @@ def _expected_automatest_plate_bg(reg: dict[str, Any], brand_kit: dict[str, Any]
 
 
 def _build_brand_filename_re(reg: dict[str, Any]) -> re.Pattern[str]:
-    tokens: set[str] = {"automatest", "chaosengine", "chaosterminal", "chaos terminal", "shaft", "shaft engine"}
+    tokens: set[str] = {
+        "automatest",
+        "chaosengine",
+        "chaosterminal",
+        "chaos terminal",
+        "chaoscontrol",
+        "chaos control",
+        "chaoscut",
+        "chaos cut",
+        "chaoshub",
+        "chaos hub",
+        "shaft",
+        "shaft engine",
+    }
     for brand_id in (reg.get("first_party_brands") or {}):
         nt = _normalize_token(str(brand_id))
         if len(nt) >= 3:
@@ -404,6 +420,11 @@ def validate_registry_and_pack(registry_path: Path, pack_dir: Path, plan_path: P
         errors.append("Registry policy must set standins_or_placeholders_allowed=false.")
     if policy.get("typography_only_fallback_when_official_logo_exists", True):
         errors.append("Registry policy must set typography_only_fallback_when_official_logo_exists=false.")
+    if policy.get("design_system") == "caliber-v2":
+        if str(policy.get("caliber_tile_bg") or "").strip().upper() != "#FFFFFF":
+            errors.append("Caliber v2.0 registry policy must set caliber_tile_bg to #FFFFFF.")
+        if str(policy.get("automatest_plate_bg") or "").strip().upper() != "#FFFFFF":
+            errors.append("Caliber v2.0 registry policy must set automatest_plate_bg to #FFFFFF.")
 
     fp_meta = _canonical_first_party_hashes(reg)
     alias_map = _build_tool_alias_map(reg)
@@ -445,7 +466,7 @@ def validate_registry_and_pack(registry_path: Path, pack_dir: Path, plan_path: P
             if aw_cfg.get("raw_on_dark_forbidden") is not True:
                 errors.append("Automatest white-plate violation in brand-kit.json: raw_on_dark_forbidden must be true.")
 
-    # 2. Verify any ChaosEngine / SHAFT Engine SVGs present in pack_dir (and required ones if referenced in plan)
+    # 2. Verify any first-party Caliber SVGs present in pack_dir (and required ones if referenced in plan)
     beats = plan_data.get("beats") or plan_data.get("chapters") or (plan_data.get("timing") or {}).get("beats") or []
     referenced_brands: set[str] = set()
     for beat in beats:
@@ -453,17 +474,23 @@ def validate_registry_and_pack(registry_path: Path, pack_dir: Path, plan_path: P
             if ":" in str(logo):
                 referenced_brands.add(str(logo).split(":", 1)[0].lower())
         for logo in beat.get("logos_shown") or []:
-            low = str(logo).lower()
-            if "chaosengine" in low:
+            compact = re.sub(r"[\s-]+", "", str(logo).lower())
+            if "chaosengine" in compact:
                 referenced_brands.add("chaosengine")
-            if "shaft" in low:
+            if "shaft" in compact:
                 referenced_brands.add("shaft-engine")
+            for sibling in ("chaosterminal", "chaoscontrol", "chaoscut", "chaoshub"):
+                if sibling in compact:
+                    referenced_brands.add(sibling)
 
-    for brand_key in ("chaosengine", "shaft-engine"):
-        binfo = reg["first_party_brands"][brand_key]
+    fp_brands = reg.get("first_party_brands") or {}
+    for brand_key in ("chaosengine", "shaft-engine", "chaosterminal", "chaoscontrol", "chaoscut", "chaoshub"):
+        if brand_key not in fp_brands:
+            continue
+        binfo = fp_brands[brand_key]
         geom = binfo.get("geometry_id")
         all_brand_hashes = fp_meta[brand_key]["hashes"]
-        subdir = "shaft" if brand_key == "shaft-engine" else "chaosengine"
+        subdir = "shaft" if brand_key == "shaft-engine" else brand_key
 
         # Verify any SVG present in brand/<subdir>/ or matching drive_pack_file
         found_any = False
@@ -477,7 +504,7 @@ def validate_registry_and_pack(registry_path: Path, pack_dir: Path, plan_path: P
             found = _find_asset(pack_dir, cands)
             if found:
                 found_any = True
-                req_geom = geom if (brand_key == "chaosengine" or variant_key.startswith("symbol")) else None
+                req_geom = geom if (brand_key != "shaft-engine" or variant_key.startswith("symbol")) else None
                 _check_svg_file(found, {vinfo["sha256"]}, req_geom, errors, f"{brand_key}.{variant_key}")
 
         brand_dir = pack_dir / "brand" / subdir

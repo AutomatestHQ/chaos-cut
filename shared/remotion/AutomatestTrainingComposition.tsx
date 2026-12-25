@@ -68,10 +68,13 @@ export interface AutomatestTrainingProps {
   presenterVideoSrc?: string | null;
   masterAudioSrc?: string | null;
   wordmarkPngSrc: string;
+  lightWashHex?: string;
   segments: TrainingBroadcastSegment[];
 }
 
 const SCOPE_STEPS = ["1. Why", "2. Architecture", "3. Code", "4. Live Run", "5. Verify"] as const;
+const DEFAULT_LIGHT_WASH_HEX = "#F2F7FC";
+const HEX_COLOR_RE = /^#(?:[0-9A-Fa-f]{3}|[0-9A-Fa-f]{6})$/;
 
 export const AutomatestTrainingComposition: React.FC<AutomatestTrainingProps> = ({
   chapterNumber,
@@ -79,8 +82,12 @@ export const AutomatestTrainingComposition: React.FC<AutomatestTrainingProps> = 
   presenterVideoSrc,
   masterAudioSrc,
   wordmarkPngSrc,
+  lightWashHex = DEFAULT_LIGHT_WASH_HEX,
   segments,
 }) => {
+  const safeLightWashHex = HEX_COLOR_RE.test(lightWashHex.trim())
+    ? lightWashHex.trim()
+    : DEFAULT_LIGHT_WASH_HEX;
   const frame = useCurrentFrame();
   const { fps } = useVideoConfig();
   const currentSec = frame / Math.max(1, fps);
@@ -123,7 +130,7 @@ export const AutomatestTrainingComposition: React.FC<AutomatestTrainingProps> = 
       style={{
         width: 1920,
         height: 1080,
-        background: "linear-gradient(180deg, #E6F0F8 0%, #F2F7FC 52%, #FFFFFF 100%)",
+        background: `linear-gradient(180deg, #E6F0F8 0%, ${safeLightWashHex} 52%, #FFFFFF 100%)`,
         overflow: "hidden",
       }}
     >

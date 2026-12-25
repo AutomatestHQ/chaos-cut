@@ -92,15 +92,44 @@ def overlay_candidate(rel: str) -> Path | None:
     return None
 
 
+def _safe_contained(base: Path, rel: str | Path) -> Path:
+    """Resolve rel under base, rejecting absolute paths, '..' segments, and symlink escapes."""
+    rel_p = Path(str(rel))
+    if not str(rel).strip() or rel_p.is_absolute() or ".." in rel_p.parts:
+        raise ValueError(f"Unsafe or escaping relative path: {rel!r}")
+    base_res = base.resolve()
+    cand = base / rel_p
+    cand.resolve().relative_to(base_res)
+    return cand
+
+
+def _is_within_any_overlay(cand: Path) -> bool:
+    cand_res = cand.resolve()
+    for root in _overlay_roots():
+        root_res = root.resolve()
+        try:
+            cand_res.relative_to(root_res)
+            return True
+        except ValueError:
+            pass
+        if root.parent.name == "brand" and not root.parent.is_symlink():
+            try:
+                cand_res.relative_to(root.parent.parent.resolve())
+                return True
+            except ValueError:
+                pass
+    return False
+
+
 def legacy_path(rel: str | Path, repo_root: Path | None = None) -> Path:
     """Resolve an old in-repo path: the repo copy if present, else the overlay copy."""
     root = Path(repo_root) if repo_root is not None else REPO_ROOT
     rel_s = str(rel)
-    local = root / rel_s
+    local = _safe_contained(root, rel_s)
     if local.exists():
         return local
     cand = overlay_candidate(rel_s)
-    if cand is not None and cand.exists():
+    if cand is not None and cand.exists() and _is_within_any_overlay(cand):
         return cand
     return local
 
@@ -113,7 +142,7 @@ def episode_pack_dir(episode_slug: str, repo_root: Path | None = None) -> Path:
 def registry_logo_path(registry_path: Path, rel: str) -> Path:
     """Resolve a logo file named by shared/brand-logos/registry.json."""
     registry_path = Path(registry_path)
-    local = registry_path.parent / rel
+    local = _safe_contained(registry_path.parent, rel)
     if local.exists():
         return local
     try:
@@ -121,6 +150,6 @@ def registry_logo_path(registry_path: Path, rel: str) -> Path:
     except ValueError:
         return local
     cand = overlay_candidate(reg_rel + "/" + rel)
-    if cand is not None and cand.exists():
+    if cand is not None and cand.exists() and _is_within_any_overlay(cand):
         return cand
     return local

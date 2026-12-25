@@ -1,0 +1,80 @@
+{
+  "schemaVersion": 1,
+  "designSystem": "caliber-v2",
+  "geometry": "caliber-v1",
+  "paletteVersion": 4,
+  "product": "chaos-cut",
+  "rerender_locked_episodes": false,
+  "assets": {
+    "symbol_primary": {
+      "path": "symbol-primary.svg",
+      "sha256": "1710fd82c85f17083ba912d4eaceaacd6800cb8e7df47e482853db92fd8cab16",
+      "viewBox": "0 0 1024 1024",
+      "surface_plate": "#FFFFFF",
+      "min_clear_space": "0.25w"
+    },
+    "lockup_light": {
+      "path": "lockup-light.svg",
+      "sha256": "f61a3eb80bfce56d21640beebd5484d553aceb6eaf026187e45629e812bffcd4",
+      "viewBox": "0 0 2400 1024",
+      "surface_plate": "#FFFFFF",
+      "min_clear_space": "0.5h"
+    },
+    "lockup_dark": {
+      "path": "lockup-dark.svg",
+      "sha256": "b0647fc0b36b048e845c9343f19a8eaab4a652962f1ecf983a89daaf429bca06",
+      "viewBox": "0 0 2400 1024",
+      "surface_plate": "#0F172A",
+      "min_clear_space": "0.5h"
+    },
+    "chaoscut_lockup_light": {
+      "path": "chaoscut-lockup-light.svg",
+      "sha256": "f61a3eb80bfce56d21640beebd5484d553aceb6eaf026187e45629e812bffcd4",
+      "viewBox": "0 0 2400 1024",
+      "surface_plate": "#FFFFFF",
+      "min_clear_space": "0.5h"
+    },
+    "chaoscut_lockup_dark": {
+      "path": "chaoscut-lockup-dark.svg",
+      "sha256": "b0647fc0b36b048e845c9343f19a8eaab4a652962f1ecf983a89daaf429bca06",
+      "viewBox": "0 0 2400 1024",
+      "surface_plate": "#0F172A",
+      "min_clear_space": "0.5h"
+    },
+    "favicon": {
+      "path": "favicon.svg",
+      "sha256": "1307adc43a87552c4ba9bef7806a1d5101ccb18fd09a2ba94ebf327787ace343",
+      "viewBox": "0 0 1024 1024",
+      "surface_plate": "#FFFFFF",
+      "min_clear_space": "0"
+    },
+    "hero": {
+      "path": "chaoscut-hero.svg",
+      "sha256": "ccafb2d8d705cd95241f4fbe698b3d1c538a19935ba1865c729d5ca4127a0b99",
+      "viewBox": "0 0 1280 280",
+      "surface_plate": "#0F172A",
+      "min_clear_space": "0"
+    },
+    "pipeline": {
+      "path": "chaoscut-pipeline.svg",
+      "sha256": "d9645a5c26b623020c54422653b87df49035faba4075af7c8b3316584016fcc6",
+      "viewBox": "0 0 1280 320",
+      "surface_plate": "#0F172A",
+      "min_clear_space": "0"
+    }
+  },
+  "remotion_studio_public": {
+    "favicon_svg": {
+      "path": "skills/remotion-vertical-short/templates/public/favicon.svg",
+      "sha256": "1307adc43a87552c4ba9bef7806a1d5101ccb18fd09a2ba94ebf327787ace343"
+    },
+    "apple_touch_icon_png": {
+      "path": "skills/remotion-vertical-short/templates/public/apple-touch-icon.png",
+      "sha256": "9ccc96580b9ab76ce1bb3031bda8a740eaa7767be751d2f441b7df7d5c663e25",
+      "dimensions_px": [
+        180,
+        180
+      ]
+    }
+  }
+}

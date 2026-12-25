@@ -6,8 +6,12 @@
     "mentioned_only_firewall_enforced": true,
     "automatest_white_plate_mandatory": true,
     "automatest_plate_bg": "#FFFFFF",
-    "board_bg": "#06080D",
-    "badge_label_color": "#F2F7FF"
+    "board_bg": "#0F172A",
+    "badge_label_color": "#F2F7FF",
+    "design_system": "caliber-v2",
+    "geometry_id": "caliber-v1",
+    "caliber_tile_bg": "#FFFFFF",
+    "caliber_light_keyline": "#CBD5E1"
   },
   "first_party_brands": {
     "automatest": {
@@ -36,48 +40,49 @@
         "pptx_media_id": "image9.png",
         "sha256": "8b8ff87dcdc988a8e3358ce950f2c735edb5b5ea0aea2e7c913ca7225376834f"
       },
-      "_overlay_note": "Official first-party Automatest logo assets live in private AutomatestHQ/automatest-brain (brand/automatest/logos/)."
+      "_overlay_note": "Official first-party Automatest logo assets live in private AutomatestHQ/automatest-brain (brand/automatest/logos/).",
+      "geometry_id": "caliber-v1"
     },
     "chaosengine": {
       "display_name": "ChaosEngine",
-      "geometry_id": "quantum-mandate-v4",
+      "geometry_id": "caliber-v1",
       "symbol_primary": {
         "file": "first-party/chaosengine/symbol-primary.svg",
         "source_url": "https://raw.githubusercontent.com/AutomatestHQ/chaos-engine/main/docs/brand/symbol-primary.svg",
-        "sha256": "13081f84f23c4138227802de457419677c41c48293820c1acd5004bdd964030e",
+        "sha256": "14ed0c55e5ce14f00ba46c9b2d6eef2b26f98bdc1d370a1b8b72c21cb56bfde6",
         "drive_pack_file": "official-chaosengine-symbol-primary.svg"
       },
       "symbol_dark": {
         "file": "first-party/chaosengine/symbol-dark.svg",
         "source_url": "https://raw.githubusercontent.com/AutomatestHQ/chaos-engine/main/docs/brand/symbol-dark.svg",
-        "sha256": "78b78756507eba0e91c56a0f62fb58240bd8ed97c915b3cb627424861492cb9e",
+        "sha256": "283593b6babae829ed89810a30b554a074d71e1ed37112afd41d4898b6891b20",
         "drive_pack_file": "official-chaosengine-symbol-dark.svg"
       },
       "symbol_light": {
         "file": "first-party/chaosengine/symbol-light.svg",
         "source_url": "https://raw.githubusercontent.com/AutomatestHQ/chaos-engine/main/docs/brand/symbol-light.svg",
-        "sha256": "0d8dc294bf59cb315c7f7a9eb2443ca25268bbc79c9a580364fe86993b011fe9"
+        "sha256": "7eec3b65949952eb9967a71801cdfc28b993148714815e0c8cecb844896fbc92"
       },
       "lockup_dark": {
         "file": "first-party/chaosengine/lockup-dark.svg",
         "source_url": "https://raw.githubusercontent.com/AutomatestHQ/chaos-engine/main/docs/brand/lockup-dark.svg",
-        "sha256": "fe1f4702986f9536354e05c13f7db47ed01ccc0655483a6d4636a75d9c5f141e",
+        "sha256": "b9aa4fe01af8d3bd1e7ef516e6e7ad3fadabd9d4b390743a6b1d65403d8db66b",
         "drive_pack_file": "official-chaosengine-lockup-dark.svg"
       },
       "lockup_light": {
         "file": "first-party/chaosengine/lockup-light.svg",
         "source_url": "https://raw.githubusercontent.com/AutomatestHQ/chaos-engine/main/docs/brand/lockup-light.svg",
-        "sha256": "de42caa72466101d024dae7a7efae240fbff096e36f97d99b848f779ce427a05"
+        "sha256": "a115f4e765f8e0c40ca8252e0461ab1d78ab214b703c83d490e51407d07fef44"
       },
       "favicon_dark": {
         "file": "first-party/chaosengine/favicon-dark.svg",
         "source_url": "https://raw.githubusercontent.com/AutomatestHQ/chaos-engine/main/docs/brand/favicon-dark.svg",
-        "sha256": "69789204630ff9dae339da1355f8ce54e0e0d363ad480475a783c10da26002b2"
+        "sha256": "8b2e55ea8815e1db5efc28b45dea640c687ca4d4636de5746128d6e6e03bbdaa"
       }
     },
     "shaft-engine": {
       "display_name": "SHAFT Engine",
-      "geometry_id": "shaft-monochrome-v1",
+      "geometry_id": "caliber-v1",
       "shaft_standard_png": {
         "file": "first-party/shaft-engine/shaft_standard.png",
         "source_url": "https://raw.githubusercontent.com/AutomatestHQ/shaft/main/shaft-engine/src/main/resources/images/shaft_standard.png",
@@ -90,28 +95,28 @@
       },
       "symbol_dark": {
         "file": "first-party/shaft-engine/shaft-symbol-dark.svg",
-        "source_url": "https://raw.githubusercontent.com/ShaftHQ/shafthq.github.io/master/static/img/brand/shaft-symbol-dark.svg",
-        "sha256": "35fdc2989d5bd42aaa2305c0da17b66e572d15e13fc23cb69f08fef0826dcec2"
+        "source_url": "https://raw.githubusercontent.com/AutomatestHQ/chaos-engine/main/docs/brand/shaft/shaft-symbol-dark.svg",
+        "sha256": "f39be3654a525578c924409e54c8dd09117927bf55d11967f86e5fbdf077a3e9"
       },
       "symbol_light": {
         "file": "first-party/shaft-engine/shaft-symbol-light.svg",
-        "source_url": "https://raw.githubusercontent.com/ShaftHQ/shafthq.github.io/master/static/img/brand/shaft-symbol-light.svg",
-        "sha256": "fa34cbcb858b6855c076d869407a6a6ca72afa5fa5ab6cbe735440ac5fe0f9c6"
+        "source_url": "https://raw.githubusercontent.com/AutomatestHQ/chaos-engine/main/docs/brand/shaft/shaft-symbol-light.svg",
+        "sha256": "978472a2bb0e3fbf09c023ee52d304723c57093bd799180c31a94d08cf983d2a"
       },
       "lockup_dark": {
         "file": "first-party/shaft-engine/shaft-lockup-dark.svg",
-        "source_url": "https://raw.githubusercontent.com/ShaftHQ/shafthq.github.io/master/static/img/brand/shaft-lockup-dark.svg",
-        "sha256": "b450cdc68a284940284f415a27cc397ee03572a08c5b1876e8002df1b2a74dc8"
+        "source_url": "https://raw.githubusercontent.com/AutomatestHQ/chaos-engine/main/docs/brand/shaft/shaft-lockup-dark.svg",
+        "sha256": "c920e3f5fb9b8377b3b837045f24bdac9ccbef0e13640d8f9cd49982222b6728"
       },
       "lockup_light": {
         "file": "first-party/shaft-engine/shaft-lockup-light.svg",
-        "source_url": "https://raw.githubusercontent.com/ShaftHQ/shafthq.github.io/master/static/img/brand/shaft-lockup-light.svg",
-        "sha256": "970dd63d7291e2eb661e992cef2d207f858e56698640ea71eb1a8a0386d4a437"
+        "source_url": "https://raw.githubusercontent.com/AutomatestHQ/chaos-engine/main/docs/brand/shaft/shaft-lockup-light.svg",
+        "sha256": "5672bb3d7c0131c8d4b1d6da4c7267cbe6c3cc20d116400d70866e58b7a85338"
       },
       "mark_adaptive": {
         "file": "first-party/shaft-engine/shaft-mark-adaptive.svg",
-        "source_url": "https://raw.githubusercontent.com/ShaftHQ/shafthq.github.io/master/static/img/brand/shaft-mark-adaptive.svg",
-        "sha256": "401c808d215b28f3a25297084024fddc2f6f86c2761d898a02d03fe03251e7a8"
+        "source_url": "https://raw.githubusercontent.com/AutomatestHQ/chaos-engine/main/docs/brand/shaft/shaft-mark-adaptive.svg",
+        "sha256": "ee937ab59c15bec03b13e5f20cebc45619f4d35e4834896f54218c0ab1a60fbf"
       }
     },
     "retro": {
@@ -123,31 +128,88 @@
     },
     "chaosterminal": {
       "display_name": "ChaosTerminal",
-      "geometry_id": "quantum-mandate-v4",
+      "geometry_id": "caliber-v1",
       "symbol_primary": {
         "file": "first-party/chaosterminal/symbol-primary.svg",
-        "source_url": "https://raw.githubusercontent.com/AutomatestHQ/chaos-terminal/main/docs/brand/symbol-primary.svg",
-        "sha256": "13081f84f23c4138227802de457419677c41c48293820c1acd5004bdd964030e"
+        "source_url": "https://raw.githubusercontent.com/AutomatestHQ/chaos-engine/main/docs/brand/chaosterminal/symbol-primary.svg",
+        "sha256": "8e4ae6691dda4f7b1cc8d3459773dd74c3240d56beea6dd5b509dddc4b1b56f6"
       },
       "symbol_dark": {
         "file": "first-party/chaosterminal/symbol-dark.svg",
-        "source_url": "https://raw.githubusercontent.com/AutomatestHQ/chaos-terminal/main/docs/brand/symbol-dark.svg",
-        "sha256": "78b78756507eba0e91c56a0f62fb58240bd8ed97c915b3cb627424861492cb9e"
+        "source_url": "https://raw.githubusercontent.com/AutomatestHQ/chaos-engine/main/docs/brand/chaosterminal/symbol-dark.svg",
+        "sha256": "06780facd1dad5133b47a3ec347d2bbefe8e992c9ab31c4129fe97ce7a34eb54"
       },
       "symbol_light": {
         "file": "first-party/chaosterminal/symbol-light.svg",
-        "source_url": "https://raw.githubusercontent.com/AutomatestHQ/chaos-terminal/main/docs/brand/symbol-light.svg",
-        "sha256": "0d8dc294bf59cb315c7f7a9eb2443ca25268bbc79c9a580364fe86993b011fe9"
+        "source_url": "https://raw.githubusercontent.com/AutomatestHQ/chaos-engine/main/docs/brand/chaosterminal/symbol-light.svg",
+        "sha256": "05f9cd371b172538cee21c6a94c949ee8cc70839dc8e31fa5c4b5733801f7508"
       },
       "lockup_dark": {
         "file": "first-party/chaosterminal/lockup-dark.svg",
-        "source_url": "https://raw.githubusercontent.com/AutomatestHQ/chaos-terminal/main/docs/brand/lockup-dark.svg",
-        "sha256": "e786eeb7727e1285a855b77c300767cc1dcaab381261adf2d3c903d9df06df7f"
+        "source_url": "https://raw.githubusercontent.com/AutomatestHQ/chaos-engine/main/docs/brand/chaosterminal/lockup-dark.svg",
+        "sha256": "67af77d945f8384648c2ac0ff47cc0f299c4ee9d1c859a1ba095bff81f6e7080"
       },
       "lockup_light": {
         "file": "first-party/chaosterminal/lockup-light.svg",
-        "source_url": "https://raw.githubusercontent.com/AutomatestHQ/chaos-terminal/main/docs/brand/lockup-light.svg",
-        "sha256": "8dfd7856d8595af324368f284b6e2b187c4889d1b7e012d5f0d8ef4ddc2726e2"
+        "source_url": "https://raw.githubusercontent.com/AutomatestHQ/chaos-engine/main/docs/brand/chaosterminal/lockup-light.svg",
+        "sha256": "6ce738e51fffe2e61645d415f8e4d586cddfa56a55f8ea0655de543aa5ced4a0"
+      }
+    },
+    "chaoscontrol": {
+      "display_name": "ChaosControl",
+      "geometry_id": "caliber-v1",
+      "symbol_primary": {
+        "file": "first-party/chaoscontrol/symbol-primary.svg",
+        "source_url": "https://raw.githubusercontent.com/AutomatestHQ/chaos-engine/main/docs/brand/chaoscontrol/symbol-primary.svg",
+        "sha256": "a4e5d4d9bb3ae6dab85d7e1328dde8268985b69137d908f22e075d08329a02b8"
+      },
+      "lockup_light": {
+        "file": "first-party/chaoscontrol/lockup-light.svg",
+        "source_url": "https://raw.githubusercontent.com/AutomatestHQ/chaos-engine/main/docs/brand/chaoscontrol/lockup-light.svg",
+        "sha256": "07db6420ddbf197cb8aba00530e3bd28d1848293798891515e10d5cc7380b3c2"
+      },
+      "lockup_dark": {
+        "file": "first-party/chaoscontrol/lockup-dark.svg",
+        "source_url": "https://raw.githubusercontent.com/AutomatestHQ/chaos-engine/main/docs/brand/chaoscontrol/lockup-dark.svg",
+        "sha256": "4b3fced35c0e5c9f6edafcf594f23a4f4ab0307b8c5e8138afd53c4c783627d9"
+      }
+    },
+    "chaoscut": {
+      "display_name": "ChaosCut",
+      "geometry_id": "caliber-v1",
+      "symbol_primary": {
+        "file": "first-party/chaoscut/symbol-primary.svg",
+        "source_url": "https://raw.githubusercontent.com/AutomatestHQ/chaos-cut/main/docs/brand/symbol-primary.svg",
+        "sha256": "1710fd82c85f17083ba912d4eaceaacd6800cb8e7df47e482853db92fd8cab16"
+      },
+      "lockup_light": {
+        "file": "first-party/chaoscut/lockup-light.svg",
+        "source_url": "https://raw.githubusercontent.com/AutomatestHQ/chaos-cut/main/docs/brand/lockup-light.svg",
+        "sha256": "f61a3eb80bfce56d21640beebd5484d553aceb6eaf026187e45629e812bffcd4"
+      },
+      "lockup_dark": {
+        "file": "first-party/chaoscut/lockup-dark.svg",
+        "source_url": "https://raw.githubusercontent.com/AutomatestHQ/chaos-cut/main/docs/brand/lockup-dark.svg",
+        "sha256": "b0647fc0b36b048e845c9343f19a8eaab4a652962f1ecf983a89daaf429bca06"
+      }
+    },
+    "chaoshub": {
+      "display_name": "ChaosHub",
+      "geometry_id": "caliber-v1",
+      "symbol_primary": {
+        "file": "first-party/chaoshub/symbol-primary.svg",
+        "source_url": "https://raw.githubusercontent.com/AutomatestHQ/chaos-engine/main/docs/brand/chaoshub/symbol-primary.svg",
+        "sha256": "bfb6e7d7270beba5a2a3d34b514d8881b755ac7d7ff238fbf674b2cae1060dd5"
+      },
+      "lockup_light": {
+        "file": "first-party/chaoshub/lockup-light.svg",
+        "source_url": "https://raw.githubusercontent.com/AutomatestHQ/chaos-engine/main/docs/brand/chaoshub/lockup-light.svg",
+        "sha256": "288a55d1b19967ac277ca1aef14ddd0602e2a811acd90425b743c53676a17d7f"
+      },
+      "lockup_dark": {
+        "file": "first-party/chaoshub/lockup-dark.svg",
+        "source_url": "https://raw.githubusercontent.com/AutomatestHQ/chaos-engine/main/docs/brand/chaoshub/lockup-dark.svg",
+        "sha256": "fef10be58ef3e11a670aab02969d6ef301a1de155e2c5ff886515f5b38da0b49"
       }
     }
   },

@@ -401,7 +401,8 @@ jobs:
         run: |
           python3 shared/scripts/shift_left_preflight.py
           python3 scripts/ci/check_l1_skill_budget.py
-          python3 -m unittest tests.test_cards tests.test_skill_router tests.test_no_duplicate_assets tests.test_repo_hygiene tests.test_stage_gates_declaration tests.test_no_qissat_liba tests.test_shift_left_preflight tests.test_avatar_voice_dub_skills tests.test_video_producer_modes tests.test_round9.HouseLiteralsLeaveScripts.test_no_house_literals_in_scripts tests.test_round9.HouseLiteralsLeaveScripts.test_scripts_read_the_house_keys tests.test_round9.HouseLiteralsLeaveScripts.test_podcast_chain_keeps_its_own_dfn_limit tests.test_round9.HouseLiteralsLeaveScripts.test_shell_defaults_come_from_house tests.test_round9.DepsAndReadmeLayout tests.test_round9.VramUnitsDefinedOnce -v
+          python3 scripts/ci/check_caliber_brand.py
+          python3 -m unittest tests.test_cards tests.test_skill_router tests.test_no_duplicate_assets tests.test_repo_hygiene tests.test_caliber_brand tests.test_stage_gates_declaration tests.test_no_qissat_liba tests.test_shift_left_preflight tests.test_avatar_voice_dub_skills tests.test_video_producer_modes tests.test_round9.HouseLiteralsLeaveScripts.test_no_house_literals_in_scripts tests.test_round9.HouseLiteralsLeaveScripts.test_scripts_read_the_house_keys tests.test_round9.HouseLiteralsLeaveScripts.test_podcast_chain_keeps_its_own_dfn_limit tests.test_round9.HouseLiteralsLeaveScripts.test_shell_defaults_come_from_house tests.test_round9.DepsAndReadmeLayout tests.test_round9.VramUnitsDefinedOnce -v
 
   cpu-tests-fast:
     needs: [shift-left-gates]
