@@ -2,7 +2,7 @@
 name: loudness-mastering
 description: >-
   Use when a mix or final file must hit the house loudness and true peak with one linear gain and an oversampled limiter, and music must sit under the voice.
-owns: [loudness.integrated_lufs, loudness.true_peak_max_dbtp, loudness.limiter_dbfs, loudness.limiter_oversample_hz, loudness.method, bgm.under_voice_lufs, bgm.under_voice_mode, bgm.under_voice_lu, bgm.under_voice_lu_range, bgm.no_voice_music_lufs_range, bgm.under_voice_note, bgm.vocal_pocket_eq, bgm.highpass_hz, bgm.long_dialogue, bgm.fade_out, sfx_mix]
+owns: [loudness.integrated_lufs, loudness.true_peak_max_dbtp, loudness.limiter_dbfs, loudness.limiter_oversample_hz, loudness.method, loudness.alimiter_auto_level, loudness.alimiter_limit_linear_2dbtp, loudness.alimiter_attack_ms, loudness.alimiter_release_ms, loudness.alimiter_latency, loudness.master_lufs_tol_strict, bgm.under_voice_lufs, bgm.under_voice_mode, bgm.under_voice_lu, bgm.under_voice_lu_range, bgm.no_voice_music_lufs_range, bgm.under_voice_note, bgm.vocal_pocket_eq, bgm.highpass_hz, bgm.long_dialogue, bgm.fade_out, sfx_mix]
 owner: Shorts Director
 ---
 # Aspect card: loudness-mastering
@@ -20,6 +20,12 @@ The ONLY place this aspect's rules and numbers live. Numbers are read from `shar
 | `loudness.limiter_dbfs` | limiter ceiling |
 | `loudness.limiter_oversample_hz` | limiter oversampling |
 | `loudness.method` | mastering method |
+| `loudness.alimiter_auto_level` | mandatory `level=0` auto-makeup disable lock for linear mastering |
+| `loudness.alimiter_limit_linear_2dbtp` | linear limiter threshold corresponding to `-2.0 dBFS` |
+| `loudness.alimiter_attack_ms` | oversampled limiter attack (ms) |
+| `loudness.alimiter_release_ms` | oversampled limiter release (ms) |
+| `loudness.alimiter_latency` | lookahead latency flag for oversampled limiter |
+| `loudness.master_lufs_tol_strict` | strict integrated LUFS tolerance for Formula v9.3 linear bus |
 | `bgm.under_voice_lufs` | music level under voice |
 | `bgm.vocal_pocket_eq` | vocal pocket EQ |
 | `bgm.highpass_hz` | music high-pass |

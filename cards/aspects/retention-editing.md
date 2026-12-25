@@ -2,7 +2,7 @@
 name: retention-editing
 description: >-
   Use when cutting or reviewing a Short or TikTok for retention: moving frame 1, cold open, first cut early, a visual change every few seconds on topic shifts, loopable ending, YouTube Shorts facts.
-owns: [cold_open.min_s, cold_open.house_s, cold_open.voice_from_frame0, cold_open.frameless_title, retention]
+owns: [cold_open.min_s, cold_open.house_s, cold_open.voice_from_frame0, cold_open.frameless_title, retention, end_card]
 owner: Shorts Director
 ---
 # Aspect card: retention-editing
@@ -30,6 +30,7 @@ The ONLY place this aspect's rules and numbers live. Numbers are read from `shar
 | `retention.openings_to_compare` | cold-open variants built and compared on stills before picking |
 | `retention.jump_cut_air` | how to restore air on over-tight joins |
 | `retention.speaker_only_max_s` | longest presenter-only stretch with no overlay or cut |
+| `end_card` | end-card series-subtitle policy (`show_series_subtitle`, `banned_subtitles`) |
 
 ## Rules
 - YouTube Shorts: success = Stayed to watch vs Swiped away [27][28]; up to 3 min [29]; title at most 100 characters [30]; Test & Compare does not work on Shorts [31].

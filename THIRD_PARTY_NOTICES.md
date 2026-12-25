@@ -26,6 +26,9 @@ Clean-room study pins. No third-party source lines are copied into this reposito
 | ReadKnit/rknit v0.0.7 @ c347714d | MIT | clean-room study pin for SPDX-gated book/math lesson-beat planning |
 | ReadKnit/chrome-extension v0.0.3 @ f9e550a1 | MIT | clean-room study pin for Shadow DOM / slot serialization reference |
 | Ahmed-Ali/readable-rs v0.2.5 @ ada65f28 | Apache-2.0 | clean-room study pin for heading-hierarchy DOM extraction reference |
+| Alisa0808/vox-director @ 6a85a7c34161 | MIT | clean-room study pin: 14 arcs, 10 paper styles, dual-plate host; Atlas Cloud API & watermark firewalled |
+| anthropics/claude-code-playground @ 569c5283d9a0 | Apache-2.0 | clean-room study pin: `replay-theater` turn-diff stepper HUD concept |
+| cursor/plugins (pstack v0.15.51) @ 200f83121db3, backnotprop/pstack @ 240423f15587 & ahmedbenaw/pstack @ d478a0dd244b | MIT | clean-room study pins: router-vs-leaf `disable-model-invocation`, Codex `allow_implicit_invocation` sidecars & plugin cache digest parity |
 
 Blocked from standalone episode_pack redistribution: Mixkit Sound Effects Free License, Arphic Public License strokes, Clawd fan assets, and unattributed CC-BY files.
 Prefer earshot MIT synth and CC0 or public-domain stems.

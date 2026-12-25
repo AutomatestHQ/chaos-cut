@@ -6,6 +6,12 @@
     "limiter_dbfs": -2.0,
     "limiter_oversample_hz": 192000,
     "method": "skills/loudness-mastering/scripts/master_linear.sh",
+    "alimiter_auto_level": false,
+    "alimiter_limit_linear_2dbtp": 0.794328,
+    "alimiter_attack_ms": 5,
+    "alimiter_release_ms": 50,
+    "alimiter_latency": 1,
+    "master_lufs_tol_strict": 0.15,
     "decided": "owner 2026-12-11 (-1.5 dBTP)"
   },
   "safe_zones_1080x1920": {
@@ -934,7 +940,16 @@
     ],
     "film_words_max_90s": 155,
     "source": "references/house/repo-study-top10.md (top-10 + reel repo study, 2026-12-11)",
-    "onscreen_words_max": 5
+    "onscreen_words_max": 5,
+    "collage_explainer": {
+      "posterize_fps": 12,
+      "master_fps": 30,
+      "hook_max_s": 3.0,
+      "deckle_tear_px": 8,
+      "require_anchor_freeze_on_croll": true,
+      "forbid_dropped_aroll_beats": true,
+      "forbid_vendor_watermark": true
+    }
   },
   "qa_review": {
     "max_rounds_then_escalate": 3,
@@ -1195,7 +1210,15 @@
         "HB4_NO_EPISODE_NUMBERING_OR_LEGACY_V0",
         "HB5_NO_U2014_EM_DASH",
         "HB6_NO_NEW_ROUND_STINGER_RESIDUE"
-      ]
+      ],
+      "n_pill_stepper": {
+        "max_pills": 9,
+        "safe_x_min_px": 64,
+        "safe_x_max_px": 936,
+        "safe_y_min_px": 220,
+        "safe_y_max_px": 1500,
+        "isolate_rtl_pill_tokens": true
+      }
     }
   },
   "style_packs": {
@@ -1244,7 +1267,46 @@
     "short_width": 1080,
     "short_height": 1920,
     "short_fps": 30,
-    "short_max_s": 60
+    "short_max_s": 60,
+    "drive_rpc_max_bytes": 7130316,
+    "drive_rpc_target_mb": 6.8,
+    "drive_rpc_audio_mode": "copy"
+  },
+  "end_card": {
+    "show_series_subtitle": false,
+    "banned_subtitles": [
+      "\u0642\u0635\u0629 \u0644\u0639\u0628\u0629"
+    ]
+  },
+  "cpu_failover_hd": {
+    "preclean_vf": "deblock=filter=weak:block=4,scale=1080:1920:flags=lanczos,hqdn3d=1.4:8.0:2.2:9.5,fps=30,setsar=1",
+    "workers": 2,
+    "chunk_warmup_frames": 12,
+    "lut_bins": 4096,
+    "ema_alpha_motion": 0.8,
+    "ema_alpha_hold": 0.34,
+    "ema_diff_threshold": 0.22,
+    "decontam_halfres_kernel": 13,
+    "decontam_halfres_sigma": 3.2,
+    "rim_yellow_mean_max": 2.0,
+    "face_y_mean_range": [
+      78,
+      92
+    ],
+    "target_face_lin": 0.102,
+    "wb_gains_bgr": [
+      1.12,
+      1.02,
+      0.95
+    ],
+    "glare_knee_lin": 0.76,
+    "cas_strengths": {
+      "detail": 0.2,
+      "torso": 0.14,
+      "skin": 0.08
+    },
+    "crest_db_min": 12.5,
+    "script": "shared/scripts/cloud_vm_omg_producer.py"
   },
   "ambient": {
     "fps": 60,

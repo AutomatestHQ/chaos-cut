@@ -23,6 +23,7 @@ The ONLY place this aspect's rules and numbers live. Numbers are read from `shar
 | `encode.done_marker` | how a stage writes its output: part file, ffprobe check, atomic rename, done marker |
 | `encode.background_jobs` | process group and completion wait for background jobs |
 | `encode.inputs` | where a stage's input files come from |
+| `delivery` | Short canvas/fps/duration caps and Drive-RPC companion size/audio-copy limits (`drive_rpc_*`) |
 
 ## Rules
 - **Full-GPU / Zero Silent CPU Fallback:** Production runs enforce NVIDIA `encode.final.codec` (`h264_nvenc` via `encode.final.ffmpeg_args`), `encode.final.hwaccel_decode_args`, and Remotion `--gl=angle-egl`. Refuses silent fallback to CPU `libx264` or `--gl=swangle` unless explicit `--allow-cpu-fallback`, `--allow-swangle`, or `CHAOSCUT_ALLOW_CPU_TESTS=1` (CPU-only tests) is set. `REMOTION_GL` overrides.
