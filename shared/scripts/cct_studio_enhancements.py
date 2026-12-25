@@ -291,25 +291,33 @@ def verify_rational_fps_and_seam_continuity(
 
 
 def _strip_ass_override_tags(text: str) -> str:
-    """Single-line O(N) stack stripper for nested/smuggled ASS override blocks like {\\an8{\\x}}."""
+    """Single-line O(N) libass-faithful stripper for ASS override blocks (starts at '{\\', closes at first '}')."""
     if "{" not in text or "}" not in text or "\\" not in text:
         return text
     out: list[str] = []
     open_braces: list[int] = []
+    in_ass_pos: int | None = None
     for ch in text:
         if ch in ("\r", "\n"):
             open_braces.clear()
+            in_ass_pos = None
             out.append(ch)
         elif ch == "{":
-            open_braces.append(len(out))
+            if in_ass_pos is None:
+                open_braces.append(len(out))
             out.append(ch)
+        elif ch == "\\":
+            out.append(ch)
+            if in_ass_pos is None and open_braces and open_braces[-1] == len(out) - 2:
+                in_ass_pos = open_braces[-1]
         elif ch == "}":
-            if open_braces:
-                pos = open_braces.pop()
-                if pos + 1 < len(out) and out[pos + 1] == "\\":
-                    del out[pos:]
-                else:
-                    out.append(ch)
+            if in_ass_pos is not None:
+                del out[in_ass_pos:]
+                open_braces.pop()
+                in_ass_pos = None
+            elif open_braces:
+                open_braces.pop()
+                out.append(ch)
             else:
                 out.append(ch)
         else:

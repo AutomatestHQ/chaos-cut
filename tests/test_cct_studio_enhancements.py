@@ -117,13 +117,19 @@ class CctStudioEnhancementsTests(unittest.TestCase):
         for safe_ch in ("\u061c", "\u200e", "\u200f"):
             self.assertIn(safe_ch, bidi_clean)
 
-        # P1-1: nested/smuggled ASS overrides stripped after zero-width/BiDi strip; benign braces & multiline kept
-        self.assertEqual(cct.sanitize_srt_override_tags("{\\an8{\\x}}hello"), "hello")
+        # P1-1: libass-faithful O(N) ASS override stripping (no nested {}, closes at first '}')
+        self.assertEqual(cct.sanitize_srt_override_tags("{\\an8{x}hello"), "hello")
+        self.assertEqual(cct.sanitize_srt_override_tags("{\\pos(0,0){x}hello"), "hello")
+        self.assertEqual(cct.sanitize_srt_override_tags("{\\an8{x}{y}hello"), "{y}hello")
+        self.assertEqual(cct.sanitize_srt_override_tags("{\\an8{x}{\\y}hello"), "hello")
+        self.assertEqual(cct.sanitize_srt_override_tags("{{\\a{b}\\c{d}"), "")
+        self.assertEqual(cct.sanitize_srt_override_tags("{{\\a{b}\\c{d}}"), "}")
+        self.assertEqual(cct.sanitize_srt_override_tags("{\\an8{\\x}}hello"), "}hello")
         self.assertEqual(cct.sanitize_srt_override_tags("{{\\x}\\an8}hello"), "hello")
-        self.assertEqual(cct.sanitize_srt_override_tags("{\\{\\a}{\\b}an8}text"), "text")
+        self.assertEqual(cct.sanitize_srt_override_tags("{\\{\\a}{\\b}an8}text"), "an8}text")
         self.assertEqual(cct.sanitize_srt_override_tags("{\u200b\\an8}hello"), "hello")
         self.assertEqual(cct.sanitize_srt_override_tags("{\u202e\\pos(0,0)}hello"), "hello")
-        self.assertEqual(cct.sanitize_srt_override_tags("{\\a\\b{x}}"), "")
+        self.assertEqual(cct.sanitize_srt_override_tags("{\\a\\b{x}}"), "}")
         self.assertEqual(cct.sanitize_srt_override_tags("{note}"), "{note}")
         self.assertEqual(cct.sanitize_srt_override_tags("{note{\\x}}"), "{note}")
 
@@ -135,7 +141,8 @@ class CctStudioEnhancementsTests(unittest.TestCase):
         elapsed_ms = (time.perf_counter() - t0) * 1000.0
         self.assertLess(elapsed_ms, 500.0)
         self.assertIn("hello", out_open)
-        self.assertEqual(out_nested, "hello")
+        self.assertNotIn("{\\", out_nested)
+        self.assertTrue(out_nested.endswith("hello"))
         with self.assertRaises(TypeError):
             cct.sanitize_srt_override_tags(123)  # type: ignore[arg-type]
 
