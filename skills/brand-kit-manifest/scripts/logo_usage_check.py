@@ -340,7 +340,17 @@ def _resolve_contained_logo_path(rel_path: str, root: Path, label: str, failures
         return None
 
 
-def _check_caliber_svg(svg_path: Path, label: str, *, is_shaft: bool, is_lockup: bool, failures: list[str]) -> None:
+def _caliber_scope_for(brand_key: str, entry_key: str = "", rel_path: str = "") -> str:
+    """Determine Color-Partition Law scope ('automatest', 'shaft', or 'chaos')."""
+    combined = f"{brand_key} {entry_key} {rel_path}".lower()
+    if "shaft" in combined:
+        return "shaft"
+    if "automatest" in combined:
+        return "automatest"
+    return "chaos"
+
+
+def _check_caliber_svg(svg_path: Path, label: str, *, scope: str = "chaos", is_lockup: bool = False, failures: list[str]) -> None:
     try:
         tree = ET.fromstring(svg_path.read_text(encoding="utf-8"))
     except (OSError, UnicodeError, ET.ParseError) as exc:
@@ -409,13 +419,17 @@ def _check_caliber_svg(svg_path: Path, label: str, *, is_shaft: bool, is_lockup:
     for legacy in _CALIBER_LEGACY_HEX:
         if legacy in colors:
             failures.append(f"caliber:{label}: forbidden legacy Quantum Mandate hex {legacy}")
-    if is_shaft:
+    if scope == "shaft":
         if _CALIBER_GARNET in colors:
             failures.append(f"caliber:{label}: forbidden Cyber Garnet {_CALIBER_GARNET} in SHAFT mark")
         if _CALIBER_TITANIUM in colors:
             failures.append(f"caliber:{label}: forbidden Anodized Titanium {_CALIBER_TITANIUM} in SHAFT mark")
-    elif _CALIBER_SAPPHIRE in colors:
-        failures.append(f"caliber:{label}: forbidden Krypton Sapphire {_CALIBER_SAPPHIRE} in Chaos* mark")
+    elif scope == "automatest":
+        if _CALIBER_TITANIUM in colors:
+            failures.append(f"caliber:{label}: forbidden Anodized Titanium {_CALIBER_TITANIUM} in Automatest parent mark")
+    else:
+        if _CALIBER_SAPPHIRE in colors:
+            failures.append(f"caliber:{label}: forbidden Krypton Sapphire {_CALIBER_SAPPHIRE} in Chaos* mark")
 
 
 def _iter_entry_items(entries: object) -> list[tuple[str, dict[str, Any]]]:
@@ -457,6 +471,7 @@ def _check_caliber_v2(kit: dict[str, Any], root: Path, failures: list[str]) -> N
         if str(usage.get("plate_background") or "").strip().upper() != "#FFFFFF":
             failures.append("caliber: logos.usage_rules.plate_background must be #FFFFFF")
 
+    brand_id = str((kit.get("brand") or {}).get("id") or "") if isinstance(kit.get("brand"), dict) else ""
     if isinstance(logos_block, dict):
         for sub_name in ("entries", "caliber_v1"):
             for entry_key, entry in _iter_entry_items(logos_block.get(sub_name)):
@@ -469,8 +484,8 @@ def _check_caliber_v2(kit: dict[str, Any], root: Path, failures: list[str]) -> N
                     _check_caliber_svg(
                         fpath,
                         label,
-                        is_shaft=False,
-                        is_lockup="lockup" in entry_key.lower(),
+                        scope=_caliber_scope_for(brand_id, entry_key, rel_p),
+                        is_lockup="lockup" in entry_key.lower() or "lockup" in rel_p.lower(),
                         failures=failures,
                     )
 
@@ -479,7 +494,6 @@ def _check_caliber_v2(kit: dict[str, Any], root: Path, failures: list[str]) -> N
         for brand_key, brand_block in related.items():
             if not isinstance(brand_block, dict):
                 continue
-            is_shaft = "shaft" in str(brand_key).lower()
             for entry_key, entry in _iter_entry_items(brand_block.get("entries")):
                 rel_p = entry.get("path")
                 if not isinstance(rel_p, str) or not rel_p.lower().endswith(".svg"):
@@ -490,7 +504,7 @@ def _check_caliber_v2(kit: dict[str, Any], root: Path, failures: list[str]) -> N
                     _check_caliber_svg(
                         fpath,
                         label,
-                        is_shaft=is_shaft,
+                        scope=_caliber_scope_for(str(brand_key), entry_key, rel_p),
                         is_lockup="lockup" in entry_key.lower() or "lockup" in rel_p.lower(),
                         failures=failures,
                     )

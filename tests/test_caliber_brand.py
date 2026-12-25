@@ -158,6 +158,26 @@ class TestCaliberBrand(unittest.TestCase):
             self.assertTrue(any("forbidden URI scheme javascript:" in f for f in findings), findings)
             self.assertTrue(any("CSS animation must be wrapped" in f for f in findings), findings)
 
+            # Comment-open, comment-brace, string-brace, and unclosed @media bypasses must all fail closed
+            css_bypasses = [
+                ("comment-open", "/* @media (prefers-reduced-motion: no-preference) { */ .x{animation:spin 1s infinite}"),
+                ("comment-brace", "@media (prefers-reduced-motion: no-preference){ /* { */ } .x{animation:spin 1s infinite}"),
+                ("string-brace", '@media (prefers-reduced-motion: no-preference){ .a::before{content:"{"} } .x{animation:spin 1s infinite}'),
+                ("unclosed-media", "@media (prefers-reduced-motion: no-preference){ .x{animation:spin 1s infinite}"),
+            ]
+            for label, css_body in css_bypasses:
+                hero.write_text(
+                    '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" data-geometry="caliber-v1" '
+                    f'data-product="chaos-cut"><defs><style>{css_body}</style></defs>'
+                    '<rect width="64" height="64" fill="#FFFFFF"/></svg>',
+                    encoding="utf-8",
+                )
+                bypass_findings = caliber_mod.audit_caliber_brand(root)
+                self.assertTrue(
+                    any("CSS animation must be wrapped" in f or "malformed or unclosed CSS" in f for f in bypass_findings),
+                    (label, bypass_findings),
+                )
+
     def test_logo_usage_check_svg_security_traversal_and_list_entries(self) -> None:
         with tempfile.TemporaryDirectory() as td:
             root = Path(td)
@@ -170,13 +190,42 @@ class TestCaliberBrand(unittest.TestCase):
                 encoding="utf-8",
             )
             failures: list[str] = []
-            logo_usage_mod._check_caliber_svg(bad_svg, "bad", is_shaft=False, is_lockup=False, failures=failures)
+            logo_usage_mod._check_caliber_svg(bad_svg, "bad", scope="chaos", is_lockup=False, failures=failures)
             self.assertTrue(any("forbidden SVG element <object>" in f for f in failures), failures)
             self.assertTrue(any("forbidden SVG element <feImage>" in f for f in failures), failures)
             self.assertTrue(any("forbidden event handler attribute onclick" in f for f in failures), failures)
             self.assertTrue(any("forbidden URI scheme vbscript:" in f for f in failures), failures)
             self.assertTrue(any("forbidden URI scheme https://" in f for f in failures), failures)
             self.assertTrue(any("unexpected trailing text" in f for f in failures), failures)
+
+            # Parent Automatest scope permits #005596 Sapphire + #C4162A Garnet on #FFFFFF, forbids #526378 Titanium
+            auto_svg = root / "automatest-a-primary.svg"
+            auto_svg.write_text(
+                '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024" data-geometry="caliber-v1">'
+                '<rect width="1024" height="1024" rx="220" fill="#FFFFFF"/>'
+                '<path fill="#00335C" d="M 100 900 L 512 100 L 600 280 L 260 900 Z"/>'
+                '<path fill="#005596" d="M 512 100 L 924 900 L 764 900 L 512 380 Z"/>'
+                '<path fill="#C4162A" d="M 440 540 H 584 V 684 H 440 Z"/></svg>',
+                encoding="utf-8",
+            )
+            auto_failures: list[str] = []
+            auto_kit = {
+                "brand": {"id": "automatest"},
+                "design_system": "caliber-v2",
+                "geometry_id": "caliber-v1",
+                "rerender_locked_episodes": False,
+                "logos": {
+                    "usage_rules": {"plate_background": "#FFFFFF"},
+                    "caliber_v1": {"automatest_a_primary": {"path": "automatest-a-primary.svg"}},
+                },
+            }
+            logo_usage_mod._check_caliber_v2(auto_kit, root, auto_failures)
+            self.assertEqual(auto_failures, [], f"Automatest parent mark should pass: {auto_failures}")
+
+            auto_svg.write_text(auto_svg.read_text(encoding="utf-8").replace("#005596", "#526378"), encoding="utf-8")
+            auto_ti_failures: list[str] = []
+            logo_usage_mod._check_caliber_v2(auto_kit, root, auto_ti_failures)
+            self.assertTrue(any("Anodized Titanium" in f for f in auto_ti_failures), auto_ti_failures)
 
             # P1-2 traversal + P2-2 list entries and logos.caliber_v1
             failures2: list[str] = []

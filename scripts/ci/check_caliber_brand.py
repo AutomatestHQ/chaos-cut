@@ -87,27 +87,88 @@ def _find_forbidden_uri(val: str) -> str | None:
     return None
 
 
-def _strip_reduced_motion_media_blocks(css: str) -> str:
-    """Remove balanced `@media (prefers-reduced-motion: no-preference) { ... }` blocks from CSS."""
+def _strip_css_comments(css: str) -> tuple[str, bool]:
+    """Strip CSS /* ... */ comments while respecting quoted strings. Returns (cleaned, ok)."""
+    out: list[str] = []
+    i = 0
+    n = len(css)
+    in_quote: str | None = None
+    while i < n:
+        ch = css[i]
+        if in_quote:
+            out.append(ch)
+            if ch == "\\" and i + 1 < n:
+                out.append(css[i + 1])
+                i += 2
+                continue
+            if ch == in_quote:
+                in_quote = None
+            i += 1
+            continue
+        if ch in ("'", '"'):
+            in_quote = ch
+            out.append(ch)
+            i += 1
+            continue
+        if ch == "/" and i + 1 < n and css[i + 1] == "*":
+            end = css.find("*/", i + 2)
+            if end == -1:
+                return css, False
+            out.append(" ")
+            i = end + 2
+            continue
+        out.append(ch)
+        i += 1
+    if in_quote is not None:
+        return css, False
+    return "".join(out), True
+
+
+def _strip_reduced_motion_media_blocks(css: str) -> tuple[str, bool]:
+    """Remove balanced `@media (prefers-reduced-motion: no-preference) { ... }` blocks from CSS.
+
+    Strips CSS comments first, skips quoted string literals while counting braces,
+    and fails closed (returns unstripped CSS and ok=False) on unclosed comments,
+    unclosed strings, or unclosed `@media` blocks.
+    """
+    cleaned, ok = _strip_css_comments(css)
+    if not ok:
+        return css, False
     out: list[str] = []
     pos = 0
-    n = len(css)
+    n = len(cleaned)
     while pos < n:
-        m = _MEDIA_PRM_RE.search(css, pos)
+        m = _MEDIA_PRM_RE.search(cleaned, pos)
         if not m:
-            out.append(css[pos:])
+            out.append(cleaned[pos:])
             break
-        out.append(css[pos : m.start()])
+        out.append(cleaned[pos : m.start()])
         i = m.end()
         depth = 1
+        in_quote: str | None = None
         while i < n and depth > 0:
-            if css[i] == "{":
+            ch = cleaned[i]
+            if in_quote:
+                if ch == "\\" and i + 1 < n:
+                    i += 2
+                    continue
+                if ch == in_quote:
+                    in_quote = None
+                i += 1
+                continue
+            if ch in ("'", '"'):
+                in_quote = ch
+                i += 1
+                continue
+            if ch == "{":
                 depth += 1
-            elif css[i] == "}":
+            elif ch == "}":
                 depth -= 1
             i += 1
+        if depth != 0 or in_quote is not None:
+            return cleaned, False
         pos = i
-    return "".join(out)
+    return "".join(out), True
 
 
 def _safe_contained(base: Path, rel_raw: str, label: str, findings: list[str]) -> Path | None:
@@ -197,7 +258,9 @@ def _audit_svg_tree(
                 if bad_uri:
                     findings.append(f"{rel}: forbidden URI scheme {bad_uri} in <{tag}> text")
                 if tag == "style":
-                    outside_prm = _strip_reduced_motion_media_blocks(txt)
+                    outside_prm, css_ok = _strip_reduced_motion_media_blocks(txt)
+                    if not css_ok:
+                        findings.append(f"{rel}: malformed or unclosed CSS comment/string/@media block in <style>")
                     if _CSS_ANIM_RE.search(outside_prm):
                         has_unguarded_animation = True
                 color_chunks.append(txt)
