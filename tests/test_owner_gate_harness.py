@@ -512,6 +512,27 @@ class TestCut48R1SecurityRegressions(unittest.TestCase):
                 ogh._ensure_outside_repo(cert, link_repo)
             self.assertIn("outside repository root", str(ctx2.exception))
 
+            # Symlink followed by '..' traversal (dir_a/sym/../cert.pem and dir_a/sym/../evil_out.json) must fail closed.
+            dir_a = root / "dir_a"
+            dir_b = root / "dir_b"
+            dir_b_sub = dir_b / "sub"
+            dir_a.mkdir()
+            dir_b_sub.mkdir(parents=True)
+            cert_in_b = dir_b / "cert.pem"
+            cert_in_b.write_text(_pem_cert(), encoding="utf-8")
+            os.chmod(cert_in_b, 0o600)
+            os.symlink(dir_b_sub, dir_a / "sym")
+
+            with self.assertRaises(ValueError) as ctx3:
+                ogh.validate_external_cert_chain(dir_a / "sym" / ".." / "cert.pem", repo_root=root / "other_repo")
+            self.assertIn("Symlink component", str(ctx3.exception))
+
+            with self.assertRaises(ValueError) as ctx4:
+                ogh._atomic_write_json(dir_a / "sym" / ".." / "evil_out.json", {"ok": True})
+            self.assertIn("Symlink component", str(ctx4.exception))
+            self.assertFalse((dir_b / "evil_out.json").exists())
+            self.assertFalse((dir_a / "evil_out.json").exists())
+
     def test_p1_2_cert_chain_rejects_non_owner_uid(self) -> None:
         with tempfile.TemporaryDirectory() as td:
             root = Path(td)

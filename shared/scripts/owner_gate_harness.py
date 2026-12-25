@@ -64,9 +64,10 @@ def _validate_path_obj(raw: str | Path, label: str) -> Path:
 
 
 def _reject_symlink_ancestors(path: Path, *, include_self: bool = True, label: str = "path") -> None:
-    """Walk every existing component of abspath(path) and reject any symlink."""
-    abs_p = Path(os.path.abspath(os.fspath(path)))
-    parts = abs_p.parts if include_self else abs_p.parent.parts
+    """Walk every existing component of raw un-collapsed path (anchored to cwd) and reject any symlink."""
+    raw_text = os.fspath(path)
+    raw_p = Path(raw_text) if os.path.isabs(raw_text) else Path(os.getcwd()) / raw_text
+    parts = raw_p.parts if include_self else raw_p.parts[:-1]
     if not parts:
         return
     cur = Path(parts[0])
@@ -143,8 +144,10 @@ def _atomic_write_json(
 ) -> Path:
     """Atomically write deterministic JSON with 0o600 permissions, strictly distinct from forbidden paths."""
     target = _validate_path_obj(out_path, "out_path")
+    _reject_symlink_ancestors(target, include_self=True, label="output path")
+    if target.name in ("", ".", ".."):
+        raise ValueError(f"Output path must name a file, got: {target}")
     abs_target = Path(os.path.abspath(os.fspath(target)))
-    _reject_symlink_ancestors(abs_target.parent, include_self=True, label="output directory")
     if target.is_symlink():
         raise ValueError(f"Refusing to write through symlink output path: {target}")
     if target.exists() and not target.is_file():
@@ -171,14 +174,16 @@ def _atomic_write_json(
     parent = abs_target.parent
     parent.mkdir(parents=True, exist_ok=True)
     _reject_symlink_ancestors(parent, include_self=True, label="output directory")
+    real_parent = Path(os.path.realpath(os.fspath(parent)))
+    final_target = real_parent / abs_target.name
 
-    target_key = _norm_path_key(target)
+    target_key = _norm_path_key(final_target)
     for other in blocked:
         if target_key == _norm_path_key(other):
             raise ValueError(f"Output path {target} must be distinct from protected/input path {other}")
 
     encoded = json.dumps(payload, indent=2, sort_keys=True, ensure_ascii=False) + "\n"
-    fd, tmp_name = tempfile.mkstemp(prefix=".owner-gate.", suffix=".tmp", dir=str(parent))
+    fd, tmp_name = tempfile.mkstemp(prefix=".owner-gate.", suffix=".tmp", dir=str(real_parent))
     fd_owned = True
     try:
         os.fchmod(fd, 0o600)
@@ -187,7 +192,7 @@ def _atomic_write_json(
             fh.write(encoded)
             fh.flush()
             os.fsync(fh.fileno())
-        os.replace(tmp_name, target)
+        os.replace(tmp_name, final_target)
     except BaseException:
         if fd_owned:
             try:
@@ -199,7 +204,7 @@ def _atomic_write_json(
         except OSError:
             pass
         raise
-    return target
+    return final_target
 
 
 def _reject_json_constant(token: str) -> Any:
