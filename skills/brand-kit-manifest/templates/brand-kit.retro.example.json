@@ -29,7 +29,7 @@
     "text": "#FFFFFF",
     "shadow": "#0F172A",
     "gold": "#FACC15",
-    "captionPlateRgb": [15, 23, 42],
+    "captionPlateRgb": [17, 17, 17],
     "captionDimOpacity": 0.62,
     "emphasis": {
       "hot": "#F97316",
