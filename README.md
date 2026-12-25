@@ -256,6 +256,10 @@ chaos-cut/
 │   ├── test_collage_explainer_engine.py
 │   ├── test_skill_invocation_policy.py
 │   ├── test_formula_v93.py
+│   ├── test_icm_episode_bundle_gate.py
+│   ├── test_creative_move_gate.py
+│   ├── test_nvme_episode_kv_store.py
+│   ├── test_voicestudio_dub_and_narration.py
 │   └── test_oss_demo_smoke.py
 ```
 
