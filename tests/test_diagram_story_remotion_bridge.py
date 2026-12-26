@@ -4,10 +4,15 @@
 from __future__ import annotations
 
 import io
+from pathlib import Path
+import sys
 import unittest
 import zipfile
 
-from shared.scripts.diagram_story_remotion_bridge import (
+ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(ROOT / "shared" / "scripts"))
+
+from diagram_story_remotion_bridge import (  # noqa: E402
     compile_story_to_remotion_timeline,
     export_diagram_to_excalidraw,
     export_story_to_pptx_bytes,
