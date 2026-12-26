@@ -274,6 +274,8 @@ chaos-cut/
 │   ├── test_wiki_bundle_and_vfs.py
 │   ├── test_motion_primitives_and_peak_gate.py
 │   ├── test_seg_studio_comprehension_and_reach_gate.py
+│   ├── test_render_undo_and_swarm_worktree.py
+│   ├── test_media_supply_chain_cve_and_xml_gate.py
 │   └── test_oss_demo_smoke.py
 ```
 
