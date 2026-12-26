@@ -30,6 +30,11 @@ import stat
 import sys
 from typing import Any, Mapping, Sequence
 
+_SCRIPT_DIR = str(Path(__file__).resolve().parent)
+if _SCRIPT_DIR not in sys.path:
+    sys.path.insert(0, _SCRIPT_DIR)
+import house_standards  # noqa: E402
+
 SCHEMA_VERSION = "rehook-plan/v1"
 MAX_FILE_BYTES = 2 * 1024 * 1024
 
@@ -58,8 +63,9 @@ FORBIDDEN_BRAND_HEXES: frozenset[str] = frozenset({
 })
 
 SAFE_BOX_9X16 = (64, 180, 936, 1500)
-# Respects safe_zones_1080x1920.right=144 (936) symmetrically on cx=540.0; narrower than framing.screen_center_1080x1920.stage_x_bounds_px ([72, 1008]).
-STAGE_X_9X16 = (144, 936)
+# Canonical symmetric stage bounds from framing.screen_center_1080x1920.stage_x_bounds_px (safe_zones_1080x1920.right=144, cx=540.0).
+_STAGE_X_BOUNDS = house_standards.get("framing.screen_center_1080x1920.stage_x_bounds_px")
+STAGE_X_9X16 = (int(_STAGE_X_BOUNDS[0]), int(_STAGE_X_BOUNDS[1]))
 COMPANION_ALCOVE_9X16 = (792, 1159, 984, 1366)
 COMPANION_LEFT_MAX_X_9X16 = 772
 SAFE_BOX_16X9_YOUTUBE = (64, 48, 1856, 984)

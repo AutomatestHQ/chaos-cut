@@ -146,7 +146,9 @@ SHOTCRAFT_RECIPES: dict[str, dict[str, Any]] = {
     "architecture_pan_lock": {"maxZoom": 1.55, "springDamping": 0.86, "sfxRole": "whoosh", "holdRatio": 0.55},
 }
 
-SAFE_STAGE_9X16 = (72, 339, 1008, 1581)
+_SC_STAGE_X = house_standards.get("framing.screen_center_1080x1920.stage_x_bounds_px")
+_SC_BODY_Y = house_standards.get("framing.screen_center_1080x1920.body_y_bounds_px")
+SAFE_STAGE_9X16 = (int(_SC_STAGE_X[0]), int(_SC_BODY_Y[0]), int(_SC_STAGE_X[1]), int(_SC_BODY_Y[1]))
 SAFE_ZONE_9X16 = (64, 180, 936, 1500)
 SAFE_ZONE_16X9 = (64, 48, 1856, 984)
 SAFE_ZONE_4X5 = (64, 72, 1016, 1278)

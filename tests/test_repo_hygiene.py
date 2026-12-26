@@ -39,6 +39,56 @@ def _tracked_paths(*prefixes: str, repo_root: Path | None = None) -> list[Path]:
         return sorted(found)
 
 
+def _find_orphan_pytest_entries(tree: object) -> list[str]:
+    """Return module-level test_* functions and non-TestCase class Test* definitions skipped by unittest."""
+    import ast
+
+    assert isinstance(tree, ast.Module)
+    testcase_aliases = {"TestCase", "IsolatedAsyncioTestCase"}
+    module_aliases: set[str] = set()
+    for node in tree.body:
+        if isinstance(node, ast.ImportFrom) and node.module and node.module.split(".")[0] == "unittest":
+            for alias in node.names:
+                if alias.name in ("TestCase", "IsolatedAsyncioTestCase"):
+                    testcase_aliases.add(alias.asname or alias.name)
+        elif isinstance(node, ast.Import):
+            for alias in node.names:
+                if alias.name == "unittest":
+                    module_aliases.add(alias.asname or alias.name)
+
+    classes = {node.name: node for node in tree.body if isinstance(node, ast.ClassDef)}
+
+    def _inherits_testcase(name: str, seen: tuple[str, ...] = ()) -> bool:
+        if name in seen:
+            return False
+        cls = classes.get(name)
+        if cls is None:
+            return False
+        for base in cls.bases:
+            if isinstance(base, ast.Name):
+                if base.id in testcase_aliases or _inherits_testcase(base.id, (*seen, name)):
+                    return True
+            elif isinstance(base, ast.Attribute) and base.attr in ("TestCase", "IsolatedAsyncioTestCase"):
+                if isinstance(base.value, ast.Name) and (base.value.id in module_aliases or base.value.id == "unittest"):
+                    return True
+                if isinstance(base.value, ast.Attribute) and base.value.attr == "case":
+                    return True
+        return False
+
+    found: list[str] = []
+    for node in tree.body:
+        if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef)) and node.name.startswith("test_"):
+            found.append(node.name)
+        elif isinstance(node, ast.ClassDef) and node.name.startswith("Test"):
+            has_test_method = any(
+                isinstance(item, (ast.FunctionDef, ast.AsyncFunctionDef)) and item.name.startswith("test_")
+                for item in node.body
+            )
+            if has_test_method and not _inherits_testcase(node.name):
+                found.append(f"class {node.name}")
+    return found
+
+
 class TestRepoHygiene(unittest.TestCase):
     def test_all_python_files_compile(self) -> None:
         compiled = 0
@@ -177,7 +227,7 @@ class TestRepoHygiene(unittest.TestCase):
         self.assertGreaterEqual((REPO_ROOT / "LICENSE").stat().st_size, 11000, "LICENSE must be full canonical Apache-2.0 text")
 
     def test_no_orphan_module_level_pytest_functions(self) -> None:
-        """Forbid module-level def test_* functions silently skipped by unittest discovery."""
+        """Forbid module-level def test_* functions and non-TestCase class Test* definitions skipped by unittest."""
         import ast
 
         orphans: dict[str, list[str]] = {}
@@ -185,14 +235,32 @@ class TestRepoHygiene(unittest.TestCase):
             if p.suffix != ".py" or not p.name.startswith("test"):
                 continue
             tree = ast.parse(p.read_text(encoding="utf-8"), filename=str(p))
-            found = [
-                node.name
-                for node in tree.body
-                if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef)) and node.name.startswith("test_")
-            ]
+            found = _find_orphan_pytest_entries(tree)
             if found:
                 orphans[p.relative_to(REPO_ROOT).as_posix()] = found
-        self.assertEqual(orphans, {}, msg=f"Orphan module-level test_* functions skipped by unittest: {orphans}")
+        self.assertEqual(orphans, {}, msg=f"Orphan pytest functions/classes skipped by unittest: {orphans}")
+
+    def test_orphan_pytest_guard_catches_non_testcase_class(self) -> None:
+        import ast
+
+        src = (
+            "import unittest\n"
+            "from unittest import TestCase as TC\n"
+            "class Base(unittest.TestCase): pass\n"
+            "class TestGoodDirect(TC):\n"
+            "    def test_ok(self): pass\n"
+            "class TestGoodSub(Base):\n"
+            "    def test_ok(self): pass\n"
+            "class TestOrphanClass:\n"
+            "    def test_skipped(self): pass\n"
+            "class TestAsyncOrphanClass:\n"
+            "    async def test_skipped(self): pass\n"
+            "class TestHelperOnly:\n"
+            "    def helper(self): pass\n"
+            "def test_top_level(): pass\n"
+        )
+        found = _find_orphan_pytest_entries(ast.parse(src))
+        self.assertEqual(found, ["class TestOrphanClass", "class TestAsyncOrphanClass", "test_top_level"])
 
     def test_no_em_dashes_in_skill_docs(self) -> None:
         """Shift-left #148: zero U+2014 em-dashes (or HTML entities) in SKILL.md and avatar/voice/dub/gpu skill docs."""

@@ -1,6 +1,6 @@
 # Gemini Skills Sync & Portability Disposition (Issue #109)
 
-Baseline: `the upstream repository` `main` (sync audit 2026-12-17).
+Baseline: `AutomatestHQ/chaos-cut` `main` (sync audit 2026-12-17).
 
 ## 1. Root `video-producer` Uniqueness & `<= 90`-File Budget
 

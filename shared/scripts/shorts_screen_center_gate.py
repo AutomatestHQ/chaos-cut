@@ -21,6 +21,15 @@ import sys
 from pathlib import Path
 from typing import Any
 
+_SCRIPT_DIR = str(Path(__file__).resolve().parent)
+if _SCRIPT_DIR not in sys.path:
+    sys.path.insert(0, _SCRIPT_DIR)
+import house_standards  # noqa: E402
+
+_STAGE_X_BOUNDS = house_standards.get("framing.screen_center_1080x1920.stage_x_bounds_px")
+_DEFAULT_STAGE_X0 = int(_STAGE_X_BOUNDS[0])
+_DEFAULT_STAGE_X1 = int(_STAGE_X_BOUNDS[1])
+
 
 def verify_symmetric_screen_center(
     bbox: tuple[int, int, int, int] | list[int],
@@ -71,8 +80,8 @@ def clamp_symmetric_mindmap_nodes(
     *,
     center_x: float = 540.0,
     center_y: float = 841.0,
-    stage_x0: int = 72,
-    stage_x1: int = 1008,
+    stage_x0: int = _DEFAULT_STAGE_X0,
+    stage_x1: int = _DEFAULT_STAGE_X1,
     inner_margin_px: int = 36,
     min_same_row_sep_px: float = 380.0,
 ) -> dict[str, Any]:

@@ -14,6 +14,8 @@ export interface AutomatestShortBeat {
   tokens: CaptionSegmentToken[];
   codeLines?: string[];
   visualProofSrc?: string;
+  showPixelCompanion?: boolean;
+  /** @deprecated Use `showPixelCompanion` instead. Retained for backward compatibility. */
   showRoboMohab?: boolean;
   roboFrames?: string[];
 }
@@ -50,6 +52,7 @@ export const AutomatestShortComposition: React.FC<AutomatestShortProps> = ({
 
   // pixel companion 6 fps one-shot (8-12 frames) settling into 0.5 Hz (2px) servo-breathing + 3.2s LED blink
   const beatLocalFrame = Math.max(0, frame - (activeBeat?.startFrame ?? 0));
+  const showCompanion = activeBeat?.showPixelCompanion ?? activeBeat?.showRoboMohab ?? false;
   const spriteCount = activeBeat?.roboFrames?.length ?? 0;
   const oneShotIdx = spriteCount > 0 ? Math.min(spriteCount - 1, Math.floor((beatLocalFrame / fps) * 6)) : 0;
   const breatheOffsetPx = Math.sin((frame / fps) * Math.PI * 2 * 0.5) * 2;
@@ -154,7 +157,7 @@ export const AutomatestShortComposition: React.FC<AutomatestShortProps> = ({
         <Img src={wordmarkPngSrc} style={{ height: 40, width: "auto", display: "block" }} />
       </div>
 
-      {activeBeat?.showRoboMohab && spriteCount > 0 && (
+      {showCompanion && spriteCount > 0 && (
         <div
           style={{
             position: "absolute",
@@ -227,7 +230,7 @@ export const AutomatestShortComposition: React.FC<AutomatestShortProps> = ({
           style={{
             position: "absolute",
             top: isSplit ? 830 : 1090,
-            left: activeBeat?.showRoboMohab && spriteCount > 0 ? 296 : 56,
+            left: showCompanion && spriteCount > 0 ? 296 : 56,
             backgroundColor: AUTOMATEST_CALIBER_V2.sapphire,
             color: "#FFFFFF",
             borderRadius: 999,
