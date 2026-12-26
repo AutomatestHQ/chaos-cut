@@ -39,84 +39,136 @@ def _tracked_paths(*prefixes: str, repo_root: Path | None = None) -> list[Path]:
         return sorted(found)
 
 
+def _iter_target_names(target: object) -> list[str]:
+    import ast
+
+    if isinstance(target, ast.Name):
+        return [target.id]
+    if isinstance(target, (ast.Tuple, ast.List)):
+        names: list[str] = []
+        for elt in target.elts:
+            names.extend(_iter_target_names(elt))
+        return names
+    if isinstance(target, ast.Starred):
+        return _iter_target_names(target.value)
+    return []
+
+
 def _find_orphan_pytest_entries(tree: object) -> list[str]:
     """Return module-level test_* functions and non-TestCase class Test* definitions skipped by unittest."""
     import ast
 
     assert isinstance(tree, ast.Module)
-    tc_names = ("TestCase", "IsolatedAsyncioTestCase")
-    testcase_aliases: set[str] = set()
-    unittest_aliases: set[str] = set()
-    case_aliases: set[str] = set()
-    for node in tree.body:
-        if isinstance(node, ast.ImportFrom):
-            mod = node.module or ""
-            if node.level == 0 and mod in ("unittest", "unittest.case"):
-                for alias in node.names:
-                    local = alias.asname or alias.name
-                    if alias.name in tc_names:
-                        testcase_aliases.add(local)
-                    elif mod == "unittest" and alias.name == "case":
-                        case_aliases.add(local)
-        elif isinstance(node, ast.Import):
-            for alias in node.names:
-                if alias.name == "unittest":
-                    unittest_aliases.add(alias.asname or "unittest")
-                elif alias.name == "unittest.case":
-                    if alias.asname:
-                        case_aliases.add(alias.asname)
-                    else:
-                        unittest_aliases.add("unittest")
+    env: dict[str, str] = {}
+    class_info: dict[str, tuple[bool, bool]] = {}
+    tc_by_mod = {
+        "unittest": ("TestCase", "IsolatedAsyncioTestCase"),
+        "unittest.case": ("TestCase",),
+        "unittest.async_case": ("IsolatedAsyncioTestCase",),
+    }
 
-    classes = {node.name: node for node in tree.body if isinstance(node, ast.ClassDef)}
+    def _clear(name: str) -> None:
+        env.pop(name, None)
+        class_info.pop(name, None)
 
     def _is_unittest_tc_attr(expr: object) -> bool:
-        if not isinstance(expr, ast.Attribute) or expr.attr not in tc_names:
+        if not isinstance(expr, ast.Attribute):
             return False
         val = expr.value
         if isinstance(val, ast.Name):
-            return val.id in unittest_aliases or val.id in case_aliases
-        if isinstance(val, ast.Attribute) and val.attr == "case" and isinstance(val.value, ast.Name):
-            return val.value.id in unittest_aliases
+            kind = env.get(val.id)
+            return (
+                (kind == "unittest" and expr.attr in tc_by_mod["unittest"])
+                or (kind == "case" and expr.attr in tc_by_mod["unittest.case"])
+                or (kind == "async_case" and expr.attr in tc_by_mod["unittest.async_case"])
+            )
+        if isinstance(val, ast.Attribute) and isinstance(val.value, ast.Name) and env.get(val.value.id) == "unittest":
+            return (
+                (val.attr == "case" and expr.attr in tc_by_mod["unittest.case"])
+                or (val.attr == "async_case" and expr.attr in tc_by_mod["unittest.async_case"])
+            )
         return False
-
-    def _inherits_testcase(name: str, seen: tuple[str, ...] = ()) -> bool:
-        if name in seen:
-            return False
-        cls = classes.get(name)
-        if cls is None:
-            return False
-        for base in cls.bases:
-            if isinstance(base, ast.Name):
-                if base.id in testcase_aliases or _inherits_testcase(base.id, (*seen, name)):
-                    return True
-            elif _is_unittest_tc_attr(base):
-                return True
-        return False
-
-    def _has_test_method(name: str, seen: tuple[str, ...] = ()) -> bool:
-        if name in seen:
-            return False
-        cls = classes.get(name)
-        if cls is None:
-            return False
-        if any(
-            isinstance(item, (ast.FunctionDef, ast.AsyncFunctionDef)) and item.name.startswith("test_")
-            for item in cls.body
-        ):
-            return True
-        return any(
-            isinstance(base, ast.Name) and _has_test_method(base.id, (*seen, name))
-            for base in cls.bases
-        )
 
     found: list[str] = []
     for node in tree.body:
-        if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef)) and node.name.startswith("test_"):
-            found.append(node.name)
-        elif isinstance(node, ast.ClassDef) and node.name.startswith("Test"):
-            if _has_test_method(node.name) and not _inherits_testcase(node.name):
+        if isinstance(node, ast.ImportFrom):
+            mod = node.module or ""
+            if node.level == 0 and mod in tc_by_mod:
+                allowed = tc_by_mod[mod]
+                for alias in node.names:
+                    if alias.name == "*":
+                        for exported in allowed:
+                            _clear(exported)
+                            env[exported] = "tc"
+                        continue
+                    local = alias.asname or alias.name
+                    _clear(local)
+                    if alias.name in allowed:
+                        env[local] = "tc"
+                    elif mod == "unittest" and alias.name in ("case", "async_case"):
+                        env[local] = alias.name
+            else:
+                for alias in node.names:
+                    if alias.name != "*":
+                        _clear(alias.asname or alias.name)
+        elif isinstance(node, ast.Import):
+            for alias in node.names:
+                if alias.name == "unittest":
+                    local = alias.asname or "unittest"
+                    _clear(local)
+                    env[local] = "unittest"
+                elif alias.name in ("unittest.case", "unittest.async_case"):
+                    if alias.asname:
+                        _clear(alias.asname)
+                        env[alias.asname] = alias.name.split(".", 1)[1]
+                    else:
+                        _clear("unittest")
+                        env["unittest"] = "unittest"
+                else:
+                    _clear(alias.asname or alias.name.split(".")[0])
+        elif isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef)):
+            _clear(node.name)
+            if node.name.startswith("test_"):
+                found.append(node.name)
+        elif isinstance(node, ast.ClassDef):
+            is_tc = False
+            has_test = any(
+                isinstance(item, (ast.FunctionDef, ast.AsyncFunctionDef)) and item.name.startswith("test_")
+                for item in node.body
+            )
+            for base in node.bases:
+                if isinstance(base, ast.Name):
+                    if env.get(base.id) == "tc":
+                        is_tc = True
+                    elif base.id in class_info:
+                        b_tc, b_test = class_info[base.id]
+                        is_tc = is_tc or b_tc
+                        has_test = has_test or b_test
+                elif _is_unittest_tc_attr(base):
+                    is_tc = True
+            _clear(node.name)
+            class_info[node.name] = (is_tc, has_test)
+            if node.name.startswith("Test") and has_test and not is_tc:
                 found.append(f"class {node.name}")
+        elif isinstance(node, ast.Assign):
+            for tgt in node.targets:
+                for name in _iter_target_names(tgt):
+                    _clear(name)
+        elif isinstance(node, (ast.AnnAssign, ast.AugAssign)):
+            for name in _iter_target_names(node.target):
+                _clear(name)
+        elif isinstance(node, ast.Delete):
+            for tgt in node.targets:
+                for name in _iter_target_names(tgt):
+                    _clear(name)
+        elif isinstance(node, (ast.For, ast.AsyncFor)):
+            for name in _iter_target_names(node.target):
+                _clear(name)
+        elif isinstance(node, (ast.With, ast.AsyncWith)):
+            for item in node.items:
+                if item.optional_vars is not None:
+                    for name in _iter_target_names(item.optional_vars):
+                        _clear(name)
     return found
 
 
@@ -312,10 +364,29 @@ class TestRepoHygiene(unittest.TestCase):
             found,
             ["class TestOrphanClass", "class TestAsyncOrphanClass", "class TestFakeAttr", "class TestInheritedOnly", "test_top_level"],
         )
-        shadowed = "class TestCase: pass\nclass TestShadowed(TestCase):\n    def test_bad(self): pass\n"
-        self.assertEqual(_find_orphan_pytest_entries(ast.parse(shadowed)), ["class TestShadowed"])
-        cycle = "class TestA(TestB):\n    def test_x(self): pass\nclass TestB(TestA): pass\n"
-        self.assertEqual(_find_orphan_pytest_entries(ast.parse(cycle)), ["class TestA", "class TestB"])
+        shadowed_cases = [
+            "class TestCase: pass\nclass TestBad(TestCase):\n    def test_x(self): pass\n",
+            "from unittest import TestCase\nclass TestCase: pass\nclass TestBad(TestCase):\n    def test_x(self): pass\n",
+            "from unittest import TestCase\nfrom fake import TestCase\nclass TestBad(TestCase):\n    def test_x(self): pass\n",
+            "from unittest import TestCase\ndef TestCase(): pass\nclass TestBad(TestCase):\n    def test_x(self): pass\n",
+            "import unittest\nunittest = object()\nclass TestBad(unittest.TestCase):\n    def test_x(self): pass\n",
+            "import unittest\nimport fake as unittest\nclass TestBad(unittest.TestCase):\n    def test_x(self): pass\n",
+            "from unittest import case as uc\nuc = object()\nclass TestBad(uc.TestCase):\n    def test_x(self): pass\n",
+            "from unittest import case as uc\nclass TestBad(uc.IsolatedAsyncioTestCase):\n    async def test_x(self): pass\n",
+            "class Base:\n    def test_bad(self): pass\nclass TestBad(Base): pass\nclass Base(unittest.TestCase): pass\n",
+        ]
+        for snippet in shadowed_cases:
+            self.assertEqual(_find_orphan_pytest_entries(ast.parse(snippet)), ["class TestBad"], msg=snippet)
+
+        valid_cases = [
+            "from unittest.async_case import IsolatedAsyncioTestCase\nclass TestOk(IsolatedAsyncioTestCase):\n    async def test_x(self): pass\n",
+            "import unittest.async_case as ac\nclass TestOk(ac.IsolatedAsyncioTestCase):\n    async def test_x(self): pass\n",
+            "import unittest.async_case\nclass TestOk(unittest.async_case.IsolatedAsyncioTestCase):\n    async def test_x(self): pass\n",
+            "from unittest import *\nclass TestOk(TestCase):\n    def test_x(self): pass\n",
+            "import unittest\nclass Base(unittest.TestCase): pass\nclass TestOk(Base):\n    def test_ok(self): pass\nclass Base: pass\n",
+        ]
+        for snippet in valid_cases:
+            self.assertEqual(_find_orphan_pytest_entries(ast.parse(snippet)), [], msg=snippet)
 
     def test_no_em_dashes_in_skill_docs(self) -> None:
         """Shift-left #148: zero U+2014 em-dashes (or HTML entities) in SKILL.md and avatar/voice/dub/gpu skill docs."""
