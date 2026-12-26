@@ -276,6 +276,8 @@ chaos-cut/
 │   ├── test_seg_studio_comprehension_and_reach_gate.py
 │   ├── test_render_undo_and_swarm_worktree.py
 │   ├── test_media_supply_chain_cve_and_xml_gate.py
+│   ├── test_auphonic_cleanroom_postprod.py
+│   ├── test_omnivoice_smartfit_dub_and_passage_scorer.py
 │   └── test_oss_demo_smoke.py
 ```
 
