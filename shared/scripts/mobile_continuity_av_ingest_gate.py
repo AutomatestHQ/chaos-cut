@@ -7,7 +7,7 @@ Validates:
   H.264/HEVC via v4l2loopback or Windows FrameServer)
 - Lossless 48 kHz PCM / libopus 1.6.1 voice-recorder & mirrorless internal-audio streams
 - Hard rejection of WhatsApp/Telegram cloud-recompressed A-roll
-- House loudness readiness (-14.0 LUFS, -1.5 dBTP, alimiter level=0) read from house-standards.json
+- House loudness readiness (target LUFS, true-peak ceiling, alimiter level=0) read from house-standards.json
 - Bounded ResumableTakeQueue (max_buffered_chunks <= 512) with SHA-256 per-chunk verification,
   resume across Wi-Fi -> USB handoff, and non-destructive conflict-copy preservation.
 
