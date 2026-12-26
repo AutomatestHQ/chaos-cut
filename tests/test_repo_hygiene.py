@@ -167,9 +167,32 @@ class TestRepoHygiene(unittest.TestCase):
                             msg=f"{wf.name}:{jname} step lacks fork-PR isolation guard: if={cond!r}",
                         )
         self.assertTrue((REPO_ROOT / ".github/workflows/release.yml").is_file(), "release.yml must exist")
+        ci_raw = (REPO_ROOT / ".github/workflows/ci.yml").read_text(encoding="utf-8")
+        ci_doc = yaml.safe_load(ci_raw)
+        self.assertEqual(ci_doc.get("permissions"), {"contents": "read"}, "ci.yml must declare workflow-level permissions: contents: read")
+        self.assertNotIn("vars.CHAOSCUT_RUNNER == 'self-hosted'", ci_raw, "ci.yml must use runner.environment == 'self-hosted' for custom runner labels")
+        self.assertNotRegex(ci_raw, r"vars\.CHAOSCUT_RUNNER\s*[!=]=\s*['\"]self-hosted['\"]", "ci.yml must not compare vars.CHAOSCUT_RUNNER literally to self-hosted")
         for doc_name in ("LICENSE", "NOTICE", "SECURITY.md", "CONTRIBUTING.md", "CODE_OF_CONDUCT.md"):
             self.assertTrue((REPO_ROOT / doc_name).is_file(), f"Missing OSS health file: {doc_name}")
         self.assertGreaterEqual((REPO_ROOT / "LICENSE").stat().st_size, 11000, "LICENSE must be full canonical Apache-2.0 text")
+
+    def test_no_orphan_module_level_pytest_functions(self) -> None:
+        """Forbid module-level def test_* functions silently skipped by unittest discovery."""
+        import ast
+
+        orphans: dict[str, list[str]] = {}
+        for p in _tracked_paths("tests", "shared/templates/automatest-launch-video/tests"):
+            if p.suffix != ".py" or not p.name.startswith("test"):
+                continue
+            tree = ast.parse(p.read_text(encoding="utf-8"), filename=str(p))
+            found = [
+                node.name
+                for node in tree.body
+                if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef)) and node.name.startswith("test_")
+            ]
+            if found:
+                orphans[p.relative_to(REPO_ROOT).as_posix()] = found
+        self.assertEqual(orphans, {}, msg=f"Orphan module-level test_* functions skipped by unittest: {orphans}")
 
     def test_no_em_dashes_in_skill_docs(self) -> None:
         """Shift-left #148: zero U+2014 em-dashes (or HTML entities) in SKILL.md and avatar/voice/dub/gpu skill docs."""

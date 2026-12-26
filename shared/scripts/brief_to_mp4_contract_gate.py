@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-# SPDX-License-Identifier: MIT
+# SPDX-License-Identifier: Apache-2.0
 """Brief-to-MP4 contract gate."""
 from __future__ import annotations
 
@@ -211,6 +211,20 @@ def audit_script_provenance_and_retime(beats: list[dict[str, Any]], fps: int = 3
 
 
 def check_scene_clutter(els: list[dict[str, Any]], stage: tuple[int, int, int, int] = DEFAULT_STAGE) -> dict[str, Any]:
+    if not isinstance(stage, (list, tuple)) or len(stage) != 4:
+        return {"ok": False, "issues": ["invalid_stage"], "group_count": 0}
+    s_nums = [_finite_num(v) for v in stage]
+    if (
+        any(x is None for x in s_nums)
+        or float(s_nums[0]) < 0.0  # type: ignore[arg-type]
+        or float(s_nums[1]) < 0.0  # type: ignore[arg-type]
+        or float(s_nums[2]) <= float(s_nums[0])  # type: ignore[arg-type]
+        or float(s_nums[3]) <= float(s_nums[1])  # type: ignore[arg-type]
+    ):
+        return {"ok": False, "issues": ["invalid_stage"], "group_count": 0}
+    if not isinstance(els, (list, tuple)):
+        return {"ok": False, "issues": ["invalid_bbox"], "group_count": 0}
+    sx0, sy0, sx1, sy1 = (float(s_nums[i]) for i in range(4))  # type: ignore[arg-type]
     n, par = len(els), list(range(len(els)))
 
     def find(x: int) -> int:
@@ -222,6 +236,8 @@ def check_scene_clutter(els: list[dict[str, Any]], stage: tuple[int, int, int, i
     boxes: list[tuple[float, float, float, float]] = []
     iss: list[str] = []
     for el in els:
+        if not isinstance(el, dict):
+            return {"ok": False, "issues": ["invalid_bbox"], "group_count": 0}
         raw_box = el.get("bbox")
         if not isinstance(raw_box, (list, tuple)) or len(raw_box) != 4:
             return {"ok": False, "issues": ["invalid_bbox"], "group_count": 0}
@@ -242,7 +258,7 @@ def check_scene_clutter(els: list[dict[str, Any]], stage: tuple[int, int, int, i
     for ix in grp.values():
         g = (min(boxes[i][0] for i in ix), min(boxes[i][1] for i in ix), max(boxes[i][2] for i in ix), max(boxes[i][3] for i in ix))
         gs.append(g)
-        if g[0] < stage[0] or g[1] < stage[1] or g[2] > stage[2] or g[3] > stage[3]:
+        if g[0] < sx0 or g[1] < sy0 or g[2] > sx1 or g[3] > sy1:
             iss.append("stage_straddle")
         if sum(len(str(els[i].get("text") or "").split()) for i in ix) > 7:
             iss.append("card_exceeds_7_words")

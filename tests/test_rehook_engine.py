@@ -211,6 +211,22 @@ class TestChaosCutRehookEngine(unittest.TestCase):
         tracks = rhk.export_remotion_rehook_tracks(minimal)
         self.assertEqual(len(tracks["rehookOverlays"]), len(minimal["rehooks"]))
 
+    def test_fps_zero_rejected_and_stage_x_respects_936_right_bound(self) -> None:
+        for bad_fps in (0, -30, False):
+            with self.assertRaises(ValueError):
+                rhk.plan_episode_rehooks(mode="automatest-shorts", speech_duration_s=36.0, fps=bad_fps)
+        self.assertEqual(rhk.STAGE_X_9X16, (144, 936))
+        self.assertLessEqual(rhk.STAGE_X_9X16[1], rhk.SAFE_BOX_9X16[2])
+        self.assertEqual((rhk.STAGE_X_9X16[0] + rhk.STAGE_X_9X16[1]) * 0.5, 540.0)
+        plan = rhk.plan_episode_rehooks(
+            mode="automatest-shorts",
+            speech_duration_s=36.0,
+            archetypes=["RHK-16", "RHK-07", "RHK-20", "RHK-15"],
+        )
+        self.assertTrue(rhk.validate_rehook_plan(plan)["ok"])
+        for ev in plan["rehooks"]:
+            self.assertLessEqual(ev["box"][2], 936)
+
 
 if __name__ == "__main__":
     unittest.main()

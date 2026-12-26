@@ -93,7 +93,7 @@ py-modules = [
   "validate_licences",
   "check_bgm_stems",
   "validate_episode_pack_completeness",
-  "stage_contract", "production_loop",
+  "stage_contract", "cartoon_creator_suite", "production_loop",
   "brief_to_mp4_contract_gate",
   "rehook_engine",
   "creative_move_gate",

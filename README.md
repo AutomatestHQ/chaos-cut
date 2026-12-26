@@ -229,6 +229,7 @@ chaos-cut/
 │   ├── test_brief_to_mp4_contract_gate.py
 │   ├── test_rehook_engine.py
 │   ├── test_production_loop.py
+│   ├── test_cartoon_creator_suite.py
 │   ├── test_rapid_catalog_layout.py
 │   ├── test_earshot_sfx.py
 │   ├── test_qa_gate_bugfixes.py
@@ -268,7 +269,7 @@ chaos-cut/
 
 ## Which Skill To Load
 
-Script and audio in the owner's own voice ("draft a script in my voice and speaking style, then generate the audio with my approved voice clone"): `skills/brand-overlay-loader/SKILL.md` then `skills/brand-overlay-loader/SKILL.md`; the render scripts and the exact ROG command sequence are in `shared/scripts/narration_render/README.md`.
+Script and audio in the owner's own voice ("draft a script in my voice and speaking style, then generate the audio with my approved voice clone"): `skills/brand-overlay-loader/SKILL.md`; the render scripts and the exact ROG command sequence are in `shared/scripts/narration_render/README.md`.
 
 The Task Router table in the top-level `SKILL.md` maps every task type to the skill(s) to load and covers every `skills/*/SKILL.md` (checked by `tests/test_skill_router.py`).
 
@@ -306,7 +307,7 @@ python3 -m unittest discover -s tests -v
 ## Field-tested stage skills
 
 `skills/` also contains 21 brand-agnostic, single-purpose stage skills proven on rendered, reviewed episodes (voice-led 1080x1920 Shorts):
-`brand-video-pipeline`, `brand-kit-manifest`, `voice-cleanup-loudness`, `loudness-mastering`, `aroll-edit-conform`, `presenter-matting`, `presenter-framing-vertical`, `word-captions-arabic-english`, `broll-fair-use-sourcing`, `asset-licences-log`, `retro-bgm-sfx`, `retro-sfx-synth`, `bgm-vocal-pocket-mix`, `remotion-vertical-short`, `short-cold-open`, `short-ending-freeze`, `end-card-stinger`, `video-qa-gate`, `external-review-triage`, `video-delivery-drive-and-publish`, `publish-metadata-preflight`. retro index, overrides and lessons:
+`brand-video-pipeline`, `brand-kit-manifest`, `voice-cleanup-loudness`, `loudness-mastering`, `aroll-edit-conform`, `presenter-matting`, `presenter-framing-vertical`, `word-captions-arabic-english`, `broll-fair-use-sourcing`, `asset-licences-log`, `retro-bgm-sfx`, `retro-sfx-synth`, `bgm-vocal-pocket-mix`, `remotion-vertical-short`, `short-cold-open`, `short-ending-freeze`, `end-card-stinger`, `video-qa-gate`, `external-review-triage`, `video-delivery-drive-and-publish`, `publish-metadata-preflight`.
 Brand-specific overrides live in the private brand overlay (`skills/brand-overlay-loader/SKILL.md`).
 <!-- END shorts-director-field-skills -->
 

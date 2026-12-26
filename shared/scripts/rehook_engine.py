@@ -58,7 +58,8 @@ FORBIDDEN_BRAND_HEXES: frozenset[str] = frozenset({
 })
 
 SAFE_BOX_9X16 = (64, 180, 936, 1500)
-STAGE_X_9X16 = (72, 1008)
+# Respects safe_zones_1080x1920.right=144 (936) symmetrically on cx=540.0; narrower than framing.screen_center_1080x1920.stage_x_bounds_px ([72, 1008]).
+STAGE_X_9X16 = (144, 936)
 COMPANION_ALCOVE_9X16 = (792, 1159, 984, 1366)
 COMPANION_LEFT_MAX_X_9X16 = 772
 SAFE_BOX_16X9_YOUTUBE = (64, 48, 1856, 984)
@@ -408,11 +409,13 @@ def _resolve_archetype(key: str) -> RehookArchetype:
 
 def _mode_defaults(mode: str, fps: int | None) -> tuple[str, int, float, float]:
     m = str(mode or "automatest-shorts").strip().lower()
+    if fps is not None and (not _is_exact_int(fps) or fps <= 0):
+        raise ValueError(f"fps must be a positive integer, got {fps!r}")
     if m in ("automatest-training", "training"):
-        return ("16:9", int(fps or 30), 28.0, 45.0)
+        return ("16:9", 30 if fps is None else fps, 28.0, 45.0)
     if m in ("automatest-launch", "launch"):
-        return ("16:9", int(fps or 60), 7.5, 10.0)
-    return ("9:16", int(fps or 30), 7.0, 9.5)
+        return ("16:9", 60 if fps is None else fps, 7.5, 10.0)
+    return ("9:16", 30 if fps is None else fps, 7.0, 9.5)
 
 
 def _compute_overlay_box(
@@ -424,8 +427,8 @@ def _compute_overlay_box(
         # Symmetric on cx = 960.0 inside YouTube-safe 1920x1080 (bottom <= 984, clearing 96px bar)
         return [560, 108, 1360, 204]
     if visual_cue in ("symmetric_ab_columns", "elimination_survivor_grid", "caliber_progress_rail"):
-        # Full-width symmetric around cx = 540.0 above companion alcove y=1159
-        return [72, 980, 1008, 1120]
+        # Full-width symmetric around cx = 540.0 inside safe_zones_1080x1920 right=144 (144..936) above alcove y=1159
+        return [STAGE_X_9X16[0], 980, STAGE_X_9X16[1], 1120]
     if companion_active:
         # Docked left of companion alcove [792, 1159, 984, 1366] (x1 <= 772) and above captions (y >= 1397)
         return [108, 1168, 768, 1264]
@@ -787,7 +790,7 @@ def validate_rehook_plan(plan: Mapping[str, Any]) -> dict[str, Any]:
             bx = [float(v) for v in box]
             if aspect == "9:16":
                 sx0, sy0, sx1, sy1 = SAFE_BOX_9X16
-                # Full-width symmetric stages may span STAGE_X_9X16 (72..1008) when centered on 540.0
+                # Full-width symmetric stages span STAGE_X_9X16 (144..936), symmetric on 540.0 within right=144 safe bound
                 full_stage_cues = {"symmetric_ab_columns", "elimination_survivor_grid", "caliber_progress_rail"}
                 min_x = STAGE_X_9X16[0] if item.get("visualCue") in full_stage_cues else sx0
                 max_x = STAGE_X_9X16[1] if item.get("visualCue") in full_stage_cues else sx1

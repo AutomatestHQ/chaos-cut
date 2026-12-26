@@ -18,8 +18,8 @@ See exact sizes: `python3 scripts/setup/fetch_models.py --list --profile all`.
 ## 1. One command (Ubuntu / Debian / Mint: primary)
 
 ```bash
-gh repo clone the upstream repository   # or: git clone https://github.com/the upstream repository
-cd video-producer
+gh repo clone AutomatestHQ/chaos-cut   # or: git clone https://github.com/AutomatestHQ/chaos-cut.git
+cd chaos-cut
 scripts/setup/bootstrap.sh --profile minimal --dry-run   # read the plan first; changes nothing
 scripts/setup/bootstrap.sh --profile minimal             # sudo steps are PRINTED, not run
 scripts/setup/bootstrap.sh --profile gpu --allow-sudo    # lets it run the printed 'sudo apt-get install' itself
@@ -50,7 +50,7 @@ It only uses sudo for `apt-get install`, and only when you pass `--allow-sudo`; 
    - No system CUDA toolkit is needed: the CUDA runtime and cuDNN come inside the wheels (media-gpu .venv: CUDA 13.2, cuDNN 9.26, driver >= 580; Nano venv: the same CUDA 13.2 / cuDNN 9.26 wheels since 2026-12-14, so driver >= 580 there too). Only the NVIDIA driver is needed (`sudo ubuntu-drivers install`, reboot, then `nvidia-smi`).
 5. **Node 24 + Remotion**: Node 24 LTS (user-local: `curl -o- https://raw.githubusercontent.com/nvm-sh/nvm/v0.40.3/install.sh | bash && nvm install 24`). Per project:
    `cp skills/remotion-vertical-short/templates/package.json <project>/remotion/ && cd <project>/remotion && npm install && npx remotion browser ensure`
-   (pins remotion 4.0.549, react 19.3.1, typescript 7.0.2). Or use a system Chrome/Chromium and set `REMOTION_BROWSER_EXECUTABLE`.
+   (pins remotion 4.0.550, react 19.3.1, typescript 7.1.2). Or use a system Chrome/Chromium and set `REMOTION_BROWSER_EXECUTABLE`.
    **Licence:** Remotion is free for individuals and companies with up to 3 people; larger teams need a company licence.
 6. **Rust + fframes** (extras): `curl --proto '=https' --tlsv1.2 -sSf https://sh.rustup.rs | sh -s -- -y --profile minimal` (stable >= 1.85, edition 2024).
    fframes 1.4.4 is a Cargo dependency of the generated crate; build with `export BINDGEN_EXTRA_CLANG_ARGS="-I$(gcc -print-file-name=include)"`. fframes is for anime characters
