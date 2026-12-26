@@ -105,6 +105,13 @@ _CSS_AT_RULE_RE = re.compile(r"@([a-z-]+)\b[^{]*\{", re.I)
 _SIMPLE_SELECTOR_RE = re.compile(r"^(?:[A-Za-z_][A-Za-z0-9_-]*|\.[A-Za-z_][A-Za-z0-9_-]*|#[A-Za-z_][A-Za-z0-9_-]*)$")
 _MEDIA_PRM_RE = re.compile(r"@media\s*\(\s*prefers-reduced-motion\s*:\s*no-preference\s*\)\s*\{", re.I)
 _CSS_ANIM_RE = re.compile(r"(?:@keyframes\b|\banimation(?:-name)?\s*:)", re.I)
+_CALIBER_DUO_LOCKUPS = {
+    "chaos-cut-lockup-light.svg": "#CBD5E1",
+    "chaos-cut-lockup-dark.svg": "#334155",
+}
+_CALIBER_DUO_FONT_FILES = frozenset({"CaliberDisplay-SemiBold.woff2", "CaliberText-Medium.woff2", "CaliberText-Regular.woff2"})
+_CALIBER_DUO_ALLOWED_DIR_FILES = _CALIBER_DUO_FONT_FILES | frozenset({"caliber-duo.css", "caliber-duo-font-manifest.json", "README.md"})
+_CALIBER_DUO_URL_RE = re.compile(r"url\(\s*(?:\"([^\"]*)\"|'([^']*)'|([^)\s\"']+))\s*\)", re.I)
 
 
 def _chan(token: str) -> int | None:
@@ -584,7 +591,10 @@ def _audit_svg_tree(
 ) -> list[str]:
     rel = svg.relative_to(root).as_posix()
     findings: list[str] = []
-    text = svg.read_text(encoding="utf-8")
+    try:
+        text = svg.read_text(encoding="utf-8")
+    except UnicodeDecodeError as exc:
+        return [f"{rel}: invalid UTF-8: {exc}"]
     try:
         tree = ET.fromstring(text)  # nosec B314 - repository brand SVGs only
     except ET.ParseError as exc:
@@ -705,7 +715,7 @@ def _read_json_dict(path: Path, label: str, findings: list[str]) -> dict | None:
     return data
 
 
-def audit_caliber_brand(root: Path = ROOT) -> list[str]:
+def audit_caliber_brand(root: Path = ROOT, *, require_caliber_duo: bool | None = None) -> list[str]:
     findings: list[str] = []
     brand_dir = root / "docs" / "brand"
 
@@ -987,6 +997,539 @@ def audit_caliber_brand(root: Path = ROOT) -> list[str]:
                     continue
                 _check_navy_dark_slab(tree, rel_p, findings)
 
+    # 7. Caliber Duo v1.0.0 wide-header lockups (assets/brand/) and bundled WOFF2 subset (shared/fonts/caliber-duo/)
+    if require_caliber_duo is None:
+        check_duo = (
+            root.resolve() == ROOT.resolve()
+            or (root / "assets" / "brand").exists()
+            or (root / "assets" / "brand").is_symlink()
+            or (root / "shared" / "fonts" / "caliber-duo").exists()
+            or (root / "shared" / "fonts" / "caliber-duo").is_symlink()
+        )
+    else:
+        check_duo = require_caliber_duo
+    if check_duo:
+        findings.extend(_audit_caliber_duo_assets(root))
+
+    return findings
+
+
+def _read_woff2_u128(data: bytes, pos: int, label: str) -> tuple[int, int] | str:
+    acc = 0
+    for i in range(5):
+        if pos >= len(data):
+            return f"truncated WOFF2 {label}"
+        b = data[pos]
+        pos += 1
+        if i == 0 and b == 0x80:
+            return f"non-minimal UIntBase128 in WOFF2 {label}"
+        if i == 4 and (b & 0x80):
+            return f"UIntBase128 overflow in WOFF2 {label}"
+        if i == 4 and acc > 0x01FFFFFF:
+            return f"UIntBase128 exceeds uint32 in WOFF2 {label}"
+        acc = (acc << 7) | (b & 0x7F)
+        if not (b & 0x80):
+            return acc, pos
+    return f"unterminated UIntBase128 in WOFF2 {label}"
+
+
+def _woff2_header_ok(data: bytes) -> str | None:
+    """Validate the full 48-byte WOFF2 header, directory, and padding in pure stdlib.
+
+    Brotli stream bytes are cryptographically locked by manifest SHA-256 so this
+    CI gate stays zero-dependency (`test_setup_selfcontained.py`).
+    """
+    if len(data) < 48 or data[:4] != b"wOF2":
+        return "invalid WOFF2 signature or truncated header"
+    (
+        _sig, flavor, length, num_tables, reserved, total_sfnt, total_comp,
+        _maj, _min, meta_off, meta_len, meta_orig, priv_off, priv_len,
+    ) = struct.unpack(">4sIIHHIIHHIIIII", data[:48])
+    if flavor not in (0x00010000, 0x4F54544F):
+        return f"invalid WOFF2 flavor 0x{flavor:08X}"
+    if length != len(data):
+        return f"WOFF2 header length {length} != actual {len(data)}"
+    if len(data) % 4 != 0:
+        return f"WOFF2 file length {len(data)} is not 4-byte aligned"
+    if reserved != 0:
+        return f"WOFF2 reserved header field must be 0, got {reserved}"
+    if num_tables <= 0:
+        return "WOFF2 has zero tables"
+    if total_sfnt <= 0 or total_comp <= 0:
+        return f"WOFF2 invalid total sizes (sfnt={total_sfnt}, comp={total_comp})"
+    pos = 48
+    for _ in range(num_tables):
+        if pos >= len(data):
+            return "truncated WOFF2 table directory"
+        flags = data[pos]
+        pos += 1
+        tag_idx = flags & 0x3F
+        if tag_idx == 63:
+            if pos + 4 > len(data):
+                return "truncated WOFF2 custom table tag"
+            pos += 4
+        orig_res = _read_woff2_u128(data, pos, "origLength")
+        if isinstance(orig_res, str):
+            return orig_res
+        _orig_len, pos = orig_res
+        tr_ver = (flags >> 6) & 0x03
+        # glyf (10) & loca (11) include transformLength when tr_ver == 0; other tables when tr_ver != 0.
+        if (tag_idx in (10, 11) and tr_ver == 0) or (tag_idx not in (10, 11) and tr_ver != 0):
+            tr_res = _read_woff2_u128(data, pos, "transformLength")
+            if isinstance(tr_res, str):
+                return tr_res
+            _tr_len, pos = tr_res
+    end_comp = pos + total_comp
+    if end_comp > len(data):
+        return f"truncated WOFF2 compressed stream ({end_comp} > {len(data)})"
+    pad = (-end_comp) % 4
+    if end_comp + pad > len(data) or any(data[end_comp : end_comp + pad]):
+        return f"invalid WOFF2 stream padding (expected {pad} zero bytes)"
+    tail = end_comp + pad
+    if meta_len == 0:
+        if meta_off != 0 or meta_orig != 0:
+            return "WOFF2 non-zero metadata offset/origLength with metaLength=0"
+    else:
+        meta_pad = (-tail) % 4
+        if tail + meta_pad > len(data) or any(data[tail : tail + meta_pad]):
+            return f"invalid WOFF2 pre-metadata padding (expected {meta_pad} zero bytes)"
+        if meta_off != tail + meta_pad or meta_off + meta_len > len(data) or meta_orig <= 0:
+            return "WOFF2 metadata block misaligned or out of bounds"
+        tail = meta_off + meta_len
+    if priv_len == 0:
+        if priv_off != 0:
+            return "WOFF2 non-zero privOffset with privLength=0"
+    else:
+        priv_pad = (-tail) % 4
+        if tail + priv_pad > len(data) or any(data[tail : tail + priv_pad]):
+            return f"invalid WOFF2 pre-private padding (expected {priv_pad} zero bytes)"
+        if priv_off != tail + priv_pad or priv_off + priv_len > len(data):
+            return "WOFF2 private block misaligned or out of bounds"
+        tail = priv_off + priv_len
+    final_pad = (-tail) % 4
+    if tail + final_pad != len(data) or any(data[tail:]):
+        return f"invalid WOFF2 trailing padding after last block ({tail} + {final_pad} != {len(data)})"
+    return None
+
+
+def _split_css_respecting_quotes(text: str, sep: str) -> tuple[list[str], bool]:
+    parts: list[str] = []
+    start = 0
+    i = 0
+    n = len(text)
+    in_quote: str | None = None
+    while i < n:
+        ch = text[i]
+        if in_quote:
+            if ch == "\\" and i + 1 < n:
+                i += 2
+                continue
+            if ch == in_quote:
+                in_quote = None
+        elif ch in ("'", '"'):
+            in_quote = ch
+        elif ch == sep:
+            parts.append(text[start:i])
+            start = i + 1
+        i += 1
+    if in_quote is not None:
+        return [], False
+    parts.append(text[start:])
+    return parts, True
+
+
+def _extract_font_face_blocks(css_clean: str) -> tuple[list[str], str, bool]:
+    """Extract top-level @font-face bodies outside CSS strings; fail closed on imbalance or nesting."""
+    bodies: list[str] = []
+    outside: list[str] = []
+    i = 0
+    n = len(css_clean)
+    in_quote: str | None = None
+    outer_depth = 0
+    at_ff_re = re.compile(r"@font-face\s*\{", re.I)
+    while i < n:
+        ch = css_clean[i]
+        if in_quote:
+            outside.append(ch)
+            if ch == "\\" and i + 1 < n:
+                outside.append(css_clean[i + 1])
+                i += 2
+                continue
+            if ch == in_quote:
+                in_quote = None
+            i += 1
+            continue
+        if ch in ("'", '"'):
+            in_quote = ch
+            outside.append(ch)
+            i += 1
+            continue
+        m = at_ff_re.match(css_clean, i)
+        if m:
+            if outer_depth != 0:
+                return [], "", False
+            j = m.end()
+            depth = 1
+            bq: str | None = None
+            while j < n and depth > 0:
+                c2 = css_clean[j]
+                if bq:
+                    if c2 == "\\" and j + 1 < n:
+                        j += 2
+                        continue
+                    if c2 == bq:
+                        bq = None
+                elif c2 in ("'", '"'):
+                    bq = c2
+                elif c2 == "{":
+                    return [], "", False
+                elif c2 == "}":
+                    depth -= 1
+                j += 1
+            if depth != 0 or bq is not None:
+                return [], "", False
+            bodies.append(css_clean[m.end() : j - 1])
+            i = j
+            continue
+        if ch == "{":
+            outer_depth += 1
+        elif ch == "}":
+            outer_depth -= 1
+            if outer_depth < 0:
+                return [], "", False
+        outside.append(ch)
+        i += 1
+    if in_quote is not None or outer_depth != 0:
+        return [], "", False
+    return bodies, "".join(outside), True
+
+
+def _svg_inline_props(el: ET.Element) -> dict[str, str]:
+    props: dict[str, str] = {}
+    for k, v in el.attrib.items():
+        lk = k.rsplit("}", 1)[-1].lower()
+        if lk in ("display", "visibility", "opacity", "fill", "fill-opacity", "stroke", "stroke-width", "stroke-opacity"):
+            props[lk] = str(v).strip()
+    raw_style = str(el.attrib.get("style") or "")
+    if raw_style:
+        no_cmt, ok = _strip_css_comments(raw_style)
+        if ok:
+            parts, qok = _split_css_respecting_quotes(no_cmt, ";")
+            if qok:
+                for part in parts:
+                    if ":" in part:
+                        pk, pv = part.split(":", 1)
+                        pk_l = pk.strip().lower()
+                        if pk_l in ("display", "visibility", "opacity", "fill", "fill-opacity", "stroke", "stroke-width", "stroke-opacity"):
+                            props[pk_l] = _CSS_IMPORTANT_RE.sub("", pv.strip()).strip()
+    return props
+
+
+def _positive_alpha(raw: str) -> bool:
+    s = str(raw or "").strip()
+    if not s:
+        return True
+    try:
+        val = float(s[:-1]) / 100.0 if s.endswith("%") else float(s)
+    except ValueError:
+        return False
+    return math.isfinite(val) and val > 0.0
+
+
+def _svg_node_hidden(props: dict[str, str]) -> bool:
+    return (
+        props.get("display", "").lower() == "none"
+        or props.get("visibility", "").lower() in ("hidden", "collapse")
+        or not _positive_alpha(props.get("opacity", "1"))
+    )
+
+
+def _element_has_visible_path(el: ET.Element, parent_hidden: bool = False) -> bool:
+    props = _svg_inline_props(el)
+    if parent_hidden or _svg_node_hidden(props):
+        return False
+    if el.tag.rsplit("}", 1)[-1] == "path":
+        if (
+            (el.attrib.get("d") or "").strip()
+            and props.get("fill", "").lower() != "none"
+            and _positive_alpha(props.get("fill-opacity", "1"))
+        ):
+            return True
+    return any(_element_has_visible_path(ch, False) for ch in el)
+
+
+def _tree_has_visible_keyline(el: ET.Element, expected_keyline: str, parent_hidden: bool = False) -> bool:
+    props = _svg_inline_props(el)
+    if parent_hidden or _svg_node_hidden(props):
+        return False
+    if (
+        el.tag.rsplit("}", 1)[-1] == "rect"
+        and props.get("stroke", "").upper() == expected_keyline
+        and _positive_stroke_width(props.get("stroke-width", ""))
+        and _positive_alpha(props.get("stroke-opacity", "1"))
+    ):
+        return True
+    return any(_tree_has_visible_keyline(ch, expected_keyline, False) for ch in el)
+
+
+def _positive_stroke_width(raw: str) -> bool:
+    s = str(raw or "").strip().lower()
+    if s.endswith("px"):
+        s = s[:-2].strip()
+    try:
+        return math.isfinite(float(s)) and float(s) > 0
+    except ValueError:
+        return False
+
+
+def _audit_caliber_duo_assets(root: Path) -> list[str]:
+    findings: list[str] = []
+    # 7a. assets/brand/ wide-header lockups
+    ab_dir = root / "assets" / "brand"
+    if ab_dir.is_symlink():
+        findings.append("assets/brand: symlink forbidden")
+    elif not ab_dir.is_dir():
+        findings.append("missing assets/brand directory")
+    else:
+        for svg_name, expected_keyline in sorted(_CALIBER_DUO_LOCKUPS.items()):
+            svg_p = ab_dir / svg_name
+            rel_p = f"assets/brand/{svg_name}"
+            if svg_p.is_symlink():
+                findings.append(f"{rel_p}: symlink forbidden")
+                continue
+            if not svg_p.is_file():
+                findings.append(f"missing {rel_p}")
+                continue
+            findings.extend(
+                _audit_svg_tree(
+                    svg_p,
+                    root,
+                    is_shaft=False,
+                    expected_product=None,
+                    require_white_tile=True,
+                    require_dual_region_lockup=False,
+                )
+            )
+            try:
+                tree = ET.fromstring(svg_p.read_text(encoding="utf-8"))  # nosec B314
+            except (UnicodeDecodeError, ET.ParseError):
+                continue
+            if tree.attrib.get("viewBox") != "0 0 876.8 240":
+                findings.append(f"{rel_p}: viewBox={tree.attrib.get('viewBox')!r}, expected '0 0 876.8 240'")
+            if tree.attrib.get("role") != "img" or tree.attrib.get("aria-label") != "Chaos Cut":
+                findings.append(f"{rel_p}: expected role='img' and aria-label='Chaos Cut'")
+            groups = [ch for ch in tree if ch.tag.rsplit("}", 1)[-1] == "g"]
+            root_hidden = _svg_node_hidden(_svg_inline_props(tree))
+            groups_with_path = [g for g in groups if _element_has_visible_path(g, root_hidden)]
+            if len(groups_with_path) < 2:
+                findings.append(f"{rel_p}: lockup missing tile/wordmark dual-region vector groups")
+            if not _tree_has_visible_keyline(tree, expected_keyline):
+                findings.append(f"{rel_p}: missing expected visible keyline stroke {expected_keyline}")
+        for extra in sorted(ab_dir.rglob("*")):
+            rel_extra = extra.relative_to(root).as_posix()
+            if extra.is_symlink():
+                findings.append(f"{rel_extra}: symlink forbidden")
+            elif extra.is_dir():
+                findings.append(f"assets/brand: unexpected subdirectory {rel_extra}")
+            elif extra.is_file() and extra.relative_to(ab_dir).as_posix() not in _CALIBER_DUO_LOCKUPS:
+                findings.append(f"assets/brand: unlisted asset {rel_extra}")
+
+    # 7b. shared/fonts/caliber-duo/ manifest, WOFF2 subset, pendingUpstream, and stylesheet
+    fd_dir = root / "shared" / "fonts" / "caliber-duo"
+    if fd_dir.is_symlink():
+        findings.append("shared/fonts/caliber-duo: symlink forbidden")
+        return findings
+    if not fd_dir.is_dir():
+        findings.append("missing shared/fonts/caliber-duo directory")
+        return findings
+    for entry in sorted(fd_dir.rglob("*")):
+        rel_entry = entry.relative_to(root).as_posix()
+        if entry.is_symlink():
+            findings.append(f"{rel_entry}: symlink forbidden")
+        elif entry.is_dir():
+            findings.append(f"shared/fonts/caliber-duo: unexpected subdirectory {rel_entry}")
+        elif entry.is_file() and entry.relative_to(fd_dir).as_posix() not in _CALIBER_DUO_ALLOWED_DIR_FILES:
+            findings.append(f"shared/fonts/caliber-duo: unlisted file {rel_entry}")
+
+    man = _read_json_dict(fd_dir / "caliber-duo-font-manifest.json", "shared/fonts/caliber-duo/caliber-duo-font-manifest.json", findings)
+    expected_faces: set[tuple[str, int, str]] = set()
+    if man is not None:
+        if man.get("schema") != "caliber-font-manifest/v1":
+            findings.append(f"caliber-duo manifest schema={man.get('schema')!r}, expected 'caliber-font-manifest/v1'")
+        if man.get("geometry") != "caliber-v1" or man.get("fontSuiteId") != "caliber-duo-v1":
+            findings.append("caliber-duo manifest geometry/fontSuiteId mismatch")
+        if man.get("license") != "MIT OR OFL-1.1":
+            findings.append(f"caliber-duo manifest license={man.get('license')!r}, expected 'MIT OR OFL-1.1'")
+        names = (man.get("namingAndCasingRule") or {}).get("canonicalNames") if isinstance(man.get("namingAndCasingRule"), dict) else {}
+        if not isinstance(names, dict) or names.get("chaos-cut") != "Chaos Cut":
+            findings.append("caliber-duo manifest canonicalNames['chaos-cut'] must be 'Chaos Cut'")
+        pending = man.get("pendingUpstream")
+        corrupt_files: set[str] = set()
+        missing_ttfs: set[str] = set()
+        if not isinstance(pending, dict):
+            findings.append("caliber-duo manifest missing or invalid pendingUpstream object")
+        else:
+            raw_corrupt = pending.get("corruptWoff2")
+            if not isinstance(raw_corrupt, list):
+                findings.append("caliber-duo manifest pendingUpstream.corruptWoff2 must be a list of objects")
+            else:
+                for item in raw_corrupt:
+                    if not isinstance(item, dict) or not isinstance(item.get("file"), str) or not item["file"].strip():
+                        findings.append("caliber-duo manifest pendingUpstream.corruptWoff2 entry must be object with non-empty 'file'")
+                    else:
+                        corrupt_files.add(item["file"].strip())
+            raw_missing = pending.get("missingTtfMasters")
+            if not isinstance(raw_missing, list):
+                findings.append("caliber-duo manifest pendingUpstream.missingTtfMasters must be a list of strings")
+            else:
+                for item in raw_missing:
+                    if not isinstance(item, str) or not item.strip():
+                        findings.append("caliber-duo manifest pendingUpstream.missingTtfMasters entry must be non-empty string")
+                    else:
+                        missing_ttfs.add(item.strip())
+        for bad_name in sorted(corrupt_files | missing_ttfs):
+            cand = _safe_contained(fd_dir, bad_name, "caliber-duo pendingUpstream", findings)
+            if cand is not None and (cand.exists() or cand.is_symlink()):
+                findings.append(f"shared/fonts/caliber-duo/{bad_name}: pendingUpstream corrupt/missing file must not be committed")
+
+        fonts_list = man.get("fonts")
+        if not isinstance(fonts_list, list):
+            findings.append("caliber-duo manifest 'fonts' must be a list")
+            fonts_list = []
+        declared_woff2: set[str] = set()
+        for fentry in fonts_list:
+            if not isinstance(fentry, dict):
+                findings.append("caliber-duo manifest contains non-object font entry")
+                continue
+            fam = fentry.get("family")
+            if not isinstance(fam, str) or not fam.strip():
+                findings.append(f"caliber-duo manifest font entry missing valid family: {fentry!r}")
+                continue
+            raw_weight = fentry.get("weight")
+            if isinstance(raw_weight, bool) or not isinstance(raw_weight, int) or not (100 <= raw_weight <= 900):
+                findings.append(f"caliber-duo manifest invalid font weight {raw_weight!r} for {fam!r}")
+                continue
+            wobj = fentry.get("woff2")
+            if not isinstance(wobj, dict):
+                findings.append(f"caliber-duo manifest font entry {fam!r} missing woff2 object")
+                continue
+            raw_fname = wobj.get("file")
+            if not isinstance(raw_fname, str) or not raw_fname.strip():
+                findings.append(f"caliber-duo manifest font entry {fam!r} missing woff2.file")
+                continue
+            fname = raw_fname.strip()
+            if fname in corrupt_files:
+                continue
+            declared_woff2.add(fname)
+            wp = _safe_contained(fd_dir, fname, f"caliber-duo:{fname}", findings)
+            if wp is None or wp.is_symlink():
+                continue
+            if not wp.is_file():
+                findings.append(f"missing shared/fonts/caliber-duo/{fname}")
+                continue
+            raw = wp.read_bytes()
+            if len(raw) != wobj.get("bytes"):
+                findings.append(f"shared/fonts/caliber-duo/{fname}: bytes={len(raw)}, expected {wobj.get('bytes')}")
+            got_sha = hashlib.sha256(raw).hexdigest()
+            if got_sha != wobj.get("sha256"):
+                findings.append(f"shared/fonts/caliber-duo/{fname}: sha256 mismatch")
+            woff_err = _woff2_header_ok(raw)
+            if woff_err:
+                findings.append(f"shared/fonts/caliber-duo/{fname}: {woff_err}")
+            expected_faces.add((fam.strip(), raw_weight, f"./{fname}"))
+        if not expected_faces:
+            findings.append("caliber-duo manifest declares no verified non-pending WOFF2 faces")
+        for disk_woff in sorted(fd_dir.glob("*.woff2")):
+            if not disk_woff.is_symlink() and disk_woff.name not in declared_woff2 and disk_woff.name not in corrupt_files:
+                findings.append(f"shared/fonts/caliber-duo/{disk_woff.name}: undeclared orphan WOFF2 file")
+
+    css_p = fd_dir / "caliber-duo.css"
+    if css_p.is_symlink():
+        findings.append("shared/fonts/caliber-duo/caliber-duo.css: symlink forbidden")
+    elif not css_p.is_file():
+        findings.append("missing shared/fonts/caliber-duo/caliber-duo.css")
+    else:
+        try:
+            css_raw = css_p.read_text(encoding="utf-8")
+        except UnicodeDecodeError as exc:
+            findings.append(f"caliber-duo.css: invalid UTF-8: {exc}")
+            return findings
+        if "SPDX-License-Identifier: MIT OR OFL-1.1" not in css_raw:
+            findings.append("caliber-duo.css: missing SPDX-License-Identifier: MIT OR OFL-1.1")
+        css_clean, css_ok = _strip_css_comments(css_raw)
+        if not css_ok:
+            findings.append("caliber-duo.css: malformed or unclosed CSS comment/string")
+        else:
+            if "\\" in css_clean:
+                findings.append("caliber-duo.css: forbidden CSS backslash escape")
+            bodies, outside_css, ff_ok = _extract_font_face_blocks(css_clean)
+            if not ff_ok:
+                findings.append("caliber-duo.css: malformed, nested, or unclosed @font-face block")
+                return findings
+            if re.search(r"@import\b", css_clean, re.I):
+                findings.append("caliber-duo.css: forbidden @import rule")
+            bad_css_uri = _find_forbidden_uri(css_clean)
+            if bad_css_uri or re.search(r"['\"]\s*//", css_clean):
+                findings.append(f"caliber-duo.css: forbidden URI scheme {bad_css_uri or '//'}")
+            if _CALIBER_DUO_URL_RE.search(outside_css):
+                findings.append("caliber-duo.css: unexpected url(...) outside @font-face")
+            seen_faces: set[tuple[str, int, str]] = set()
+            src_re = re.compile(r"^url\(\s*(?:'([^']+)'|\"([^\"]+)\"|([^)\s\"']+))\s*\)\s*format\(\s*(?:'woff2'|\"woff2\")\s*\)$", re.I)
+            fam_re = re.compile(r"^['\"]([^'\"]+)['\"]$")
+            for body in bodies:
+                parts, split_ok = _split_css_respecting_quotes(body, ";")
+                if not split_ok:
+                    findings.append("caliber-duo.css: unclosed quote in @font-face block")
+                    continue
+                decls: dict[str, str] = {}
+                bad_block = False
+                for part in parts:
+                    s = part.strip()
+                    if not s:
+                        continue
+                    if ":" not in s:
+                        findings.append(f"caliber-duo.css: malformed @font-face declaration {s!r}")
+                        bad_block = True
+                        break
+                    k, v = s.split(":", 1)
+                    key = k.strip().lower()
+                    val = v.strip()
+                    if key in decls:
+                        findings.append(f"caliber-duo.css: duplicate @font-face property {key!r}")
+                        bad_block = True
+                        break
+                    decls[key] = val
+                if bad_block:
+                    continue
+                req_keys = {"font-family", "font-weight", "font-style", "font-display", "src"}
+                if set(decls) != req_keys:
+                    findings.append(f"caliber-duo.css: @font-face properties {sorted(decls)} != {sorted(req_keys)}")
+                    continue
+                fm = fam_re.fullmatch(decls["font-family"])
+                if not fm:
+                    findings.append(f"caliber-duo.css: invalid font-family {decls['font-family']!r}")
+                    continue
+                if not re.fullmatch(r"\d{3}", decls["font-weight"]) or not (100 <= int(decls["font-weight"]) <= 900):
+                    findings.append(f"caliber-duo.css: invalid font-weight {decls['font-weight']!r}")
+                    continue
+                if decls["font-style"].lower() != "normal" or decls["font-display"].lower() != "swap":
+                    findings.append("caliber-duo.css: expected font-style: normal and font-display: swap")
+                    continue
+                sm = src_re.fullmatch(decls["src"])
+                if not sm:
+                    findings.append(f"caliber-duo.css: invalid or multi-source src {decls['src']!r}")
+                    continue
+                uval = (sm.group(1) or sm.group(2) or sm.group(3) or "").strip()
+                bad_uri = _find_forbidden_uri(uval)
+                if bad_uri or uval.startswith("//") or not uval.startswith("./") or "/" in uval[2:] or "\\" in uval or not uval.endswith(".woff2"):
+                    findings.append(f"caliber-duo.css: non-local or invalid font url({uval!r})")
+                    continue
+                face = (fm.group(1), int(decls["font-weight"]), uval)
+                if face in seen_faces:
+                    findings.append(f"caliber-duo.css: duplicate @font-face declaration {face!r}")
+                seen_faces.add(face)
+            if seen_faces != expected_faces:
+                findings.append(f"caliber-duo.css: @font-face set {sorted(seen_faces)} != manifest {sorted(expected_faces)}")
     return findings
 
 

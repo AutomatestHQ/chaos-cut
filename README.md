@@ -1,14 +1,18 @@
-![ChaosCut by Automatest](docs/brand/chaoscut-hero.svg)
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="assets/brand/chaos-cut-lockup-dark.svg" />
+  <source media="(prefers-color-scheme: light)" srcset="assets/brand/chaos-cut-lockup-light.svg" />
+  <img alt="Chaos Cut by Automatest" src="assets/brand/chaos-cut-lockup-light.svg" width="438" height="120" />
+</picture>
 
-# ChaosCut `v4.0.0` - Commercial-Safe AI Video & Studio Engine
+# Chaos Cut `v4.0.0` - Commercial-Safe AI Video & Studio Engine
 
 [![By Automatest](https://img.shields.io/badge/By-Automatest-005596?labelColor=00335C&style=flat-square)](https://www.automatest.org/) [![Caliber v2.0](https://img.shields.io/badge/Design-Caliber%20v2.0-C4162A?labelColor=00335C&style=flat-square)](docs/brand/BRAND.md)
 
-![ChaosCut Studio Pipeline](docs/brand/chaoscut-pipeline.svg)
+![Chaos Cut Studio Pipeline](docs/brand/chaoscut-pipeline.svg)
 
-**ChaosCut** by **[Automatest](https://www.automatest.org/)** (formerly *Video Producer*) is a commercial-safe, modular AI video production engine built for **6 GB VRAM Linux Mint workstations** (`<= 4.8 GB` hard stage ceiling on RTX 3060), combining **ffmpeg**, **100% permissive open-source AI** (`MIT`, `Apache-2.0`, `BSD-3-Clause`, `LGPL-2.1+`), **fframes**, **Motion Canvas**, and **Remotion** broadcast compositions.
+**Chaos Cut** by **[Automatest](https://www.automatest.org/)** (formerly *Video Producer*) is a commercial-safe, modular AI video production engine built for **6 GB VRAM Linux Mint workstations** (`<= 4.8 GB` hard stage ceiling on RTX 3060), combining **ffmpeg**, **100% permissive open-source AI** (`MIT`, `Apache-2.0`, `BSD-3-Clause`, `LGPL-2.1+`), **fframes**, **Motion Canvas**, and **Remotion** broadcast compositions.
 
-Part of the **[Automatest](https://www.automatest.org/)** engineering & creator suite alongside **[ChaosEngine](https://github.com/AutomatestHQ/chaos-engine)**, **[ChaosControl](https://github.com/AutomatestHQ/chaos-control)**, **[ChaosTerminal](https://github.com/AutomatestHQ/chaos-terminal)**, and **[SHAFT Engine](https://github.com/AutomatestHQ/shaft)**.
+Part of the **[Automatest](https://www.automatest.org/)** engineering & creator suite alongside **[Chaos Engine](https://github.com/AutomatestHQ/chaos-engine)**, **[Chaos Control](https://github.com/AutomatestHQ/chaos-control)**, **[Chaos Terminal](https://github.com/AutomatestHQ/chaos-terminal)**, and **[SHAFT Engine](https://github.com/AutomatestHQ/shaft)**.
 
 ## Setup on a new machine
 
@@ -20,7 +24,7 @@ The repo is self-contained: [docs/setup/INSTALL.md](docs/setup/INSTALL.md) (step
 
 ## Brand-Neutral Engine With Optional Brand Overlays
 
-ChaosCut ships brand-neutral. Production modes are generic output formats; brand rules, brand kits, logos and presenter assets are loaded at runtime from an optional private brand overlay (see [skills/brand-overlay-loader/SKILL.md](skills/brand-overlay-loader/SKILL.md)).
+Chaos Cut ships brand-neutral. Production modes are generic output formats; brand rules, brand kits, logos and presenter assets are loaded at runtime from an optional private brand overlay (see [skills/brand-overlay-loader/SKILL.md](skills/brand-overlay-loader/SKILL.md)).
 
 | Mode | Resolution / FPS | Skill Modules | Brand rules |
 | :--- | :--- | :--- | :--- |
@@ -39,6 +43,7 @@ chaos-cut/
 ├── README.md                                          # Architecture & CLI reference
 ├── LICENSE                                            # Apache-2.0
 ├── pyproject.toml                                     # Package v4.0.0
+├── assets/brand/                                      # Canonical Caliber v2.0 wide-header lockups (light/dark)
 ├── references/                                        # Shared SPDX, presenter clean-up & Digital Twin specs
 ├── cards/                                             # Level 1 media cards (cards/media-types) and Level 2 aspect cards (cards/aspects)
 │   ├── aspects/
@@ -68,6 +73,7 @@ chaos-cut/
 │   ├── gpu-watch/                                     # GPU/thermal watcher, VRAM-lease scheduler, fan/power governor (any device)
 │   └── rog-gpu-session/                               # One GPU job on the ROG next to llama-coder
 ├── shared/
+│   ├── fonts/caliber-duo/                             # Verified Caliber Duo v1.0.0 subset (MIT OR OFL-1.1)
 │   ├── luts/identity_hald_8.png                       # 512x512 Level-8 identity HaldCLUT base
 │   ├── remotion/
 │   │   ├── ActivePillCaption.tsx
@@ -107,6 +113,7 @@ chaos-cut/
 │   ├── test_brand_logo_authenticity.py
 │   ├── test_brand_overlay.py
 │   ├── test_caliber_brand.py
+│   ├── test_caliber_duo_fonts.py
 │   ├── test_camera_fx.py
 │   ├── test_captions_hyphen_51.py
 │   ├── test_cards.py
