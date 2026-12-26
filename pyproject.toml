@@ -141,6 +141,8 @@ py-modules = [
   "build_untainted_subagent_prompt",
   "owner_gate_harness",
   "codegraph_remotion_impact_gate",
+  "motion_primitives_and_peak_gate",
+  "seg_studio_comprehension_and_reach_gate",
 ]
 
 [project.scripts]
