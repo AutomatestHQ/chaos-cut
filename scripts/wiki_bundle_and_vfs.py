@@ -540,12 +540,21 @@ def _reject_json_constant(token: str) -> None:
     raise ValueError(f"Non-standard JSON constant rejected: {token}")
 
 
+def _no_duplicate_keys(pairs: list[tuple[str, object]]) -> dict[str, object]:
+    out: dict[str, object] = {}
+    for key, val in pairs:
+        if key in out:
+            raise ValueError(f"Duplicate JSON key rejected: {key!r}")
+        out[key] = val
+    return out
+
+
 def _read_json_object(path: Path) -> dict[str, object]:
     text, err = _read_utf8_nofollow(path)
     if err is not None:
         raise WikiBundleError(err, f"Cannot safely read JSON file: {path}")
     assert text is not None
-    data = json.loads(text, parse_constant=_reject_json_constant)
+    data = json.loads(text, parse_constant=_reject_json_constant, object_pairs_hook=_no_duplicate_keys)
     if not isinstance(data, dict):
         raise ValueError("Manifest JSON must be an object.")
     return data
@@ -562,7 +571,14 @@ def _require_str_map(raw: object, label: str) -> dict[str, str]:
     return out
 
 
+_MANIFEST_KEYS = frozenset({"raw_sources", "claims", "pillar_notes", "keep_out_terms"})
+_CLAIM_KEYS = frozenset({"claim_id", "source_name", "quote", "statement"})
+
+
 def _parse_manifest(data: dict[str, object]) -> tuple[dict[str, str], list[ClaimRecord], dict[str, dict[str, str]], list[str]]:
+    unknown = sorted(set(data) - _MANIFEST_KEYS)
+    if unknown:
+        raise ValueError(f"Unknown manifest key(s): {unknown}")
     raw_sources = _require_str_map(data.get("raw_sources"), "raw_sources")
 
     raw_claims = data.get("claims", [])
@@ -572,6 +588,9 @@ def _parse_manifest(data: dict[str, object]) -> tuple[dict[str, str], list[Claim
     for idx, item in enumerate(raw_claims):
         if not isinstance(item, dict):
             raise ValueError(f"claims[{idx}] must be an object.")
+        unknown_claim = sorted(set(item) - _CLAIM_KEYS)
+        if unknown_claim:
+            raise ValueError(f"Unknown claims[{idx}] key(s): {unknown_claim}")
         fields: dict[str, str] = {}
         for key in ("claim_id", "source_name", "quote", "statement"):
             val = item.get(key)
@@ -616,27 +635,45 @@ def main(argv: Sequence[str] | None = None) -> int:
     args = parser.parse_args(argv)
     try:
         if args.command == "ensure-layout":
+            if not args.bundle_root.strip():
+                raise ValueError("--bundle-root must be a non-empty path.")
             layout = ensure_bundle_layout(args.bundle_root)
             print(json.dumps({"ok": True, "paths": {k: str(v) for k, v in layout.items()}, "fuse_required": False}))
             return EXIT_PASS
 
         if args.command == "verify-claim":
+            if not _SAFE_CLAIM_ID.fullmatch(args.claim_id):
+                raise WikiBundleError("INVALID_CLAIM_ID", f"Unsafe claim_id: {args.claim_id!r}")
             text, err = _read_utf8_nofollow(Path(args.source))
             if err is not None:
-                print(f"ERROR: {err}: {args.source}", file=sys.stderr)
-                return EXIT_USAGE
+                raise WikiBundleError(err, f"Cannot safely read source file: {args.source}")
             assert text is not None
-            keep_out = load_keep_out_terms(args.keep_out) if args.keep_out else []
+            keep_out: list[str] = []
+            if args.keep_out is not None:
+                if not args.keep_out.strip():
+                    raise ValueError("--keep-out must be a non-empty path.")
+                ko_path = Path(args.keep_out)
+                _assert_no_symlink_root(ko_path)
+                try:
+                    os.lstat(ko_path)
+                except OSError as exc:
+                    if exc.errno == errno.ENOENT:
+                        raise WikiBundleError("KEEP_OUT_FILE_MISSING", f"Keep-out file does not exist: {ko_path}") from exc
+                    raise
+                keep_out = load_keep_out_terms(ko_path)
             claim = ClaimRecord(
                 claim_id=args.claim_id,
                 source_name=Path(args.source).name,
                 quote=args.quote,
                 statement=args.statement,
             )
-            failures = verify_claim_against_source(claim, text, keep_out)
+            failures = _find_keep_out_hits(claim.claim_id, keep_out)
+            failures.extend(verify_claim_against_source(claim, text, keep_out))
             print(json.dumps({"ok": not failures, "claim_id": claim.claim_id, "failures": failures}))
             return EXIT_PASS if not failures else EXIT_FAIL
 
+        if not args.bundle_root.strip():
+            raise ValueError("--bundle-root must be a non-empty path.")
         manifest = _read_json_object(Path(args.manifest))
         raw_sources, claims, pillar_notes, keep_out = _parse_manifest(manifest)
         res = compile_wiki_bundle(args.bundle_root, raw_sources, claims, pillar_notes, keep_out)
@@ -645,7 +682,10 @@ def main(argv: Sequence[str] | None = None) -> int:
     except WikiBundleError as exc:
         print(json.dumps({"ok": False, "code": exc.code, "error": str(exc)}))
         return EXIT_FAIL
-    except (OSError, ValueError, TypeError, RecursionError) as exc:
+    except OSError as exc:
+        print(json.dumps({"ok": False, "code": "IO_ERROR", "error": str(exc)}), file=sys.stderr)
+        return EXIT_FAIL
+    except (ValueError, TypeError, RecursionError) as exc:
         print(f"ERROR: {exc}", file=sys.stderr)
         return EXIT_USAGE
 

@@ -456,16 +456,33 @@ EXIT_FAIL = 1
 EXIT_USAGE = 2
 
 
+class _TargetReadError(ValueError):
+    """Fail-closed target read error (symlink, missing, non-regular, oversized, invalid UTF-8)."""
+
+    def __init__(self, code: str, message: str) -> None:
+        self.code = code
+        super().__init__(f"{code}: {message}")
+
+
 def _reject_json_constant(token: str) -> None:
     raise ValueError(f"BAD_INPUT:Non-standard JSON constant rejected: {token}")
+
+
+def _no_duplicate_keys(pairs: list[tuple[str, object]]) -> dict[str, object]:
+    out: dict[str, object] = {}
+    for key, val in pairs:
+        if key in out:
+            raise ValueError(f"BAD_INPUT:Duplicate JSON key rejected: {key!r}")
+        out[key] = val
+    return out
 
 
 def _read_json_list(path: Path, label: str) -> list[object]:
     text, err = _read_utf8_nofollow(path)
     if err is not None:
-        raise ValueError(f"BAD_INPUT:{err}: {path}")
+        raise _TargetReadError(err, f"Cannot safely read {label} JSON file: {path}")
     assert text is not None
-    data = json.loads(text, parse_constant=_reject_json_constant)
+    data = json.loads(text, parse_constant=_reject_json_constant, object_pairs_hook=_no_duplicate_keys)
     if not isinstance(data, list):
         raise ValueError(f"BAD_INPUT:{label} JSON must be a list.")
     return data
@@ -550,7 +567,7 @@ def main(argv: Sequence[str] | None = None) -> int:
         if args.command == "audit-comprehension":
             cues = _parse_cues(_read_json_list(Path(args.cues), "cues"))
             issues = audit_stage6_naive_viewer_comprehension(cues, glossary_terms=args.glossary_term)
-            ok = not any(issue.severity == "BLOCKER" for issue in issues)
+            ok = not any(issue.severity in ("BLOCKER", "MAJOR") for issue in issues)
             print(json.dumps({"ok": ok, "issues": [asdict(i) for i in issues]}))
             return EXIT_PASS if ok else EXIT_FAIL
 
@@ -567,22 +584,27 @@ def main(argv: Sequence[str] | None = None) -> int:
             return EXIT_PASS if ok else EXIT_FAIL
 
         if args.command == "probe-plan":
-            try:
-                plan = build_safe_media_probe_plan(args.url)
-            except ValueError as exc:
-                print(json.dumps({"ok": False, "error": str(exc)}))
-                return EXIT_FAIL
+            plan = build_safe_media_probe_plan(args.url)
             print(json.dumps({"ok": True, **asdict(plan)}))
             return EXIT_PASS
 
-        try:
-            validate_shortlink_redirect(args.source_url, args.target_url)
-        except ValueError as exc:
-            print(json.dumps({"ok": False, "error": str(exc)}))
-            return EXIT_FAIL
+        validate_shortlink_redirect(args.source_url, args.target_url)
         print(json.dumps({"ok": True}))
         return EXIT_PASS
-    except (OSError, ValueError, TypeError, RecursionError) as exc:
+    except _TargetReadError as exc:
+        print(json.dumps({"ok": False, "code": exc.code, "error": str(exc)}))
+        return EXIT_FAIL
+    except OSError as exc:
+        print(json.dumps({"ok": False, "code": "IO_ERROR", "error": str(exc)}), file=sys.stderr)
+        return EXIT_FAIL
+    except ValueError as exc:
+        msg = str(exc)
+        if msg.startswith(("SSRF_BLOCKED:", "BAD_INPUT:")) and args.command in ("probe-plan", "validate-redirect"):
+            print(json.dumps({"ok": False, "error": msg}))
+            return EXIT_FAIL
+        print(f"ERROR: {msg}", file=sys.stderr)
+        return EXIT_USAGE
+    except (TypeError, RecursionError) as exc:
         print(f"ERROR: {exc}", file=sys.stderr)
         return EXIT_USAGE
 

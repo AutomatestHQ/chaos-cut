@@ -7,6 +7,7 @@ from __future__ import annotations
 import io
 import json
 import os
+import subprocess
 import sys
 import tempfile
 import unittest
@@ -272,6 +273,117 @@ class TestWikiBundleAndVfs(unittest.TestCase):
                 rc = main(["compile", "--bundle-root", str(Path(tmp) / "sym-out"), "--manifest", str(sym_manifest)])
             self.assertEqual(rc, 1)
             self.assertEqual(json.loads(out.getvalue())["code"], "SYMLINK_PATH_FORBIDDEN")
+
+            # Empty --bundle-root must fail closed instead of writing into CWD.
+            err = io.StringIO()
+            with redirect_stderr(err):
+                rc = main(["ensure-layout", "--bundle-root", ""])
+            self.assertEqual(rc, 2)
+            err = io.StringIO()
+            with redirect_stderr(err):
+                rc = main(["compile", "--bundle-root", "   ", "--manifest", str(manifest)])
+            self.assertEqual(rc, 2)
+
+            # verify-claim --keep-out must fail closed on missing, empty, symlink, hit, and bad claim_id.
+            ko = Path(tmp) / "keep-out.txt"
+            ko.write_text("embargoed\n", encoding="utf-8")
+            out = io.StringIO()
+            with redirect_stdout(out):
+                rc = main([
+                    "verify-claim", "--source", str(src), "--claim-id", "C3",
+                    "--quote", "Zero FUSE dependency", "--statement", "Contains embargoed term.",
+                    "--keep-out", str(ko),
+                ])
+            self.assertEqual(rc, 1)
+            self.assertTrue(any(f.startswith("KEEP_OUT_TERM_HIT:") for f in json.loads(out.getvalue())["failures"]))
+
+            out = io.StringIO()
+            with redirect_stdout(out):
+                rc = main([
+                    "verify-claim", "--source", str(src), "--claim-id", "C4",
+                    "--quote", "Zero FUSE dependency", "--statement", "ok",
+                    "--keep-out", str(Path(tmp) / "missing-ko.txt"),
+                ])
+            self.assertEqual(rc, 1)
+            self.assertEqual(json.loads(out.getvalue())["code"], "KEEP_OUT_FILE_MISSING")
+
+            err = io.StringIO()
+            with redirect_stderr(err):
+                rc = main([
+                    "verify-claim", "--source", str(src), "--claim-id", "C5",
+                    "--quote", "Zero FUSE dependency", "--statement", "ok",
+                    "--keep-out", "",
+                ])
+            self.assertEqual(rc, 2)
+
+            sym_ko = Path(tmp) / "sym-ko.txt"
+            os.symlink(ko, sym_ko)
+            out = io.StringIO()
+            with redirect_stdout(out):
+                rc = main([
+                    "verify-claim", "--source", str(src), "--claim-id", "C6",
+                    "--quote", "Zero FUSE dependency", "--statement", "ok",
+                    "--keep-out", str(sym_ko),
+                ])
+            self.assertEqual(rc, 1)
+            self.assertEqual(json.loads(out.getvalue())["code"], "SYMLINK_TARGET_FORBIDDEN")
+
+            sym_src = Path(tmp) / "sym-src.md"
+            os.symlink(src, sym_src)
+            out = io.StringIO()
+            with redirect_stdout(out):
+                rc = main([
+                    "verify-claim", "--source", str(sym_src), "--claim-id", "C7",
+                    "--quote", "Zero FUSE dependency", "--statement", "ok",
+                ])
+            self.assertEqual(rc, 1)
+            self.assertEqual(json.loads(out.getvalue())["code"], "SYMLINK_PATH_FORBIDDEN")
+
+            out = io.StringIO()
+            with redirect_stdout(out):
+                rc = main([
+                    "verify-claim", "--source", str(src), "--claim-id", "bad\nid",
+                    "--quote", "Zero FUSE dependency", "--statement", "ok",
+                ])
+            self.assertEqual(rc, 1)
+            self.assertEqual(json.loads(out.getvalue())["code"], "INVALID_CLAIM_ID")
+
+            # Duplicate keys, unknown manifest/claim keys, NaN constants, and claim verification failures fail closed.
+            for raw_bad in (
+                '{"raw_sources": {"a.md": "embargoed", "a.md": "clean"}}',
+                '{"raw_sources": {"a.md": "ok"}, "keep_out": ["embargoed"]}',
+                '{"raw_sources": {"a.md": "ok"}, "claims": [{"claim_id": "C1", "source_name": "a.md", "quote": "ok", "statement": "ok", "extra": "x"}]}',
+                '{"raw_sources": {"a.md": "ok"}, "x": NaN}',
+            ):
+                m_bad = Path(tmp) / "m_bad.json"
+                m_bad.write_text(raw_bad, encoding="utf-8")
+                err = io.StringIO()
+                with redirect_stderr(err):
+                    rc = main(["compile", "--bundle-root", str(Path(tmp) / "m-bad-out"), "--manifest", str(m_bad)])
+                self.assertEqual(rc, 2, raw_bad)
+
+            m_fail = Path(tmp) / "m_fail.json"
+            m_fail.write_text(json.dumps({
+                "raw_sources": {"a.md": "clean text"},
+                "claims": [{"claim_id": "C1", "source_name": "a.md", "quote": "absent quote", "statement": "bad"}],
+            }), encoding="utf-8")
+            out = io.StringIO()
+            with redirect_stdout(out):
+                rc = main(["compile", "--bundle-root", str(Path(tmp) / "m-fail-out"), "--manifest", str(m_fail)])
+            self.assertEqual(rc, 1)
+            self.assertEqual(json.loads(out.getvalue())["code"], "CLAIM_VERIFICATION_FAILED")
+
+            # Subprocess smoke verifies __main__ guard under package invocation.
+            sub_root = Path(tmp) / "sub-bundle"
+            proc = subprocess.run(
+                [sys.executable, "-m", "scripts.wiki_bundle_and_vfs", "ensure-layout", "--bundle-root", str(sub_root)],
+                cwd=str(Path(__file__).resolve().parents[1]),
+                capture_output=True,
+                text=True,
+                check=False,
+            )
+            self.assertEqual(proc.returncode, 0, proc.stderr)
+            self.assertTrue(json.loads(proc.stdout)["ok"])
 
 
 if __name__ == "__main__":
