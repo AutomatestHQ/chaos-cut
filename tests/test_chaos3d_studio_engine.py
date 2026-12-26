@@ -1,0 +1,131 @@
+#!/usr/bin/env python3
+# SPDX-License-Identifier: Apache-2.0
+"""Unit tests for Chaos Cut Chaos3D Studio Engine: WT/NM, SVG/VOX->3D, GLB 2.0, and 5 px halo-free RGBA."""
+from __future__ import annotations
+
+import json
+from pathlib import Path
+import struct
+import sys
+import unittest
+
+ROOT = Path(__file__).resolve().parents[1]
+SCRIPT_DIR = str(ROOT / "shared" / "scripts")
+if SCRIPT_DIR not in sys.path:
+    sys.path.insert(0, SCRIPT_DIR)
+
+import chaos3d_studio_engine as eng  # noqa: E402
+
+
+class Chaos3dStudioEngineTests(unittest.TestCase):
+    def test_watertight_primitives_placement_and_rollback(self) -> None:
+        base = eng.make_bevel_prism(4.0, 4.0, 0.5, 0.4, name="base")
+        pillar = eng.make_cyl(0.8, 2.0, segs=16, name="pillar").on(base).align("x", "center", 0.0)
+        self.assertEqual(base.audit_manifold(), {"WT": "ok", "NM": 0, "euler": 2})
+        self.assertEqual(pillar.audit_manifold(), {"WT": "ok", "NM": 0, "euler": 2})
+        self.assertAlmostEqual(pillar.aabb()[0][2], base.aabb()[1][2], places=6)
+        top_cap = eng.make_box(1.0, 1.0, 1.0).on(pillar, gap=0.35)
+        self.assertAlmostEqual(top_cap.clearance_to(pillar), 0.35, places=6)
+
+        tainted = eng.Mesh3D("bad", base.vertices, base.faces, boolean_approximate=True)
+        with self.assertRaises(eng.StudioRollbackError) as ctx:
+            tainted.assert_strict()
+        self.assertEqual(ctx.exception.exit_code, 3)
+
+        bad_idx = eng.Mesh3D("oob", base.vertices, ((0, 1, 999),))
+        self.assertEqual(bad_idx.audit_manifold()["WT"], "fail")
+
+    def test_svg_plate_extruder_concave_and_xxe_block(self) -> None:
+        svg = '<svg xmlns="http://www.w3.org/2000/svg"><polygon points="0,0 120,0 120,80 0,80"/></svg>'
+        plate = eng.extrude_svg_plate(svg, 0.3)
+        self.assertEqual(plate.audit_manifold()["WT"], "ok")
+
+        # Concave L-shape verifies ear-clipping produces watertight solid
+        concave = (
+            '<svg xmlns="http://www.w3.org/2000/svg">'
+            '<polygon points="0,0 100,0 100,40 40,40 40,100 0,100"/></svg>'
+        )
+        l_plate = eng.extrude_svg_plate(concave, 0.25)
+        self.assertEqual(l_plate.audit_manifold(), {"WT": "ok", "NM": 0, "euler": 2})
+
+        xxe_svg = '<!DOCTYPE svg [<!ENTITY xxe SYSTEM "file:///etc/passwd">]><svg><polygon points="0,0 1,0 1,1"/></svg>'
+        with self.assertRaises(eng.StudioRollbackError) as ctx:
+            eng.extrude_svg_plate(xxe_svg, 0.3)
+        self.assertEqual(ctx.exception.code, "SVG_XXE_FORBIDDEN")
+
+    def test_vox_v150_mesher_truncation_guard_and_glb_v2_container(self) -> None:
+        vox_blob = eng.encode_vox_v150([(0, 0, 0, 1), (1, 0, 0, 1), (0, 1, 0, 2)], (2, 2, 1))
+        vmesh = eng.mesh_from_vox_v150(vox_blob, pitch=0.5)
+        self.assertEqual(vmesh.audit_manifold()["WT"], "ok")
+        self.assertEqual(vmesh.audit_manifold()["NM"], 0)
+
+        with self.assertRaises(eng.StudioRollbackError):
+            eng.mesh_from_vox_v150(vox_blob[:-2])
+
+        glb = eng.export_glb_v2([vmesh])
+        magic, ver, total_len = struct.unpack_from("<3I", glb, 0)
+        self.assertEqual(magic, 0x46546C67)
+        self.assertEqual(ver, 2)
+        self.assertEqual(total_len, len(glb))
+        json_len, json_type = struct.unpack_from("<2I", glb, 12)
+        self.assertEqual(json_type, 0x4E4F534A)
+        doc = json.loads(glb[20 : 20 + json_len].decode("utf-8").strip())
+        self.assertFalse(doc["asset"]["extras"]["boolean_approximate"])
+        self.assertEqual(doc["asset"]["extras"]["spdx"], "Apache-2.0")
+        bin_len, bin_type = struct.unpack_from("<2I", glb, 20 + json_len)
+        self.assertEqual(bin_type, 0x004E4942)
+        self.assertEqual(doc["buffers"][0]["byteLength"], bin_len)
+
+    def test_zero_gpu_turntable_5px_halo_free_rgba_and_svg(self) -> None:
+        cube = eng.make_box(2.0, 2.0, 2.0, color_rgb=(196, 22, 42))
+        png_bytes, rgba = eng.render_turntable_frame_rgba_png([cube], width=96, height=96, halo_dilation_px=5)
+        self.assertTrue(png_bytes.startswith(b"\x89PNG\r\n\x1a\n"))
+
+        border_transparent_checked = 0
+        for y in range(1, 95):
+            for x in range(1, 95):
+                idx = y * 96 + x
+                if rgba[idx * 4 + 3] == 0:
+                    adj_opaque = any(
+                        rgba[(ny * 96 + nx) * 4 + 3] > 0
+                        for nx, ny in ((x - 1, y), (x + 1, y), (x, y - 1), (x, y + 1))
+                    )
+                    if adj_opaque:
+                        border_transparent_checked += 1
+                        rgb_sum = rgba[idx * 4] + rgba[idx * 4 + 1] + rgba[idx * 4 + 2]
+                        self.assertGreater(rgb_sum, 0, "Transparent silhouette neighbor left with 0,0,0 black halo")
+        self.assertGreater(border_transparent_checked, 20)
+
+        svg = eng.render_wireframe_svg([cube])
+        self.assertIn('width="1200" height="900"', svg)
+
+    def test_house_standards_symmetric_stage_alcove_and_spdx_gates(self) -> None:
+        self.assertEqual(eng.STAGE_CENTER, (540.0, 960.0))
+        self.assertEqual(eng.STAGE_SAFE_BOUNDS, (144, 339, 936, 1581))
+        self.assertEqual(eng.COMPANION_ALCOVE_MAX_X, 772)
+
+        for bad_spdx in ("GPL-3.0-or-later", "AGPL-3.0", "GPLv3", "CC-BY-NC-4.0", "UNVERIFIED", "NOASSERTION", ""):
+            with self.assertRaises(eng.StudioRollbackError, msg=bad_spdx):
+                eng.assert_commercial_spdx_clean(bad_spdx)
+        for ok_spdx in ("Apache-2.0", "MIT", "LGPL-2.1-only"):
+            eng.assert_commercial_spdx_clean(ok_spdx)
+
+        ok = eng.assert_stage_and_alcove_layout((160, 420, 740, 1280), companion_alcove_active=True)
+        self.assertTrue(ok["ok"])
+        # Strictly below companion alcove (y0 >= 1351) should not falsely collide
+        below = eng.assert_stage_and_alcove_layout((160, 1400, 900, 1520), companion_alcove_active=True)
+        self.assertTrue(below["ok"])
+        with self.assertRaises(eng.StudioRollbackError):
+            eng.assert_stage_and_alcove_layout((143, 420, 740, 900), companion_alcove_active=True)
+        with self.assertRaises(eng.StudioRollbackError):
+            eng.assert_stage_and_alcove_layout((200, 900, 937, 1100), companion_alcove_active=False)
+        with self.assertRaises(eng.StudioRollbackError):
+            eng.assert_stage_and_alcove_layout((200, 900, 860, 1300), companion_alcove_active=True)
+        with self.assertRaises(eng.StudioRollbackError):
+            eng.assert_stage_and_alcove_layout(
+                (160, 420, 600, 900), mentioned_logos=["sega"], rendered_logos=["sega", "nintendo"]
+            )
+
+
+if __name__ == "__main__":
+    unittest.main()
