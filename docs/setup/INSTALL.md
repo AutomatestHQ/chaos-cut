@@ -101,11 +101,11 @@ This consolidates the modular skills into 17 bundles (<= 80 files each), dedupli
 All jobs in `.github/workflows/ci.yml` resolve their runner via:
 
 ```yaml
-runs-on: ${{ vars.CHAOSCUT_RUNNER || 'ubuntu-latest' }}
+runs-on: ${{ (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository) && vars.CHAOSCUT_RUNNER || 'ubuntu-latest' }}
 ```
 
-- When the repository variable `CHAOSCUT_RUNNER` is unset, jobs run on GitHub-hosted `ubuntu-latest`.
-- If hosted-runner spending limits block CI runs, set repository variable `CHAOSCUT_RUNNER` (for example `self-hosted`) under **Settings -> Secrets and variables -> Actions -> Variables** to fail over to a self-hosted runner using isolated per-job venvs.
+- When the repository variable `CHAOSCUT_RUNNER` is unset, jobs run on GitHub-hosted `ubuntu-latest`. Fork PRs always stay isolated on `ubuntu-latest`.
+- If hosted-runner spending limits block CI runs, the repository owner may set repository variable `CHAOSCUT_RUNNER` (for example `self-hosted` for a registered workstation runner such as `rog-chaoscut`) under **Settings -> Secrets and variables -> Actions -> Variables** to fail over to a self-hosted runner using isolated per-job venvs. Unsetting `CHAOSCUT_RUNNER` reverts immediately to `ubuntu-latest`.
 
 ## 9. Cleaning up models and caches
 

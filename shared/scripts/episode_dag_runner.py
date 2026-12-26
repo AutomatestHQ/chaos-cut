@@ -52,6 +52,16 @@ import worktree_symlink_guard  # noqa: E402
 DEFAULT_QUEUE_LOCK = Path.home() / ".cache" / "chaos-cut" / "episode_queue.lock"
 
 
+def build_presenter_4node_grade_vf() -> str:
+    """Return canonical 0/0 10/16-bit 4-node FFmpeg grade chain targeting 118..123 deg skin hue (delegates to selfie_cam_restore)."""
+    scr_dir = str(REPO_ROOT / "skills/selfie-cam-restore/scripts")
+    if scr_dir not in sys.path:
+        sys.path.insert(0, scr_dir)
+    import selfie_cam_restore as scr_mod  # noqa: E402
+
+    return scr_mod.build_4node_grade_vf(include_finish=False)
+
+
 class EpisodeQueueLock:
     """Process-wide exclusive `flock` serializing multi-episode `run-pack` invocations on shared ROG hardware."""
 
@@ -708,8 +718,6 @@ def _run_episode_pack_body(
                     compute_backend=comp_dev,
                 )
             # Apply A0 low-frequency shadow delight + 0/0 16-bit 4-node skin-line grade via sampled subprocesses
-            import produce_unified_episode as pue_mod  # noqa: E402
-
             _run_sampled(
                 "a0_delight",
                 [
@@ -722,7 +730,7 @@ def _run_episode_pack_body(
                 backend="a0-delight-yuv444p10le",
                 compute_backend="cpu",
             )
-            grade_vf = pue_mod.build_presenter_4node_grade_vf()
+            grade_vf = build_presenter_4node_grade_vf()
             _run_sampled(
                 "presenter_4node_grade",
                 [

@@ -26,14 +26,14 @@ export interface AutomatestShortProps {
   beats: AutomatestShortBeat[];
 }
 
-export const AUTOMATEST_BRAND_V11 = {
-  blue: "#005596",
-  red: "#C4162A",
-  deepBlue: "#162033",
-  nightNavy: "#0F172A",
-  signalAmber: "#FFFFFF",
-  captionGold: "#CBD5E1",
-  teal: "#334155",
+export const AUTOMATEST_CALIBER_V2 = {
+  sapphire: "#005596",
+  garnet: "#C4162A",
+  elevatedSurface: "#162033",
+  obsidianCanvas: "#0F172A",
+  calmCanvas: "#FFFFFF",
+  mutedSlate: "#CBD5E1",
+  hairlineSlate: "#334155",
 } as const;
 
 export const AutomatestShortComposition: React.FC<AutomatestShortProps> = ({
@@ -60,7 +60,7 @@ export const AutomatestShortComposition: React.FC<AutomatestShortProps> = ({
       style={{
         width: 1080,
         height: 1920,
-        background: `linear-gradient(180deg, ${AUTOMATEST_BRAND_V11.deepBlue} 0%, ${AUTOMATEST_BRAND_V11.nightNavy} 100%)`,
+        background: `linear-gradient(180deg, ${AUTOMATEST_CALIBER_V2.elevatedSurface} 0%, ${AUTOMATEST_CALIBER_V2.obsidianCanvas} 100%)`,
         overflow: "hidden",
       }}
     >
@@ -97,7 +97,7 @@ export const AutomatestShortComposition: React.FC<AutomatestShortProps> = ({
               left: 0,
               width: 1080,
               height: 8,
-              background: `linear-gradient(90deg, ${AUTOMATEST_BRAND_V11.blue} 0%, ${AUTOMATEST_BRAND_V11.signalAmber} 100%)`,
+              background: `linear-gradient(90deg, ${AUTOMATEST_CALIBER_V2.sapphire} 0%, ${AUTOMATEST_CALIBER_V2.calmCanvas} 100%)`,
             }}
           />
           <div
@@ -107,7 +107,7 @@ export const AutomatestShortComposition: React.FC<AutomatestShortProps> = ({
               left: 0,
               width: 1080,
               height: 956,
-              backgroundColor: AUTOMATEST_BRAND_V11.nightNavy,
+              backgroundColor: AUTOMATEST_CALIBER_V2.obsidianCanvas,
               padding: "36px 56px",
               boxSizing: "border-box",
             }}
@@ -116,9 +116,9 @@ export const AutomatestShortComposition: React.FC<AutomatestShortProps> = ({
               <div
                 dir="ltr"
                 style={{
-                  backgroundColor: AUTOMATEST_BRAND_V11.deepBlue,
+                  backgroundColor: AUTOMATEST_CALIBER_V2.elevatedSurface,
                   borderRadius: 18,
-                  border: `2px solid ${AUTOMATEST_BRAND_V11.blue}`,
+                  border: `2px solid ${AUTOMATEST_CALIBER_V2.sapphire}`,
                   padding: "26px 30px",
                   fontFamily: "'JetBrains Mono', monospace",
                   fontSize: 30,
@@ -133,7 +133,7 @@ export const AutomatestShortComposition: React.FC<AutomatestShortProps> = ({
             ) : activeBeat?.visualProofSrc ? (
               <Img
                 src={activeBeat.visualProofSrc}
-                style={{ width: "100%", height: "100%", objectFit: "contain", backgroundColor: AUTOMATEST_BRAND_V11.nightNavy, borderRadius: 18 }}
+                style={{ width: "100%", height: "100%", objectFit: "contain", backgroundColor: AUTOMATEST_CALIBER_V2.obsidianCanvas, borderRadius: 18 }}
               />
             ) : null}
           </div>
@@ -164,7 +164,7 @@ export const AutomatestShortComposition: React.FC<AutomatestShortProps> = ({
             height: 220,
             borderRadius: 18,
             backgroundColor: "rgba(15, 23, 42, 0.92)",
-            border: `3px solid ${isLedBlink ? AUTOMATEST_BRAND_V11.signalAmber : AUTOMATEST_BRAND_V11.blue}`,
+            border: `3px solid ${isLedBlink ? AUTOMATEST_CALIBER_V2.calmCanvas : AUTOMATEST_CALIBER_V2.sapphire}`,
             overflow: "hidden",
             transform: `translateY(${breatheOffsetPx}px)`,
           }}
@@ -186,7 +186,7 @@ export const AutomatestShortComposition: React.FC<AutomatestShortProps> = ({
             right: 162,
             backgroundColor: "rgba(15, 23, 42, 0.95)",
             borderRadius: 16,
-            border: `2px solid ${AUTOMATEST_BRAND_V11.blue}`,
+            border: `2px solid ${AUTOMATEST_CALIBER_V2.sapphire}`,
             padding: "18px 28px",
           }}
         >
@@ -208,7 +208,7 @@ export const AutomatestShortComposition: React.FC<AutomatestShortProps> = ({
                   style={{
                     direction: "ltr",
                     unicodeBidi: "isolate",
-                    color: AUTOMATEST_BRAND_V11.captionGold,
+                    color: AUTOMATEST_CALIBER_V2.mutedSlate,
                   }}
                 >
                   {tok.value}
@@ -228,7 +228,7 @@ export const AutomatestShortComposition: React.FC<AutomatestShortProps> = ({
             position: "absolute",
             top: 1090,
             left: activeBeat?.showRoboMohab && spriteCount > 0 ? 296 : 56,
-            backgroundColor: AUTOMATEST_BRAND_V11.blue,
+            backgroundColor: AUTOMATEST_CALIBER_V2.sapphire,
             color: "#FFFFFF",
             borderRadius: 999,
             padding: "10px 26px",

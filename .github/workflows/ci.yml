@@ -500,6 +500,11 @@ jobs:
             case "$f" in *remotion.config.ts) ;; *) cp "$f" "$D/src/";; esac
           done
           cp skills/presenter-framing-vertical/templates/*.tsx skills/short-cold-open/templates/ColdOpen.tsx skills/end-card-stinger/templates/EndCard.tsx skills/motion-graphics-beats/templates/Beats.tsx "$D/src/"
+          mkdir -p "$D/src/shared/remotion" "$D/src/shared/remotion-template" "$D/src/shared/brand-logos"
+          cp shared/remotion/*.tsx "$D/src/shared/remotion/"
+          cp shared/remotion-template/*.tsx "$D/src/shared/remotion-template/"
+          cp shared/brand-logos/registry.json "$D/src/shared/brand-logos/registry.json"
+          cp shared/house-standards.json "$D/src/shared/house-standards.json"
           cp shared/house-standards.json "$D/public/brand/house-standards.json"
           cp skills/brand-kit-manifest/templates/brand-kit.example.json "$D/public/brand/brand-kit.json"
           cp skills/remotion-vertical-short/templates/storyboard.example.json "$D/public/data/storyboard.json"
@@ -623,6 +628,11 @@ jobs:
             case "$f" in *remotion.config.ts) ;; *) cp "$f" "$D/src/";; esac
           done
           cp skills/presenter-framing-vertical/templates/*.tsx skills/short-cold-open/templates/ColdOpen.tsx skills/end-card-stinger/templates/EndCard.tsx skills/motion-graphics-beats/templates/Beats.tsx "$D/src/"
+          mkdir -p "$D/src/shared/remotion" "$D/src/shared/remotion-template" "$D/src/shared/brand-logos"
+          cp shared/remotion/*.tsx "$D/src/shared/remotion/"
+          cp shared/remotion-template/*.tsx "$D/src/shared/remotion-template/"
+          cp shared/brand-logos/registry.json "$D/src/shared/brand-logos/registry.json"
+          cp shared/house-standards.json "$D/src/shared/house-standards.json"
           cp shared/house-standards.json "$D/public/brand/house-standards.json"
           cp skills/brand-kit-manifest/templates/brand-kit.example.json "$D/public/brand/brand-kit.json"
           cp skills/remotion-vertical-short/templates/storyboard.example.json "$D/public/data/storyboard.json"

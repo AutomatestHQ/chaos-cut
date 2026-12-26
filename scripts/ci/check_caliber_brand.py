@@ -91,6 +91,11 @@ _FORBIDDEN_URI_SCHEMES = ("javascript:", "vbscript:", "data:", "http://", "https
 _WS_CTRL_RE = re.compile(r"[\s\x00-\x1f]+")
 _HEX_RE = re.compile(r"(?<![0-9A-Za-z])#([0-9A-Fa-f]{8}|[0-9A-Fa-f]{6}|[0-9A-Fa-f]{3})(?![0-9A-Za-z])")
 _RGB_RE = re.compile(r"rgba?\(\s*(\d+(?:\.\d+)?%?)(?:,\s*|\s+)(\d+(?:\.\d+)?%?)(?:,\s*|\s+)(\d+(?:\.\d+)?%?)(?:[^)]*)\)", re.I)
+_RGB_KEY_RE = re.compile(
+    r"(?:rgb|colou?r|plate|bg|background|surface|line|border|primary|secondary|accent|fill|stroke|ink|text|shadow|gold|hot|bad|good|info|glow|swatch|palette|stop|gradient)",
+    re.I,
+)
+_RGB_CSV_RE = re.compile(r"^\s*(\d+(?:\.\d+)?)\s*,\s*(\d+(?:\.\d+)?)\s*,\s*(\d+(?:\.\d+)?)(?:\s*,\s*\d+(?:\.\d+)?)?\s*$")
 _HSL_RE = re.compile(r"hsla?\(\s*(\d+(?:\.\d+)?)(?:deg)?(?:,\s*|\s+)(\d+(?:\.\d+)?)%(?:,\s*|\s+)(\d+(?:\.\d+)?)%(?:[^)]*)\)", re.I)
 _CSS_CLASS_RULE_RE = re.compile(r"\.([A-Za-z_][A-Za-z0-9_-]*)\s*\{([^}]*)\}")
 _CSS_DECL_RE = re.compile(r"\b(width|height|fill)\s*:\s*([^;]+)", re.I)
@@ -121,6 +126,42 @@ def _extract_colors(text: str) -> set[str]:
         lit = max(0.0, min(1.0, float(m.group(3)) / 100.0))
         r, g, b = colorsys.hls_to_rgb(hue, lit, sat)
         out.add(f"#{int(round(r * 255)):02X}{int(round(g * 255)):02X}{int(round(b * 255)):02X}")
+    return out
+
+
+def _rgb_byte(val: object) -> int | None:
+    if isinstance(val, bool) or not isinstance(val, (int, float)):
+        return None
+    fval = float(val)
+    if not (0.0 <= fval <= 255.0):
+        return None
+    return int(round(fval))
+
+
+def _extract_json_rgb_colors(obj: object, parent_key: str = "") -> set[str]:
+    """Extract hex colors from JSON numeric RGB/RGBA triples, {r,g,b} maps, and CSV RGB strings."""
+    out: set[str] = set()
+    if isinstance(obj, dict):
+        keys_l = {str(k).lower(): k for k in obj}
+        if set(keys_l) in ({"r", "g", "b"}, {"r", "g", "b", "a"}):
+            rb, gb, bb = (_rgb_byte(obj[keys_l[c]]) for c in ("r", "g", "b"))
+            if rb is not None and gb is not None and bb is not None:
+                out.add(f"#{rb:02X}{gb:02X}{bb:02X}")
+        for k, v in obj.items():
+            out.update(_extract_json_rgb_colors(v, str(k)))
+    elif isinstance(obj, list):
+        if _RGB_KEY_RE.search(parent_key) and len(obj) in (3, 4):
+            rgb = [_rgb_byte(x) for x in obj[:3]]
+            if all(c is not None for c in rgb):
+                out.add(f"#{rgb[0]:02X}{rgb[1]:02X}{rgb[2]:02X}")
+        for item in obj:
+            out.update(_extract_json_rgb_colors(item, parent_key))
+    elif isinstance(obj, str) and "rgb" in parent_key.lower():
+        m = _RGB_CSV_RE.match(obj)
+        if m:
+            vals = [float(m.group(i)) for i in (1, 2, 3)]
+            if all(0.0 <= x <= 255.0 for x in vals):
+                out.add(f"#{int(round(vals[0])):02X}{int(round(vals[1])):02X}{int(round(vals[2])):02X}")
     return out
 
 
@@ -568,7 +609,7 @@ def audit_caliber_brand(root: Path = ROOT) -> list[str]:
         for forbidden in ("drive_folder_id", "mohab", "omg-onemoregame", "one more game"):
             if forbidden in raw_neutral:
                 findings.append(f"shared/brand/brand.json contains non-neutral token {forbidden!r}")
-        neutral_legacy = sorted(_extract_colors(raw_neutral) & BANNED_LEGACY_HEX)
+        neutral_legacy = sorted((_extract_colors(raw_neutral) | _extract_json_rgb_colors(neutral)) & BANNED_LEGACY_HEX)
         for bad_hex in neutral_legacy:
             findings.append(f"shared/brand/brand.json: banned legacy hex {bad_hex} found")
 
@@ -611,7 +652,15 @@ def audit_caliber_brand(root: Path = ROOT) -> list[str]:
                     continue
             else:
                 text = fpath.read_text(encoding="utf-8", errors="ignore")
-            hits = _extract_colors(text) & BANNED_LEGACY_HEX
+            extracted_colors = _extract_colors(text)
+            if fpath.suffix.lower() == ".json":
+                try:
+                    parsed_json = json.loads(text)
+                except ValueError as exc:
+                    findings.append(f"{rel_p}: invalid JSON: {exc}")
+                    continue
+                extracted_colors |= _extract_json_rgb_colors(parsed_json)
+            hits = extracted_colors & BANNED_LEGACY_HEX
             if hits:
                 findings.append(f"{rel_p}: banned legacy hex(es) {sorted(hits)} found")
             if is_extra_dark_svg:

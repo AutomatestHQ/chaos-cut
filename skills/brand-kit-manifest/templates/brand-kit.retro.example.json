@@ -33,7 +33,7 @@
     "captionDimOpacity": 0.62,
     "emphasis": {
       "hot": "#F97316",
-      "bad": "#EF4444",
+      "bad": "#F87171",
       "good": "#22C55E",
       "info": "#94A3B8"
     }

@@ -106,7 +106,7 @@
       "lockup_dark": {
         "file": "first-party/shaft-engine/shaft-lockup-dark.svg",
         "source_url": "https://raw.githubusercontent.com/AutomatestHQ/chaos-engine/main/docs/brand/shaft/shaft-lockup-dark.svg",
-        "sha256": "c920e3f5fb9b8377b3b837045f24bdac9ccbef0e13640d8f9cd49982222b6728"
+        "sha256": "6f78338b18655cfcb96080803c0259475f7a7e4c1d60ee3566416f1d1d96fae0"
       },
       "lockup_light": {
         "file": "first-party/shaft-engine/shaft-lockup-light.svg",

@@ -13,9 +13,46 @@ from __future__ import annotations
 import os
 from pathlib import Path
 
-import brand_overlay
-
 REPO_ROOT = Path(__file__).resolve().parents[2]
+
+
+def expand_overlay_entry(path: Path) -> list[Path]:
+    """Expand an overlay directory or a brain repo root containing brand/<slug>/ subdirs."""
+    p = path.expanduser()
+    if not p.is_dir() or p.is_symlink():
+        return []
+    resolved = p.resolve()
+    if (resolved / "brand-kit.json").is_file() or (resolved / "brand.json").is_file():
+        return [resolved]
+    brand_parent = resolved / "brand"
+    if brand_parent.is_dir() and not brand_parent.is_symlink():
+        subdirs = [
+            sub.resolve()
+            for sub in sorted(brand_parent.iterdir())
+            if sub.is_dir() and not sub.is_symlink()
+        ]
+        kit_subdirs = [
+            sub for sub in subdirs
+            if (sub / "brand-kit.json").is_file() or (sub / "brand.json").is_file()
+        ]
+        if kit_subdirs:
+            return kit_subdirs
+        if subdirs:
+            return subdirs
+    return [resolved]
+
+
+def overlay_path_entries() -> list[Path]:
+    """Return existing overlay directories listed in CHAOSCUT_BRAND_OVERLAY_PATH."""
+    out: list[Path] = []
+    for part in os.environ.get("CHAOSCUT_BRAND_OVERLAY_PATH", "").split(os.pathsep):
+        part = part.strip()
+        if not part:
+            continue
+        for cand in expand_overlay_entry(Path(part)):
+            if cand not in out:
+                out.append(cand)
+    return out
 
 
 def _overlay_roots() -> list[Path]:
@@ -23,7 +60,7 @@ def _overlay_roots() -> list[Path]:
     roots: list[Path] = []
     explicit = os.environ.get("CHAOSCUT_BRAND_OVERLAY", "").strip()
     if explicit:
-        for cand in brand_overlay.expand_overlay_entry(Path(explicit)):
+        for cand in expand_overlay_entry(Path(explicit)):
             if cand not in roots:
                 roots.append(cand)
     raw = os.environ.get("AUTOMATEST_BRAIN_DIR", "").strip()
@@ -31,7 +68,7 @@ def _overlay_roots() -> list[Path]:
         cand = (Path(raw).expanduser() / "brand" / "automatest").resolve()
         if cand.is_dir() and cand not in roots:
             roots.append(cand)
-    for cand in brand_overlay.overlay_path_entries():
+    for cand in overlay_path_entries():
         if cand not in roots:
             roots.append(cand)
     return roots
