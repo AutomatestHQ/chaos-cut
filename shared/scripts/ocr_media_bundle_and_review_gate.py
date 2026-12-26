@@ -19,6 +19,7 @@ from pathlib import Path, PurePosixPath
 import re
 import stat
 from typing import Any, Mapping, Sequence
+import unicodedata
 
 MEDIA_REVIEW_EXTENSIONS: frozenset[str] = frozenset(
     {".tsx", ".ts", ".py", ".json", ".srt", ".vtt", ".sh", ".css"}
@@ -27,7 +28,9 @@ FORBIDDEN_SECRET_NAMES: frozenset[str] = frozenset(
     {".env", ".env.local", ".env.production", "credentials.json", ".npmrc", ".netrc", "id_rsa", "id_ed25519"}
 )
 _SECRET_NAME_GLOB_RE = re.compile(
-    r"(?:^\.env(?:\..+)?$|secret.*\.json$|oauth.*\.json$|token.*\.json$|\.(?:pem|key|p12|pfx|keystore)$)",
+    r"(?:^\.env(?:\..+)?$|\.env$|secret.*\.json$|oauth.*\.json$"
+    r"|(?:^|[_-])(?:oauth|auth|access|refresh|api)?[_-]?token\.json$"
+    r"|\.(?:pem|key|p12|pfx|keystore)$)",
     re.IGNORECASE,
 )
 _EXCLUDED_SCAN_DIRS: frozenset[str] = frozenset({".git", "node_modules", "__pycache__", "out"})
@@ -38,24 +41,31 @@ MAX_HUNK_REANCHOR_DISTANCE = 10
 _SECRET_PREFIXES = (
     "gh" + "p_",
     "gh" + "o_",
+    "gh" + "s_",
+    "gh" + "u_",
+    "gh" + "r_",
     "github" + "_pat_",
     "AI" + "za",
     "x" + "ox[baprs]-",
-    "AK" + "IA",
+    "gl" + "pat-",
+    "sk" + "_live_",
     "sk" + "-",
+    "AK" + "IA",
+    "AS" + "IA",
 )
+_AWS_KEY_PREFIXES = frozenset({"AK" + "IA", "AS" + "IA"})
 _SECRET_CONTENT_RE = re.compile(
-    "(?:"
+    "(?:(?<![A-Za-z0-9_-])(?:"
     + "|".join(
-        p + (r"[0-9A-Z]{16}" if p == "AK" + "IA" else r"[0-9A-Za-z_-]{20,}")
+        p + (r"[0-9A-Z]{16}" if p in _AWS_KEY_PREFIXES else r"[0-9A-Za-z_-]{20,}")
         for p in _SECRET_PREFIXES
     )
-    + "|"
+    + ")|"
     + "-----BEGIN "
     + r"[A-Z ]*PRIVATE KEY-----)"
 )
 
-NON_COMMERCIAL_GAN_RE = re.compile(r"\b(?:real[-_]?esrgan|gfpgan|codeformer)\b", re.IGNORECASE)
+NON_COMMERCIAL_GAN_RE = re.compile(r"(?<![A-Za-z])(?:real[-_]?esrgan|gfpgan|codeformer)", re.IGNORECASE)
 REMOTION_NONDETERMINISTIC_RE = re.compile(
     r"(?:\bMath\.random\s*\(|\bDate\.now\s*\(|\bnew\s+Date\s*\(|\brequestAnimationFrame\s*\("
     r"|\bperformance\.now\s*\(|\bcrypto\.randomUUID\s*\(|\btransition\s*:)"
@@ -63,12 +73,30 @@ REMOTION_NONDETERMINISTIC_RE = re.compile(
 ALIMITER_RE = re.compile(r"\balimiter\b(?P<params>=[^,'\"\s\];|]*)?")
 _ALIMITER_LEVEL_RE = re.compile(r"^level=(?P<val>[^:]+)$", re.IGNORECASE)
 _ALIMITER_DISABLED_VALS: frozenset[str] = frozenset({"0", "false", "disabled"})
-RIM_YELLOW_RE = re.compile(r"\brim_yellow_mean\s*(?:=|:)\s*(?P<val>[-+]?(?:[0-9]+(?:\.[0-9]+)?|\.[0-9]+))")
-_DEREVERB_COPY_RE = re.compile(
-    r"(?:-c:v|-codec:v|-vcodec)(?:\s+|['\"]\s*,\s*['\"])copy(?:\s|['\"]|$)"
+RIM_YELLOW_RE = re.compile(
+    r"""(?:"|')?\brim_yellow_mean\b(?:"|')?\s*(?:=|:)\s*(?P<val>[-+]?(?:[0-9]+(?:\.[0-9]+)?|\.[0-9]+)(?:[eE][-+]?[0-9]+)?)"""
 )
+_CTRL_CHARS_RE = re.compile(r"[\x00-\x1f\x7f]")
 _DRIVE_LETTER_RE = re.compile(r"^[A-Za-z]:")
-_REGEX_PREV_CHARS = frozenset("(,=:[!&|?{};~+-*%^<>")
+_JS_EXPR_KW_BEFORE_QUOTE = frozenset(
+    {
+        "return",
+        "case",
+        "throw",
+        "in",
+        "of",
+        "typeof",
+        "yield",
+        "await",
+        "delete",
+        "void",
+        "new",
+        "from",
+        "import",
+        "export",
+    }
+)
+_REGEX_PREV_CHARS = frozenset("(,=:[!&|?{};~+-*%^>")
 _REGEX_PREV_KEYWORDS = frozenset(
     {"return", "case", "throw", "in", "of", "typeof", "yield", "await", "delete", "void", "new"}
 )
@@ -82,10 +110,10 @@ class MediaReviewFile:
 
 
 def _normalize_posix_rel_path(raw_path: str) -> str:
-    """Normalize a repo-relative path to POSIX form, rejecting traversal, absolute, and NUL paths."""
-    if not isinstance(raw_path, str) or "\x00" in raw_path:
+    """Normalize a repo-relative path to NFC POSIX form, rejecting traversal, absolute, and control chars."""
+    if not isinstance(raw_path, str) or _CTRL_CHARS_RE.search(raw_path):
         raise ValueError("INVALID_MEDIA_PATH")
-    norm = raw_path.strip().replace("\\", "/")
+    norm = unicodedata.normalize("NFC", raw_path).strip().replace("\\", "/")
     if not norm or norm.startswith("/") or _DRIVE_LETTER_RE.match(norm):
         raise ValueError("INVALID_MEDIA_PATH")
     parts: list[str] = []
@@ -124,34 +152,111 @@ def _prev_sig_token(out: list[str]) -> tuple[str, str]:
     return ch, ""
 
 
+def _strip_hash_comment(line: str) -> str:
+    """Strip inline # comments outside single/double quotes in Python or shell lines."""
+    in_sq = in_dq = esc = False
+    for i, ch in enumerate(line):
+        if esc:
+            esc = False
+            continue
+        if ch == "\\" and not in_sq:
+            esc = True
+            continue
+        if ch == "'" and not in_dq:
+            in_sq = not in_sq
+        elif ch == '"' and not in_sq:
+            in_dq = not in_dq
+        elif ch == "#" and not in_sq and not in_dq:
+            return line[:i]
+    return line
+
+
 def _strip_js_comments_preserve_lines(src: str) -> str:
-    """Linear O(N) JS/TS comment stripper preserving newlines, strings, contractions, and regex literals."""
+    """Linear O(N) JS/TS comment stripper preserving newlines, strings, template expressions, and regexes."""
     out: list[str] = []
     i = 0
     n = len(src)
-    quote: str | None = None
+    # Track brace depth for each active template literal `${...}` expression.
+    tpl_stack: list[int] = []
     while i < n:
         ch = src[i]
-        if quote:
+        if ch == "'" and i > 0 and src[i - 1].isalpha():
+            _, prev_kw = _prev_sig_token(out)
+            if (i + 1 < n and src[i + 1].isalpha()) or prev_kw not in _JS_EXPR_KW_BEFORE_QUOTE:
+                out.append(ch)
+                i += 1
+                continue
+        if ch in ("'", '"'):
+            q = ch
+            j = i + 1
+            while j < n:
+                sc = src[j]
+                if sc == "\\" and j + 1 < n:
+                    j += 2
+                    continue
+                if sc == q:
+                    j += 1
+                    break
+                j += 1
+            out.append(src[i:j])
+            i = j
+            continue
+        if ch == "`":
             out.append(ch)
-            if ch == "\\" and i + 1 < n:
-                out.append(src[i + 1])
+            i += 1
+            while i < n:
+                tc = src[i]
+                if tc == "\\" and i + 1 < n:
+                    out.append(src[i : i + 2])
+                    i += 2
+                    continue
+                if tc == "$" and i + 1 < n and src[i + 1] == "{":
+                    out.append("${")
+                    tpl_stack.append(0)
+                    i += 2
+                    break
+                out.append(tc)
+                i += 1
+                if tc == "`":
+                    break
+            continue
+        if tpl_stack:
+            if ch == "{":
+                tpl_stack[-1] += 1
+                out.append(ch)
+                i += 1
+                continue
+            if ch == "}":
+                if tpl_stack[-1] == 0:
+                    tpl_stack.pop()
+                    out.append(ch)
+                    i += 1
+                    while i < n:
+                        tc = src[i]
+                        if tc == "\\" and i + 1 < n:
+                            out.append(src[i : i + 2])
+                            i += 2
+                            continue
+                        if tc == "$" and i + 1 < n and src[i + 1] == "{":
+                            out.append("${")
+                            tpl_stack.append(0)
+                            i += 2
+                            break
+                        out.append(tc)
+                        i += 1
+                        if tc == "`":
+                            break
+                    continue
+                tpl_stack[-1] -= 1
+                out.append(ch)
+                i += 1
+                continue
+        if ch == "/" and i + 1 < n and src[i + 1] == "/":
+            # Do not strip URL schemes such as https:// or file:// inside JSX/text.
+            if i > 0 and src[i - 1] == ":":
+                out.append("//")
                 i += 2
                 continue
-            if ch == quote:
-                quote = None
-            i += 1
-            continue
-        if ch == "'" and 0 < i < n - 1 and src[i - 1].isalpha() and src[i + 1].isalpha():
-            out.append(ch)
-            i += 1
-            continue
-        if ch in ("'", '"', "`"):
-            quote = ch
-            out.append(ch)
-            i += 1
-            continue
-        if ch == "/" and i + 1 < n and src[i + 1] == "/":
             nl = src.find("\n", i + 2)
             i = n if nl == -1 else nl
             continue
@@ -188,6 +293,58 @@ def _strip_js_comments_preserve_lines(src: str) -> str:
         out.append(ch)
         i += 1
     return "".join(out)
+
+
+def _dereverb_remux_uses_video_copy(line: str) -> bool:
+    """Return True only when the last output video codec flag after the last `-i` is `copy`."""
+    tokens: list[str] = []
+    for m in re.finditer(r'"([^"]*)"|\'([^\']*)\'|([^\s,\[\]()]+)', line):
+        if m.group(1) is not None:
+            tokens.extend(m.group(1).split())
+        elif m.group(2) is not None:
+            tokens.extend(m.group(2).split())
+        else:
+            tokens.append(m.group(3))
+
+    ff_idx: int | None = None
+    for idx, tok in enumerate(tokens):
+        low = tok.lower()
+        if low == "ffmpeg" or low.endswith("/ffmpeg") or low == "ffmpeg.exe":
+            ff_idx = idx
+            break
+    if ff_idx is None:
+        return False
+
+    tail = tokens[ff_idx + 1 :]
+    last_input_end = -1
+    i = 0
+    while i < len(tail):
+        if tail[i] == "-i" and i + 1 < len(tail):
+            last_input_end = i + 2
+            i += 2
+            continue
+        i += 1
+    if last_input_end < 0:
+        return False
+
+    video_codec: str | None = None
+    out_toks = tail[last_input_end:]
+    i = 0
+    while i < len(out_toks):
+        tok = out_toks[i].lower()
+        if "=" in tok:
+            flag, val = tok.split("=", 1)
+            if flag in {"-c:v", "-codec:v", "-vcodec", "-c:v:0", "-codec:v:0", "-c", "-codec"}:
+                video_codec = val
+            i += 1
+            continue
+        if tok in {"-c:v", "-codec:v", "-vcodec", "-c:v:0", "-codec:v:0", "-c", "-codec"}:
+            if i + 1 < len(out_toks):
+                video_codec = out_toks[i + 1].lower()
+                i += 2
+                continue
+        i += 1
+    return video_codec == "copy"
 
 
 def _alimiter_level_disabled(params: str) -> bool:
@@ -440,15 +597,12 @@ def run_formula_v93_static_and_falsified_review(
         ext = PurePosixPath(mf.path).suffix.lower()
         is_js_like = ext in {".tsx", ".ts", ".jsx", ".js"}
         scan_text = _strip_js_comments_preserve_lines(mf.content) if is_js_like else mf.content
-        for line_no, line in enumerate(scan_text.splitlines(), start=1):
-            stripped = line.lstrip()
-            if not stripped:
-                continue
-            if not is_js_like and ext in {".py", ".sh"} and stripped.startswith("#"):
+        for line_no, raw_line in enumerate(scan_text.splitlines(), start=1):
+            line = _strip_hash_comment(raw_line) if (not is_js_like and ext in {".py", ".sh"}) else raw_line
+            if not line.strip():
                 continue
 
-            m_lim = ALIMITER_RE.search(line)
-            if m_lim and not _alimiter_level_disabled(m_lim.group("params") or ""):
+            if any(not _alimiter_level_disabled(m.group("params") or "") for m in ALIMITER_RE.finditer(line)):
                 verified.append(
                     {
                         "path": mf.path,
@@ -458,19 +612,19 @@ def run_formula_v93_static_and_falsified_review(
                         "verdict": "VERIFIED",
                     }
                 )
-            m_yel = RIM_YELLOW_RE.search(line)
-            if m_yel:
-                val = float(m_yel.group("val"))
-                if math.isfinite(val) and val > 2.0:
-                    verified.append(
-                        {
-                            "path": mf.path,
-                            "line": line_no,
-                            "rule_id": "PRESENTER_YELLOW_HALO_EXCEEDED",
-                            "source": "deterministic_static",
-                            "verdict": "VERIFIED",
-                        }
-                    )
+            if any(
+                math.isfinite(float(m.group("val"))) and float(m.group("val")) > 2.0
+                for m in RIM_YELLOW_RE.finditer(line)
+            ):
+                verified.append(
+                    {
+                        "path": mf.path,
+                        "line": line_no,
+                        "rule_id": "PRESENTER_YELLOW_HALO_EXCEEDED",
+                        "source": "deterministic_static",
+                        "verdict": "VERIFIED",
+                    }
+                )
             if NON_COMMERCIAL_GAN_RE.search(line):
                 verified.append(
                     {
@@ -491,7 +645,7 @@ def run_formula_v93_static_and_falsified_review(
                         "verdict": "VERIFIED",
                     }
                 )
-            if "remux_dereverb" in line and "ffmpeg" in line and not _DEREVERB_COPY_RE.search(line):
+            if "remux_dereverb" in line and "ffmpeg" in line and not _dereverb_remux_uses_video_copy(line):
                 verified.append(
                     {
                         "path": mf.path,
@@ -502,12 +656,13 @@ def run_formula_v93_static_and_falsified_review(
                     }
                 )
 
-    norm_hunks: dict[str, Mapping[int, str]] = {}
+    norm_hunks: dict[str, dict[int, str]] = {}
     for raw_hp, hunk_map in (diff_hunks_by_path or {}).items():
         try:
-            norm_hunks[_normalize_posix_rel_path(raw_hp)] = hunk_map
+            norm_key = _normalize_posix_rel_path(raw_hp)
         except ValueError:
             continue
+        norm_hunks.setdefault(norm_key, {}).update(hunk_map)
 
     for cand in llm_candidates:
         rule_id = str(cand.get("rule_id", "MEDIA-SEMANTIC"))
@@ -540,12 +695,13 @@ def run_formula_v93_static_and_falsified_review(
             )
             continue
 
-        snippet = str(cand.get("existing_code", "")).strip()
+        raw_snip = cand.get("existing_code")
+        snippet = raw_snip.strip() if isinstance(raw_snip, str) else ""
         file_hunk = norm_hunks.get(c_path, {})
         matches: list[tuple[int, int]] = []
         if snippet:
             for ln, txt in file_hunk.items():
-                if isinstance(ln, bool) or not isinstance(ln, int):
+                if isinstance(ln, bool) or not isinstance(ln, int) or ln < 1:
                     continue
                 dist = abs(ln - raw_c_line)
                 if dist <= MAX_HUNK_REANCHOR_DISTANCE and snippet in str(txt):

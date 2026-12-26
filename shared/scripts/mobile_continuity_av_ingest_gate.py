@@ -44,8 +44,12 @@ DEFAULT_CHUNK_SIZE_BYTES = 262_144  # 256 KiB
 TARGET_LUFS = float(house_standards.get("loudness.integrated_lufs"))
 TARGET_TRUE_PEAK_DBTP = float(house_standards.get("loudness.true_peak_max_dbtp"))
 LOUDNESS_TOL_LU = float(house_standards.get("qa_thresholds.loudness_tol_lu"))
-SHA256_HEX_RE = re.compile(r"^[0-9a-fA-F]{64}$")
-_UNSAFE_TAKE_ID_RE = re.compile(r"[\x00/\\]|\.\.")
+SHA256_HEX_RE = re.compile(r"\A[0-9a-fA-F]{64}\Z")
+_UNSAFE_TAKE_ID_RE = re.compile(r"[\x00-\x1f\x7f<>:\"/\\|?*]|\.\.")
+_UNSAFE_NAME_CHARS_RE = re.compile(r"[\x00-\x1f\x7f<>:\"/\\|?*]")
+_WINDOWS_RESERVED_STEMS: frozenset[str] = frozenset(
+    {"CON", "PRN", "AUX", "NUL", *(f"COM{i}" for i in range(1, 10)), *(f"LPT{i}" for i in range(1, 10))}
+)
 
 
 @dataclass(frozen=True)
@@ -67,22 +71,37 @@ class QueuedChunk:
 
 
 def _is_finite_real(val: object) -> bool:
-    return isinstance(val, (int, float)) and not isinstance(val, bool) and math.isfinite(float(val))
+    if not isinstance(val, (int, float)) or isinstance(val, bool):
+        return False
+    try:
+        return math.isfinite(float(val))
+    except (OverflowError, TypeError, ValueError):
+        return False
+
+
+def _norm_str(val: object) -> str:
+    return val.strip().lower() if isinstance(val, str) else ""
 
 
 def format_conflict_copy_name(filename: str, device_label: str, timestamp_tag: str) -> str:
     """Return a deterministic non-destructive conflict-copy filename preserving presenter takes."""
     if not isinstance(filename, str) or "\x00" in filename:
         raise ValueError("INVALID_FILENAME")
+    if not isinstance(device_label, str):
+        raise ValueError("INVALID_DEVICE_LABEL")
+    if not isinstance(timestamp_tag, str):
+        raise ValueError("INVALID_TIMESTAMP_TAG")
     base = PurePosixPath(filename.replace("\\", "/")).name
     if base in ("", ".", ".."):
         base = "take"
-    safe_device = re.sub(r"[^a-zA-Z0-9_-]", "-", (device_label or "").strip())
+    safe_device = re.sub(r"[^a-zA-Z0-9_-]", "-", device_label.strip())
     safe_device = re.sub(r"-{2,}", "-", safe_device).strip("-") or "device"
-    safe_ts = re.sub(r"[^0-9TZ_-]", "", (timestamp_tag or "").strip()) or "unknown-time"
+    safe_ts = re.sub(r"[^0-9TZ_-]", "", timestamp_tag.strip()) or "unknown-time"
     p = PurePosixPath(base)
-    stem = p.stem or "take"
-    suffix = p.suffix
+    stem = _UNSAFE_NAME_CHARS_RE.sub("-", p.stem).strip(" .") or "take"
+    if stem.upper() in _WINDOWS_RESERVED_STEMS:
+        stem = f"take-{stem}"
+    suffix = _UNSAFE_NAME_CHARS_RE.sub("", p.suffix).rstrip(" ")
     return f"{stem}.conflict-{safe_device}-{safe_ts}{suffix}"
 
 
@@ -103,14 +122,14 @@ def audit_mobile_studio_source(
 ) -> StudioSourceVerdict:
     """Audit a mobile camera, voice-recorder, or mirrorless internal-audio ingest source."""
     violations: list[str] = []
-    norm_source = (source_kind or "").strip().lower()
-    norm_path = (connection_path or "").strip().lower()
-    norm_origin = (origin_app or "").strip().lower()
-    norm_res = (resolution or "").strip().lower()
-    norm_vcodec = (video_codec or "").strip().lower()
-    norm_backend = (virtual_cam_backend or "").strip().lower()
-    norm_acodec = (audio_codec or "").strip().lower()
-    norm_profile = (runtime_profile or "").strip().lower()
+    norm_source = _norm_str(source_kind)
+    norm_path = _norm_str(connection_path)
+    norm_origin = _norm_str(origin_app)
+    norm_res = _norm_str(resolution)
+    norm_vcodec = _norm_str(video_codec)
+    norm_backend = _norm_str(virtual_cam_backend)
+    norm_acodec = _norm_str(audio_codec)
+    norm_profile = _norm_str(runtime_profile)
 
     if norm_profile not in ALLOWED_RUNTIME_PROFILES:
         violations.append("UNKNOWN_RUNTIME_PROFILE")
@@ -169,8 +188,13 @@ class ResumableTakeQueue:
         max_buffered_chunks: int = MAX_BUFFERED_CHUNKS_HARD_CAP,
     ) -> None:
         clean_id = take_id.strip() if isinstance(take_id, str) else ""
-        if not clean_id or _UNSAFE_TAKE_ID_RE.search(clean_id):
-            raise ValueError("take_id must be non-empty and free of path traversal characters")
+        if (
+            not clean_id
+            or clean_id == "."
+            or _UNSAFE_TAKE_ID_RE.search(clean_id)
+            or clean_id.split(".")[0].upper() in _WINDOWS_RESERVED_STEMS
+        ):
+            raise ValueError("take_id must be non-empty and free of path traversal or reserved names")
         if isinstance(total_chunks, bool) or not isinstance(total_chunks, int) or total_chunks <= 0:
             raise ValueError("total_chunks must be a positive int")
         if (
@@ -198,8 +222,9 @@ class ResumableTakeQueue:
         return len(self._committed)
 
     def _record_conflict(self, index: int, path_used: str, actual_sha256: str) -> None:
-        tag = f"conflict-{actual_sha256[:12]}"
-        candidate = format_conflict_copy_name(f"{self.take_id}.chunk{index}", path_used, tag)
+        base_name = format_conflict_copy_name(f"{self.take_id}.chunk{index}", path_used, "0")
+        p = PurePosixPath(base_name)
+        candidate = f"{p.stem[:-2]}-{actual_sha256[:12]}{p.suffix}"
         if candidate in self._conflict_copies:
             seq = 2
             base = candidate
@@ -218,12 +243,12 @@ class ResumableTakeQueue:
         """Buffer a chunk after SHA-256 check while enforcing max_buffered_chunks <= 512."""
         if isinstance(index, bool) or not isinstance(index, int) or index < 0 or index >= self.total_chunks:
             return False, "CHUNK_INDEX_OUT_OF_RANGE"
-        norm_path = (path_used or "").strip().lower()
+        norm_path = _norm_str(path_used)
         if norm_path not in ALLOWED_PATHS:
             return False, "DIRECT_LAN_OR_USB_REQUIRED"
         if not isinstance(payload, (bytes, bytearray, memoryview)):
             return False, "INVALID_PAYLOAD_TYPE"
-        if not isinstance(expected_sha256, str) or not SHA256_HEX_RE.match(expected_sha256):
+        if not isinstance(expected_sha256, str) or not SHA256_HEX_RE.fullmatch(expected_sha256):
             return False, "INVALID_SHA256"
 
         actual = hashlib.sha256(payload).hexdigest()
@@ -248,7 +273,7 @@ class ResumableTakeQueue:
         self._in_flight[index] = QueuedChunk(
             index=index,
             sha256=actual,
-            size_bytes=len(payload),
+            size_bytes=payload.nbytes if isinstance(payload, memoryview) else len(payload),
             path_used=norm_path,
         )
         return True, "BUFFERED"
@@ -263,7 +288,7 @@ class ResumableTakeQueue:
 
     def missing_chunk_indices(self, resume_path: str = "usb") -> list[int]:
         """Return ordered missing chunk indices for SHA-256 resume after path handoff."""
-        norm_resume = (resume_path or "").strip().lower()
+        norm_resume = _norm_str(resume_path)
         if norm_resume not in ALLOWED_PATHS:
             raise ValueError("DIRECT_LAN_OR_USB_REQUIRED")
         return [

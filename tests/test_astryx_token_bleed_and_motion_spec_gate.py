@@ -32,6 +32,23 @@ class AstryxTokenBleedAndMotionSpecGateTests(unittest.TestCase):
         self.assertFalse(ns["ok"])
         self.assertEqual(ns["violations"][0]["hook"], "useInsertionEffect")
 
+        bypasses = [
+            "import React from 'react'; const { useEffect: fx } = React; fx(() => {});",
+            "const { useEffect } = require('react'); useEffect(() => {});",
+            "import * as R from 'react'; R['useEffect'](() => {});",
+            "export const S = () => (useEffect as any)(() => {});",
+            "export const S = () => useEffect.call(null, () => {});",
+            "export const S = () => useEffect!(() => {});",
+            "export const S = () => useEffect<() => void>(() => {});",
+            "export const S = () => `${useEffect(() => {})}`;",
+            "export const S = () => <div>https://example.com {useEffect(() => {})}</div>;",
+            "export const S = () => <p>users' {useEffect(() => {})}</p>;",
+            "export const S = () => <div>ok</div>{useEffect(() => {})}<span>end</span>;",
+        ]
+        for snippet in bypasses:
+            res = gate.audit_remotion_react_effects(snippet)
+            self.assertFalse(res["ok"], msg=f"Missed Effect bypass: {snippet}")
+
         ignored = gate.audit_remotion_react_effects(
             '// useEffect(() => {})\nconst note = "do not call useEffect()";\nexport const S = () => useCurrentFrame();'
         )
@@ -51,6 +68,16 @@ class AstryxTokenBleedAndMotionSpecGateTests(unittest.TestCase):
         miss = gate.derive_and_validate_theme_target("ProgressBar", candidate_selector="caliber-progressbar")
         self.assertFalse(miss["ok"])
         self.assertEqual(miss["code"], "SILENT_RUN_TOGETHER_COMPOUND_TARGET")
+
+        miss_plural = gate.derive_and_validate_theme_target("TabList", candidate_selector="caliber-tablist")
+        self.assertFalse(miss_plural["ok"])
+        self.assertEqual(miss_plural["code"], "SILENT_RUN_TOGETHER_COMPOUND_TARGET")
+
+        miss_dots = gate.derive_and_validate_theme_target("ProgressBar", candidate_selector="..caliber-progress-bar")
+        self.assertFalse(miss_dots["ok"])
+        miss_empty = gate.derive_and_validate_theme_target("---")
+        self.assertFalse(miss_empty["ok"])
+        self.assertEqual(miss_empty["code"], "EMPTY_COMPONENT_NAME")
 
         miss_part = gate.derive_and_validate_theme_target(
             "CheckboxInput", "HelperText", candidate_selector="caliber-checkbox-input-helpertext"
@@ -73,16 +100,26 @@ class AstryxTokenBleedAndMotionSpecGateTests(unittest.TestCase):
     def test_zero_runtime_light_dark_compiler_rejects_single_mode_injection_dupes_and_bloat(self) -> None:
         css = gate.compile_zero_runtime_theme_css(
             "caliber",
-            {"surfaceCanvas": ["#F2F7FC", "#0F172A"], "accentGarnet": ["#C4162A", "#DC2626"]},
+            {"surfaceCanvas": ["#F2F7FC", "#0F172A"], "accentRgb": ["rgb(196, 22, 42)", "#DC2626"]},
         )
         self.assertIn("@layer caliber-base", css)
         self.assertIn("light-dark(#F2F7FC, #0F172A)", css)
-        with self.assertRaises(ValueError):
-            gate.compile_zero_runtime_theme_css("gothic", {"surfaceCanvas": ["#0F172A"]})
+        self.assertIn("light-dark(rgb(196, 22, 42), #DC2626)", css)
+        bad_tokens = [
+            ["#0F172A"],
+            ["#FFF; color:red", "#000"],
+            ["#FFF), var(--evil", "#000"],
+            ["url(https://example.invalid/x)", "#000"],
+            ["#FFF\x0c--evil:1", "#000"],
+            ["#FFF\\3b", "#000"],
+            ["'unclosed", "#000"],
+            [None, "#000"],
+        ]
+        for pair in bad_tokens:
+            with self.assertRaises(ValueError, msg=f"Accepted unsafe pair {pair!r}"):
+                gate.compile_zero_runtime_theme_css("caliber", {"surfaceCanvas": pair})  # type: ignore[dict-item]
         with self.assertRaises(ValueError):
             gate.compile_zero_runtime_theme_css("caliber';}body{color:red", {"surfaceCanvas": ["#FFF", "#000"]})
-        with self.assertRaises(ValueError):
-            gate.compile_zero_runtime_theme_css("caliber", {"surfaceCanvas": ["#FFF; color:red", "#000"]})
         with self.assertRaises(ValueError):
             gate.compile_zero_runtime_theme_css("caliber", {"accentColor": ["#FFF", "#000"], "accent_color": ["#EEE", "#111"]})
         with self.assertRaises(ValueError):
@@ -102,6 +139,10 @@ class AstryxTokenBleedAndMotionSpecGateTests(unittest.TestCase):
         self.assertFalse(unsafe["withinSafeStage"])
         self.assertEqual(unsafe["clampedBboxXyxy"], (72, 364, 1008, 1556))
 
+        disjoint = gate.compute_container_edge_bleed(0, 0, 0, 0, card_bbox_xyxy=(10, 380, 50, 1540))
+        self.assertFalse(disjoint["withinSafeStage"])
+        self.assertIsNone(disjoint["clampedBboxXyxy"])
+
         inner_unsafe = gate.compute_container_edge_bleed(
             16, 16, 16, 16, card_bbox_xyxy=(96, 380, 984, 1540), safe_bounds=(144, 339, 936, 1581)
         )
@@ -111,19 +152,30 @@ class AstryxTokenBleedAndMotionSpecGateTests(unittest.TestCase):
             gate.compute_container_edge_bleed(-1, 0, 0, 0)
         with self.assertRaises(ValueError):
             gate.compute_container_edge_bleed(True, 0, 0, 0)
+        with self.assertRaises(ValueError):
+            gate.compute_container_edge_bleed(10**400, 0, 0, 0)
 
     def test_rtl_logical_props_and_arabic_ligature_guard(self) -> None:
         errs = gate.audit_rtl_logical_props_and_arabic_spans(
-            '<Card leftIcon="bolt" style={{ paddingLeft: 12, "margin-right": 4 }}>'
+            '<Card leftIcon="bolt" style={{ paddingLeft: 12, "margin-right": 4, float: "left", textAlign: "right", borderTopLeftRadius: 8 }}>'
             '<span>\u0642</span><span>\u0635</span></Card>'
         )
         self.assertIn("PHYSICAL_PROP_FORBIDDEN:leftIcon", errs)
         self.assertIn("PHYSICAL_PROP_FORBIDDEN:paddingLeft", errs)
         self.assertIn("PHYSICAL_PROP_FORBIDDEN:margin-right", errs)
+        self.assertIn("PHYSICAL_PROP_FORBIDDEN:float:left", errs)
+        self.assertIn("PHYSICAL_PROP_FORBIDDEN:textAlign:right", errs)
+        self.assertIn("PHYSICAL_PROP_FORBIDDEN:borderTopLeftRadius", errs)
         self.assertIn("ARABIC_PER_CHAR_SPAN_LIGATURE_BREAK", errs)
 
         jsx_span = gate.audit_rtl_logical_props_and_arabic_spans('<span>{"\u0642"}</span>')
         self.assertIn("ARABIC_PER_CHAR_SPAN_LIGATURE_BREAK", jsx_span)
+
+        fn_span = gate.audit_rtl_logical_props_and_arabic_spans('<span onClick={() => fn()}>\u0628\u064e</span>')
+        self.assertIn("ARABIC_PER_CHAR_SPAN_LIGATURE_BREAK", fn_span)
+
+        url_span = gate.audit_rtl_logical_props_and_arabic_spans('<div>https://example.com <span>\u0642</span></div>')
+        self.assertIn("ARABIC_PER_CHAR_SPAN_LIGATURE_BREAK", url_span)
 
         split_call = gate.audit_rtl_logical_props_and_arabic_spans('const chars = "\u0642\u0635\u0629".split("");')
         self.assertIn("ARABIC_STRING_SPLIT_LIGATURE_BREAK", split_call)
