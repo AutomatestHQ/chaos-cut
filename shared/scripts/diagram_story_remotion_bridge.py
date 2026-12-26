@@ -18,9 +18,9 @@ SUPPORTED_BEAT_OPS = frozenset({
 })
 ENGINEERING_PRESETS = frozenset({"classic", "signal-flow", "blueprint", "editorial"})
 HANDDRAWN_PRESETS = frozenset({"sketch", "pastel", "playbook", "notebook"})
-_SHA40_RE = re.compile(r"^[0-9a-fA-F]{40}$")
-_XML_CTRL_RE = re.compile(r"[\x00-\x08\x0b\x0c\x0e-\x1f]")
-_EDGE_PUNCT_RE = re.compile(r"^([^\w\u0600-\u06FF]*)(.*?)([^\w\u0600-\u06FF]*)$", re.DOTALL)
+_SHA40_RE = re.compile(r"[0-9a-fA-F]{40}")
+_XML_INVALID_RE = re.compile(r"[\x00-\x08\x0b\x0c\x0e-\x1f\ud800-\udfff\ufffe\uffff]")
+_CLITIC_LATIN_RE = re.compile(r"^([\u0600-\u06FF\u0750-\u077F\u08A0-\u08FF\uFB50-\uFDFF\uFE70-\uFEFF\u0640]+)([A-Za-z0-9][A-Za-z0-9_+.%/-]*)$")
 
 
 def _is_arabic_char(ch: str) -> bool:
@@ -43,8 +43,68 @@ def _is_finite_real(val: Any) -> bool:
 
 
 def _safe_xml_text(raw: Any) -> str:
-    cleaned = _XML_CTRL_RE.sub("", str(raw))
+    cleaned = _XML_INVALID_RE.sub("", str(raw))
     return xml_escape(cleaned, {'"': "&quot;", "'": "&apos;"})
+
+
+def _peel_outer_delims(tok: str) -> tuple[str, str, str]:
+    lead = ""
+    trail = ""
+    core = tok
+    pairs = {"(": ")", "[": "]", "{": "}", '"': '"', "'": "'"}
+    while core and core[0] in ".,;:!?،؛؟()[]{}\"'":
+        ch = core[0]
+        if ch in pairs and core.endswith(pairs[ch]) and len(core) > 1:
+            lead += ch
+            trail = pairs[ch] + trail
+            core = core[1:-1]
+            continue
+        if ch in pairs and pairs[ch] in core[1:]:
+            break
+        lead += ch
+        core = core[1:]
+    while core and core[-1] in ".,;:!?،؛؟)]}\"'":
+        ch = core[-1]
+        opener = next((k for k, v in pairs.items() if v == ch), None)
+        if opener and opener in core[:-1]:
+            break
+        trail = ch + trail
+        core = core[:-1]
+    return lead, core, trail
+
+
+def _format_rtl_bdi_line(ln: str) -> str:
+    raw_toks = ln.split(" ")
+    out: list[str] = []
+    i = 0
+    while i < len(raw_toks):
+        tok = raw_toks[i]
+        m_clitic = _CLITIC_LATIN_RE.match(tok)
+        if m_clitic:
+            ar_pfx, lat_tail = m_clitic.groups()
+            out.append(f'{html.escape(ar_pfx, quote=False)}<bdi dir="ltr">{html.escape(lat_tail, quote=False)}</bdi>')
+            i += 1
+            continue
+        if any(_is_latin_or_digit(c) for c in tok) and not any(_is_arabic_char(c) for c in tok):
+            run_toks = [tok]
+            j = i + 1
+            while j < len(raw_toks):
+                nxt = raw_toks[j]
+                if any(_is_latin_or_digit(c) for c in nxt) and not any(_is_arabic_char(c) for c in nxt):
+                    run_toks.append(nxt)
+                    j += 1
+                else:
+                    break
+            joined = " ".join(run_toks)
+            lead, core, trail = _peel_outer_delims(joined)
+            out.append(
+                f'{html.escape(lead, quote=False)}<bdi dir="ltr">{html.escape(core, quote=False)}</bdi>{html.escape(trail, quote=False)}'
+            )
+            i = j
+            continue
+        out.append(html.escape(tok, quote=False))
+        i += 1
+    return " ".join(out)
 
 
 def measure_unicode_visual_units(text: str) -> float:
@@ -110,15 +170,7 @@ def wrap_bilingual_diagram_label(
     bdi_lines: list[str] = []
     for ln in lines:
         if contains_ar and isolate_ltr_runs_in_rtl:
-            toks: list[str] = []
-            for tok in ln.split(" "):
-                if any(_is_latin_or_digit(c) for c in tok) and not any(_is_arabic_char(c) for c in tok):
-                    m = _EDGE_PUNCT_RE.match(tok)
-                    lead, core, trail = m.groups() if m else ("", tok, "")
-                    toks.append(f'{html.escape(lead, quote=False)}<bdi dir="ltr">{html.escape(core, quote=False)}</bdi>{html.escape(trail, quote=False)}')
-                else:
-                    toks.append(html.escape(tok, quote=False))
-            bdi_lines.append(" ".join(toks))
+            bdi_lines.append(_format_rtl_bdi_line(ln))
         else:
             bdi_lines.append(html.escape(ln, quote=False))
 
@@ -154,7 +206,7 @@ def compile_story_to_remotion_timeline(
     """Compile declarative story beats directly into frame-exact 30/60fps Remotion timelines (zero MediaRecorder drift)."""
     if isinstance(fps, bool) or fps not in (30, 60):
         raise ValueError(f"Unsupported studio fps {fps!r}; expected 30 or 60")
-    if isinstance(width, bool) or isinstance(height, bool) or width <= 0 or height <= 0:
+    if isinstance(width, bool) or not isinstance(width, int) or isinstance(height, bool) or not isinstance(height, int) or width <= 0 or height <= 0:
         raise ValueError(f"Invalid canvas dimensions {width!r}x{height!r}")
     if not isinstance(story_spec, dict):
         raise ValueError("story_spec must be a dict")
@@ -176,11 +228,15 @@ def compile_story_to_remotion_timeline(
         if branch_state in ("rejected", "inactive") or anchor in rejected_branches:
             continue
         if op == "detail":
-            detail_lines = beat.get("lines") or []
+            detail_lines = beat.get("lines")
+            if detail_lines is None:
+                detail_lines = []
+            if not isinstance(detail_lines, (list, tuple)):
+                raise ValueError(f"detail beat {idx} lines must be a list or tuple")
             if len(detail_lines) > 20:
                 raise ValueError(f"detail beat {idx} exceeds 20-line code excerpt cap ({len(detail_lines)})")
             rev = str(beat.get("revision", ""))
-            if rev not in ("head", "base") and not _SHA40_RE.match(rev):
+            if rev not in ("head", "base") and not _SHA40_RE.fullmatch(rev):
                 raise ValueError(f"detail beat {idx} requires pinned 40-hex SHA or head/base revision")
 
         dur_raw = beat.get("duration_sec", 2.0)
@@ -229,13 +285,16 @@ def export_diagram_to_excalidraw(spec: dict[str, Any], *, preset: str = "editori
         raise ValueError(f"Unknown preset: {preset!r}")
 
     elements: list[dict[str, Any]] = []
+    node_ids: set[str] = set()
     for node in spec.get("nodes", []):
         x, y = node.get("x", 0.0), node.get("y", 0.0)
         w, h = node.get("width", 160.0), node.get("height", 72.0)
         if not all(_is_finite_real(v) for v in (x, y, w, h)) or float(w) <= 0.0 or float(h) <= 0.0:
             raise ValueError(f"Invalid node geometry: {node!r}")
+        nid = str(node["id"])
+        node_ids.add(nid)
         elements.append({
-            "id": str(node["id"]),
+            "id": nid,
             "type": "rectangle",
             "x": float(x),
             "y": float(y),
@@ -250,13 +309,23 @@ def export_diagram_to_excalidraw(spec: dict[str, Any], *, preset: str = "editori
             },
         })
     for edge in spec.get("edges", []):
+        pts = edge.get("points", [[0, 0], [80, 0]])
+        if not isinstance(pts, (list, tuple)) or len(pts) < 2:
+            raise ValueError(f"Invalid edge points: {edge!r}")
+        for pt in pts:
+            if not isinstance(pt, (list, tuple)) or len(pt) != 2 or not all(_is_finite_real(v) for v in pt):
+                raise ValueError(f"Invalid edge point: {pt!r}")
+        src = str(edge.get("from", ""))
+        dst = str(edge.get("to", ""))
+        if (src and src not in node_ids) or (dst and dst not in node_ids):
+            raise ValueError(f"Edge references unknown node id: {src!r}->{dst!r}")
         elements.append({
             "id": str(edge["id"]),
             "type": "arrow",
             "roughness": roughness,
-            "points": edge.get("points", [[0, 0], [80, 0]]),
-            "startBinding": {"elementId": str(edge.get("from", ""))},
-            "endBinding": {"elementId": str(edge.get("to", ""))},
+            "points": [[float(p[0]), float(p[1])] for p in pts],
+            "startBinding": {"elementId": src},
+            "endBinding": {"elementId": dst},
         })
     return {
         "type": "excalidraw",

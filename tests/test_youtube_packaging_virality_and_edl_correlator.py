@@ -34,13 +34,28 @@ class YouTubePackagingViralityEdlTests(unittest.TestCase):
         bad = self._five_valid_pairs()[:3]
         bad[0]["thumbnail_text"] = "Selenium Tests Flake"
         bad[1]["title"] = "Wait &mdash; Fix Flakes"
-        bad[1]["thumbnail_text"] = "#01 BADGE"
+        bad[1]["thumbnail_text"] = "#01_BADGE"
+        bad[2]["title"] = "Wait &#08212; Flakes"
+        bad[2]["click_score"] = 99
         rep = yts_cut.evaluate_packaging_first_pairs(bad)
         self.assertFalse(rep.locked)
         self.assertIn("INSUFFICIENT_PACKAGING_PAIRS:3<5", rep.gate_errors)
         self.assertIn("THUMBNAIL_REPEATS_TITLE_WORDS", rep.pairs[0].defects)
         self.assertIn("HB5_EM_DASH_FORBIDDEN", rep.pairs[1].defects)
         self.assertIn("HB4_HASH01_BADGE_FORBIDDEN", rep.pairs[1].defects)
+        self.assertIn("HB5_EM_DASH_FORBIDDEN", rep.pairs[2].defects)
+        self.assertIn("SCORE_OUT_OF_RANGE_1_TO_5", rep.pairs[2].defects)
+
+        padded = list(self._five_valid_pairs())
+        padded[1] = dict(padded[1], title="Why  Selenium Tests Flake Under CI Load")
+        dup_rep = yts_cut.evaluate_packaging_first_pairs(padded)
+        self.assertFalse(dup_rep.locked)
+        self.assertIn("DUPLICATE_PAIR_TITLE", dup_rep.pairs[1].defects)
+
+        ar_dup = list(self._five_valid_pairs())
+        ar_dup[0] = {"title": "إصلاح خطأ صوت لعب", "thumbnail_text": "خطا صوت", "click_score": 5, "deliver_score": 5}
+        ar_rep = yts_cut.evaluate_packaging_first_pairs(ar_dup)
+        self.assertIn("THUMBNAIL_REPEATS_TITLE_WORDS", ar_rep.pairs[0].defects)
 
     def test_eight_gate_virality_ship_fix_and_kill_transitions(self) -> None:
         base = {
@@ -68,10 +83,18 @@ class YouTubePackagingViralityEdlTests(unittest.TestCase):
         self.assertEqual(fix.verdict, "FIX")
         self.assertIn("G5_SQUINT_CONTRAST_BELOW_4_5", fix.failed_gate_codes)
 
-        nan_fix = yts_cut.evaluate_eight_gate_virality(dict(base, visual_hook_s=float("nan"), isolated_variables_count=True))
+        nan_fix = yts_cut.evaluate_eight_gate_virality(
+            dict(base, visual_hook_s=float("nan"), isolated_variables_count=True, format_kind="SHORTS_9X16", max_static_span_s=5.0)
+        )
         self.assertEqual(nan_fix.verdict, "FIX")
         self.assertIn("G3_COLD_OPEN_TIMING_DRIFT", nan_fix.failed_gate_codes)
         self.assertIn("G4_MULTI_VARIABLE_CONFOUND", nan_fix.failed_gate_codes)
+        self.assertIn("G6_STATE_CHANGE_CADENCE_VIOLATION", nan_fix.failed_gate_codes)
+
+        str_bool_kill = yts_cut.evaluate_eight_gate_virality(dict(base, demand_verified="false", visibility=""))
+        self.assertEqual(str_bool_kill.verdict, "KILL")
+        self.assertIn("G1_MISSING_OUTLIER_OR_COMMENT_DEMAND", str_bool_kill.failed_gate_codes)
+        self.assertIn("G8_ADR008_DRAFT_CEILING_BREACH", str_bool_kill.failed_gate_codes)
 
         kill = yts_cut.evaluate_eight_gate_virality(dict(base, demand_verified=False))
         self.assertEqual(kill.verdict, "KILL")
@@ -132,6 +155,12 @@ class YouTubePackagingViralityEdlTests(unittest.TestCase):
 
         with self.assertRaises(ValueError):
             yts_cut.correlate_retention_cliffs_to_edl(duration_s=40.0, curve_101=[90.0] * 50, published_age_hours=72.0)
+        with self.assertRaises(ValueError):
+            yts_cut.correlate_retention_cliffs_to_edl(duration_s=40.0, curve_101=b"a" * 101, published_age_hours=72.0)  # type: ignore[arg-type]
+        with self.assertRaises(ValueError):
+            yts_cut.correlate_retention_cliffs_to_edl(duration_s=30.0, curve_101=curve, published_age_hours=72.0, outro_logo_hold_s=45.0)
+        with self.assertRaises(ValueError):
+            yts_cut.correlate_retention_cliffs_to_edl(duration_s=30.0, curve_101=curve, published_age_hours=72.0, static_spans=[(10.0, 5.0)])
 
     def test_low_2s_stayed_to_watch_emits_frame_zero_cold_open_recut(self) -> None:
         curve = [95.0 - (i * 0.1) for i in range(101)]

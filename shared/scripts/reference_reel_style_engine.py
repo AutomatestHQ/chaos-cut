@@ -20,6 +20,7 @@ import os
 from pathlib import Path
 import re
 import shutil
+import stat
 import sys
 import tempfile
 from typing import Any, Mapping, Sequence
@@ -31,7 +32,7 @@ import house_standards  # noqa: E402
 
 BOUNDARY_FADE_MS: int = 30
 _EN_ONLY_MODEL_RE = re.compile(
-    r"(?:\.en(?:$|[._/-])|(?:^|[/_.-])distil-(?:large-v3(?:\.5)?|medium\.en|small\.en|base\.en|tiny\.en)(?:$|[/_.-]))",
+    r"(?:\.en(?:$|[._/:@#-])|(?:^|[/_.:@#-])(?:faster-)?distil-(?:whisper-)?(?:large-v[23](?:\.5)?|medium|small|base|tiny)(?:$|[._/:@#-]))",
     re.IGNORECASE,
 )
 BANNED_IMPERSONATION_KEYS: frozenset[str] = frozenset(
@@ -100,9 +101,13 @@ def validate_whisper_model_for_language(*, model_id: str, language_hint: str) ->
     }
 
 
-def _finalize_caption_group(index: int, bucket: Sequence[WordTiming]) -> dict[str, Any]:
+def _finalize_caption_group(index: int, bucket: Sequence[WordTiming], *, next_start_sec: float | None = None) -> dict[str, Any]:
     start_s = round(float(bucket[0].start_sec), 3)
-    end_s = round(max(float(bucket[-1].end_sec), start_s + 0.04), 3)
+    raw_end_s = float(bucket[-1].end_sec)
+    padded_end_s = max(raw_end_s, start_s + 0.04)
+    if next_start_sec is not None and next_start_sec >= raw_end_s:
+        padded_end_s = min(padded_end_s, float(next_start_sec))
+    end_s = round(padded_end_s, 3)
     return {
         "group_index": index,
         "track_kind": "captions",
@@ -123,8 +128,7 @@ def build_leak_free_caption_groups(
     if not _is_exact_int(max_words_per_group) or not (1 <= max_words_per_group <= 6):
         raise ReferenceReelEngineError("CAPTION_GROUP_SIZE_INVALID", "max_words_per_group must be int in 1..6")
 
-    groups: list[dict[str, Any]] = []
-    bucket: list[WordTiming] = []
+    validated: list[WordTiming] = []
     prev_t = 0.0
     for w in words:
         if not isinstance(w.word, str) or not w.word.strip():
@@ -136,12 +140,13 @@ def build_leak_free_caption_groups(
         if start_s < 0.0 or end_s < start_s or start_s < prev_t - 1e-6:
             raise ReferenceReelEngineError("WORD_TIMESTAMP_NON_MONOTONIC", f"Non-monotonic word {w!r}")
         prev_t = end_s
-        bucket.append(WordTiming(word=w.word.strip(), start_sec=start_s, end_sec=end_s))
-        if len(bucket) == max_words_per_group:
-            groups.append(_finalize_caption_group(len(groups), bucket))
-            bucket = []
-    if bucket:
-        groups.append(_finalize_caption_group(len(groups), bucket))
+        validated.append(WordTiming(word=w.word.strip(), start_sec=start_s, end_sec=end_s))
+
+    groups: list[dict[str, Any]] = []
+    for i in range(0, len(validated), max_words_per_group):
+        bucket = validated[i : i + max_words_per_group]
+        next_start = validated[i + max_words_per_group].start_sec if (i + max_words_per_group) < len(validated) else None
+        groups.append(_finalize_caption_group(len(groups), bucket, next_start_sec=next_start))
     return groups
 
 
@@ -176,7 +181,7 @@ def merge_parallel_caption_shards(shards: Sequence[Sequence[Mapping[str, Any]]])
 def normalize_hdr_colorspace(color_space: str | None, color_transfer: str | None) -> dict[str, Any]:
     """Map unsupported bt2020c constant-luminance metadata cleanly to bt2020nc with explicit diagnostic."""
     cs = (color_space or "bt709").strip().lower() or "bt709"
-    trc = (color_transfer or "bt709").strip().lower()
+    trc = (color_transfer or "").strip().lower()
     warnings: list[str] = []
     if cs == "bt2020c":
         cs = "bt2020nc"
@@ -194,14 +199,19 @@ def plan_driftless_clip_join(clips: Sequence[Mapping[str, Any]]) -> dict[str, An
     if not clips:
         raise ReferenceReelEngineError("EMPTY_CLIP_JOIN", "At least one clip is required")
     required = ("vcodec", "width", "height", "fps", "pix_fmt")
+    min_clip_dur = BOUNDARY_FADE_MS / 1000.0
     for idx, clip in enumerate(clips):
         if not isinstance(clip, Mapping):
             raise ReferenceReelEngineError("CLIP_SPEC_INVALID", f"Clip {idx} must be a mapping")
         missing = [k for k in required if clip.get(k) in (None, "")]
         if missing:
             raise ReferenceReelEngineError("CLIP_SPEC_INVALID", f"Clip {idx} missing keys: {missing}")
-        if "duration_sec" in clip and (not _is_finite_real(clip["duration_sec"]) or float(clip["duration_sec"]) <= 0.0):
-            raise ReferenceReelEngineError("CLIP_DURATION_INVALID", f"Clip {idx} duration_sec must be > 0")
+        if not (_is_exact_int(clip["width"]) and clip["width"] > 0 and _is_exact_int(clip["height"]) and clip["height"] > 0):
+            raise ReferenceReelEngineError("CLIP_SPEC_INVALID", f"Clip {idx} dimensions must be positive ints")
+        if not _is_finite_real(clip["fps"]) or float(clip["fps"]) <= 0.0:
+            raise ReferenceReelEngineError("CLIP_SPEC_INVALID", f"Clip {idx} fps must be > 0")
+        if "duration_sec" in clip and (not _is_finite_real(clip["duration_sec"]) or float(clip["duration_sec"]) < min_clip_dur):
+            raise ReferenceReelEngineError("CLIP_DURATION_INVALID", f"Clip {idx} duration_sec must be >= {min_clip_dur}")
     first = clips[0]
     sig = tuple(first[k] for k in required)
     can_copy_video = all(tuple(c[k] for k in required) == sig for c in clips)
@@ -282,17 +292,24 @@ def scale_longform_event_density(
     }
 
 
-def _find_forbidden_keys_recursive(obj: Any) -> list[str]:
+def _find_forbidden_keys_recursive(obj: Any, _seen: set[int] | None = None) -> list[str]:
+    if _seen is None:
+        _seen = set()
+    oid = id(obj)
+    if oid in _seen:
+        return []
     found: list[str] = []
     if isinstance(obj, Mapping):
+        _seen.add(oid)
         for k, v in obj.items():
             kl = str(k).strip().lower()
             if kl in BANNED_IMPERSONATION_KEYS:
                 found.append(kl)
-            found.extend(_find_forbidden_keys_recursive(v))
+            found.extend(_find_forbidden_keys_recursive(v, _seen))
     elif isinstance(obj, (list, tuple)):
+        _seen.add(oid)
         for item in obj:
-            found.extend(_find_forbidden_keys_recursive(item))
+            found.extend(_find_forbidden_keys_recursive(item, _seen))
     return found
 
 
@@ -332,31 +349,58 @@ def extract_non_impersonating_style_card(reels: Sequence[Mapping[str, Any]]) -> 
     return card
 
 
-def _read_regular_utf8(path: Path) -> str:
-    flags = os.O_RDONLY | getattr(os, "O_NOFOLLOW", 0)
+def _read_regular_utf8(path: Path) -> tuple[str, int]:
+    flags = os.O_RDONLY | getattr(os, "O_NOFOLLOW", 0) | getattr(os, "O_NONBLOCK", 0)
     fd = os.open(path, flags)
     with os.fdopen(fd, "rb") as fh:
+        st = os.fstat(fh.fileno())
+        if not stat.S_ISREG(st.st_mode):
+            raise ReferenceReelEngineError("EDIT_PATH_NOT_FILE", f"Target is not a regular file: {path}")
+        mode = stat.S_IMODE(st.st_mode)
         data = fh.read()
     try:
-        return data.decode("utf-8")
+        return data.decode("utf-8"), mode
     except UnicodeDecodeError as exc:
         raise ReferenceReelEngineError("NON_UTF8_CORRUPT_ON_EDIT_GUARD", str(path)) from exc
 
 
-def _atomic_write_utf8(target: Path, content: str) -> None:
-    target.parent.mkdir(parents=True, exist_ok=True)
+def _atomic_write_utf8(target: Path, content: str, *, mode: int | None = None) -> list[Path]:
+    created_dirs: list[Path] = []
+    probe = target.parent
+    missing_dirs: list[Path] = []
+    while not probe.exists():
+        missing_dirs.append(probe)
+        if probe.parent == probe:
+            break
+        probe = probe.parent
+    for d in reversed(missing_dirs):
+        d.mkdir(exist_ok=True)
+        created_dirs.append(d)
+
     fd, tmp_name = tempfile.mkstemp(prefix=f".{target.name}.", suffix=".tmp", dir=target.parent)
     tmp_path = Path(tmp_name)
     try:
         with os.fdopen(fd, "w", encoding="utf-8", newline="") as fh:
+            if mode is not None and hasattr(os, "fchmod"):
+                os.fchmod(fh.fileno(), mode)
             fh.write(content)
             fh.flush()
             os.fsync(fh.fileno())
+        if mode is not None and not hasattr(os, "fchmod"):
+            os.chmod(tmp_path, mode)
+        if target.is_symlink():
+            raise ReferenceReelEngineError("EDIT_SYMLINK_FORBIDDEN", f"Symlink appeared at target: {target}")
         os.replace(tmp_path, target)
     except Exception:
         if tmp_path.exists():
             tmp_path.unlink(missing_ok=True)
+        for d in reversed(created_dirs):
+            try:
+                d.rmdir()
+            except OSError:
+                pass
         raise
+    return created_dirs
 
 
 def apply_whole_gesture_atomic_edits(
@@ -369,16 +413,15 @@ def apply_whole_gesture_atomic_edits(
     if not _is_exact_int(min_free_bytes) or min_free_bytes < 0:
         raise ReferenceReelEngineError("DISK_HEADROOM_INVALID", f"Invalid min_free_bytes={min_free_bytes!r}")
     root_resolved = workspace_dir.resolve()
-    usage = shutil.disk_usage(root_resolved)
-    if usage.free < min_free_bytes:
-        raise ReferenceReelEngineError("DISK_HEADROOM_INSUFFICIENT", f"Free bytes {usage.free} < {min_free_bytes}")
-
+    payload_bytes = 0
     staged_targets: list[tuple[Path, str]] = []
+    seen_targets: set[Path] = set()
     for rel_path, content in edits.items():
         if not isinstance(rel_path, str) or not rel_path or "\x00" in rel_path or "\\" in rel_path:
             raise ReferenceReelEngineError("EDIT_PATH_TRAVERSAL", f"Unsafe relative path: {rel_path!r}")
         if not isinstance(content, str):
             raise ReferenceReelEngineError("EDIT_CONTENT_INVALID", f"Content for {rel_path!r} must be str")
+        payload_bytes += len(content.encode("utf-8"))
         clean_rel = Path(rel_path)
         if clean_rel.is_absolute() or ".." in clean_rel.parts or clean_rel.parts == ():
             raise ReferenceReelEngineError("EDIT_PATH_TRAVERSAL", f"Unsafe relative path: {rel_path!r}")
@@ -389,12 +432,32 @@ def apply_whole_gesture_atomic_edits(
             if probe.is_symlink():
                 raise ReferenceReelEngineError("EDIT_SYMLINK_FORBIDDEN", f"Symlink path forbidden: {rel_path!r}")
         try:
-            candidate.resolve(strict=False).relative_to(root_resolved)
+            resolved_cand = candidate.resolve(strict=False)
+            resolved_cand.relative_to(root_resolved)
         except ValueError as exc:
             raise ReferenceReelEngineError("EDIT_PATH_TRAVERSAL", f"Path escapes workspace: {rel_path!r}") from exc
+        if resolved_cand == root_resolved:
+            raise ReferenceReelEngineError("EDIT_PATH_TRAVERSAL", f"Cannot overwrite workspace root: {rel_path!r}")
+        if resolved_cand in seen_targets:
+            raise ReferenceReelEngineError("EDIT_PATH_COLLISION", f"Duplicate target path: {rel_path!r}")
+        seen_targets.add(resolved_cand)
         staged_targets.append((candidate, content))
 
-    backups: dict[Path, str | None] = {}
+    for target, _ in staged_targets:
+        parent = target.parent
+        while parent != root_resolved and parent != parent.parent:
+            if parent in seen_targets:
+                raise ReferenceReelEngineError("EDIT_PATH_COLLISION", f"File/dir collision at {parent}")
+            if parent.exists() and not parent.is_dir():
+                raise ReferenceReelEngineError("EDIT_PATH_NOT_FILE", f"Parent path is not a directory: {parent}")
+            parent = parent.parent
+
+    required_free = min_free_bytes + (payload_bytes * 2)
+    usage = shutil.disk_usage(root_resolved)
+    if usage.free < required_free:
+        raise ReferenceReelEngineError("DISK_HEADROOM_INSUFFICIENT", f"Free bytes {usage.free} < {required_free}")
+
+    backups: dict[Path, tuple[str, int] | None] = {}
     for target, _ in staged_targets:
         if target.exists():
             if not target.is_file():
@@ -404,17 +467,31 @@ def apply_whole_gesture_atomic_edits(
             backups[target] = None
 
     written: list[Path] = []
+    created_dirs: list[Path] = []
     try:
         for target, content in staged_targets:
-            _atomic_write_utf8(target, content)
+            existing = backups[target]
+            mode = existing[1] if existing is not None else None
+            created_dirs.extend(_atomic_write_utf8(target, content, mode=mode))
             written.append(target)
-    except Exception:
+    except Exception as orig_exc:
+        rollback_errors: list[str] = []
         for path in reversed(written):
-            old_text = backups.get(path)
-            if old_text is None:
-                path.unlink(missing_ok=True)
-            else:
-                _atomic_write_utf8(path, old_text)
+            try:
+                old = backups.get(path)
+                if old is None:
+                    path.unlink(missing_ok=True)
+                else:
+                    _atomic_write_utf8(path, old[0], mode=old[1])
+            except Exception as rb_exc:
+                rollback_errors.append(f"{path}: {rb_exc}")
+        for d in reversed(created_dirs):
+            try:
+                d.rmdir()
+            except OSError:
+                pass
+        if rollback_errors:
+            raise ReferenceReelEngineError("ROLLBACK_PARTIAL_FAILURE", f"{orig_exc}; rollback={rollback_errors}") from orig_exc
         raise
 
     return {"whole_gesture": True, "files_committed": len(written)}

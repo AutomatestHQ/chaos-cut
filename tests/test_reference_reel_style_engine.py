@@ -32,6 +32,10 @@ class ReferenceReelStyleEngineTests(unittest.TestCase):
             ("ggml-small.en.bin", "ar"),
             ("openai/whisper-medium.en", "auto"),
             ("distil-whisper/distil-large-v3", "ar"),
+            ("Systran/faster-distil-whisper-large-v3", "ar"),
+            ("distil-whisper/distil-large-v2", "ar"),
+            ("ggml-small.en:q5_0", "ar"),
+            ("openai/whisper-medium.en@main", "ar"),
             ("faster-whisper-tiny.en-int8", "bilingual"),
         ):
             with self.assertRaises(ReferenceReelEngineError, msg=bad_model) as ctx:
@@ -68,11 +72,21 @@ class ReferenceReelStyleEngineTests(unittest.TestCase):
             build_leak_free_caption_groups([WordTiming("bad", float("nan"), 0.5)])
         self.assertEqual(nm.exception.code, "WORD_TIMESTAMP_INVALID")
 
+        tight = build_leak_free_caption_groups(
+            [WordTiming("a", 0.0, 0.01), WordTiming("b", 0.015, 0.03)],
+            max_words_per_group=1,
+        )
+        self.assertEqual([g["text"] for g in merge_parallel_caption_shards([tight])], ["a", "b"])
+
     def test_hdr_bt2020c_fallback_driftless_30ms_fade_join_and_quality_knee(self) -> None:
         hdr = normalize_hdr_colorspace("bt2020c", "unknown")
         self.assertEqual(hdr["color_space"], "bt2020nc")
         self.assertIn("bt2020c_constant_luminance_mapped_to_bt2020nc", hdr["warnings"])
         self.assertIn("hdr_colour_label_guessed", hdr["warnings"])
+        for empty_trc in ("", None):
+            hdr_empty = normalize_hdr_colorspace("bt2020c", empty_trc)
+            self.assertEqual(hdr_empty["color_transfer"], "smpte2084")
+            self.assertIn("hdr_colour_label_guessed", hdr_empty["warnings"])
 
         same_clip = {"vcodec": "h264", "width": 1080, "height": 1920, "fps": 30, "pix_fmt": "yuv420p"}
         join = plan_driftless_clip_join([same_clip, dict(same_clip)])
@@ -83,6 +97,10 @@ class ReferenceReelStyleEngineTests(unittest.TestCase):
 
         diff_join = plan_driftless_clip_join([same_clip, dict(same_clip, fps=60)])
         self.assertEqual(diff_join["video_mode"], "reencode_libx264_crf18")
+        with self.assertRaises(ReferenceReelEngineError):
+            plan_driftless_clip_join([dict(same_clip, fps=-30)])
+        with self.assertRaises(ReferenceReelEngineError):
+            plan_driftless_clip_join([dict(same_clip, duration_sec=0.01)])
 
         knee = select_perceptual_quality_knee(
             [
@@ -136,6 +154,21 @@ class ReferenceReelStyleEngineTests(unittest.TestCase):
             with self.assertRaises(ReferenceReelEngineError) as utf:
                 apply_whole_gesture_atomic_edits(work, {"corrupt.html": "ok"})
             self.assertEqual(utf.exception.code, "NON_UTF8_CORRUPT_ON_EDIT_GUARD")
+
+            exec_file = work / "run.sh"
+            exec_file.write_text("#!/bin/sh\necho 1\n", encoding="utf-8")
+            exec_file.chmod(0o755)
+            apply_whole_gesture_atomic_edits(work, {"run.sh": "#!/bin/sh\necho 2\n"})
+            self.assertEqual(exec_file.stat().st_mode & 0o777, 0o755)
+
+            with self.assertRaises(ReferenceReelEngineError) as col:
+                apply_whole_gesture_atomic_edits(work, {"newdir/a.txt": "ok", "newdir": "collision"})
+            self.assertEqual(col.exception.code, "EDIT_PATH_COLLISION")
+            self.assertFalse((work / "newdir").exists())
+
+        cyc: dict[str, object] = {"median_cut_sec": 1.8}
+        cyc["self"] = cyc
+        self.assertEqual(extract_non_impersonating_style_card([cyc, {"median_cut_sec": 2.0}])["reference_count"], 2)
 
 
 if __name__ == "__main__":

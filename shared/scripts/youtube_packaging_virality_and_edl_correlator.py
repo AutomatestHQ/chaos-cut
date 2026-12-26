@@ -21,14 +21,16 @@ if _SCRIPT_DIR not in sys.path:
     sys.path.insert(0, _SCRIPT_DIR)
 import house_standards  # noqa: E402
 
-EM_DASH_RE = re.compile(r"(?:\u2014|&mdash;|&#8212;|&#x2014;)", re.IGNORECASE)
-HASH01_RE = re.compile(r"#01\b")
+EM_DASH_RE = re.compile(r"(?:\u2014|&mdash;|&#0*8212;|&#[xX]0*2014;)", re.IGNORECASE)
+HASH01_RE = re.compile(r"#01(?![0-9A-Za-z])")
 STOPWORDS = frozenset(
     {
         "this", "that", "with", "from", "your", "into", "over", "under",
         "what", "when", "where", "which", "while", "about", "after", "before",
     }
 )
+_AR_CHAR_RE = re.compile(r"[\u0600-\u06FF\u0750-\u077F\u08A0-\u08FF\uFB50-\uFDFF\uFE70-\uFEFF]")
+_AR_STRIP_RE = re.compile(r"[\u064B-\u065F\u0670\u0640]")
 _WORD_RE = re.compile(r"[\w\u0600-\u06FF\u0750-\u077F\u08A0-\u08FF\uFB50-\uFDFF\uFE70-\uFEFF]+", flags=re.UNICODE)
 
 
@@ -86,12 +88,22 @@ class RetentionCorrelationReport:
     recut_rows: tuple[EdlRecutRow, ...]
 
 
+def _normalize_ar_token(tok: str) -> str:
+    cleaned = _AR_STRIP_RE.sub("", tok)
+    return cleaned.translate(str.maketrans({"أ": "ا", "إ": "ا", "آ": "ا", "ٱ": "ا", "ى": "ي", "ة": "ه"}))
+
+
 def _content_words(text: str) -> set[str]:
-    return {
-        tok.lower()
-        for tok in _WORD_RE.findall(text or "")
-        if len(tok) >= 4 and tok.lower() not in STOPWORDS
-    }
+    out: set[str] = set()
+    for tok in _WORD_RE.findall(text or ""):
+        low = tok.lower()
+        if _AR_CHAR_RE.search(low):
+            norm = _normalize_ar_token(low)
+            if len(norm) >= 3:
+                out.add(norm)
+        elif len(low) >= 4 and low not in STOPWORDS:
+            out.add(low)
+    return out
 
 
 def evaluate_packaging_first_pairs(
@@ -101,16 +113,18 @@ def evaluate_packaging_first_pairs(
     max_thumb_words: int = 5,
     min_composite_bar: int = 16,
 ) -> PackagingGateReport:
-    """Require >= 5 scored (title, thumbnail_text) pairs before scripting or recording."""
+    """Require >= 5 distinct non-empty scored (title, thumbnail_text) pairs before scripting or recording."""
     gate_errors: list[str] = []
     if len(pairs) < 5:
         gate_errors.append(f"INSUFFICIENT_PACKAGING_PAIRS:{len(pairs)}<5")
 
     scored: list[ScoredPackagingPair] = []
     seen_titles: set[str] = set()
+    distinct_non_empty = 0
     for idx, raw in enumerate(pairs):
         title = str(raw.get("title") or "").strip()
         thumb = str(raw.get("thumbnail_text") or "").strip()
+        norm_title = " ".join(title.lower().split())
         defects: list[str] = []
 
         click_raw = raw.get("click_score", 1)
@@ -119,14 +133,22 @@ def evaluate_packaging_first_pairs(
             defects.append("INVALID_SCORE_NON_NUMERIC")
             click, deliver = 1, 1
         else:
-            click = max(1, min(5, int(click_raw)))
-            deliver = max(1, min(5, int(deliver_raw)))
+            cf, df = float(click_raw), float(deliver_raw)
+            if not (1.0 <= cf <= 5.0 and cf.is_integer() and 1.0 <= df <= 5.0 and df.is_integer()):
+                defects.append("SCORE_OUT_OF_RANGE_1_TO_5")
+            click = max(1, min(5, int(cf)))
+            deliver = max(1, min(5, int(df)))
 
-        if not title or not thumb:
+        is_empty = not title or not thumb
+        if is_empty:
             defects.append("EMPTY_TITLE_OR_THUMBNAIL")
-        if title.lower() in seen_titles:
+        is_dup = bool(norm_title) and norm_title in seen_titles
+        if is_dup:
             defects.append("DUPLICATE_PAIR_TITLE")
-        seen_titles.add(title.lower())
+        if norm_title:
+            seen_titles.add(norm_title)
+        if not is_empty and not is_dup:
+            distinct_non_empty += 1
 
         if len(title) > max_title_chars:
             defects.append(f"TITLE_EXCEEDS_{max_title_chars}_CHARS")
@@ -160,6 +182,9 @@ def evaluate_packaging_first_pairs(
             )
         )
 
+    if len(pairs) >= 5 and distinct_non_empty < 5:
+        gate_errors.append(f"INSUFFICIENT_PACKAGING_PAIRS:{distinct_non_empty}<5")
+
     passing = [p for p in scored if p.passed]
     winner = max(passing, key=lambda p: (p.composite_score, p.deliver_score, -p.index)) if passing else None
     locked = (len(gate_errors) == 0) and (winner is not None)
@@ -187,19 +212,19 @@ def evaluate_eight_gate_virality(inp: Mapping[str, Any]) -> ViralityGateVerdict:
     dead_stretch_cap = float(house_standards.get("retention.dead_stretch_max_s"))
     vocal_target = master_target - 2.0
 
-    # Gate 1: Verified >= 3x outlier OR verbatim viewer-comment demand proof
-    if not bool(inp.get("demand_verified", False)):
+    # Gate 1: Verified >= 3x outlier OR verbatim viewer-comment demand proof (strict bool)
+    if inp.get("demand_verified", False) is not True:
         failed.append("G1_MISSING_OUTLIER_OR_COMMENT_DEMAND")
         kill_triggered = True
 
-    # Gate 2: Packaging-First 5-pair lock
-    if not bool(inp.get("packaging_locked", False)):
+    # Gate 2: Packaging-First 5-pair lock (strict bool)
+    if inp.get("packaging_locked", False) is not True:
         failed.append("G2_PACKAGING_NOT_LOCKED")
 
-    # Gate 3: Cold-open 0.5s visual + <= 3.2s promise & deliver integrity
+    # Gate 3: Cold-open 0.5s visual + <= 3.2s promise & deliver integrity (strict bool)
     vh_raw = inp.get("visual_hook_s", 9.0)
     co_raw = inp.get("cold_open_s", 9.0)
-    if not bool(inp.get("deliver_promise_intact", True)):
+    if inp.get("deliver_promise_intact", True) is not True:
         failed.append("G3_BAIT_WITHOUT_PAYOFF_DELIVERY")
         kill_triggered = True
     elif (
@@ -222,12 +247,14 @@ def evaluate_eight_gate_virality(inp: Mapping[str, Any]) -> ViralityGateVerdict:
         failed.append("G5_SQUINT_CONTRAST_BELOW_4_5")
 
     # Gate 6: Visual state-change cadence (<= 3.0s Shorts / <= 8.0s 16:9; <= 1 change in < 3s)
-    fmt = str(inp.get("format_kind") or "shorts_9x16")
-    max_static_cap = dead_stretch_cap if fmt == "shorts_9x16" else 8.0
+    fmt_raw = inp["format_kind"] if "format_kind" in inp else "shorts_9x16"
+    fmt = fmt_raw.strip().lower() if isinstance(fmt_raw, str) else ""
+    max_static_cap = dead_stretch_cap if fmt == "shorts_9x16" else (8.0 if fmt == "longform_16x9" else -1.0)
     span_raw = inp.get("max_static_span_s", 99.0)
     chg_raw = inp.get("changes_within_3s", 0)
     if (
-        not _is_finite_real(span_raw)
+        max_static_cap < 0.0
+        or not _is_finite_real(span_raw)
         or float(span_raw) < 0.0
         or float(span_raw) > max_static_cap
         or not _is_exact_int(chg_raw)
@@ -250,9 +277,11 @@ def evaluate_eight_gate_virality(inp: Mapping[str, Any]) -> ViralityGateVerdict:
     ):
         failed.append("G7_AUDIO_LUFS_OR_TRUE_PEAK_OUT_OF_SPEC")
 
-    # Gate 8: ADR-008 draft-only publish ceiling
-    vis = str(inp.get("visibility") or "private_draft").strip().lower()
-    if vis not in {"private_draft", "unlisted"} or bool(inp.get("auto_publish", False)):
+    # Gate 8: ADR-008 draft-only publish ceiling (explicit None/"" fails closed)
+    vis_raw = inp["visibility"] if "visibility" in inp else "private_draft"
+    vis = vis_raw.strip().lower() if isinstance(vis_raw, str) else ""
+    auto_pub = inp.get("auto_publish", False)
+    if vis not in {"private_draft", "unlisted"} or auto_pub is not False:
         failed.append("G8_ADR008_DRAFT_CEILING_BREACH")
         kill_triggered = True
 
@@ -300,6 +329,15 @@ def correlate_retention_cliffs_to_edl(
 
     dur = float(duration_s)
     hold_s = float(outro_logo_hold_s)
+    if hold_s > dur:
+        raise ValueError("outro_logo_hold_s must not exceed duration_s")
+    for s0, s1 in static_spans:
+        if not (_is_finite_real(s0) and _is_finite_real(s1)) or float(s0) < 0.0 or float(s1) < float(s0):
+            raise ValueError(f"Invalid static span: {(s0, s1)!r}")
+    for a_ts in audio_anomaly_timestamps_s:
+        if not _is_finite_real(a_ts) or float(a_ts) < 0.0:
+            raise ValueError(f"Invalid audio anomaly timestamp: {a_ts!r}")
+
     if float(published_age_hours) < 48.0 and not curve_101:
         return RetentionCorrelationReport(
             lag_deferred=True,
@@ -332,6 +370,8 @@ def correlate_retention_cliffs_to_edl(
         )
 
     if curve_101 is not None:
+        if isinstance(curve_101, (str, bytes, bytearray)):
+            raise ValueError("curve_101 must be a numeric sequence, not str/bytes")
         pts = list(curve_101)
         if len(pts) != 101:
             raise ValueError(f"curve_101 must contain exactly 101 samples, got {len(pts)}")
@@ -390,6 +430,7 @@ def correlate_retention_cliffs_to_edl(
             )
         )
 
+    rows.sort(key=lambda r: (r.timestamp_s, r.start_frame))
     return RetentionCorrelationReport(
         lag_deferred=False,
         shorts_2s_status=s2_status,

@@ -28,48 +28,101 @@ COMPANION_LEFT_MAX_X_9X16 = float(_STAGE_CFG["pixel_companion_left_content_max_x
 
 _BAD_TS_FACTORY_RE = re.compile(r"<\s*transitionSeries\.transition\b")
 _NON_DET_PATTERNS: tuple[tuple[str, re.Pattern[str]], ...] = (
-    ("BANNED_MATH_RANDOM", re.compile(r"\bMath\.random\s*\(")),
-    ("BANNED_DATE_NOW", re.compile(r"\bDate\.now\s*\(")),
+    ("BANNED_MATH_RANDOM", re.compile(r"\bMath\.random\b")),
+    ("BANNED_DATE_NOW", re.compile(r"\bDate\.now\b")),
     ("BANNED_TIMER", re.compile(r"\b(?:setTimeout|setInterval)\s*\(")),
     ("BANNED_LAYOUT_ANIM", re.compile(r"\b(?:top|left|right|bottom)\s*:\s*(?:interpolate\s*\(|`\$\{)")),
 )
-_WILL_CHANGE_RE = re.compile(r"""willChange\s*:\s*["']transform["']""")
+_WILL_CHANGE_RE = re.compile(r"""willChange\s*:\s*["'][^"']*\btransform\b[^"']*["']""")
 _SEEDED_RAND_RE = re.compile(r"\b(?:random|noise2D)\s*\(")
 _CSS_GRADIENT_RE = re.compile(r"\b(?:linear|radial)-gradient\s*\(", re.IGNORECASE)
 _AR_CHAR_CLASS = r"\u0600-\u06FF\u0750-\u077F\u08A0-\u08FF\uFB50-\uFDFF\uFE70-\uFEFF"
 _ARABIC_TEXT_RE = re.compile(rf"[{_AR_CHAR_CLASS}]")
-_ARABIC_CHAR_SPLIT_RE = re.compile(rf"""[{_AR_CHAR_CLASS}][^;\n]{{0,40}}\.split\(\s*["']{{2}}\s*\)""")
+_ARABIC_CHAR_SPLIT_RE = re.compile(rf"""[{_AR_CHAR_CLASS}][^;\n]{{0,40}}\s*\.split\(\s*["']{{2}}\s*\)""")
 _ARABIC_ARRAY_FROM_RE = re.compile(rf"""Array\.from\(\s*["'`][^"'`]*[{_AR_CHAR_CLASS}][^"'`]*["'`]""")
-_LATIN_CALLOUT_RE = re.compile(r"\b[A-Z][A-Za-z0-9_+-]{2,}\b")
-_BDI_LTR_RE = re.compile(r"""<bdi\s+dir=["']ltr["'][^>]*>.*?</bdi>""", re.IGNORECASE | re.DOTALL)
-_TAG_RE = re.compile(r"<[^>]+>")
+_ARABIC_SPREAD_RE = re.compile(rf"""\[\s*\.\.\.\s*["'`][^"'`]*[{_AR_CHAR_CLASS}][^"'`]*["'`]\s*\]""")
+_ARABIC_VAR_BIND_RE = re.compile(rf"""\b(?:const|let|var)\s+([A-Za-z_$][\w$]*)\s*=\s*["'`][^"'`]*[{_AR_CHAR_CLASS}][^"'`]*["'`]""")
+_LATIN_CALLOUT_RE = re.compile(r"\b(?:[A-Z]{2,}|[A-Za-z][A-Za-z0-9_+-]{2,})\b")
+_JSX_TAG_RE = re.compile(r"""</?[A-Za-z][A-Za-z0-9_.-]*(?:\s+(?:[^"'<>{}]|\{[^{}]*\}|"[^"]*"|'[^']*')*)?\s*/?>""")
+_BDI_OPEN_RE = re.compile(r"""<bdi\b([^>]*)>""", re.IGNORECASE)
+_BDI_CLOSE_RE = re.compile(r"""</bdi\s*>""", re.IGNORECASE)
+_DIR_ATTR_RE = re.compile(r"""\bdir\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s>]+))""", re.IGNORECASE)
 _EXACT_SEMVER_RE = re.compile(r"^(\d+)\.(\d+)\.(\d+)(?:-[0-9A-Za-z.-]+)?$")
+_NPM_ALIAS_RE = re.compile(r"^npm:(.+?)@(.+)$")
 
 
 def _is_finite_real(val: Any) -> bool:
     return isinstance(val, (int, float)) and not isinstance(val, bool) and math.isfinite(float(val))
 
 
+def _strip_js_comments(src: str) -> str:
+    """Strip // and /* */ comments while preserving quoted string literals."""
+    out: list[str] = []
+    i = 0
+    n = len(src)
+    quote: str | None = None
+    while i < n:
+        ch = src[i]
+        if quote:
+            out.append(ch)
+            if ch == "\\" and i + 1 < n:
+                out.append(src[i + 1])
+                i += 2
+                continue
+            if ch == quote:
+                quote = None
+            i += 1
+            continue
+        if ch in ("'", '"', "`"):
+            quote = ch
+            out.append(ch)
+            i += 1
+            continue
+        if ch == "/" and i + 1 < n and src[i + 1] == "/":
+            nl = src.find("\n", i + 2)
+            i = n if nl == -1 else nl
+            continue
+        if ch == "/" and i + 1 < n and src[i + 1] == "*":
+            end = src.find("*/", i + 2)
+            i = n if end == -1 else end + 2
+            continue
+        out.append(ch)
+        i += 1
+    return "".join(out)
+
+
+def _check_remotion_dep_entry(name: str, raw_spec: Any, checked: dict[str, str], findings: list[str], section: str) -> None:
+    if isinstance(raw_spec, Mapping):
+        for k, v in raw_spec.items():
+            _check_remotion_dep_entry(str(k), v, checked, findings, section)
+        return
+    spec = str(raw_spec).strip()
+    alias_m = _NPM_ALIAS_RE.match(spec)
+    target_name = alias_m.group(1) if alias_m else name
+    ver_spec = alias_m.group(2) if alias_m else spec
+    if target_name != "remotion" and not target_name.startswith("@remotion/"):
+        return
+    label = f"{section}:{name}" if (alias_m or section != "dependencies") else name
+    checked[label] = spec
+    m = _EXACT_SEMVER_RE.match(ver_spec)
+    if not m:
+        findings.append(f"UNPINNED_REMOTION_SPEC:{label}={spec}")
+        return
+    major = int(m.group(1))
+    if major >= REMOTION_MAJOR_HOLD:
+        findings.append(f"REMOTION_MAJOR_HOLD_VIOLATION:{label}={spec}>={REMOTION_MAJOR_HOLD}.0.0")
+
+
 def check_remotion_version_hold(package_json: Mapping[str, Any]) -> dict[str, Any]:
-    """Enforce exact pinned Remotion dependencies strictly below major 5.0.0."""
+    """Enforce exact pinned Remotion dependencies strictly below major 5.0.0 across all lock sections."""
     findings: list[str] = []
     checked: dict[str, str] = {}
-    for section in ("dependencies", "devDependencies", "peerDependencies"):
+    for section in ("dependencies", "devDependencies", "peerDependencies", "optionalDependencies", "overrides", "resolutions"):
         deps = package_json.get(section)
         if not isinstance(deps, Mapping):
             continue
         for name, raw_spec in deps.items():
-            if name != "remotion" and not str(name).startswith("@remotion/"):
-                continue
-            spec = str(raw_spec).strip()
-            checked[str(name)] = spec
-            m = _EXACT_SEMVER_RE.match(spec)
-            if not m:
-                findings.append(f"UNPINNED_REMOTION_SPEC:{name}={spec}")
-                continue
-            major = int(m.group(1))
-            if major >= REMOTION_MAJOR_HOLD:
-                findings.append(f"REMOTION_MAJOR_HOLD_VIOLATION:{name}={spec}>={REMOTION_MAJOR_HOLD}.0.0")
+            _check_remotion_dep_entry(str(name), raw_spec, checked, findings, section)
     return {"ok": len(findings) == 0, "hold_below_major": REMOTION_MAJOR_HOLD, "checked": checked, "findings": findings}
 
 
@@ -103,7 +156,11 @@ def validate_two_tier_component_contract(spec: Mapping[str, Any], *, fps: int = 
     errors: list[str] = []
     tier = str(spec.get("tier", "")).strip()
     props = spec.get("props")
-    props_map = props if isinstance(props, Mapping) else {}
+    if props is not None and not isinstance(props, Mapping):
+        errors.append("INVALID_PROPS_TYPE")
+        props_map: Mapping[str, Any] = {}
+    else:
+        props_map = props if isinstance(props, Mapping) else {}
     tsx = str(spec.get("tsx", ""))
 
     if tier not in ("animation", "ui_primitive"):
@@ -117,7 +174,7 @@ def validate_two_tier_component_contract(spec: Mapping[str, Any], *, fps: int = 
         if isinstance(ref_frames, bool) or not isinstance(ref_frames, int) or ref_frames <= 0:
             errors.append("ANIMATION_MISSING_REF_DURATION_30FPS")
         else:
-            scaled_frames = round(ref_frames * fps / 30.0)
+            scaled_frames = max(1, round(ref_frames * fps / 30.0))
 
     if _BAD_TS_FACTORY_RE.search(tsx):
         errors.append("TRANSITION_SERIES_LOWERCASE_FACTORY")
@@ -132,24 +189,71 @@ def audit_ae_determinism_and_drift(
     uses_webgl2_shader: bool = False,
 ) -> dict[str, Any]:
     """Enforce AE->Remotion determinism, single-container Drift willChange, and CPU gradient fallback."""
+    code = _strip_js_comments(tsx_source)
     findings: list[str] = []
-    for code, pat in _NON_DET_PATTERNS:
-        if pat.search(tsx_source):
-            findings.append(code)
+    for err_code, pat in _NON_DET_PATTERNS:
+        if pat.search(code):
+            findings.append(err_code)
 
-    wc_count = len(_WILL_CHANGE_RE.findall(tsx_source))
+    wc_count = len(_WILL_CHANGE_RE.findall(code))
     if wc_count > 1:
         findings.append(f"MULTI_WILL_CHANGE_JITTER:{wc_count}")
 
-    if headless_cpu and uses_webgl2_shader and not _CSS_GRADIENT_RE.search(tsx_source):
+    if headless_cpu and uses_webgl2_shader and not _CSS_GRADIENT_RE.search(code):
         findings.append("MISSING_CPU_GRADIENT_FALLBACK")
 
     return {
         "ok": len(findings) == 0,
         "will_change_count": wc_count,
-        "uses_seeded_random": bool(_SEEDED_RAND_RE.search(tsx_source)),
+        "uses_seeded_random": bool(_SEEDED_RAND_RE.search(code)),
         "findings": findings,
     }
+
+
+def _strip_strict_bdi_ltr_spans(line: str) -> str:
+    """Remove only single-line, properly closed, non-nested, single-dir='ltr' <bdi> spans."""
+    tokens: list[tuple[int, int, str, str]] = []
+    for m in _BDI_OPEN_RE.finditer(line):
+        tokens.append((m.start(), m.end(), "open", m.group(1)))
+    for m in _BDI_CLOSE_RE.finditer(line):
+        tokens.append((m.start(), m.end(), "close", ""))
+    tokens.sort(key=lambda t: t[0])
+
+    remove_ranges: list[tuple[int, int]] = []
+    stack: list[list[Any]] = []
+    for start, end, kind, attrs in tokens:
+        if kind == "open":
+            if stack:
+                stack[-1][2] = True
+            dir_vals = [next(g for g in dm.groups() if g is not None).strip().lower() for dm in _DIR_ATTR_RE.finditer(attrs)]
+            is_valid_ltr = (len(dir_vals) == 1 and dir_vals[0] == "ltr")
+            stack.append([start, is_valid_ltr, False])
+        elif stack:
+            open_start, is_valid_ltr, had_nested = stack.pop()
+            if is_valid_ltr and not had_nested and not stack:
+                remove_ranges.append((open_start, end))
+
+    if not remove_ranges:
+        return line
+    out: list[str] = []
+    cursor = 0
+    for r0, r1 in sorted(remove_ranges):
+        if r0 < cursor:
+            continue
+        out.append(line[cursor:r0])
+        cursor = r1
+    out.append(line[cursor:])
+    return "".join(out)
+
+
+def _has_arabic_char_split(code: str) -> bool:
+    if _ARABIC_CHAR_SPLIT_RE.search(code) or _ARABIC_ARRAY_FROM_RE.search(code) or _ARABIC_SPREAD_RE.search(code):
+        return True
+    for var_name in _ARABIC_VAR_BIND_RE.findall(code):
+        esc = re.escape(var_name)
+        if re.search(rf"""\b{esc}\s*\.split\(\s*["']{{2}}\s*\)|Array\.from\(\s*{esc}\s*\)|\[\s*\.\.\.\s*{esc}\s*\]""", code):
+            return True
+    return False
 
 
 def audit_arabic_rtl_and_safe_stage(
@@ -164,13 +268,16 @@ def audit_arabic_rtl_and_safe_stage(
     if width != 1080 or height != 1920:
         findings.append(f"UNSUPPORTED_CANVAS:{width}x{height}")
 
-    if _ARABIC_CHAR_SPLIT_RE.search(tsx_source) or _ARABIC_ARRAY_FROM_RE.search(tsx_source):
+    code = _strip_js_comments(tsx_source)
+    if _has_arabic_char_split(code):
         findings.append("ARABIC_CHAR_SPLIT_SHATTERS_SHAPING")
 
-    if _ARABIC_TEXT_RE.search(tsx_source):
-        stripped = _BDI_LTR_RE.sub("", tsx_source)
-        for line in stripped.splitlines():
-            visible = _TAG_RE.sub(" ", line)
+    if _ARABIC_TEXT_RE.search(code):
+        for line in code.splitlines():
+            if not _ARABIC_TEXT_RE.search(line):
+                continue
+            unisolated = _strip_strict_bdi_ltr_spans(line)
+            visible = _JSX_TAG_RE.sub(" ", unisolated)
             if _ARABIC_TEXT_RE.search(visible) and _LATIN_CALLOUT_RE.search(visible):
                 findings.append("MISSING_BDI_LTR_ISOLATION")
                 break

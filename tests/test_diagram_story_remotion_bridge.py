@@ -46,6 +46,19 @@ class DiagramStoryRemotionBridgeTests(unittest.TestCase):
             compile_story_to_remotion_timeline(
                 {"beats": [{"id": "n1", "op": "enter", "anchor": "a", "duration_sec": float("nan")}]}
             )
+        with self.assertRaises(ValueError):
+            compile_story_to_remotion_timeline(
+                {"beats": [{"id": "d2", "op": "detail", "anchor": "a", "duration_sec": 1.0, "lines": ["ok"], "revision": "0" * 40 + "\n"}]}
+            )
+        with self.assertRaises(ValueError):
+            compile_story_to_remotion_timeline(
+                {"beats": [{"id": "d3", "op": "detail", "anchor": "a", "duration_sec": 1.0, "lines": "a\nb", "revision": "head"}]}
+            )
+        with self.assertRaises(ValueError):
+            compile_story_to_remotion_timeline(
+                {"beats": [{"id": "b1", "op": "enter", "anchor": "a", "duration_sec": 1.0}]},
+                width=float("nan"),  # type: ignore[arg-type]
+            )
 
     def test_bilingual_arabic_english_wrapping_never_splits_arabic_words_mid_token(self) -> None:
         label = "معمارية نظام Remotion لمعالجة الصوت والصورة بدون أخطاء"
@@ -63,8 +76,18 @@ class DiagramStoryRemotionBridgeTests(unittest.TestCase):
         xss = wrap_bilingual_diagram_label("نص <tag> آمن", max_units_per_line=30.0)
         self.assertTrue(all("<tag>" not in ln for ln in xss["bdi_lines"]))
 
+        multi = wrap_bilingual_diagram_label("اختبار Hello World الآن", max_units_per_line=30.0)
+        self.assertIn('<bdi dir="ltr">Hello World</bdi>', multi["bdi_lines"][0])
+
+        for expr in ("O(1)", "C++", "sleep()", "50%"):
+            expr_res = wrap_bilingual_diagram_label(f"قياس {expr} هنا", max_units_per_line=30.0)
+            self.assertIn(f'<bdi dir="ltr">{expr}</bdi>', expr_res["bdi_lines"][0])
+
+        clitic = wrap_bilingual_diagram_label("والAPI جاهز", max_units_per_line=30.0)
+        self.assertIn('وال<bdi dir="ltr">API</bdi>', clitic["bdi_lines"][0])
+
     def test_pptx_zip32_ooxml_escaping_and_excalidraw_roughness_contracts(self) -> None:
-        story = {"beats": [{"id": "s1", "op": "focus", "anchor": "core&1", "duration_sec": 2.0, "caption": "Core <ok> \x00"}]}
+        story = {"beats": [{"id": "s1", "op": "focus", "anchor": "core&1", "duration_sec": 2.0, "caption": "Core <ok> \x00\ufffe\ud800"}]}
         pptx_raw = export_story_to_pptx_bytes(story)
         with zipfile.ZipFile(io.BytesIO(pptx_raw), "r") as zf:
             names = set(zf.namelist())
@@ -75,6 +98,9 @@ class DiagramStoryRemotionBridgeTests(unittest.TestCase):
             self.assertIn("core&amp;1", slide_xml)
             self.assertIn("Core &lt;ok&gt;", slide_xml)
             self.assertNotIn("\x00", slide_xml)
+            self.assertNotIn("\ufffe", slide_xml)
+            import xml.etree.ElementTree as ET
+            ET.fromstring(slide_xml)
 
         spec = {"nodes": [{"id": "n1", "x": 16, "y": 24, "label": "DB", "erd_change": "added"}], "edges": []}
         crisp = export_diagram_to_excalidraw(spec, preset="editorial")
@@ -82,6 +108,10 @@ class DiagramStoryRemotionBridgeTests(unittest.TestCase):
         self.assertEqual(crisp["elements"][0]["roughness"], 0)
         self.assertEqual(sketch["elements"][0]["roughness"], 1)
         self.assertEqual(crisp["elements"][0]["customData"]["erdChange"], "added")
+        with self.assertRaises(ValueError):
+            export_diagram_to_excalidraw({"nodes": [{"id": "n1", "x": 0, "y": 0}], "edges": [{"id": "e1", "from": "n1", "to": "missing"}]})
+        with self.assertRaises(ValueError):
+            export_diagram_to_excalidraw({"nodes": [], "edges": [{"id": "e1", "points": [[float("nan"), 0], [1, 1]]}]})
 
 
 if __name__ == "__main__":
