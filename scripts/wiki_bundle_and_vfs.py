@@ -4,7 +4,7 @@
 
 Unites:
   1. ICM Knowledge bundle pipeline: `sources/raw/` -> `concepts/` -> `claims/` -> `plans/`
-     with verbatim quote verification, negation-flip detection, and `keep-out.txt` filtering.
+     with bilingual verbatim quote verification, negation-flip detection, and `keep-out.txt` filtering.
   2. ChaosBrain 4-Pillar wiki shelves (`01_business-domain/`, `02_product/`, `03_technical/`,
      `04_decisions/`), compatible with `automatest-brain` / `omg-brain` overlays.
   3. SHA-256-verified MCP media/SFX resource projection with mtime-on-byte-delta caching
@@ -20,10 +20,22 @@ import hashlib
 import os
 import re
 import stat
-import tempfile
+import sys
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
 from pathlib import Path
+
+_SHARED_SCRIPTS = str(Path(__file__).resolve().parents[1] / "shared" / "scripts")
+if _SHARED_SCRIPTS not in sys.path:
+    sys.path.insert(0, _SHARED_SCRIPTS)
+from icm_episode_bundle_gate import (  # noqa: E402
+    _extract_negations,
+    _find_boundary_aligned,
+    _fold_keep_out,
+    _has_symlink_ancestor,
+    _read_utf8_nofollow,
+    normalize_bilingual,
+)
 
 ICM_STAGES: tuple[str, ...] = (
     "sources/raw",
@@ -39,12 +51,9 @@ WIKI_PILLARS: tuple[str, ...] = (
     "04_decisions",
 )
 
-_NEGATION_TOKENS = re.compile(
-    r"\b(?:not|never|no|without|cannot|can't|don't|doesn't|isn't|aren't|zero)\b",
-    re.IGNORECASE,
-)
 _SAFE_REL_PART = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._-]{0,127}$")
 _LOWER_HEX_64 = re.compile(r"^[0-9a-f]{64}$")
+_EXTRA_NEGATIONS = frozenset({"zero"})
 
 
 class WikiBundleError(ValueError):
@@ -75,51 +84,9 @@ def sha256_hex(data: bytes) -> str:
     return hashlib.sha256(data).hexdigest()
 
 
-def ensure_bundle_layout(bundle_root: str | Path) -> dict[str, Path]:
-    """Create both ICM knowledge-bundle stages and 4-Pillar wiki shelf directories."""
-    root = Path(bundle_root)
-    paths: dict[str, Path] = {}
-    for rel in (*ICM_STAGES, *WIKI_PILLARS):
-        target = root / rel
-        _assert_no_symlink_components(root, rel.split("/"))
-        target.mkdir(parents=True, exist_ok=True)
-        paths[rel] = target
-    return paths
-
-
-def load_keep_out_terms(keep_out_path: str | Path) -> list[str]:
-    path = Path(keep_out_path)
-    if not path.exists():
-        return []
-    terms: list[str] = []
-    for raw in path.read_text(encoding="utf-8").splitlines():
-        line = raw.strip()
-        if line and not line.startswith("#"):
-            terms.append(line.lower())
-    return terms
-
-
-def verify_claim_against_source(
-    claim: ClaimRecord,
-    source_text: str,
-    keep_out_terms: Sequence[str] = (),
-) -> list[str]:
-    """Return list of failure codes for verbatim quote, negation-flip, and keep-out checks."""
-    failures: list[str] = []
-    if not claim.quote.strip() or claim.quote not in source_text:
-        failures.append("CLAIM_QUOTE_NOT_VERBATIM")
-
-    quote_has_neg = bool(_NEGATION_TOKENS.search(claim.quote))
-    stmt_has_neg = bool(_NEGATION_TOKENS.search(claim.statement))
-    if quote_has_neg != stmt_has_neg:
-        failures.append("CLAIM_NEGATION_FLIP")
-
-    combined = f"{claim.quote}\n{claim.statement}".lower()
-    for term in keep_out_terms:
-        norm = term.lower().strip()
-        if norm and norm in combined:
-            failures.append(f"KEEP_OUT_TERM_HIT:{norm}")
-    return failures
+def _assert_no_symlink_root(root: Path) -> None:
+    if _has_symlink_ancestor(root):
+        raise WikiBundleError("SYMLINK_TARGET_FORBIDDEN", f"Refusing symlink root or ancestor: {root}")
 
 
 def _assert_no_symlink_components(root: Path, parts: Sequence[str]) -> None:
@@ -131,49 +98,263 @@ def _assert_no_symlink_components(root: Path, parts: Sequence[str]) -> None:
         except OSError as exc:
             if exc.errno == errno.ENOENT:
                 break
+            if exc.errno == errno.ENOTDIR:
+                raise WikiBundleError("NON_DIRECTORY_COMPONENT", f"Non-directory path component: {cur}") from exc
             raise
         if stat.S_ISLNK(st.st_mode):
             raise WikiBundleError("SYMLINK_TARGET_FORBIDDEN", f"Refusing symlink path component: {cur}")
 
 
-def write_if_bytes_changed(target: str | Path, payload: bytes) -> bool:
-    """Write `payload` only when target is absent or bytes differ (preserves mtime otherwise)."""
-    dest = Path(target)
-    try:
-        st = os.lstat(dest)
-    except OSError as exc:
-        if exc.errno != errno.ENOENT:
+def _assert_parent_dirs_and_leaf(root: Path, parts: Sequence[str]) -> None:
+    cur = root
+    for idx, part in enumerate(parts):
+        cur = cur / part
+        try:
+            st = os.lstat(cur)
+        except OSError as exc:
+            if exc.errno == errno.ENOENT:
+                break
+            if exc.errno == errno.ENOTDIR:
+                raise WikiBundleError("NON_DIRECTORY_COMPONENT", f"Non-directory path component: {cur}") from exc
             raise
-    else:
         if stat.S_ISLNK(st.st_mode):
-            raise WikiBundleError("SYMLINK_TARGET_FORBIDDEN", f"Refusing symlink target: {dest}")
-        if not stat.S_ISREG(st.st_mode):
-            raise WikiBundleError("NON_REGULAR_TARGET", f"Refusing non-regular target: {dest}")
-        if st.st_size == len(payload) and dest.read_bytes() == payload:
-            return False
+            raise WikiBundleError("SYMLINK_TARGET_FORBIDDEN", f"Refusing symlink path component: {cur}")
+        is_leaf = idx == len(parts) - 1
+        if is_leaf and not stat.S_ISREG(st.st_mode):
+            raise WikiBundleError("NON_REGULAR_TARGET", f"Refusing non-regular target: {cur}")
+        if not is_leaf and not stat.S_ISDIR(st.st_mode):
+            raise WikiBundleError("NON_DIRECTORY_COMPONENT", f"Expected directory component: {cur}")
 
-    dest.parent.mkdir(parents=True, exist_ok=True)
-    fd, tmp_name = tempfile.mkstemp(prefix=f".{dest.name}.tmp.", dir=dest.parent)
-    tmp = Path(tmp_name)
+
+def ensure_bundle_layout(bundle_root: str | Path) -> dict[str, Path]:
+    """Create both ICM knowledge-bundle stages and 4-Pillar wiki shelf directories."""
+    root = Path(bundle_root)
+    _assert_no_symlink_root(root)
+    paths: dict[str, Path] = {}
+    for rel in (*ICM_STAGES, *WIKI_PILLARS):
+        parts = rel.split("/")
+        target = root / rel
+        cur = root
+        for part in parts:
+            cur = cur / part
+            try:
+                st = os.lstat(cur)
+            except OSError as exc:
+                if exc.errno == errno.ENOENT:
+                    break
+                if exc.errno == errno.ENOTDIR:
+                    raise WikiBundleError("NON_DIRECTORY_COMPONENT", f"Non-directory path component: {cur}") from exc
+                raise
+            if stat.S_ISLNK(st.st_mode):
+                raise WikiBundleError("SYMLINK_TARGET_FORBIDDEN", f"Refusing symlink path component: {cur}")
+            if not stat.S_ISDIR(st.st_mode):
+                raise WikiBundleError("NON_DIRECTORY_COMPONENT", f"Expected directory component: {cur}")
+        target.mkdir(parents=True, exist_ok=True)
+        paths[rel] = target
+    return paths
+
+
+def load_keep_out_terms(keep_out_path: str | Path) -> list[str]:
+    """Read non-comment keep-out terms safely (no symlink, regular file, size-capped)."""
+    path = Path(keep_out_path)
+    _assert_no_symlink_root(path)
+    if not path.exists() and not path.is_symlink():
+        return []
+    text, err = _read_utf8_nofollow(path)
+    if err is not None:
+        raise WikiBundleError(err, f"Cannot safely read keep-out file: {path}")
+    assert text is not None
+    terms: list[str] = []
+    for raw in text.splitlines():
+        line = raw.strip()
+        if line and not line.startswith("#"):
+            folded = _fold_keep_out(line)
+            if folded:
+                terms.append(folded)
+    return terms
+
+
+def _find_keep_out_hits(text: str, keep_out_terms: Sequence[str]) -> list[str]:
+    folded_text = _fold_keep_out(text)
+    hits: list[str] = []
+    for term in keep_out_terms:
+        norm = _fold_keep_out(term)
+        if norm and norm in folded_text:
+            hits.append(f"KEEP_OUT_TERM_HIT:{norm}")
+    return hits
+
+
+def _claim_negations(text: str) -> set[str]:
+    hits = set(_extract_negations(text))
+    norm = normalize_bilingual(text).casefold()
+    for token in re.findall(r"[a-z]+", norm):
+        if token in _EXTRA_NEGATIONS:
+            hits.add(token)
+    return hits
+
+
+def verify_claim_against_source(
+    claim: ClaimRecord,
+    source_text: str,
+    keep_out_terms: Sequence[str] = (),
+) -> list[str]:
+    """Return failure codes for boundary-aligned verbatim quote, negation-flip, and keep-out checks."""
+    failures: list[str] = []
+    norm_quote = normalize_bilingual(claim.quote)
+    norm_source = normalize_bilingual(source_text)
+    if not norm_quote or _find_boundary_aligned(norm_source, norm_quote, 0) == -1:
+        failures.append("CLAIM_QUOTE_NOT_VERBATIM")
+
+    quote_has_neg = bool(_claim_negations(claim.quote))
+    stmt_has_neg = bool(_claim_negations(claim.statement))
+    if quote_has_neg != stmt_has_neg:
+        failures.append("CLAIM_NEGATION_FLIP")
+
+    failures.extend(_find_keep_out_hits(f"{claim.quote}\n{claim.statement}", keep_out_terms))
+    return failures
+
+
+def _open_dir_nofollow(parent_fd: int | None, name: str, *, create: bool) -> int:
+    dir_flags = os.O_RDONLY | getattr(os, "O_DIRECTORY", 0) | getattr(os, "O_NOFOLLOW", 0)
     try:
-        with os.fdopen(fd, "wb") as fh:
-            fh.write(payload)
-        os.replace(tmp, dest)
-    except BaseException:
-        tmp.unlink(missing_ok=True)
+        return os.open(name, dir_flags, dir_fd=parent_fd)
+    except OSError as exc:
+        if exc.errno == errno.ELOOP:
+            raise WikiBundleError("SYMLINK_TARGET_FORBIDDEN", f"Refusing symlink directory: {name}") from exc
+        if exc.errno == errno.ENOTDIR:
+            raise WikiBundleError("NON_DIRECTORY_COMPONENT", f"Non-directory path component: {name}") from exc
+        if exc.errno != errno.ENOENT or not create:
+            raise
+    try:
+        os.mkdir(name, mode=0o755, dir_fd=parent_fd)
+    except FileExistsError:
+        pass
+    try:
+        return os.open(name, dir_flags, dir_fd=parent_fd)
+    except OSError as exc:
+        if exc.errno == errno.ELOOP:
+            raise WikiBundleError("SYMLINK_TARGET_FORBIDDEN", f"Refusing symlink directory: {name}") from exc
+        if exc.errno == errno.ENOTDIR:
+            raise WikiBundleError("NON_DIRECTORY_COMPONENT", f"Non-directory path component: {name}") from exc
         raise
-    return True
 
 
-def _resolve_safe_rel(root: Path, rel_path: str) -> Path:
+def _open_parent_dir_fd(dest: Path, *, trusted_root: Path | None = None) -> tuple[int, str]:
+    """Open dest.parent via O_DIRECTORY | O_NOFOLLOW dir_fd chain (creates missing dirs)."""
+    abs_dest = dest if dest.is_absolute() else (Path.cwd() / dest)
+    _assert_no_symlink_root(abs_dest.parent)
+    if trusted_root is not None:
+        abs_root = trusted_root if trusted_root.is_absolute() else (Path.cwd() / trusted_root)
+        _assert_no_symlink_root(abs_root)
+        rel = abs_dest.relative_to(abs_root)
+        abs_root.mkdir(parents=True, exist_ok=True)
+        base_fd = _open_dir_nofollow(None, str(abs_root), create=False)
+        walk_parts = rel.parts[:-1]
+    else:
+        abs_dest.parent.mkdir(parents=True, exist_ok=True)
+        base_fd = _open_dir_nofollow(None, str(abs_dest.parent), create=False)
+        walk_parts = ()
+
+    cur_fd = base_fd
+    try:
+        for part in walk_parts:
+            nxt_fd = _open_dir_nofollow(cur_fd, part, create=True)
+            os.close(cur_fd)
+            cur_fd = nxt_fd
+    except BaseException:
+        os.close(cur_fd)
+        raise
+    return cur_fd, abs_dest.name
+
+
+def write_if_bytes_changed(target: str | Path, payload: bytes, *, trusted_root: Path | None = None) -> bool:
+    """Write `payload` via dir_fd + O_NOFOLLOW + fsync only when absent or bytes differ."""
+    dest = Path(target)
+    dir_fd, leaf = _open_parent_dir_fd(dest, trusted_root=trusted_root)
+    try:
+        read_flags = os.O_RDONLY | getattr(os, "O_NOFOLLOW", 0) | getattr(os, "O_NONBLOCK", 0)
+        try:
+            rfd = os.open(leaf, read_flags, dir_fd=dir_fd)
+        except OSError as exc:
+            if exc.errno == errno.ELOOP:
+                raise WikiBundleError("SYMLINK_TARGET_FORBIDDEN", f"Refusing symlink target: {dest}") from exc
+            if exc.errno != errno.ENOENT:
+                raise
+        else:
+            try:
+                st = os.fstat(rfd)
+                if not stat.S_ISREG(st.st_mode):
+                    raise WikiBundleError("NON_REGULAR_TARGET", f"Refusing non-regular target: {dest}")
+                if st.st_size == len(payload):
+                    chunks: list[bytes] = []
+                    while True:
+                        buf = os.read(rfd, 65536)
+                        if not buf:
+                            break
+                        chunks.append(buf)
+                    if b"".join(chunks) == payload:
+                        return False
+            finally:
+                os.close(rfd)
+
+        tmp_name = f".{leaf}.tmp.{os.getpid()}.{os.urandom(8).hex()}"
+        write_flags = os.O_WRONLY | os.O_CREAT | os.O_EXCL | getattr(os, "O_NOFOLLOW", 0)
+        wfd = os.open(tmp_name, write_flags, mode=0o600, dir_fd=dir_fd)
+        try:
+            view = memoryview(payload)
+            written_total = 0
+            while written_total < len(view):
+                n = os.write(wfd, view[written_total:])
+                if n <= 0:
+                    raise OSError("short write")
+                written_total += n
+            os.fsync(wfd)
+        except BaseException:
+            os.close(wfd)
+            try:
+                os.unlink(tmp_name, dir_fd=dir_fd)
+            except OSError:
+                pass
+            raise
+        os.close(wfd)
+        try:
+            os.replace(tmp_name, leaf, src_dir_fd=dir_fd, dst_dir_fd=dir_fd)
+        except BaseException:
+            try:
+                os.unlink(tmp_name, dir_fd=dir_fd)
+            except OSError:
+                pass
+            raise
+        return True
+    finally:
+        os.close(dir_fd)
+
+
+def _resolve_safe_rel(root: Path, rel_path: str) -> tuple[Path, tuple[str, ...]]:
     if not rel_path or "\x00" in rel_path or "\\" in rel_path or rel_path.startswith("/") or rel_path.endswith("/"):
         raise WikiBundleError("ASSET_PATH_UNSAFE", f"Unsafe path: {rel_path!r}")
-    parts = rel_path.split("/")
+    parts = tuple(rel_path.split("/"))
     for part in parts:
         if not part or part in (".", "..") or not _SAFE_REL_PART.match(part):
             raise WikiBundleError("ASSET_PATH_UNSAFE", f"Unsafe path segment: {part!r}")
-    _assert_no_symlink_components(root, parts)
-    return root.joinpath(*parts)
+    _assert_parent_dirs_and_leaf(root, parts)
+    return root.joinpath(*parts), parts
+
+
+def _assert_no_prefix_collisions(rel_paths: Sequence[tuple[str, ...]]) -> None:
+    seen: set[tuple[str, ...]] = set()
+    dir_prefixes: set[tuple[str, ...]] = set()
+    for parts in rel_paths:
+        if parts in seen:
+            raise WikiBundleError("ASSET_PATH_DUPLICATE", f"Duplicate projected path: {'/'.join(parts)}")
+        if parts in dir_prefixes:
+            raise WikiBundleError("ASSET_PATH_COLLISION", f"File collides with directory prefix: {'/'.join(parts)}")
+        for i in range(1, len(parts)):
+            prefix = parts[:i]
+            if prefix in seen:
+                raise WikiBundleError("ASSET_PATH_COLLISION", f"Directory prefix collides with file: {'/'.join(prefix)}")
+            dir_prefixes.add(prefix)
+        seen.add(parts)
 
 
 def project_mcp_assets_fuse_free(
@@ -182,10 +363,10 @@ def project_mcp_assets_fuse_free(
 ) -> tuple[list[Path], list[Path]]:
     """Project SHA-256-verified MCP media/SFX assets with mtime-on-byte-delta caching."""
     root = Path(shelf_root)
-    if root.is_symlink():
-        raise WikiBundleError("SYMLINK_TARGET_FORBIDDEN", f"Refusing symlink shelf root: {root}")
+    _assert_no_symlink_root(root)
 
     validated: list[tuple[Path, bytes]] = []
+    rel_tuples: list[tuple[str, ...]] = []
     for asset in sorted(assets, key=lambda a: a.projected_rel_path):
         digest = asset.expected_sha256.lower()
         if digest.startswith("sha256:"):
@@ -198,18 +379,24 @@ def project_mcp_assets_fuse_free(
                 "ASSET_DIGEST_MISMATCH",
                 f"{asset.logical_id}: expected {digest}, got {actual}",
             )
-        dest = _resolve_safe_rel(root, asset.projected_rel_path)
+        dest, parts = _resolve_safe_rel(root, asset.projected_rel_path)
+        rel_tuples.append(parts)
         validated.append((dest, asset.payload))
+    _assert_no_prefix_collisions(rel_tuples)
 
     root.mkdir(parents=True, exist_ok=True)
     written: list[Path] = []
     cached: list[Path] = []
     for dest, payload in validated:
-        if write_if_bytes_changed(dest, payload):
+        if write_if_bytes_changed(dest, payload, trusted_root=root):
             written.append(dest)
         else:
             cached.append(dest)
     return written, cached
+
+
+def _single_line_md(text: str) -> str:
+    return " ".join(line.strip() for line in text.splitlines() if line.strip())
 
 
 def compile_wiki_bundle(
@@ -219,27 +406,40 @@ def compile_wiki_bundle(
     pillar_notes: Mapping[str, Mapping[str, str]],
     keep_out_terms: Sequence[str] = (),
 ) -> dict[str, object]:
-    """Compile a verified ICM knowledge bundle + 4-Pillar wiki shelf atomically on validation."""
+    """Validate all inputs and targets before writing ICM knowledge bundle + 4-Pillar wiki shelf."""
     root = Path(bundle_root)
-    if root.is_symlink():
-        raise WikiBundleError("SYMLINK_TARGET_FORBIDDEN", f"Refusing symlink bundle root: {root}")
+    _assert_no_symlink_root(root)
 
-    # Validate all paths, pillars, and claims before creating or modifying any files.
+    # Validate stage directories, all paths, keep-out rules, and claims before creating or writing files.
     source_targets: list[tuple[Path, bytes]] = []
+    all_rel_tuples: list[tuple[str, ...]] = []
     for name, text in sorted(raw_sources.items()):
-        dest = _resolve_safe_rel(root / "sources/raw", name)
+        _assert_no_symlink_components(root, ("sources", "raw"))
+        dest, parts = _resolve_safe_rel(root / "sources/raw", name)
+        hits = _find_keep_out_hits(text, keep_out_terms)
+        if hits:
+            raise WikiBundleError("KEEP_OUT_TERM_HIT", f"raw source {name!r}: {hits}")
+        all_rel_tuples.append(("sources", "raw", *parts))
         source_targets.append((dest, text.encode("utf-8")))
 
     violations: dict[str, list[str]] = {}
+    seen_claim_ids: set[str] = set()
     claim_lines = ["# Verified Claims\n"]
     for claim in sorted(claims, key=lambda c: c.claim_id):
-        source_text = raw_sources.get(claim.source_name, "")
-        errs = verify_claim_against_source(claim, source_text, keep_out_terms)
+        if claim.claim_id in seen_claim_ids:
+            raise WikiBundleError("DUPLICATE_CLAIM_ID", f"Duplicate claim_id: {claim.claim_id}")
+        seen_claim_ids.add(claim.claim_id)
+        if claim.source_name not in raw_sources:
+            violations[claim.claim_id] = ["CLAIM_SOURCE_MISSING"]
+            continue
+        errs = verify_claim_against_source(claim, raw_sources[claim.source_name], keep_out_terms)
         if errs:
             violations[claim.claim_id] = errs
             continue
-        claim_lines.append(f"- **{claim.claim_id}** (`{claim.source_name}`): {claim.statement}\n")
-        claim_lines.append(f"  > {claim.quote}\n")
+        claim_lines.append(
+            f"- **{claim.claim_id}** (`{claim.source_name}`): {_single_line_md(claim.statement)}\n"
+        )
+        claim_lines.append(f"  > {_single_line_md(claim.quote)}\n")
 
     if violations:
         raise WikiBundleError("CLAIM_VERIFICATION_FAILED", f"Failed claims: {violations}")
@@ -248,27 +448,39 @@ def compile_wiki_bundle(
     for pillar, notes in sorted(pillar_notes.items()):
         if pillar not in WIKI_PILLARS:
             raise WikiBundleError("WIKI_PILLAR_INVALID", f"Invalid pillar: {pillar}")
+        _assert_no_symlink_components(root, (pillar,))
         for note_name, body in sorted(notes.items()):
-            dest = _resolve_safe_rel(root / pillar, note_name)
+            dest, parts = _resolve_safe_rel(root / pillar, note_name)
+            hits = _find_keep_out_hits(body, keep_out_terms)
+            if hits:
+                raise WikiBundleError("KEEP_OUT_TERM_HIT", f"pillar note {pillar}/{note_name!r}: {hits}")
+            all_rel_tuples.append((pillar, *parts))
             note_targets.append((dest, body.encode("utf-8")))
+
+    all_rel_tuples.append(("claims", "claims.md"))
+    _assert_no_prefix_collisions(all_rel_tuples)
 
     layout = ensure_bundle_layout(root)
     written = 0
     cached = 0
 
     for dest, payload in source_targets:
-        if write_if_bytes_changed(dest, payload):
+        if write_if_bytes_changed(dest, payload, trusted_root=root):
             written += 1
         else:
             cached += 1
 
-    if write_if_bytes_changed(layout["claims"] / "claims.md", "".join(claim_lines).encode("utf-8")):
+    if write_if_bytes_changed(
+        layout["claims"] / "claims.md",
+        "".join(claim_lines).encode("utf-8"),
+        trusted_root=root,
+    ):
         written += 1
     else:
         cached += 1
 
     for dest, payload in note_targets:
-        if write_if_bytes_changed(dest, payload):
+        if write_if_bytes_changed(dest, payload, trusted_root=root):
             written += 1
         else:
             cached += 1
