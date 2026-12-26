@@ -84,6 +84,18 @@ def overlay_brand_names(overlay: Path) -> set[str]:
     return names
 
 
+def _has_symlink_component(path: Path) -> bool:
+    """Return True if path or any existing parent component is a symlink."""
+    cur = path
+    while True:
+        if cur.is_symlink():
+            return True
+        parent = cur.parent
+        if parent == cur:
+            return False
+        cur = parent
+
+
 def resolve_overlay_dir(brand_id: str | None = None) -> Path | None:
     """Return the active private brand overlay directory, or None for neutral mode."""
     explicit = os.environ.get("CHAOSCUT_BRAND_OVERLAY", "").strip()
@@ -105,9 +117,13 @@ def resolve_overlay_dir(brand_id: str | None = None) -> Path | None:
             env_var, subpath = _AUTOMATEST_BRAIN
             root = os.environ.get(env_var, "").strip()
             if root:
-                candidate = (Path(root).expanduser() / subpath).resolve()
-                if candidate.is_dir():
-                    return candidate
+                raw_p = Path(root).expanduser()
+                brand_dir = raw_p / "brand"
+                target_p = raw_p / subpath
+                if not _has_symlink_component(raw_p) and not brand_dir.is_symlink() and not target_p.is_symlink():
+                    candidate = target_p.resolve()
+                    if candidate.is_dir():
+                        return candidate
         want = _norm_brand(key)
         for entry in entries:
             if want in overlay_brand_names(entry):
@@ -116,9 +132,13 @@ def resolve_overlay_dir(brand_id: str | None = None) -> Path | None:
 
     root = os.environ.get(_AUTOMATEST_BRAIN[0], "").strip()
     if root:
-        candidate = (Path(root).expanduser() / _AUTOMATEST_BRAIN[1]).resolve()
-        if candidate.is_dir():
-            return candidate
+        raw_p = Path(root).expanduser()
+        brand_dir = raw_p / "brand"
+        target_p = raw_p / _AUTOMATEST_BRAIN[1]
+        if not _has_symlink_component(raw_p) and not brand_dir.is_symlink() and not target_p.is_symlink():
+            candidate = target_p.resolve()
+            if candidate.is_dir():
+                return candidate
     return entries[0] if entries else None
 
 
@@ -279,17 +299,17 @@ def resolve_chaos_uri(uri: str, repo_root: Path | str | None = None) -> dict[str
             legacy_env = os.environ.get("CHAOS_BRAND_OVERLAY", "").strip()
             if legacy_env:
                 raw_ov = Path(legacy_env).expanduser()
-                if raw_ov.is_symlink():
+                if ".." in raw_ov.parts or _has_symlink_component(raw_ov):
                     return {"uri": uri, "status": "BROKEN", "path": None, "reason": "symlink_overlay"}
                 cand_ov = raw_ov.resolve()
                 if cand_ov.is_dir():
                     ov_root = cand_ov
         if ov_root is not None:
-            if ov_root.is_symlink():
+            if _has_symlink_component(ov_root):
                 return {"uri": uri, "status": "BROKEN", "path": None, "reason": "symlink_overlay"}
             ov_root = ov_root.resolve()
             if "<" in rel_clean or ">" in rel_clean:
-                if any(ord(ch) < 32 for ch in rel_clean):
+                if any(ord(ch) < 32 or ord(ch) == 127 for ch in rel_clean):
                     return {"uri": uri, "status": "BROKEN", "path": None, "reason": "control_char"}
                 parts = [seg for seg in rel_clean.split("/") if seg != ""]
                 if not parts or any(seg in (".", "..") for seg in parts):

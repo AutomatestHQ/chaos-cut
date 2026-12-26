@@ -85,14 +85,14 @@ class EpisodeQueueLock:
             if not stat.S_ISREG(st.st_mode):
                 raise OSError(f"Refusing non-regular episode queue lock: {self.lock_path}")
             fcntl.flock(fd, flags)
+            os.ftruncate(fd, 0)
+            os.write(fd, f"pid={os.getpid()} acquired_at={time.time():.3f}\n".encode("utf-8"))
         except BlockingIOError as exc:
             os.close(fd)
             raise RuntimeError(f"Episode queue lock is currently held by another process: {self.lock_path}") from exc
         except BaseException:
             os.close(fd)
             raise
-        os.ftruncate(fd, 0)
-        os.write(fd, f"pid={os.getpid()} acquired_at={time.time():.3f}\n".encode("utf-8"))
         self._fd = fd
         for k, v in (
             ("CHAOSCUT_QUEUE_LOCK_PATH", str(self.lock_path)),
@@ -473,6 +473,16 @@ def run_episode_pack(
                         capture_output=True, text=True, timeout=5, check=False,
                     )
                     gpuwatch_active = svc.returncode == 0 and svc.stdout.strip() == "active"
+                    if svc.returncode not in (0, 3, 4):
+                        print(
+                            json.dumps({
+                                "ok": False,
+                                "warning": "gpuwatch_probe_error",
+                                "returncode": svc.returncode,
+                                "stderr": (svc.stderr or "").strip()[:200],
+                            }),
+                            file=sys.stderr,
+                        )
                 except subprocess.TimeoutExpired as exc:
                     err_payload = {
                         "ok": False,

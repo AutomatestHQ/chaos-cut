@@ -332,6 +332,10 @@ jobs:
               exit 1
               ;;
             *)
+              if [ "$RAW_SHARD_COUNT" -gt 64 ]; then
+                echo "Invalid CI_SHARD_COUNT='$RAW_SHARD_COUNT' (must be <= 64)" >&2
+                exit 1
+              fi
               SHARD_COUNT="$RAW_SHARD_COUNT"
               ;;
           esac

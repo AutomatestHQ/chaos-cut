@@ -181,7 +181,7 @@ class TestRepoHygiene(unittest.TestCase):
 
         orphans: dict[str, list[str]] = {}
         for p in _tracked_paths("tests", "shared/templates/automatest-launch-video/tests"):
-            if p.suffix != ".py" or not p.name.startswith("test_"):
+            if p.suffix != ".py" or not p.name.startswith("test"):
                 continue
             tree = ast.parse(p.read_text(encoding="utf-8"), filename=str(p))
             found = [

@@ -250,6 +250,64 @@ class TestCartoonCreatorSuite(unittest.TestCase):
         self.assertIn("DEPTH_SANDWICH_INVALID_BOX", bad_depth["issues"])
         self.assertIn("CALIBER_HEX_FORBIDDEN:#" + "005596", bad_depth["issues"])
 
+    def test_r1_strict_bool_entities_rgb_hsl_bounds_and_fraction_guards(self) -> None:
+        # String "false" must NOT bypass bool gates; UPPERCASE status must NOT bypass self-approval
+        bad = self._valid_rig_spec()
+        bad["status"] = " APPROVED "
+        bad["approved_by_owner"] = "false"
+        bad["original_lips_erased"] = "false"
+        bad["full_chin_in_head_layer"] = "false"
+        bad["neck_spills_outside_ink"] = "false"
+        bad["poses"] = 123
+        bad["note"] = "hello &mdash; rgb(0, 85, 150) hsl(206, 100%, 29.4%)"
+        res = ctn.validate_cartoon_rig_and_motion(bad)
+        self.assertFalse(res["ok"])
+        for code in (
+            "CARTOON_SELF_APPROVAL_FORBIDDEN",
+            "RCA_ORIGINAL_LIPS_NOT_ERASED",
+            "RCA_HORIZONTAL_CHIN_SPLIT",
+            "RCA_NECK_FLESH_SPILL_OUTSIDE_INK",
+            "CARTOON_MISSING_POSES:" + ",".join(ctn.CANONICAL_CARTOON_POSES),
+            "HB5_U2014_EM_DASH_FORBIDDEN",
+            "CALIBER_HEX_FORBIDDEN:#" + "005596",
+        ):
+            self.assertIn(code, res["issues"], res["issues"])
+
+        # Omitted anatomy/halo fields must fail closed
+        minimal = self._valid_rig_spec()
+        for k in ("moustache_bottom_y", "mouth_center_y", "original_lips_erased", "full_chin_in_head_layer", "halo_5bg_max_pct"):
+            minimal.pop(k)
+        min_res = ctn.validate_cartoon_rig_and_motion(minimal)
+        self.assertFalse(min_res["ok"])
+        for code in (
+            "RCA_DOUBLE_MOUTH_ON_MOUSTACHE",
+            "RCA_ORIGINAL_LIPS_NOT_ERASED",
+            "RCA_HORIZONTAL_CHIN_SPLIT",
+            "CARTOON_5BG_HALO_EXCEEDS_0_05_PCT",
+        ):
+            self.assertIn(code, min_res["issues"], min_res["issues"])
+
+        # Carousel rejects premature entrance & narrow settled window (< 3 frames)
+        car = ctn.compile_bilingual_carousel_spec(
+            [{"headline": "Fast", "entrance_end_frame": 10, "exit_start_frame": 12}],
+            fps=60,
+        )
+        self.assertFalse(car["ok"])
+        self.assertIn("CAROUSEL_SLIDE_0_NO_SETTLED_WINDOW", car["violations"])
+
+        # StyleSkin rejects huge exponent Fraction DoS and unknown pose
+        tl = ctn.compile_style_skin_timeline(
+            [{"duration_sec": "1e99999999", "cartoon_pose": "nonexistent"}, {"duration_sec": 2.0, "cartoon_pose": "bad_pose"}],
+        )
+        self.assertFalse(tl["ok"])
+        self.assertIn("BEAT_0_INVALID_TIMING", tl["issues"])
+        self.assertIn("BEAT_1_UNKNOWN_POSE:bad_pose", tl["issues"])
+
+        # Depth sandwich rejects out-of-bounds title box
+        oob = ctn.plan_aroll_depth_sandwich({"behind_title_box": [-100, -100, 1180, -10]})
+        self.assertFalse(oob["ok"])
+        self.assertIn("DEPTH_SANDWICH_TITLE_OUT_OF_BOUNDS", oob["issues"])
+
     def test_symlink_refused_and_cli_roundtrip(self) -> None:
         with tempfile.TemporaryDirectory() as td:
             root = Path(td)

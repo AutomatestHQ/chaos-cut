@@ -200,6 +200,22 @@ class TestBrandOverlayUnittest(unittest.TestCase):
                 self.assertEqual(res_sym["status"], "BROKEN")
                 self.assertEqual(res_sym["reason"], "symlink_overlay")
 
+                (real_ov / "sub").mkdir()
+                os.environ["CHAOS_BRAND_OVERLAY"] = f"{sym_ov}/sub/.."
+                res_dotdot = brand_overlay.resolve_chaos_uri("chaos://brand-overlay/safe/<rig>", repo_root=ws)
+                self.assertEqual(res_dotdot["status"], "BROKEN")
+                self.assertEqual(res_dotdot["reason"], "symlink_overlay")
+
+                os.environ["CHAOS_BRAND_OVERLAY"] = str(sym_ov / "sub")
+                res_parent = brand_overlay.resolve_chaos_uri("chaos://brand-overlay/safe/<rig>", repo_root=ws)
+                self.assertEqual(res_parent["status"], "BROKEN")
+                self.assertEqual(res_parent["reason"], "symlink_overlay")
+
+                os.environ["CHAOS_BRAND_OVERLAY"] = str(real_ov)
+                res_del = brand_overlay.resolve_chaos_uri("chaos://brand-overlay/safe\x7f/<rig>", repo_root=ws)
+                self.assertEqual(res_del["status"], "BROKEN")
+                self.assertEqual(res_del["reason"], "control_char")
+
                 os.environ["CHAOS_BRAND_OVERLAY"] = str(real_ov)
                 res_pref = brand_overlay.resolve_chaos_uri("chaos://brand-overlay/characters/<rig>", repo_root=ws)
                 self.assertEqual(res_pref["status"], "BROKEN")
@@ -213,6 +229,23 @@ class TestBrandOverlayUnittest(unittest.TestCase):
 
                 res_ok = brand_overlay.resolve_chaos_uri("chaos://brand-overlay/safe/<anime-presenter>", repo_root=ws)
                 self.assertEqual(res_ok["status"], "RESOLVED")
+
+                # AUTOMATEST_BRAIN_DIR symlink must be rejected by resolve_overlay_dir
+                os.environ.pop("CHAOS_BRAND_OVERLAY", None)
+                brain_real = ws / "brain-real"
+                (brain_real / "brand" / "automatest").mkdir(parents=True)
+                brain_sym = ws / "brain-sym"
+                brain_sym.symlink_to(brain_real)
+                old_ab = os.environ.get("AUTOMATEST_BRAIN_DIR")
+                try:
+                    os.environ["AUTOMATEST_BRAIN_DIR"] = str(brain_sym)
+                    self.assertIsNone(brand_overlay.resolve_overlay_dir("automatest"))
+                    self.assertIsNone(brand_overlay.resolve_overlay_dir())
+                finally:
+                    if old_ab is None:
+                        os.environ.pop("AUTOMATEST_BRAIN_DIR", None)
+                    else:
+                        os.environ["AUTOMATEST_BRAIN_DIR"] = old_ab
             finally:
                 if old_legacy is None:
                     os.environ.pop("CHAOS_BRAND_OVERLAY", None)

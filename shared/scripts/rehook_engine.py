@@ -58,6 +58,7 @@ FORBIDDEN_BRAND_HEXES: frozenset[str] = frozenset({
 })
 
 SAFE_BOX_9X16 = (64, 180, 936, 1500)
+# Respects safe_zones_1080x1920.right=144 (936) symmetrically on cx=540.0; narrower than framing.screen_center_1080x1920.stage_x_bounds_px ([72, 1008]).
 STAGE_X_9X16 = (144, 936)
 COMPANION_ALCOVE_9X16 = (792, 1159, 984, 1366)
 COMPANION_LEFT_MAX_X_9X16 = 772

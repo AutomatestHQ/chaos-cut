@@ -197,6 +197,18 @@ class TestShiftLeftPreflight(unittest.TestCase):
                 self.assertTrue(res["ok"])
                 self.assertIn("gpuwatch_probe_failed", stderr_buf.getvalue())
 
+                # systemctl rc=1 (D-Bus/session error, distinct from inactive=3 / not-found=4) must warn
+                stderr_rc1 = io.StringIO()
+                with mock.patch.object(edr.subprocess, "run", return_value=subprocess.CompletedProcess(["systemctl"], 1, stdout="", stderr="dbus err")), \
+                     mock.patch.object(edr, "_run_episode_pack_body", return_value={"ok": True}), \
+                     contextlib.redirect_stderr(stderr_rc1):
+                    res2 = edr.run_episode_pack(
+                        pack, root / "w_rc1", episode_slug="t", raw_take=raw,
+                        lock_path=lock, dry_run=False, skip_rog_preflight=True,
+                    )
+                self.assertTrue(res2["ok"])
+                self.assertIn("gpuwatch_probe_error", stderr_rc1.getvalue())
+
 
 if __name__ == "__main__":
     unittest.main()

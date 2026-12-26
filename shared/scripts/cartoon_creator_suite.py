@@ -13,6 +13,7 @@ Consolidates 5 clean-room creator capabilities for AutomatestHQ/chaos-cut (`cart
 from __future__ import annotations
 
 import argparse
+import colorsys
 from fractions import Fraction
 import html
 import json
@@ -48,6 +49,14 @@ FORBIDDEN_BRAND_HEXES: frozenset[str] = frozenset({
     "#" + "06B6D4",
     "#" + "0891B2",
     "#" + "00E5FF",
+    "#" + "06080D",
+    "#" + "10141C",
+    "#" + "FF3B4D",
+    "#" + "00263F",
+    "#" + "006EC0",
+    "#" + "0162AB",
+    "#" + "0EA5E9",
+    "#" + "14B8A6",
 })
 
 BANNED_EXTERNAL_ENDPOINTS: tuple[str, ...] = (
@@ -137,6 +146,10 @@ SAFE_ZONE_4X5 = (64, 72, 1016, 1278)
 ARABIC_CHAR_RE = re.compile(r"[\u0621-\u064A\u066E-\u06D3\u0750-\u077F\u08A0-\u08FF\uFB50-\uFDFF\uFE70-\uFEFC]")
 ASCII_TOKEN_RE = re.compile(r"([A-Za-z0-9_./:-]*[A-Za-z][A-Za-z0-9_./:-]*)")
 HEX_RE = re.compile(r"(?<![0-9A-Za-z])#([0-9A-Fa-f]{8}|[0-9A-Fa-f]{6}|[0-9A-Fa-f]{3})(?![0-9A-Za-z])")
+_RGB_FUNC_RE = re.compile(r"rgba?\(\s*(\d+(?:\.\d+)?%?)(?:\s*,\s*|\s+)(\d+(?:\.\d+)?%?)(?:\s*,\s*|\s+)(\d+(?:\.\d+)?%?)(?:[^)]*)\)", re.I)
+_HSL_FUNC_RE = re.compile(r"hsla?\(\s*(\d+(?:\.\d+)?)(?:deg)?(?:\s*,\s*|\s+)(\d+(?:\.\d+)?)%(?:\s*,\s*|\s+)(\d+(?:\.\d+)?)%(?:[^)]*)\)", re.I)
+EM_DASH_ENT_RE = re.compile(r"(?:\u2014|&mdash;|&#8212;|&#x2014;)", re.IGNORECASE)
+_FRAC_EXP_RE = re.compile(r"[eE]([+-]?\d+)$")
 WORD_NORM_RE = re.compile(r"[^\w\u0600-\u06FF]+", re.UNICODE)
 
 
@@ -169,11 +182,17 @@ def _parse_positive_fraction(val: Any, default_str: str, *, allow_zero: bool = F
         return None
     if isinstance(raw, float) and not math.isfinite(raw):
         return None
-    try:
-        frac = Fraction(str(raw).strip())
-    except (ValueError, ZeroDivisionError):
+    s = str(raw).strip()
+    if not s or len(s) > 32:
         return None
-    if frac < 0 or (not allow_zero and frac == 0):
+    em = _FRAC_EXP_RE.search(s)
+    if em and abs(int(em.group(1))) > 12:
+        return None
+    try:
+        frac = Fraction(s)
+    except (ValueError, ZeroDivisionError, OverflowError):
+        return None
+    if frac < 0 or (not allow_zero and frac == 0) or frac > Fraction(10**9):
         return None
     return frac
 
@@ -205,17 +224,46 @@ def safe_read_regular_json(path: str | Path) -> dict[str, Any]:
 def _scan_brand_and_supply_chain(payload: Any) -> list[str]:
     blob = json.dumps(payload, ensure_ascii=False)
     issues: list[str] = []
-    if "\u2014" in blob:
+    if EM_DASH_ENT_RE.search(blob):
         issues.append("HB5_U2014_EM_DASH_FORBIDDEN")
+    found_colors: set[str] = set()
     for match in HEX_RE.finditer(blob):
         hx = match.group(1).upper()
         if len(hx) == 3:
             hx = "".join(ch * 2 for ch in hx)
         elif len(hx) == 8:
             hx = hx[:6]
-        norm = f"#{hx}"
-        if norm in FORBIDDEN_BRAND_HEXES:
-            issues.append(f"CALIBER_HEX_FORBIDDEN:{norm}")
+        found_colors.add(f"#{hx}")
+    for m in _RGB_FUNC_RE.finditer(blob):
+        chans: list[int] = []
+        ok_rgb = True
+        for i in (1, 2, 3):
+            tok = m.group(i)
+            try:
+                val = float(tok[:-1]) * 2.55 if tok.endswith("%") else float(tok)
+            except (ValueError, OverflowError):
+                ok_rgb = False
+                break
+            if not math.isfinite(val):
+                ok_rgb = False
+                break
+            chans.append(max(0, min(255, int(round(val)))))
+        if ok_rgb and len(chans) == 3:
+            found_colors.add(f"#{chans[0]:02X}{chans[1]:02X}{chans[2]:02X}")
+    for m in _HSL_FUNC_RE.finditer(blob):
+        try:
+            h_raw, s_raw, l_raw = (float(m.group(i)) for i in (1, 2, 3))
+        except (ValueError, OverflowError):
+            continue
+        if not (math.isfinite(h_raw) and math.isfinite(s_raw) and math.isfinite(l_raw)):
+            continue
+        hue = (h_raw % 360.0) / 360.0
+        sat = max(0.0, min(1.0, s_raw / 100.0))
+        lit = max(0.0, min(1.0, l_raw / 100.0))
+        r, g, b = colorsys.hls_to_rgb(hue, lit, sat)
+        found_colors.add(f"#{int(round(r * 255)):02X}{int(round(g * 255)):02X}{int(round(b * 255)):02X}")
+    for norm in sorted(found_colors & FORBIDDEN_BRAND_HEXES):
+        issues.append(f"CALIBER_HEX_FORBIDDEN:{norm}")
     low = blob.lower()
     for banned in BANNED_EXTERNAL_ENDPOINTS:
         if banned in low:
@@ -254,28 +302,32 @@ def validate_cartoon_rig_and_motion(spec: Mapping[str, Any]) -> dict[str, Any]:
     if not _is_exact_int(supersample) or supersample < 2:
         issues.append("CARTOON_SUPERSAMPLE_BELOW_2X")
 
-    poses = tuple(str(p) for p in (spec.get("poses") or ()))
-    missing_poses = [p for p in CANONICAL_CARTOON_POSES if p not in poses]
-    if missing_poses:
-        issues.append(f"CARTOON_MISSING_POSES:{','.join(missing_poses)}")
+    raw_poses = spec.get("poses")
+    if not isinstance(raw_poses, list):
+        issues.append(f"CARTOON_MISSING_POSES:{','.join(CANONICAL_CARTOON_POSES)}")
+    else:
+        poses = tuple(str(p) for p in raw_poses)
+        missing_poses = [p for p in CANONICAL_CARTOON_POSES if p not in poses]
+        if missing_poses:
+            issues.append(f"CARTOON_MISSING_POSES:{','.join(missing_poses)}")
     viseme_count = spec.get("viseme_count")
     if not _is_exact_int(viseme_count) or viseme_count < 24:
         issues.append("CARTOON_VISEME_COUNT_BELOW_24")
 
-    # RCA v1.1 geometric anatomy & matte gates (double-mouth, chin-split, neck-spill, 5-BG halo)
-    moustache_bot_y = _finite_float(spec.get("moustache_bottom_y", 1742.0))
-    mouth_center_y = _finite_float(spec.get("mouth_center_y", 1773.0))
+    # RCA v1.1 geometric anatomy & matte gates (fail closed when omitted or non-boolean)
+    moustache_bot_y = _finite_float(spec.get("moustache_bottom_y"))
+    mouth_center_y = _finite_float(spec.get("mouth_center_y"))
     if moustache_bot_y is None or mouth_center_y is None or (mouth_center_y - moustache_bot_y) < 20.0:
         issues.append("RCA_DOUBLE_MOUTH_ON_MOUSTACHE")
-    if not bool(spec.get("original_lips_erased", True)):
+    if spec.get("original_lips_erased") is not True:
         issues.append("RCA_ORIGINAL_LIPS_NOT_ERASED")
-    if not bool(spec.get("full_chin_in_head_layer", True)):
+    if spec.get("full_chin_in_head_layer") is not True:
         issues.append("RCA_HORIZONTAL_CHIN_SPLIT")
-    if bool(spec.get("neck_spills_outside_ink", False)):
+    if spec.get("neck_spills_outside_ink", False) is not False:
         issues.append("RCA_NECK_FLESH_SPILL_OUTSIDE_INK")
-    if bool(spec.get("face_occluded_by_hands", False)):
+    if spec.get("face_occluded_by_hands", False) is not False:
         issues.append("CARTOON_HAND_OCCLUDES_FACE_OR_MOUTH")
-    halo_pct = _finite_float(spec.get("halo_5bg_max_pct", 0.0))
+    halo_pct = _finite_float(spec.get("halo_5bg_max_pct"))
     if halo_pct is None or halo_pct < 0.0 or halo_pct > 0.05:
         issues.append("CARTOON_5BG_HALO_EXCEEDS_0_05_PCT")
 
@@ -323,10 +375,10 @@ def validate_cartoon_rig_and_motion(spec: Mapping[str, Any]) -> dict[str, Any]:
                 if frozen_run > 45:
                     issues.append("RCA_FROZEN_HEAD_STATUE_RUN")
                     break
-    if bool(spec.get("uncoupled_torso_squash_pop", False)):
+    if spec.get("uncoupled_torso_squash_pop", False) is not False:
         issues.append("RCA_UNCOUPLED_TORSO_DECAPITATION_POP")
 
-    if str(spec.get("status") or "draft") == "approved" and not bool(spec.get("approved_by_owner", False)):
+    if str(spec.get("status") or "draft").strip().lower() == "approved" and spec.get("approved_by_owner") is not True:
         issues.append("CARTOON_SELF_APPROVAL_FORBIDDEN")
 
     return {"ok": len(issues) == 0, "issues": sorted(set(issues))}
@@ -396,17 +448,24 @@ def compile_bilingual_carousel_spec(
             violations.append(f"CAROUSEL_SLIDE_{idx}_UNKNOWN_POSE:{pose}")
 
         # Settled-frame rule: sample poster strictly after entrance spring settles (>= 0.45s into beat)
-        raw_enter = sl.get("entrance_end_frame", round(0.45 * fps))
-        raw_exit = sl.get("exit_start_frame", (raw_enter if _is_exact_int(raw_enter) else round(0.45 * fps)) + round(1.20 * fps))
-        if not _is_exact_int(raw_enter) or not _is_exact_int(raw_exit) or raw_enter < 0 or raw_exit <= raw_enter:
+        min_enter_f = round(0.45 * fps)
+        raw_enter = sl.get("entrance_end_frame", min_enter_f)
+        raw_exit = sl.get("exit_start_frame", (raw_enter if _is_exact_int(raw_enter) else min_enter_f) + round(1.20 * fps))
+        if (
+            not _is_exact_int(raw_enter)
+            or not _is_exact_int(raw_exit)
+            or raw_enter < min_enter_f
+            or (raw_exit - raw_enter) < 3
+        ):
             violations.append(f"CAROUSEL_SLIDE_{idx}_NO_SETTLED_WINDOW")
-            enter_f = max(0, round(0.45 * fps))
-            settled_f = enter_f
+            settled_f = min_enter_f
         else:
             enter_f = raw_enter
             exit_f = raw_exit
             settled_f = enter_f + max(2, (exit_f - enter_f) // 3)
 
+        raw_sticker = sl.get("sticker_shell")
+        sticker_shell = (raw_sticker is True) if raw_sticker is not None else (skin["stickerRimPx"] > 0)
         compiled_slides.append({
             "slideIndex": idx + 1,
             "totalSlides": len(slides),
@@ -415,7 +474,7 @@ def compile_bilingual_carousel_spec(
             "bodyHtml": _isolate_bidi_html(body, rtl=rtl),
             "wordCount": word_count,
             "cartoonPose": pose,
-            "stickerShell": bool(sl.get("sticker_shell", skin["stickerRimPx"] > 0)),
+            "stickerShell": sticker_shell,
             "settledFrame": settled_f,
             "cardBox": card_box,
             "decorativeMarks": {
@@ -490,6 +549,9 @@ def compile_style_skin_timeline(
         hold_ratio = float((dur_s - arr_s - ext_s) / dur_s)
         if hold_ratio < 0.35:
             issues.append(f"BEAT_{i}_MID_HOLD_BELOW_0_35")
+        pose = str(b.get("cartoon_pose") or "rest")
+        if pose not in CANONICAL_CARTOON_POSES:
+            issues.append(f"BEAT_{i}_UNKNOWN_POSE:{pose}")
         sf = int(round(cur * fps))
         ef = int(round((cur + dur_s) * fps))
         cur += dur_s
@@ -498,7 +560,7 @@ def compile_style_skin_timeline(
             "startFrame": sf,
             "endFrame": max(sf + 1, ef),
             "midHoldRatio": round(hold_ratio, 4),
-            "cartoonPose": str(b.get("cartoon_pose") or "rest"),
+            "cartoonPose": pose,
             "motion": {"driver": "useCurrentFrame", "cssTransitionsAllowed": False, "supersample": supersample},
         })
 
@@ -622,8 +684,8 @@ def dedupe_retake_clauses(
 
     winners = [grp[-1] for grp in groups]
     if cta_last and len(winners) > 1:
-        ctas = [c for c in winners if bool(c.get("is_cta", False))]
-        non_ctas = [c for c in winners if not bool(c.get("is_cta", False))]
+        ctas = [c for c in winners if c.get("is_cta") is True]
+        non_ctas = [c for c in winners if c.get("is_cta") is not True]
         winners = non_ctas + ctas[-1:] if ctas else non_ctas
     return winners
 
@@ -660,12 +722,18 @@ def plan_aroll_depth_sandwich(spec: Mapping[str, Any]) -> dict[str, Any]:
         if overlap_ratio > 0.18:
             issues.append("DEPTH_SANDWICH_EXCESSIVE_FACE_OCCLUSION")
 
-        if deliv_w is not None and deliv_w > 0:
+        if deliv_w is not None and deliv_h is not None and deliv_w > 0 and deliv_h > 0:
+            if title_box[0] < 0.0 or title_box[1] < 0.0 or title_box[2] > deliv_w or title_box[3] > deliv_h:
+                issues.append("DEPTH_SANDWICH_TITLE_OUT_OF_BOUNDS")
             cx = (title_box[0] + title_box[2]) * 0.5
             if abs(cx - deliv_w * 0.5) > 1.5:
                 issues.append("DEPTH_SANDWICH_ASYMMETRIC_TITLE_STAGE")
 
-    kept = dedupe_retake_clauses(spec.get("clauses") or [], cta_last=bool(spec.get("cta_last", True)))
+    raw_cta_last = spec.get("cta_last", True)
+    cta_last_flag = raw_cta_last if isinstance(raw_cta_last, bool) else True
+    if not isinstance(raw_cta_last, bool):
+        issues.append("AROLL_INVALID_CTA_LAST_FLAG")
+    kept = dedupe_retake_clauses(spec.get("clauses") or [], cta_last=cta_last_flag)
     return {
         "schema": "aroll-depth-sandwich/v1",
         "ok": len(issues) == 0,
@@ -706,6 +774,7 @@ def main(argv: Sequence[str] | None = None) -> int:
                 language=str(cfg.get("language") or "en"),
                 aspect=str(cfg.get("aspect") or "4:5"),
                 skin_id=str(cfg.get("skin_id") or "caliber_blueprint_light"),
+                fps=cfg.get("fps", 60),
             )
             print(json.dumps(res, indent=2, ensure_ascii=False))
             return 0 if res["ok"] else 1

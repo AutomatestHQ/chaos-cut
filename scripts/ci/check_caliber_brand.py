@@ -99,7 +99,8 @@ _RGB_KEY_RE = re.compile(
 _RGB_CSV_RE = re.compile(r"^\s*(\d+(?:\.\d+)?)\s*,\s*(\d+(?:\.\d+)?)\s*,\s*(\d+(?:\.\d+)?)(?:\s*,\s*\d+(?:\.\d+)?)?\s*$")
 _HSL_RE = re.compile(r"hsla?\(\s*(\d+(?:\.\d+)?)(?:deg)?(?:\s*,\s*|\s+)(\d+(?:\.\d+)?)%(?:\s*,\s*|\s+)(\d+(?:\.\d+)?)%(?:[^)]*)\)", re.I)
 _CSS_RULE_RE = re.compile(r"([^{}]+)\{([^}]*)\}")
-_CSS_DECL_RE = re.compile(r"\b(width|height|fill)\s*:\s*([^;]+)", re.I)
+_CSS_DECL_RE = re.compile(r"(?<![A-Za-z0-9_-])(width|height|fill)\s*:\s*([^;]+)", re.I)
+_MEDIA_ANY_RE = re.compile(r"@media\b[^{]*\{", re.I)
 _MEDIA_PRM_RE = re.compile(r"@media\s*\(\s*prefers-reduced-motion\s*:\s*no-preference\s*\)\s*\{", re.I)
 _CSS_ANIM_RE = re.compile(r"(?:@keyframes\b|\banimation(?:-name)?\s*:)", re.I)
 
@@ -231,13 +232,8 @@ def _strip_css_comments(css: str) -> tuple[str, bool]:
     return "".join(out), True
 
 
-def _strip_reduced_motion_media_blocks(css: str) -> tuple[str, bool]:
-    """Remove balanced `@media (prefers-reduced-motion: no-preference) { ... }` blocks from CSS.
-
-    Strips CSS comments first, skips quoted string literals while counting braces,
-    and fails closed (returns unstripped CSS and ok=False) on unclosed comments,
-    unclosed strings, or unclosed `@media` blocks.
-    """
+def _strip_media_blocks(css: str, pattern: re.Pattern[str]) -> tuple[str, bool]:
+    """Remove balanced `@media ... { ... }` blocks matched by pattern after stripping comments."""
     cleaned, ok = _strip_css_comments(css)
     if not ok:
         return css, False
@@ -245,7 +241,7 @@ def _strip_reduced_motion_media_blocks(css: str) -> tuple[str, bool]:
     pos = 0
     n = len(cleaned)
     while pos < n:
-        m = _MEDIA_PRM_RE.search(cleaned, pos)
+        m = pattern.search(cleaned, pos)
         if not m:
             out.append(cleaned[pos:])
             break
@@ -276,6 +272,16 @@ def _strip_reduced_motion_media_blocks(css: str) -> tuple[str, bool]:
             return cleaned, False
         pos = i
     return "".join(out), True
+
+
+def _strip_reduced_motion_media_blocks(css: str) -> tuple[str, bool]:
+    """Remove balanced `@media (prefers-reduced-motion: no-preference) { ... }` blocks from CSS.
+
+    Strips CSS comments first, skips quoted string literals while counting braces,
+    and fails closed (returns unstripped CSS and ok=False) on unclosed comments,
+    unclosed strings, or unclosed `@media` blocks.
+    """
+    return _strip_media_blocks(css, _MEDIA_PRM_RE)
 
 
 def _safe_contained(base: Path, rel_raw: str, label: str, findings: list[str]) -> Path | None:
@@ -319,12 +325,16 @@ def _covers_axis(raw: str, vb_span: float | None) -> bool:
     return bool(vb_span is not None and vb_span > 0 and val >= 0.9 * vb_span)
 
 
-def _build_css_selector_map(tree: ET.Element) -> dict[str, dict[str, str]]:
-    """Parse <style> rules inside an SVG tree into selector -> property declarations."""
+def _build_css_selector_map(tree: ET.Element) -> tuple[dict[str, dict[str, str]], bool]:
+    """Parse unconditional <style> rules inside an SVG tree into selector -> property declarations."""
     css_sel_decls: dict[str, dict[str, str]] = {}
+    all_ok = True
     for elem in tree.iter():
         if elem.tag.rsplit("}", 1)[-1] == "style" and elem.text:
-            cleaned_css, _ = _strip_css_comments(elem.text)
+            cleaned_css, ok = _strip_media_blocks(elem.text, _MEDIA_ANY_RE)
+            if not ok:
+                all_ok = False
+                continue
             for m in _CSS_RULE_RE.finditer(cleaned_css):
                 raw_sels, body = m.group(1), m.group(2)
                 parsed_decls = {dm.group(1).lower(): dm.group(2).strip() for dm in _CSS_DECL_RE.finditer(body)}
@@ -334,31 +344,42 @@ def _build_css_selector_map(tree: ET.Element) -> dict[str, dict[str, str]]:
                     sel = raw_sel.strip()
                     if sel and not sel.startswith("@"):
                         css_sel_decls.setdefault(sel, {}).update(parsed_decls)
-    return css_sel_decls
+    return css_sel_decls, all_ok
 
 
 def _effective_fill_state(
     node: ET.Element,
     css_sel_decls: dict[str, dict[str, str]],
     inherited: set[str],
-) -> tuple[set[str], dict[str, str], dict[str, str]]:
-    """Return (effective_fill_colors, style_decls, sel_decls) for an SVG element."""
+) -> tuple[set[str], dict[str, str], dict[str, str], bool]:
+    """Return (effective_fill_colors, style_decls, sel_decls, css_ok) using SVG/CSS precedence."""
     tag = node.tag.rsplit("}", 1)[-1]
-    style_text = str(node.attrib.get("style") or "")
-    style_decls = {dm.group(1).lower(): dm.group(2).strip() for dm in _CSS_DECL_RE.finditer(style_text)}
+    raw_style = str(node.attrib.get("style") or "")
+    cleaned_style, css_ok = _strip_css_comments(raw_style)
+    style_decls = {dm.group(1).lower(): dm.group(2).strip() for dm in _CSS_DECL_RE.finditer(cleaned_style)} if css_ok else {}
     sel_decls: dict[str, str] = {}
     sel_decls.update(css_sel_decls.get(tag, {}))
     for cls_name in (node.attrib.get("class") or "").split():
         sel_decls.update(css_sel_decls.get(f".{cls_name}", {}))
     if node.attrib.get("id"):
         sel_decls.update(css_sel_decls.get(f"#{node.attrib['id']}", {}))
-    has_fill_override = ("fill" in style_decls) or ("fill" in node.attrib) or ("fill" in sel_decls)
-    raw_fill = style_decls.get("fill") or node.attrib.get("fill") or sel_decls.get("fill") or ""
-    effective = _extract_colors(raw_fill) if has_fill_override else inherited
-    return effective, style_decls, sel_decls
+    if "fill" in style_decls:
+        effective = _extract_colors(style_decls["fill"])
+    elif "fill" in sel_decls:
+        effective = _extract_colors(sel_decls["fill"])
+    elif "fill" in node.attrib:
+        effective = _extract_colors(node.attrib["fill"])
+    else:
+        effective = inherited
+    return effective, style_decls, sel_decls, css_ok
 
 
-def _check_navy_dark_slab(tree: ET.Element, rel: str, findings: list[str]) -> None:
+def _check_navy_dark_slab(
+    tree: ET.Element,
+    rel: str,
+    findings: list[str],
+    css_sel_decls: dict[str, dict[str, str]] | None = None,
+) -> None:
     """Flag full-canvas #00335C background slabs inside *-dark.svg assets."""
     vb_parts = (tree.attrib.get("viewBox") or "").replace(",", " ").split()
     vb_w: float | None = None
@@ -370,14 +391,26 @@ def _check_navy_dark_slab(tree: ET.Element, rel: str, findings: list[str]) -> No
                 vb_w, vb_h = cand_w, cand_h
         except ValueError:
             vb_w, vb_h = None, None
-    css_sel_decls = _build_css_selector_map(tree)
+    if css_sel_decls is None:
+        css_sel_decls, style_ok = _build_css_selector_map(tree)
+        if not style_ok:
+            findings.append(f"{rel}: malformed or unclosed CSS comment/string/@media block in <style>")
+
+    def _pick_dim(prop: str, node: ET.Element, style_decls: dict[str, str], sel_decls: dict[str, str]) -> str:
+        if prop in style_decls:
+            return style_decls[prop]
+        if prop in sel_decls:
+            return sel_decls[prop]
+        return str(node.attrib.get(prop) or "")
 
     def _walk(node: ET.Element, inherited: set[str]) -> None:
         tag = node.tag.rsplit("}", 1)[-1]
-        effective, style_decls, sel_decls = _effective_fill_state(node, css_sel_decls, inherited)
+        effective, style_decls, sel_decls, inline_ok = _effective_fill_state(node, css_sel_decls, inherited)
+        if not inline_ok:
+            findings.append(f"{rel}: malformed inline CSS style on <{tag}>")
         if tag == "rect" and "#00335C" in effective:
-            raw_w = style_decls.get("width") or node.attrib.get("width") or sel_decls.get("width") or ""
-            raw_h = style_decls.get("height") or node.attrib.get("height") or sel_decls.get("height") or ""
+            raw_w = _pick_dim("width", node, style_decls, sel_decls)
+            raw_h = _pick_dim("height", node, style_decls, sel_decls)
             if _covers_axis(raw_w, vb_w) and _covers_axis(raw_h, vb_h):
                 findings.append(f"{rel}: full dark-mode background slab uses #00335C instead of #0F172A Stealth Obsidian")
         for child in node:
@@ -417,12 +450,18 @@ def _audit_svg_tree(
     has_text = False
     has_unguarded_animation = False
     is_dark_svg = svg.stem.casefold().endswith("-dark")
+    css_sel_decls, style_ok = _build_css_selector_map(tree)
+    if not style_ok:
+        findings.append(f"{rel}: malformed or unclosed CSS comment/string/@media block in <style>")
     if is_dark_svg:
-        _check_navy_dark_slab(tree, rel, findings)
-    css_sel_decls = _build_css_selector_map(tree)
+        _check_navy_dark_slab(tree, rel, findings, css_sel_decls=css_sel_decls)
 
     def _walk_white_tile(node: ET.Element, inherited: set[str]) -> bool:
-        effective, _style_decls, _sel_decls = _effective_fill_state(node, css_sel_decls, inherited)
+        effective, _style_decls, _sel_decls, inline_ok = _effective_fill_state(node, css_sel_decls, inherited)
+        if not inline_ok:
+            if not is_dark_svg:
+                findings.append(f"{rel}: malformed inline CSS style on <{node.tag.rsplit('}', 1)[-1]}>")
+            return False
         if node.tag.rsplit("}", 1)[-1] == "rect" and "#FFFFFF" in effective:
             return True
         return any(_walk_white_tile(ch, effective) for ch in node)

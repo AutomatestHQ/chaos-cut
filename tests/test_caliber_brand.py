@@ -542,6 +542,46 @@ class TestCaliberBrand(unittest.TestCase):
             self.assertTrue(any("slab-DARK.svg: full dark-mode background slab uses #00335C" in f for f in findings), findings)
             self.assertTrue(any("shared/brand/brand.json: forbidden Krypton Sapphire" in f for f in findings), findings)
 
+    def test_css_hyphenated_props_cascade_order_and_media_blocks_cannot_bypass(self) -> None:
+        with tempfile.TemporaryDirectory() as td:
+            root = Path(td)
+            _copy_brand_subset(root)
+            brand_dir = root / "docs" / "brand"
+            # 1) stroke-width must not overwrite width="100"
+            (brand_dir / "sw-dark.svg").write_text(
+                '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100" data-geometry="caliber-v1" '
+                'data-product="chaos-cut"><rect width="100" height="100" fill="#00335C" style="stroke-width:2px"/></svg>',
+                encoding="utf-8",
+            )
+            # 2) -webkit-text-fill:#FFFFFF must not spoof white tile
+            (brand_dir / "webkit-spoof.svg").write_text(
+                '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" data-geometry="caliber-v1" '
+                'data-product="chaos-cut"><rect width="64" height="64" style="fill:#00335C; -webkit-text-fill:#FFFFFF"/></svg>',
+                encoding="utf-8",
+            )
+            # 3) <style> rule overrides presentation fill= attribute (must NOT invert cascade)
+            (brand_dir / "cascade-dark.svg").write_text(
+                '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100" data-geometry="caliber-v1" '
+                'data-product="chaos-cut"><style>rect{fill:#00335C}</style>'
+                '<rect width="100" height="100" fill="#FFFFFF"/></svg>',
+                encoding="utf-8",
+            )
+            # 4) @media light block must not overwrite dark-mode #00335C rule
+            (brand_dir / "media-dark.svg").write_text(
+                '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100" data-geometry="caliber-v1" '
+                'data-product="chaos-cut"><style>.bg{fill:#00335C}@media (prefers-color-scheme:light){.bg{fill:#FFFFFF}}</style>'
+                '<rect class="bg" width="100" height="100"/></svg>',
+                encoding="utf-8",
+            )
+
+            findings = caliber_mod.audit_caliber_brand(root)
+            self.assertTrue(any("sw-dark.svg: full dark-mode background slab uses #00335C" in f for f in findings), findings)
+            self.assertTrue(any("webkit-spoof.svg: missing #FFFFFF" in f for f in findings), findings)
+            self.assertTrue(any("cascade-dark.svg: full dark-mode background slab uses #00335C" in f for f in findings), findings)
+            self.assertTrue(any("cascade-dark.svg: missing #FFFFFF" in f for f in findings), findings)
+            self.assertTrue(any("media-dark.svg: full dark-mode background slab uses #00335C" in f for f in findings), findings)
+            self.assertTrue(any("media-dark.svg: missing #FFFFFF" in f for f in findings), findings)
+
 
 if __name__ == "__main__":
     unittest.main()
