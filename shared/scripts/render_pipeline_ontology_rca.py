@@ -8,13 +8,13 @@ Reads canonical loudness and (540, 960) stage targets from shared/house-standard
 """
 from __future__ import annotations
 
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 import html
 import math
 from pathlib import Path
 import re
-import statistics
 import sys
+from types import MappingProxyType
 from typing import Any, Dict, Iterable, List, Mapping, Optional, Sequence, Set, Tuple
 
 _SCRIPT_DIR = str(Path(__file__).resolve().parent)
@@ -48,19 +48,25 @@ VALID_COMPUTE_PROFILES: Set[str] = {"rog-native-gpu", "cloud-vm-cpu"}
 _LOUD_CFG = house_standards.get("loudness")
 _STAGE_CFG = house_standards.get("framing.screen_center_1080x1920")
 
-STUDIO_TARGETS: Mapping[str, Any] = {
-    "dereverb_limiter": f"alimiter level={int(bool(_LOUD_CFG['alimiter_auto_level']))}",
-    "target_lufs": float(_LOUD_CFG["integrated_lufs"]),
-    "max_true_peak_dbtp": float(_LOUD_CFG["true_peak_max_dbtp"]),
-    "publish_gate_points": 17,
-    "publish_gate_checks": 143,
-    "remotion_center": (int(_STAGE_CFG["target_cx_px"]), int(_STAGE_CFG["target_cy_px"])),
-}
+STUDIO_TARGETS: Mapping[str, Any] = MappingProxyType(
+    {
+        "dereverb_limiter": f"alimiter level={int(bool(_LOUD_CFG['alimiter_auto_level']))}",
+        "target_lufs": float(_LOUD_CFG["integrated_lufs"]),
+        "max_true_peak_dbtp": float(_LOUD_CFG["true_peak_max_dbtp"]),
+        "publish_gate_points": 17,
+        "publish_gate_checks": 143,
+        "remotion_center": (int(_STAGE_CFG["target_cx_px"]), int(_STAGE_CFG["target_cy_px"])),
+    }
+)
 
 _TECH_TOKEN_RE = re.compile(
-    r"((?:alimiter\s+level=\d+|(?:-?\d+(?:\.\d+)?)\s*(?:LUFS|dBTP|fps|ms|s|Hz)|"
-    r"rog-native-gpu|cloud-vm-cpu|17-point|143-check|PROV-O|SHACL|cut:[A-Za-z]+|"
-    r"[A-Za-z0-9_.-]+(?:_[A-Za-z0-9_.-]+)+))"
+    r"(?<![A-Za-z0-9_])("
+    r"alimiter\s+level=\d+"
+    r"|z=-?\d+(?:\.\d+)?"
+    r"|[A-Za-z0-9_.-]+(?:_[A-Za-z0-9_.-]+)+"
+    r"|(?:-?\d+(?:\.\d+)?)\s*(?:LUFS|dBTP|fps|ms|s|Hz)"
+    r"|rog-native-gpu|cloud-vm-cpu|17-point|143-check|PROV-O|SHACL|cut:[A-Za-z]+"
+    r")(?![A-Za-z0-9_])"
 )
 
 
@@ -98,7 +104,22 @@ def _is_strict_int(val: Any) -> bool:
 
 
 def _is_strict_float(val: Any) -> bool:
-    return isinstance(val, (int, float)) and not isinstance(val, bool) and math.isfinite(float(val))
+    if not isinstance(val, (int, float)) or isinstance(val, bool):
+        return False
+    try:
+        return math.isfinite(float(val))
+    except OverflowError:
+        return False
+
+
+def _freeze_value(val: Any) -> Any:
+    if isinstance(val, Mapping):
+        return MappingProxyType({k: _freeze_value(v) for k, v in val.items()})
+    if isinstance(val, list):
+        return tuple(_freeze_value(item) for item in val)
+    if isinstance(val, tuple):
+        return tuple(_freeze_value(item) for item in val)
+    return val
 
 
 def validate_fact_or_raise(fact: TypedFact) -> None:
@@ -147,6 +168,14 @@ def validate_fact_or_raise(fact: TypedFact) -> None:
                 raise ShaclValidationError(f"metadata[{k!r}] must be numeric, got {v!r}")
 
 
+def _safe_median(values: Sequence[float]) -> float:
+    ordered = sorted(values)
+    mid = len(ordered) // 2
+    if len(ordered) % 2 == 1:
+        return ordered[mid]
+    return 0.5 * ordered[mid - 1] + 0.5 * ordered[mid]
+
+
 def compute_mad_zscore(
     value: float,
     baseline: Sequence[float],
@@ -164,16 +193,31 @@ def compute_mad_zscore(
         if not _is_strict_float(item):
             raise ShaclValidationError(f"baseline item must be finite numeric, got {item!r}")
         clean_base.append(float(item))
-    med = statistics.median(clean_base)
-    abs_devs = [abs(x - med) for x in clean_base]
-    mad = statistics.median(abs_devs)
-    scale = max(1.4826 * mad, float(noise_floor))
-    return round((float(value) - med) / scale, 4)
+    med = _safe_median(clean_base)
+    abs_devs = []
+    for x in clean_base:
+        d = x - med
+        abs_devs.append(abs(d) if math.isfinite(d) else abs(0.5 * x - 0.5 * med) * 2.0)
+    mad = _safe_median(abs_devs)
+    scaled_mad = 1.4826 * mad
+    scale = scaled_mad if math.isfinite(scaled_mad) and scaled_mad > float(noise_floor) else (
+        mad if not math.isfinite(scaled_mad) else float(noise_floor)
+    )
+    diff = float(value) - med
+    if not math.isfinite(diff):
+        diff = 0.5 * float(value) - 0.5 * med
+        scale = 0.5 * scale
+    raw_z = diff / scale
+    if not math.isfinite(scaled_mad):
+        raw_z /= 1.4826
+    if not math.isfinite(raw_z):
+        raise ShaclValidationError("Numeric overflow in MAD z-score calculation")
+    return round(raw_z, 4)
 
 
 def isolate_ltr_tokens(text: str) -> str:
     """Escape HTML and wrap mixed Arabic/English technical tokens in <bdi dir=\"ltr\"> tags."""
-    safe = html.escape(text, quote=False)
+    safe = html.escape(text, quote=True)
     return _TECH_TOKEN_RE.sub(lambda m: f'<bdi dir="ltr">{m.group(1)}</bdi>', safe)
 
 
@@ -181,13 +225,24 @@ def verify_evidence_ids(
     cited_ids: Iterable[str],
     allowed_ids: Set[str],
 ) -> Tuple[List[str], List[str]]:
-    """Closed-world Evidence-ID verifier; returns (valid, hallucinated)."""
+    """Closed-world Evidence-ID verifier; deduplicates while preserving order."""
     if isinstance(cited_ids, (str, bytes)):
         raise ShaclValidationError("cited_ids must be an iterable of evidence ID strings, not a bare string")
+    if isinstance(allowed_ids, (str, bytes)):
+        raise ShaclValidationError("allowed_ids must be a set/iterable of evidence ID strings, not a bare string")
     valid: List[str] = []
     hallucinated: List[str] = []
+    seen: Set[Any] = set()
     for eid in cited_ids:
-        if eid in allowed_ids:
+        try:
+            already = eid in seen
+            is_allowed = eid in allowed_ids
+        except TypeError as exc:
+            raise ShaclValidationError(f"Unhashable evidence ID: {eid!r}") from exc
+        if already:
+            continue
+        seen.add(eid)
+        if is_allowed:
             valid.append(eid)
         else:
             hallucinated.append(eid)
@@ -202,7 +257,10 @@ class RenderPipelineGraph:
 
     def add_fact(self, fact: TypedFact) -> None:
         validate_fact_or_raise(fact)
-        self._facts[fact.fact_id] = fact
+        if fact.fact_id in self._facts:
+            raise ShaclValidationError(f"Duplicate fact_id rejected: {fact.fact_id}")
+        frozen_meta = _freeze_value(fact.metadata)
+        self._facts[fact.fact_id] = replace(fact, metadata=frozen_meta)
 
     def query_as_of_t0(self, episode_id: str, t0_ms: int) -> List[TypedFact]:
         """Return all facts visible as of t0_ms (available_ms <= t0_ms)."""
@@ -216,11 +274,14 @@ class RenderPipelineGraph:
         return sorted(visible, key=lambda f: (f.occurred_ms, f.fact_id))
 
     def assert_no_canary_leak(self, bundle: Sequence[TypedFact], t0_ms: int) -> None:
-        """Fail closed if any post-T0 canary fact appears in an as-of bundle."""
+        """Fail closed if any post-T0 canary or future-clock fact appears in an as-of bundle."""
+        if not _is_strict_int(t0_ms) or t0_ms < 0:
+            raise ShaclValidationError("t0_ms must be a non-negative int")
         for fact in bundle:
-            if fact.is_canary and fact.available_ms > t0_ms:
+            is_future = fact.available_ms > t0_ms or fact.ingested_ms > t0_ms or fact.occurred_ms > t0_ms
+            if fact.is_canary and is_future:
                 raise EvidenceLeakError(f"Post-T0 canary leaked: {fact.fact_id}")
-            if fact.available_ms > t0_ms:
+            if is_future:
                 raise EvidenceLeakError(f"Future fact leaked: {fact.fact_id}")
 
     def analyze_qa_failure(
@@ -240,13 +301,14 @@ class RenderPipelineGraph:
         bundle = self.query_as_of_t0(episode_id, t0_ms)
         self.assert_no_canary_leak(bundle, t0_ms)
 
+        horizon_ms = max(fast_window_ms, slow_window_ms)
         fast_changes: List[TypedFact] = []
         slow_signals: List[Dict[str, Any]] = []
         profiles_seen: List[str] = []
 
         for fact in bundle:
             age_ms = t0_ms - fact.occurred_ms
-            if fact.compute_profile not in profiles_seen:
+            if 0 <= age_ms <= horizon_ms and fact.compute_profile not in profiles_seen:
                 profiles_seen.append(fact.compute_profile)
             if fact.node_type == "cut:StageChange" and 0 <= age_ms <= fast_window_ms:
                 fast_changes.append(fact)
@@ -294,7 +356,10 @@ class RenderPipelineGraph:
         cited_evidence_ids: Sequence[str],
     ) -> List[Dict[str, Any]]:
         """Compile verified causal chain into (540, 960)-safe Remotion beats."""
-        allowed = set(rca_report.get("allowed_evidence_ids", []))
+        raw_allowed = rca_report.get("allowed_evidence_ids", [])
+        if isinstance(raw_allowed, (str, bytes)):
+            raise ShaclValidationError("allowed_evidence_ids must be an iterable of strings, not a bare string")
+        allowed = set(raw_allowed)
         valid_ids, hallucinated = verify_evidence_ids(cited_evidence_ids, allowed)
         if hallucinated:
             raise EvidenceLeakError(f"Unverified evidence IDs cited: {hallucinated}")

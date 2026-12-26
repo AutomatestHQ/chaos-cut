@@ -53,7 +53,8 @@ COMPANION_ALCOVE_BOX: tuple[int, int, int, int] = tuple(
 COMPANION_ALCOVE_MAX_X: int = int(_STAGE_CFG["pixel_companion_left_content_max_x_px"])
 
 _FORBIDDEN_SPDX_RE = re.compile(
-    r"(?<![A-Z])(?:A?GPL|CC-BY-NC|BLENDER|UNVERIFIED|UNKNOWN|NOASSERTION)"
+    r"(?<![A-Z])(?:A?GPL|CC[\s_-]*BY(?:[\s_-]*SA)?[\s_-]*NC|NON[\s_-]*COMMERCIAL|"
+    r"BLENDER|UNVERIFIED|UNKNOWN|NOASSERTION|SSPL|BUSL|PROPRIETARY|NONE|TBD|PENDING)"
 )
 
 
@@ -68,7 +69,12 @@ class StudioRollbackError(RuntimeError):
 
 
 def _is_finite_real(val: Any) -> bool:
-    return isinstance(val, (int, float)) and not isinstance(val, bool) and math.isfinite(float(val))
+    if not isinstance(val, (int, float)) or isinstance(val, bool):
+        return False
+    try:
+        return math.isfinite(float(val))
+    except OverflowError:
+        return False
 
 
 def _is_strict_int(val: Any) -> bool:
@@ -98,7 +104,7 @@ def assert_stage_and_alcove_layout(
     rendered_logos: Sequence[str] = (),
 ) -> dict[str, Any]:
     """Validate 3D card box against canonical [144, 936] x [339, 1581] stage, alcove, and logos."""
-    if len(bbox_px) != 4 or not all(_is_finite_real(v) for v in bbox_px):
+    if not isinstance(bbox_px, (tuple, list)) or len(bbox_px) != 4 or not all(_is_finite_real(v) for v in bbox_px):
         raise StudioRollbackError("STAGE_BOUNDS_VIOLATION", f"Invalid bbox_px: {bbox_px!r}")
     x0, y0, x1, y1 = (float(v) for v in bbox_px)
     sx0, sy0, sx1, sy1 = STAGE_SAFE_BOUNDS
@@ -117,6 +123,8 @@ def assert_stage_and_alcove_layout(
             "COMPANION_ALCOVE_COLLISION",
             f"3D card x1={x1} encroaches companion alcove {COMPANION_ALCOVE_BOX} (max x={COMPANION_ALCOVE_MAX_X})",
         )
+    if isinstance(mentioned_logos, (str, bytes)) or isinstance(rendered_logos, (str, bytes)):
+        raise StudioRollbackError("HB_LOGO_UNMENTIONED", "Logo arguments must be sequences of strings, not bare strings.")
     allowed = {m.strip().lower() for m in mentioned_logos if isinstance(m, str) and m.strip()}
     for logo in rendered_logos:
         if not isinstance(logo, str) or not logo.strip() or logo.strip().lower() not in allowed:
@@ -184,12 +192,20 @@ class Mesh3D:
         if not self.vertices:
             return {"WT": "fail", "NM": 1, "euler": 0}
         for v in self.vertices:
-            if len(v) != 3 or not all(_is_finite_real(c) for c in v):
+            if not isinstance(v, (tuple, list)) or len(v) != 3 or not all(_is_finite_real(c) for c in v):
                 return {"WT": "fail", "NM": 1, "euler": 0}
         n_verts = len(self.vertices)
         directed: dict[tuple[int, int], int] = {}
         undirected: dict[tuple[int, int], int] = {}
-        for a, b, c in self.faces:
+        used_verts: set[int] = set()
+        link_adj: dict[int, dict[int, set[int]]] = {}
+        edge_to_faces: dict[tuple[int, int], list[int]] = {}
+        face_signed_vols: list[float] = []
+
+        for fi, face in enumerate(self.faces):
+            if not isinstance(face, (tuple, list)) or len(face) != 3:
+                return {"WT": "fail", "NM": 1, "euler": 0}
+            a, b, c = face
             if (
                 not (_is_strict_int(a) and _is_strict_int(b) and _is_strict_int(c))
                 or a < 0
@@ -205,19 +221,87 @@ class Mesh3D:
             ux, uy, uz = vb[0] - va[0], vb[1] - va[1], vb[2] - va[2]
             vx, vy, vz = vc[0] - va[0], vc[1] - va[1], vc[2] - va[2]
             nx, ny, nz = uy * vz - uz * vy, uz * vx - ux * vz, ux * vy - uy * vx
-            if nx * nx + ny * ny + nz * nz <= 1e-18:
+            e1_sq = ux * ux + uy * uy + uz * uz
+            e2_sq = vx * vx + vy * vy + vz * vz
+            cross_sq = nx * nx + ny * ny + nz * nz
+            if not (math.isfinite(cross_sq) and e1_sq > 0.0 and e2_sq > 0.0 and cross_sq > 1e-18 * e1_sq * e2_sq):
                 return {"WT": "fail", "NM": 1, "euler": 0}
-            for u, v in ((a, b), (b, c), (c, a)):
+            # Signed tetrahedron contribution for outward winding verification
+            sv = (
+                va[0] * (vb[1] * vc[2] - vb[2] * vc[1])
+                + va[1] * (vb[2] * vc[0] - vb[0] * vc[2])
+                + va[2] * (vb[0] * vc[1] - vb[1] * vc[0])
+            ) / 6.0
+            face_signed_vols.append(sv)
+            used_verts.update((a, b, c))
+            for u, v, w in ((a, b, c), (b, c, a), (c, a, b)):
                 directed[(u, v)] = directed.get((u, v), 0) + 1
                 key = (u, v) if u < v else (v, u)
                 undirected[key] = undirected.get(key, 0) + 1
+                edge_to_faces.setdefault(key, []).append(fi)
+                ladj = link_adj.setdefault(u, {})
+                ladj.setdefault(v, set()).add(w)
+                ladj.setdefault(w, set()).add(v)
+
         nm_edges = sum(1 for cnt in undirected.values() if cnt != 2)
         unpaired_dir = sum(
             1 for (u, v), cnt in directed.items() if cnt != 1 or directed.get((v, u), 0) != 1
         )
-        wt_ok = nm_edges == 0 and unpaired_dir == 0 and len(self.faces) >= 4
+        orphan_verts = n_verts - len(used_verts)
+        pinch_verts = 0
+        if nm_edges == 0 and unpaired_dir == 0:
+            for ladj in link_adj.values():
+                if not ladj or any(len(nbrs) != 2 for nbrs in ladj.values()):
+                    pinch_verts += 1
+                    continue
+                start = next(iter(ladj))
+                seen_l = {start}
+                stack = [start]
+                while stack:
+                    cur = stack.pop()
+                    for nb in ladj[cur]:
+                        if nb not in seen_l:
+                            seen_l.add(nb)
+                            stack.append(nb)
+                if len(seen_l) != len(ladj):
+                    pinch_verts += 1
+
+        inverted_components = 0
+        if nm_edges == 0 and unpaired_dir == 0 and pinch_verts == 0 and self.faces:
+            f_adj: list[list[int]] = [[] for _ in range(len(self.faces))]
+            for fis in edge_to_faces.values():
+                if len(fis) == 2:
+                    f0, f1 = fis
+                    f_adj[f0].append(f1)
+                    f_adj[f1].append(f0)
+            visited_f: set[int] = set()
+            for start_f in range(len(self.faces)):
+                if start_f in visited_f:
+                    continue
+                comp_vol = 0.0
+                stack = [start_f]
+                visited_f.add(start_f)
+                while stack:
+                    cf = stack.pop()
+                    comp_vol += face_signed_vols[cf]
+                    for nf in f_adj[cf]:
+                        if nf not in visited_f:
+                            visited_f.add(nf)
+                            stack.append(nf)
+                if not math.isfinite(comp_vol) or comp_vol <= 0.0:
+                    inverted_components += 1
+
+        nm_total = nm_edges + orphan_verts + pinch_verts + inverted_components
+        wt_ok = (
+            nm_edges == 0
+            and unpaired_dir == 0
+            and orphan_verts == 0
+            and pinch_verts == 0
+            and inverted_components == 0
+            and len(self.faces) >= 4
+        )
         euler = n_verts - len(undirected) + len(self.faces)
-        return {"WT": "ok" if wt_ok else "fail", "NM": nm_edges, "euler": euler}
+        return {"WT": "ok" if wt_ok else "fail", "NM": nm_total, "euler": euler}
 
     def assert_strict(self) -> Mesh3D:
         rep = self.audit_manifold()
@@ -250,12 +334,50 @@ def _point_in_triangle_2d(
     )
 
 
-def _strip_collinear_and_dups(pts: list[tuple[float, float]]) -> list[tuple[float, float]]:
+def _on_segment_2d(
+    p: tuple[float, float],
+    q: tuple[float, float],
+    r: tuple[float, float],
+    eps: float,
+) -> bool:
+    return (
+        min(p[0], r[0]) - eps <= q[0] <= max(p[0], r[0]) + eps
+        and min(p[1], r[1]) - eps <= q[1] <= max(p[1], r[1]) + eps
+    )
+
+
+def _segments_intersect_2d(
+    p1: tuple[float, float],
+    q1: tuple[float, float],
+    p2: tuple[float, float],
+    q2: tuple[float, float],
+    eps: float,
+) -> bool:
+    o1 = _cross_2d(p1, q1, p2)
+    o2 = _cross_2d(p1, q1, q2)
+    o3 = _cross_2d(p2, q2, p1)
+    o4 = _cross_2d(p2, q2, q1)
+    if (o1 > eps and o2 < -eps or o1 < -eps and o2 > eps) and (
+        o3 > eps and o4 < -eps or o3 < -eps and o4 > eps
+    ):
+        return True
+    if abs(o1) <= eps and _on_segment_2d(p1, p2, q1, eps):
+        return True
+    if abs(o2) <= eps and _on_segment_2d(p1, q2, q1, eps):
+        return True
+    if abs(o3) <= eps and _on_segment_2d(p2, p1, q2, eps):
+        return True
+    if abs(o4) <= eps and _on_segment_2d(p2, q1, q2, eps):
+        return True
+    return False
+
+
+def _strip_collinear_and_dups(pts: list[tuple[float, float]], eps: float) -> list[tuple[float, float]]:
     dedup: list[tuple[float, float]] = []
     for x, y in pts:
-        if not dedup or math.hypot(x - dedup[-1][0], y - dedup[-1][1]) > 1e-12:
+        if not dedup or math.hypot(x - dedup[-1][0], y - dedup[-1][1]) > eps:
             dedup.append((x, y))
-    if len(dedup) > 1 and math.hypot(dedup[0][0] - dedup[-1][0], dedup[0][1] - dedup[-1][1]) <= 1e-12:
+    if len(dedup) > 1 and math.hypot(dedup[0][0] - dedup[-1][0], dedup[0][1] - dedup[-1][1]) <= eps:
         dedup.pop()
     changed = True
     while changed and len(dedup) >= 3:
@@ -264,7 +386,7 @@ def _strip_collinear_and_dups(pts: list[tuple[float, float]]) -> list[tuple[floa
         m = len(dedup)
         for i in range(m):
             a, b, c = dedup[(i - 1) % m], dedup[i], dedup[(i + 1) % m]
-            if abs(_cross_2d(a, b, c)) <= 1e-12:
+            if abs(_cross_2d(a, b, c)) <= eps * max(math.hypot(b[0] - a[0], b[1] - a[1]), math.hypot(c[0] - b[0], c[1] - b[1]), eps):
                 changed = True
                 continue
             nxt_pts.append(b)
@@ -272,7 +394,22 @@ def _strip_collinear_and_dups(pts: list[tuple[float, float]]) -> list[tuple[floa
     return dedup
 
 
-def _triangulate_ccw_ring(pts: Sequence[tuple[float, float]]) -> list[tuple[int, int, int]]:
+def _assert_simple_ring(pts: Sequence[tuple[float, float]], eps: float, area_eps: float) -> None:
+    n = len(pts)
+    for i in range(n):
+        for j in range(i + 1, n):
+            if math.hypot(pts[i][0] - pts[j][0], pts[i][1] - pts[j][1]) <= eps:
+                raise StudioRollbackError("DEGENERATE_RING", "Polygon ring contains duplicate non-adjacent vertices")
+    for i in range(n):
+        p1, q1 = pts[i], pts[(i + 1) % n]
+        for j in range(i + 1, n):
+            if j == i or j == (i + 1) % n or (j + 1) % n == i:
+                continue
+            if _segments_intersect_2d(p1, q1, pts[j], pts[(j + 1) % n], area_eps):
+                raise StudioRollbackError("DEGENERATE_RING", "Polygon ring is self-intersecting")
+
+
+def _triangulate_ccw_ring(pts: Sequence[tuple[float, float]], area_eps: float) -> list[tuple[int, int, int]]:
     """Ear-clipping triangulation supporting both convex and concave simple 2D rings."""
     rem = list(range(len(pts)))
     tris: list[tuple[int, int, int]] = []
@@ -284,7 +421,7 @@ def _triangulate_ccw_ring(pts: Sequence[tuple[float, float]]) -> list[tuple[int,
             i_curr = rem[i]
             i_next = rem[(i + 1) % m]
             a, b, c = pts[i_prev], pts[i_curr], pts[i_next]
-            if _cross_2d(a, b, c) <= 1e-12:
+            if _cross_2d(a, b, c) <= area_eps:
                 continue
             if any(
                 other not in (i_prev, i_curr, i_next)
@@ -302,6 +439,9 @@ def _triangulate_ccw_ring(pts: Sequence[tuple[float, float]]) -> list[tuple[int,
                 "Polygon ring is self-intersecting or non-triangulable",
             )
     if len(rem) == 3:
+        a, b, c = pts[rem[0]], pts[rem[1]], pts[rem[2]]
+        if _cross_2d(a, b, c) <= area_eps:
+            raise StudioRollbackError("DEGENERATE_RING", "Remaining polygon triangle is degenerate or inverted")
         tris.append((rem[0], rem[1], rem[2]))
     return tris
 
@@ -319,16 +459,26 @@ def _extrude_closed_2d_ring(
         if len(pt) != 2 or not (_is_finite_real(pt[0]) and _is_finite_real(pt[1])):
             raise StudioRollbackError("INVALID_PRISM", f"Non-finite ring vertex: {pt!r}")
         raw_pts.append((float(pt[0]), float(pt[1])))
-    pts = _strip_collinear_and_dups(raw_pts)
+    if len(raw_pts) < 3:
+        raise StudioRollbackError("INVALID_PRISM", "Ring requires >= 3 non-collinear vertices")
+    xs = [p[0] for p in raw_pts]
+    ys = [p[1] for p in raw_pts]
+    span = max(max(xs) - min(xs), max(ys) - min(ys))
+    if not math.isfinite(span) or span <= 0.0:
+        raise StudioRollbackError("DEGENERATE_RING", "Polygon ring has zero or non-finite span")
+    lin_eps = 1e-12 * span
+    area_eps = 1e-12 * span * span
+    pts = _strip_collinear_and_dups(raw_pts, lin_eps)
     n = len(pts)
     if n < 3:
         raise StudioRollbackError("INVALID_PRISM", "Ring requires >= 3 non-collinear vertices")
     area2 = sum(pts[i][0] * pts[(i + 1) % n][1] - pts[(i + 1) % n][0] * pts[i][1] for i in range(n))
-    if abs(area2) < 1e-9:
-        raise StudioRollbackError("DEGENERATE_RING", "Polygon ring has zero area")
+    if not math.isfinite(area2) or abs(area2) <= area_eps:
+        raise StudioRollbackError("DEGENERATE_RING", "Polygon ring has zero or non-finite area")
     if area2 < 0:
         pts.reverse()
-    cap_tris = _triangulate_ccw_ring(pts)
+    _assert_simple_ring(pts, lin_eps, area_eps)
+    cap_tris = _triangulate_ccw_ring(pts, area_eps)
     hz = 0.5 * float(height)
     verts: list[tuple[float, float, float]] = [(x, y, -hz) for x, y in pts] + [(x, y, hz) for x, y in pts]
     faces: list[tuple[int, int, int]] = []
@@ -424,22 +574,24 @@ def extrude_svg_plate(
     pts_raw: list[tuple[float, float]] = []
     for elem in root.iter():
         tag = elem.tag.split("}")[-1]
-        if tag == "polygon" and elem.attrib.get("points"):
-            tokens = elem.attrib["points"].replace(",", " ").split()
-            if len(tokens) >= 6 and len(tokens) % 2 == 0:
-                try:
-                    coords = [
-                        (float(tokens[i]) * scale, float(tokens[i + 1]) * scale)
-                        for i in range(0, len(tokens), 2)
-                    ]
-                except ValueError as exc:
-                    raise StudioRollbackError("SVG_PARSE_ERROR", f"Invalid polygon coordinate: {exc}") from exc
-                if not all(_is_finite_real(x) and _is_finite_real(y) for x, y in coords):
-                    raise StudioRollbackError("SVG_PARSE_ERROR", "Non-finite polygon coordinate")
-                cx = sum(p[0] for p in coords) / len(coords)
-                cy = sum(p[1] for p in coords) / len(coords)
-                pts_raw = [(x - cx, y - cy) for x, y in coords]
-                break
+        if tag == "polygon":
+            raw_points = elem.attrib.get("points", "")
+            tokens = raw_points.replace(",", " ").split()
+            if len(tokens) < 6 or len(tokens) % 2 != 0:
+                raise StudioRollbackError("SVG_PARSE_ERROR", "Malformed <polygon points> contour")
+            try:
+                coords = [
+                    (float(tokens[i]) * scale, float(tokens[i + 1]) * scale)
+                    for i in range(0, len(tokens), 2)
+                ]
+            except ValueError as exc:
+                raise StudioRollbackError("SVG_PARSE_ERROR", f"Invalid polygon coordinate: {exc}") from exc
+            if not all(_is_finite_real(x) and _is_finite_real(y) for x, y in coords):
+                raise StudioRollbackError("SVG_PARSE_ERROR", "Non-finite polygon coordinate")
+            cx = sum(p[0] for p in coords) / len(coords)
+            cy = sum(p[1] for p in coords) / len(coords)
+            pts_raw = [(x - cx, y - cy) for x, y in coords]
+            break
     if not pts_raw:
         raise StudioRollbackError("SVG_NO_POLYGON", "No valid <polygon points='...'> contour found")
     return _extrude_closed_2d_ring(name, pts_raw, height, color_rgb)
@@ -450,11 +602,16 @@ def encode_vox_v150(voxels: Sequence[tuple[int, int, int, int]], size: tuple[int
     if len(size) != 3 or not all(_is_strict_int(s) and 1 <= s <= 256 for s in size):
         raise StudioRollbackError("VOX_SIZE_INVALID", f"Invalid VOX grid size {size!r}")
     sx, sy, sz = size
+    seen_coords: set[tuple[int, int, int]] = set()
     for entry in voxels:
         if len(entry) != 4 or not all(_is_strict_int(v) and 0 <= v <= 255 for v in entry):
             raise StudioRollbackError("VOX_COORD_INVALID", f"Invalid voxel entry {entry!r}")
         if entry[0] >= sx or entry[1] >= sy or entry[2] >= sz:
             raise StudioRollbackError("VOX_COORD_INVALID", f"Voxel {entry!r} exceeds size {size!r}")
+        coord = (entry[0], entry[1], entry[2])
+        if coord in seen_coords:
+            raise StudioRollbackError("VOX_DUPLICATE_COORD", f"Duplicate voxel coordinate {coord!r}")
+        seen_coords.add(coord)
     size_payload = struct.pack("<3i", sx, sy, sz)
     xyzi_entries = b"".join(struct.pack("<4B", x, y, z, c) for x, y, z, c in voxels)
     xyzi_payload = struct.pack("<i", len(voxels)) + xyzi_entries
@@ -483,25 +640,43 @@ def mesh_from_vox_v150(
     if vox_bytes[8:12] != b"MAIN":
         raise StudioRollbackError("VOX_HEADER_INVALID", "Missing MAIN chunk")
     main_clen, main_children = struct.unpack_from("<2i", vox_bytes, 12)
-    if main_clen < 0 or main_children < 0 or 20 + main_clen + main_children > len(vox_bytes):
-        raise StudioRollbackError("VOX_CHUNK_TRUNCATED", "MAIN chunk bounds exceed buffer length")
+    if main_clen < 0 or main_children < 0 or 20 + main_clen + main_children != len(vox_bytes):
+        raise StudioRollbackError("VOX_CHUNK_TRUNCATED", "MAIN chunk bounds do not match buffer length")
     offset = 20 + main_clen
     end_offset = offset + main_children
+    grid_size: tuple[int, int, int] | None = None
+    xyzi_seen = False
     occupied: set[tuple[int, int, int]] = set()
-    while offset + 12 <= end_offset:
+    while offset < end_offset:
+        if offset + 12 > end_offset:
+            raise StudioRollbackError("VOX_CHUNK_TRUNCATED", "Partial chunk header inside MAIN")
         cid = vox_bytes[offset : offset + 4]
         clen, child_len = struct.unpack_from("<2i", vox_bytes, offset + 4)
         cstart = offset + 12
         if clen < 0 or child_len < 0 or cstart + clen + child_len > end_offset:
             raise StudioRollbackError("VOX_CHUNK_TRUNCATED", f"Chunk {cid!r} exceeds MAIN bounds")
-        if cid == b"XYZI" and clen >= 4:
+        if cid == b"SIZE":
+            if grid_size is not None or clen != 12:
+                raise StudioRollbackError("VOX_SIZE_INVALID", "Expected single 12-byte SIZE chunk")
+            gx, gy, gz = struct.unpack_from("<3i", vox_bytes, cstart)
+            if not all(1 <= d <= 256 for d in (gx, gy, gz)):
+                raise StudioRollbackError("VOX_SIZE_INVALID", f"Invalid SIZE dimensions {(gx, gy, gz)}")
+            grid_size = (gx, gy, gz)
+        elif cid == b"XYZI":
+            if xyzi_seen or clen < 4:
+                raise StudioRollbackError("VOX_CHUNK_TRUNCATED", "Expected single XYZI chunk with >= 4 bytes")
+            xyzi_seen = True
             n_vox = struct.unpack_from("<i", vox_bytes, cstart)[0]
-            if n_vox < 0 or 4 + n_vox * 4 > clen:
-                raise StudioRollbackError("VOX_CHUNK_TRUNCATED", f"XYZI count {n_vox} exceeds chunk length {clen}")
+            if n_vox < 0 or 4 + n_vox * 4 != clen:
+                raise StudioRollbackError("VOX_CHUNK_TRUNCATED", f"XYZI count {n_vox} mismatches chunk length {clen}")
             for i in range(n_vox):
                 x, y, z, _c = struct.unpack_from("<4B", vox_bytes, cstart + 4 + i * 4)
                 occupied.add((x, y, z))
         offset = cstart + clen + child_len
+    if grid_size is None:
+        raise StudioRollbackError("VOX_SIZE_INVALID", "Missing required SIZE chunk")
+    if any(x >= grid_size[0] or y >= grid_size[1] or z >= grid_size[2] for x, y, z in occupied):
+        raise StudioRollbackError("VOX_COORD_INVALID", f"Voxel coordinate exceeds SIZE {grid_size}")
     if not occupied:
         raise StudioRollbackError("VOX_EMPTY", "VOX asset contains zero occupied voxels")
 
@@ -540,13 +715,32 @@ def mesh_from_vox_v150(
     return Mesh3D(name=name, vertices=tuple(verts), faces=tuple(faces), color_rgb=color_rgb).assert_strict()
 
 
-def export_glb_v2(meshes: Sequence[Mesh3D], *, strict: bool = True) -> bytes:
+def export_glb_v2(
+    meshes: Sequence[Mesh3D],
+    *,
+    strict: bool = True,
+    spdx: str = "Apache-2.0",
+) -> bytes:
     """Export one or more watertight meshes into a self-contained binary GLB 2.0 container."""
+    assert_commercial_spdx_clean(spdx)
     if not meshes:
         raise StudioRollbackError("GLB_EMPTY_SCENE", "Cannot export empty scene")
     any_taint = any(m.boolean_approximate for m in meshes)
-    if strict:
-        for m in meshes:
+    for m in meshes:
+        if not m.vertices or not m.faces:
+            raise StudioRollbackError("GLB_EMPTY_MESH", f"Mesh {m.name!r} requires non-empty vertices and faces")
+        n_verts = len(m.vertices)
+        for v in m.vertices:
+            if not isinstance(v, (tuple, list)) or len(v) != 3 or not all(_is_finite_real(c) for c in v):
+                raise StudioRollbackError("GLB_INVALID_VERTEX", f"Non-finite vertex in mesh {m.name!r}")
+        for face in m.faces:
+            if (
+                not isinstance(face, (tuple, list))
+                or len(face) != 3
+                or not all(_is_strict_int(idx) and 0 <= idx < n_verts for idx in face)
+            ):
+                raise StudioRollbackError("GLB_INVALID_INDEX", f"Invalid face index in mesh {m.name!r}: {face!r}")
+        if strict:
             m.assert_strict()
 
     bin_parts: list[bytes] = []
@@ -606,7 +800,7 @@ def export_glb_v2(meshes: Sequence[Mesh3D], *, strict: bool = True) -> bytes:
         "asset": {
             "version": "2.0",
             "generator": "Chaos3D-Studio-CleanRoom/1.0",
-            "extras": {"boolean_approximate": any_taint, "spdx": "Apache-2.0"},
+            "extras": {"boolean_approximate": any_taint, "spdx": spdx},
         },
         "scene": 0,
         "scenes": [{"nodes": list(range(len(nodes)))}],
@@ -616,7 +810,7 @@ def export_glb_v2(meshes: Sequence[Mesh3D], *, strict: bool = True) -> bytes:
         "bufferViews": buffer_views,
         "accessors": accessors,
     }
-    json_raw = json.dumps(gltf_doc, separators=(",", ":"), sort_keys=True).encode("utf-8")
+    json_raw = json.dumps(gltf_doc, separators=(",", ":"), sort_keys=True, allow_nan=False).encode("utf-8")
     json_pad = (4 - (len(json_raw) % 4)) % 4
     json_chunk_data = json_raw + (b" " * json_pad)
 
@@ -676,7 +870,16 @@ def dilate_rgb_under_transparent_alpha(
             continue
         cx, cy = cur % width, cur // width
         r, g, b = rgba[cur * 4], rgba[cur * 4 + 1], rgba[cur * 4 + 2]
-        for nx, ny in ((cx - 1, cy), (cx + 1, cy), (cx, cy - 1), (cx, cy + 1)):
+        for nx, ny in (
+            (cx - 1, cy),
+            (cx + 1, cy),
+            (cx, cy - 1),
+            (cx, cy + 1),
+            (cx - 1, cy - 1),
+            (cx + 1, cy - 1),
+            (cx - 1, cy + 1),
+            (cx + 1, cy + 1),
+        ):
             if 0 <= nx < width and 0 <= ny < height:
                 nidx = ny * width + nx
                 if dist[nidx] == -1:
@@ -712,6 +915,8 @@ def render_turntable_frame_rgba_png(
     """Zero-GPU Z-buffered software PBR directional-lit rasterizer with 5 px RGB edge dilation."""
     if not _is_strict_int(width) or not _is_strict_int(height) or width <= 0 or height <= 0:
         raise StudioRollbackError("INVALID_FRAME", f"Invalid raster size {(width, height)}")
+    if not _is_strict_int(halo_dilation_px) or halo_dilation_px < 0:
+        raise StudioRollbackError("INVALID_DILATION", f"halo_dilation_px must be int >= 0, got {halo_dilation_px!r}")
     if not (_is_finite_real(yaw_deg) and _is_finite_real(pitch_deg)):
         raise StudioRollbackError("INVALID_TRANSFORM", "yaw_deg and pitch_deg must be finite")
     rgba = bytearray(width * height * 4)

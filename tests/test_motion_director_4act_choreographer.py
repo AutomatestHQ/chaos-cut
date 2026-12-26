@@ -102,6 +102,46 @@ class MotionDirector4ActChoreographerTests(unittest.TestCase):
         self.assertEqual(issues.count("CSS_TRANSITION_FLICKER_IN_REMOTION"), 1)
         self.assertIn("NONDETERMINISTIC_MATH_RANDOM", issues)
 
+        # Bypasses caught & 'none' not false-positived
+        bypass = ch.validate_video_vs_ui_reconciliation(
+            fps=30,
+            clause_hold_frames=15,
+            caption_jitter_px_during_hold=0.0,
+            card_bbox=(144.0, 420.0, 700.0, 900.0),
+            travel_dx=0.0,
+            travel_dy=0.0,
+            active_non_ambient_count=1,
+            component_source='Math["random"](); new Date; requestAnimationFrame?.(cb); style={{ transition: myTrans }};',
+        )
+        for code in (
+            "NONDETERMINISTIC_MATH_RANDOM",
+            "NONDETERMINISTIC_WALL_CLOCK",
+            "NONDETERMINISTIC_RAF_LOOP",
+            "CSS_TRANSITION_FLICKER_IN_REMOTION",
+        ):
+            self.assertIn(code, bypass)
+        none_ok = ch.validate_video_vs_ui_reconciliation(
+            fps=30,
+            clause_hold_frames=15,
+            caption_jitter_px_during_hold=0.0,
+            card_bbox=(144.0, 420.0, 700.0, 900.0),
+            travel_dx=0.0,
+            travel_dy=0.0,
+            active_non_ambient_count=1,
+            component_source="style={{ transition: 'none' }};",
+        )
+        self.assertEqual(none_ok, [])
+        with self.assertRaises(ValueError):
+            ch.validate_video_vs_ui_reconciliation(
+                fps=30,
+                clause_hold_frames=15,
+                caption_jitter_px_during_hold=0.0,
+                card_bbox=(144.0, 420.0, 700.0, 900.0),
+                travel_dx=10**400,
+                travel_dy=0.0,
+                active_non_ambient_count=1,
+            )
+
     def test_lottie_export_preflight_blocks_incompatible_and_cwe95(self) -> None:
         blockers = ch.preflight_vector_lottie_export(
             {
@@ -109,12 +149,27 @@ class MotionDirector4ActChoreographerTests(unittest.TestCase):
                 "transformed_svg_gradient": True,
                 "animated_alpha_color": True,
                 "woff_font": True,
-                "lottie_json": {"layers": [{"t": {"x": "$bm_rt = 1"}}]},
+                "lottie_json": {"layers": [{"t": {"x": "$bm_rt = 1"}, "shapes": [{"ty": "mm"}]}]},
             }
         )
-        self.assertEqual(len(blockers), 5)
+        self.assertEqual(len(blockers), 6)
         self.assertIn("LOTTIE_TRANSFORMED_SVG_GRADIENT_UNSUPPORTED", blockers)
+        self.assertIn("LOTTIE_BOOLEAN_PATH_OP_UNSUPPORTED", blockers)
         self.assertIn("LOTTIE_EXPRESSION_CWE95_FORBIDDEN", blockers)
+        # Cyclic dict, deep list, raw JSON string, and non-mapping guard
+        cyc: dict[str, object] = {}
+        cyc["self"] = cyc
+        self.assertEqual(ch.preflight_vector_lottie_export({"lottie_json": cyc}), [])
+        deep: object = {"$bm_rt": 1}
+        for _ in range(1500):
+            deep = [deep]
+        self.assertEqual(ch.preflight_vector_lottie_export({"lottie_json": deep}), [])
+        self.assertIn(
+            "LOTTIE_EXPRESSION_CWE95_FORBIDDEN",
+            ch.preflight_vector_lottie_export({"lottie_json": '{"x": "alert(1)"}'}),
+        )
+        with self.assertRaises(ValueError):
+            ch.preflight_vector_lottie_export(None)  # type: ignore[arg-type]
         # Bezier tangent numeric "x" must NOT false-positive as JS expression
         self.assertEqual(
             ch.preflight_vector_lottie_export({"lottie_json": {"o": {"x": [0.42], "y": [0.0]}}}),

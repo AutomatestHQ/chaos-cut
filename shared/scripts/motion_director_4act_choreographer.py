@@ -8,7 +8,9 @@ shared/house-standards.json, and static dotLottie/Lottie export constraints. Zer
 """
 from __future__ import annotations
 
+from collections.abc import Mapping
 from dataclasses import dataclass
+import json
 import math
 from pathlib import Path
 import re
@@ -45,7 +47,12 @@ def _is_strict_int(val: Any) -> bool:
 
 
 def _is_finite_real(val: Any) -> bool:
-    return isinstance(val, (int, float)) and not isinstance(val, bool) and math.isfinite(float(val))
+    if not isinstance(val, (int, float)) or isinstance(val, bool):
+        return False
+    try:
+        return math.isfinite(float(val))
+    except OverflowError:
+        return False
 
 
 @dataclass(frozen=True)
@@ -103,12 +110,21 @@ def compile_4act_beat_schedule(
 
 
 _BANNED_REMOTION_PATTERNS: tuple[tuple[re.Pattern[str], str], ...] = (
-    (re.compile(r"\bMath\.random\s*\("), "NONDETERMINISTIC_MATH_RANDOM"),
-    (re.compile(r"\bDate\.now\s*\(|\bnew\s+Date\s*\("), "NONDETERMINISTIC_WALL_CLOCK"),
-    (re.compile(r"\brequestAnimationFrame\s*\("), "NONDETERMINISTIC_RAF_LOOP"),
-    (re.compile(r"\btransition\s*:\s*['\"`][^'\"`]+['\"`]"), "CSS_TRANSITION_FLICKER_IN_REMOTION"),
-    (re.compile(r"\btransitionDuration\s*:"), "CSS_TRANSITION_FLICKER_IN_REMOTION"),
+    (re.compile(r"\bMath(?:\s*\?\.)?\.(?:random)\s*\(|\bMath\[\s*['\"]random['\"]\s*\]\s*\("), "NONDETERMINISTIC_MATH_RANDOM"),
+    (
+        re.compile(
+            r"\bDate(?:\s*\?\.)?\.now\s*\(|\bDate\[\s*['\"]now['\"]\s*\]\s*\("
+            r"|\bnew\s+Date\b|(?<![.\w])Date\s*\(|\bperformance(?:\s*\?\.)?\.now\s*\("
+        ),
+        "NONDETERMINISTIC_WALL_CLOCK",
+    ),
+    (re.compile(r"\brequestAnimationFrame(?:\s*\?\.)?\s*\("), "NONDETERMINISTIC_RAF_LOOP"),
+    (
+        re.compile(r"\b(?:transitionDuration|transitionProperty|WebkitTransition)\s*:"),
+        "CSS_TRANSITION_FLICKER_IN_REMOTION",
+    ),
 )
+_CSS_TRANSITION_PROP_RE = re.compile(r"\btransition\s*:\s*([^,;}\n]+)")
 
 
 def validate_video_vs_ui_reconciliation(
@@ -123,7 +139,9 @@ def validate_video_vs_ui_reconciliation(
     companion_present: bool = True,
     component_source: str = "",
 ) -> list[str]:
-    """Validate passive-video readability holds, [144, 936] x [339, 1581] clamp, and companion clearance."""
+    """Validate passive-video readability holds, [144, 936] x [339, 1581] clamp, and full-column x<=772 companion clearance."""
+    if not isinstance(component_source, str):
+        raise ValueError("component_source must be a string")
     if not _is_strict_int(fps) or fps not in (24, 30, 60):
         raise ValueError(f"Unsupported composition fps: {fps}")
     if not _is_strict_int(clause_hold_frames) or clause_hold_frames < 0:
@@ -140,7 +158,7 @@ def validate_video_vs_ui_reconciliation(
     if abs(caption_jitter_px_during_hold) > 0.0:
         violations.append("CAPTION_HOLD_TRANSLATION_FORBIDDEN")
 
-    if len(card_bbox) != 4 or not all(_is_finite_real(v) for v in card_bbox):
+    if not isinstance(card_bbox, (tuple, list)) or len(card_bbox) != 4 or not all(_is_finite_real(v) for v in card_bbox):
         violations.append("INVALID_CARD_BBOX")
     else:
         x0, y0, x1, y1 = (float(v) for v in card_bbox)
@@ -148,6 +166,7 @@ def validate_video_vs_ui_reconciliation(
             violations.append("INVALID_CARD_BBOX")
         elif x0 < SAFE_X_BOUNDS[0] or x1 > SAFE_X_BOUNDS[1] or y0 < SAFE_Y_BOUNDS[0] or y1 > SAFE_Y_BOUNDS[1]:
             violations.append("SAFE_STAGE_MARGIN_BREACH")
+        # Deliberate full-column x <= 772 lock when companion is active (Wave LMD contract).
         if companion_present and x1 > COMPANION_CLEARANCE_MAX_X:
             violations.append("COMPANION_SAFE_BOX_COLLISION")
 
@@ -161,25 +180,62 @@ def validate_video_vs_ui_reconciliation(
         if code not in seen and pat.search(component_source):
             violations.append(code)
             seen.add(code)
+    if "CSS_TRANSITION_FLICKER_IN_REMOTION" not in seen:
+        for m in _CSS_TRANSITION_PROP_RE.finditer(component_source):
+            if m.group(1).strip().strip("'\"`").strip().lower() != "none":
+                violations.append("CSS_TRANSITION_FLICKER_IN_REMOTION")
+                break
     return violations
 
 
-def _contains_lottie_expression(node: Any) -> bool:
-    if isinstance(node, dict):
-        for k, v in node.items():
-            if k == "x" and isinstance(v, str) and v.strip():
-                return True
-            if _contains_lottie_expression(v):
-                return True
-    elif isinstance(node, list):
-        return any(_contains_lottie_expression(item) for item in node)
-    elif isinstance(node, str) and "$bm_rt" in node:
-        return True
-    return False
+def _scan_lottie_payload(node: Any) -> tuple[bool, bool]:
+    """Iteratively inspect Lottie JSON for CWE-95 expressions ('x'/'$bm_rt') and merge paths ('ty':'mm')."""
+    has_expr = False
+    has_merge = False
+    if isinstance(node, str):
+        if "$bm_rt" in node:
+            return (True, False)
+        try:
+            node = json.loads(node)
+        except json.JSONDecodeError:
+            return (False, False)
+    visited: set[int] = set()
+    stack: list[Any] = [node]
+    while stack:
+        cur = stack.pop()
+        if isinstance(cur, Mapping):
+            cid = id(cur)
+            if cid in visited:
+                continue
+            visited.add(cid)
+            if cur.get("ty") == "mm":
+                has_merge = True
+            for k, v in cur.items():
+                if k == "x" and isinstance(v, str) and v.strip():
+                    has_expr = True
+                elif isinstance(v, str) and "$bm_rt" in v:
+                    has_expr = True
+                elif isinstance(v, (Mapping, list, tuple)):
+                    stack.append(v)
+        elif isinstance(cur, (list, tuple)):
+            cid = id(cur)
+            if cid in visited:
+                continue
+            visited.add(cid)
+            for item in cur:
+                if isinstance(item, str) and "$bm_rt" in item:
+                    has_expr = True
+                elif isinstance(item, (Mapping, list, tuple)):
+                    stack.append(item)
+        if has_expr and has_merge:
+            break
+    return (has_expr, has_merge)
 
 
-def preflight_vector_lottie_export(scene_spec: dict[str, Any]) -> list[str]:
+def preflight_vector_lottie_export(scene_spec: Mapping[str, Any]) -> list[str]:
     """Detect SVG/Creator/CWE-95 constructs known to break Lottie JSON and dotLottie v2 exports."""
+    if not isinstance(scene_spec, Mapping):
+        raise ValueError(f"scene_spec must be a mapping, got {type(scene_spec).__name__}")
     blockers: list[str] = []
     flag_map = (
         ("repeating_gradient", "LOTTIE_REPEATING_GRADIENT_UNSUPPORTED"),
@@ -193,10 +249,9 @@ def preflight_vector_lottie_export(scene_spec: dict[str, Any]) -> list[str]:
     for key, code in flag_map:
         if bool(scene_spec.get(key)):
             blockers.append(code)
-    if (
-        bool(scene_spec.get("run_expressions"))
-        or bool(scene_spec.get("has_expression"))
-        or _contains_lottie_expression(scene_spec.get("lottie_json"))
-    ):
+    has_expr, has_merge = _scan_lottie_payload(scene_spec.get("lottie_json"))
+    if has_merge and "LOTTIE_BOOLEAN_PATH_OP_UNSUPPORTED" not in blockers:
+        blockers.append("LOTTIE_BOOLEAN_PATH_OP_UNSUPPORTED")
+    if bool(scene_spec.get("run_expressions")) or bool(scene_spec.get("has_expression")) or has_expr:
         blockers.append("LOTTIE_EXPRESSION_CWE95_FORBIDDEN")
     return blockers
