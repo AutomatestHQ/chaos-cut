@@ -46,6 +46,7 @@ class TestCartoonCreatorSuite(unittest.TestCase):
         }
 
     def test_valid_cartoon_rig_passes(self) -> None:
+        self.assertEqual(ctn.SAFE_STAGE_9X16, (144, 339, 936, 1581))
         res = ctn.validate_cartoon_rig_and_motion(self._valid_rig_spec())
         self.assertTrue(res["ok"], res["issues"])
 

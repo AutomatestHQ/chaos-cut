@@ -23,24 +23,24 @@ class TestShortsScreenCenterAndEp2Ep3Gates(unittest.TestCase):
         sc = hs["framing"]["screen_center_1080x1920"]
         self.assertEqual(sc["target_cx_px"], 540.0)
         self.assertEqual(sc["target_cy_px"], 960.0)
-        self.assertEqual(sc["stage_x_bounds_px"], [72, 1008])
-        self.assertEqual(sc["stage_width_px"], 936)
+        self.assertEqual(sc["stage_x_bounds_px"], [144, 936])
+        self.assertEqual(sc["stage_width_px"], 792)
         self.assertEqual(sc["body_y_bounds_px"], [339, 1581])
         self.assertEqual(sc["spoken_outro_y_bounds_px"], [430, 1491])
         self.assertEqual(sc["mindmap_inner_margin_min_px"], 36)
         self.assertIs(sc["local_crosshair_preview_required"], True)
 
     def test_verify_symmetric_screen_center_accepts_centered_and_rejects_lopsided(self) -> None:
-        body = gate.verify_symmetric_screen_center((72, 339, 1008, 1581))
+        body = gate.verify_symmetric_screen_center((144, 339, 936, 1581))
         self.assertIs(body["ok"], True)
-        self.assertEqual(body["left_margin_px"], 72)
-        self.assertEqual(body["right_margin_px"], 72)
+        self.assertEqual(body["left_margin_px"], 144)
+        self.assertEqual(body["right_margin_px"], 144)
         self.assertEqual(body["top_margin_px"], 339)
         self.assertEqual(body["bottom_margin_px"], 339)
         self.assertEqual(body["center_x_px"], 540.0)
         self.assertEqual(body["center_y_px"], 960.0)
 
-        outro = gate.verify_symmetric_screen_center((72, 430, 1008, 1491))
+        outro = gate.verify_symmetric_screen_center((144, 430, 936, 1491))
         self.assertIs(outro["ok"], True)
         self.assertEqual(outro["center_x_px"], 540.0)
         self.assertLessEqual(abs(outro["delta_cy_px"]), 0.5)
@@ -62,8 +62,8 @@ class TestShortsScreenCenterAndEp2Ep3Gates(unittest.TestCase):
         self.assertIs(res["ok"], True)
         self.assertGreaterEqual(res["clamped_count"], 2)
         for p in res["placed"]:
-            self.assertGreaterEqual(p["pill_x0"], 72 + 36 - 0.5)
-            self.assertLessEqual(p["pill_x1"], 1008 - 36 + 0.5)
+            self.assertGreaterEqual(p["pill_x0"], 144 + 36 - 0.5)
+            self.assertLessEqual(p["pill_x1"], 936 - 36 + 0.5)
 
         # Polar 54/126 deg regression: dx = +-131.5 -> 263 px center-to-center < 380 px min_same_row_sep_px
         narrow_polar = [
@@ -112,7 +112,7 @@ class TestShortsScreenCenterAndEp2Ep3Gates(unittest.TestCase):
 
     def test_draw_crosshair_preview_overlay_marks_center_axes(self) -> None:
         im = Image.new("RGB", (1080, 1920), (6, 8, 13))
-        ov = gate.draw_crosshair_preview_overlay(im, (72, 339, 1008, 1581))
+        ov = gate.draw_crosshair_preview_overlay(im, (144, 339, 936, 1581))
         self.assertEqual(ov.getpixel((540, 100)), (255, 184, 0))
         self.assertEqual(ov.getpixel((100, 960)), (255, 184, 0))
 

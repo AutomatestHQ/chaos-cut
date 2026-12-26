@@ -1,6 +1,6 @@
 {
  "schema": "vp-deps/v1",
- "_doc": "Every non-model dependency of the upstream repository. Models, downloaded binaries and fonts live in docs/setup/models.lock.json. PREREQUISITES.md is generated from both: python3 scripts/setup/render_prereqs.py. tests/test_setup_selfcontained.py fails on any import or tool used in the repo that is not declared here.",
+ "_doc": "Every non-model dependency of AutomatestHQ/chaos-cut. Models, downloaded binaries and fonts live in docs/setup/models.lock.json. PREREQUISITES.md is generated from both: python3 scripts/setup/render_prereqs.py. tests/test_setup_selfcontained.py fails on any import or tool used in the repo that is not declared here.",
  "profiles": {
   "minimal": "box / CPU-only",
   "gpu": "full NVIDIA workstation",
@@ -90,7 +90,7 @@
  "accounts": [
   {
    "id": "github",
-   "what": "read/write the upstream repository",
+   "what": "read/write AutomatestHQ/chaos-cut",
    "how": "gh auth login (HTTPS, browser device flow) or an SSH key; token env GH_TOKEN only if non-interactive",
    "secret_names": [
     "GH_TOKEN"

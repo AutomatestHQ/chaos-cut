@@ -1060,10 +1060,11 @@
       "center_tol_cx_px": 1.0,
       "center_tol_cy_px": 1.5,
       "stage_x_bounds_px": [
-        72,
-        1008
+        144,
+        936
       ],
-      "stage_width_px": 936,
+      "stage_width_px": 792,
+      "_stage_x_note": "Reconciled symmetrically to safe_zones_1080x1920.right=144 (x=144..936, w=792, cx=540.0) per cards/aspects/framing-safe-zones.md.",
       "body_y_bounds_px": [
         339,
         1581

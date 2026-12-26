@@ -233,7 +233,7 @@ Exact pins: `requirements-lock.txt` (core), `scripts/setup/requirements/dfn3.txt
 
 ## Accounts (names only)
 
-- **github** (required): read/write the upstream repository. Secrets by name: GH_TOKEN.
+- **github** (required): read/write AutomatestHQ/chaos-cut. Secrets by name: GH_TOKEN.
 - **google-drive**: pull raw takes, deliver renders (video-delivery-drive-and-publish). Secrets by name: rclone.conf (file, ~/.config/rclone), client_secret*.json (file, outside repo).
 - **heygen**: optional hosted avatar/translate route (cloud spend needs the owner's yes per job). Secrets by name: HEYGEN_API_KEY (connector-managed).
 - **huggingface**: downloads of public models (no login needed for anything in models.lock.json). Secrets by name: HF_TOKEN (optional).

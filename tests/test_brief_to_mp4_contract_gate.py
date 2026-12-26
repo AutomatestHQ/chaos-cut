@@ -76,6 +76,10 @@ class TestBriefToMp4ContractGate(unittest.TestCase):
         self.assertGreaterEqual(res["beats"][1]["start_frame"], res["beats"][0]["end_frame"])
 
     def test_scene_clutter_union_find_and_stage(self) -> None:
+        self.assertEqual(gate.DEFAULT_STAGE, (144, 339, 936, 1581))
+        self.assertTrue(gate.check_scene_clutter([{"bbox": (144, 400, 936, 480), "text": "inside canonical stage"}])["ok"])
+        self.assertIn("stage_straddle", gate.check_scene_clutter([{"bbox": (143, 400, 936, 480), "text": "left leak"}])["issues"])
+        self.assertIn("stage_straddle", gate.check_scene_clutter([{"bbox": (144, 400, 937, 480), "text": "right leak"}])["issues"])
         res = gate.check_scene_clutter([
             {"bbox": (100, 400, 300, 440), "text": "Alpha beta"},
             {"bbox": (100, 445, 300, 485), "text": "gamma delta"},

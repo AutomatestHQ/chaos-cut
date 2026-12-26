@@ -397,7 +397,7 @@ Columns: purpose and triggers are curated (one line each). Deps are text-detecte
 | `shared/scripts/enhance_and_matte_presenter.py` | retro Formula v8.1 — 12-Stage Commercial-Free HD Presenter Restoration, 3-Point Re-lighting & Hal... |
 | `shared/scripts/gdrive_episode_lifecycle.py` | retro Formula v9.0 — Private-GitHub-First Google Drive Episode I/O & Package Cleaner |
 | `shared/scripts/house_standards.py` | Read house numbers from shared/house-standards.json (single source of truth). |
-| `shared/scripts/install_local_skill.sh` | Symlinks all the upstream repository skills into local coding agents (OpenCode, Gemini, Clau... |
+| `shared/scripts/install_local_skill.sh` | Symlinks all AutomatestHQ/chaos-cut skills into local coding agents (OpenCode, Gemini, Clau... |
 | `shared/scripts/lossy_generation.py` | lossy_generation.py get FILE / next FILE: lossy-generation bookkeeping for the one-lossy-pass... |
 | `shared/scripts/mediapipe_insightface_swap.py` | Apache-2.0 CPU MediaPipe Face Landmarker drop-in replacement for InsightFace (Ditto & LivePort... |
 | `shared/scripts/patch_ditto_liveportrait_mediapipe.sh` | Replaces non-commercial InsightFace buffalo_l with Apache-2.0 CPU MediaPipe Face Landmarker. |

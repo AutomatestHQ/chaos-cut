@@ -16,9 +16,16 @@ from pathlib import Path
 from typing import Any
 from urllib.parse import urlparse
 
+_SCRIPT_DIR = str(Path(__file__).resolve().parent)
+if _SCRIPT_DIR not in sys.path:
+    sys.path.insert(0, _SCRIPT_DIR)
+import house_standards  # noqa: E402
+
 EXIT_PASS, EXIT_FAIL, EXIT_USAGE, EXIT_INCOMPLETE = 0, 1, 2, 3
 MAX_JSON_BYTES = 2 * 1024 * 1024
-DEFAULT_STAGE = (72, 339, 1008, 1581)
+_STAGE_X = house_standards.get("framing.screen_center_1080x1920.stage_x_bounds_px")
+_BODY_Y = house_standards.get("framing.screen_center_1080x1920.body_y_bounds_px")
+DEFAULT_STAGE = (int(_STAGE_X[0]), int(_BODY_Y[0]), int(_STAGE_X[1]), int(_BODY_Y[1]))
 SILENCE_HIERARCHY_SEC = (0.30, 0.30, 0.45, 0.80, 1.80)
 ALLOWED_LICENSES = frozenset({"cc0", "pdm", "by", "cc-by"})
 BANNED_PACKAGES = (
