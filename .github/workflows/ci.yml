@@ -934,15 +934,28 @@ jobs:
         with:
           fetch-depth: 0
       - name: gitleaks (CLI, pinned and checksum-verified)
+        shell: bash
         env:
           GL_VER: "8.30.1"
           GL_SHA256: "551f6fc83ea457d62a0d98237cbad105af8d557003051f41f3e7ca7b3f2470eb"  # official gitleaks_8.30.1_checksums.txt, linux_x64
+          EVENT_NAME: ${{ github.event_name }}
+          PR_BASE_SHA: ${{ github.event.pull_request.base.sha }}
         run: |
+          set -euo pipefail
           base="https://github.com/gitleaks/gitleaks/releases/download/v${GL_VER}"
           curl -fsSLO --output-dir "$RUNNER_TEMP" "${base}/gitleaks_${GL_VER}_linux_x64.tar.gz"
           curl -fsSLO --output-dir "$RUNNER_TEMP" "${base}/gitleaks_${GL_VER}_checksums.txt"
           (cd "$RUNNER_TEMP" && grep " gitleaks_${GL_VER}_linux_x64.tar.gz$" "gitleaks_${GL_VER}_checksums.txt" | sha256sum -c - && echo "${GL_SHA256}  gitleaks_${GL_VER}_linux_x64.tar.gz" | sha256sum -c - && tar xzf "gitleaks_${GL_VER}_linux_x64.tar.gz" gitleaks)
-          "$RUNNER_TEMP/gitleaks" detect --source . --redact --no-banner
+          if [ "$EVENT_NAME" = "pull_request" ]; then
+            if [[ ! "$PR_BASE_SHA" =~ ^[0-9a-fA-F]{40}([0-9a-fA-F]{24})?$ ]]; then
+              echo "Invalid or missing pull_request base SHA: '$PR_BASE_SHA'" >&2
+              exit 1
+            fi
+            git cat-file -e "${PR_BASE_SHA}^{commit}"
+            "$RUNNER_TEMP/gitleaks" detect --source . --redact --no-banner --log-opts="${PR_BASE_SHA}..HEAD"
+          else
+            "$RUNNER_TEMP/gitleaks" detect --source . --redact --no-banner
+          fi
 
       - name: Clean temporary CI artifacts
         if: always()
