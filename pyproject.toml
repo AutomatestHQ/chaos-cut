@@ -145,6 +145,10 @@ py-modules = [
   "seg_studio_comprehension_and_reach_gate",
   "auphonic_cleanroom_postprod",
   "omnivoice_smartfit_dub_and_passage_scorer",
+  "reference_reel_style_engine",
+  "diagram_story_remotion_bridge",
+  "remotion_scene_registry_and_ae_gate",
+  "youtube_packaging_virality_and_edl_correlator",
 ]
 
 [project.scripts]

@@ -278,6 +278,10 @@ chaos-cut/
 │   ├── test_media_supply_chain_cve_and_xml_gate.py
 │   ├── test_auphonic_cleanroom_postprod.py
 │   ├── test_omnivoice_smartfit_dub_and_passage_scorer.py
+│   ├── test_reference_reel_style_engine.py
+│   ├── test_diagram_story_remotion_bridge.py
+│   ├── test_remotion_scene_registry_and_ae_gate.py
+│   ├── test_youtube_packaging_virality_and_edl_correlator.py
 │   └── test_oss_demo_smoke.py
 ```
 
