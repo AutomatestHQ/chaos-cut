@@ -25,10 +25,23 @@ MEDIA_REVIEW_EXTENSIONS: frozenset[str] = frozenset(
     {".tsx", ".ts", ".py", ".json", ".srt", ".vtt", ".sh", ".css"}
 )
 FORBIDDEN_SECRET_NAMES: frozenset[str] = frozenset(
-    {".env", ".env.local", ".env.production", "credentials.json", ".npmrc", ".netrc", "id_rsa", "id_ed25519"}
+    {
+        ".env",
+        ".env.local",
+        ".env.production",
+        ".envrc",
+        "credentials.json",
+        ".npmrc",
+        ".netrc",
+        "id_rsa",
+        "id_ed25519",
+        "id_ecdsa",
+        "id_dsa",
+    }
 )
 _SECRET_NAME_GLOB_RE = re.compile(
     r"(?:^\.env(?:\..+)?$|\.env$|secret.*\.json$|oauth.*\.json$"
+    r"|credentials(?:\..+)?\.json$|service[-_]?account.*\.json$"
     r"|(?:^|[_-])(?:oauth|auth|access|refresh|api)?[_-]?token\.json$"
     r"|\.(?:pem|key|p12|pfx|keystore)$)",
     re.IGNORECASE,
@@ -96,7 +109,7 @@ _JS_EXPR_KW_BEFORE_QUOTE = frozenset(
         "export",
     }
 )
-_REGEX_PREV_CHARS = frozenset("(,=:[!&|?{};~+-*%^>")
+_REGEX_PREV_CHARS = frozenset("(,=:[!&|?{;~+-*%^")
 _REGEX_PREV_KEYWORDS = frozenset(
     {"return", "case", "throw", "in", "of", "typeof", "yield", "await", "delete", "void", "new"}
 )
@@ -152,14 +165,14 @@ def _prev_sig_token(out: list[str]) -> tuple[str, str]:
     return ch, ""
 
 
-def _strip_hash_comment(line: str) -> str:
+def _strip_hash_comment(line: str, *, allow_sq_escape: bool = False) -> str:
     """Strip inline # comments outside single/double quotes in Python or shell lines."""
     in_sq = in_dq = esc = False
     for i, ch in enumerate(line):
         if esc:
             esc = False
             continue
-        if ch == "\\" and not in_sq:
+        if ch == "\\" and (allow_sq_escape or not in_sq):
             esc = True
             continue
         if ch == "'" and not in_dq:
@@ -182,7 +195,7 @@ def _strip_js_comments_preserve_lines(src: str) -> str:
         ch = src[i]
         if ch == "'" and i > 0 and src[i - 1].isalpha():
             _, prev_kw = _prev_sig_token(out)
-            if (i + 1 < n and src[i + 1].isalpha()) or prev_kw not in _JS_EXPR_KW_BEFORE_QUOTE:
+            if prev_kw not in _JS_EXPR_KW_BEFORE_QUOTE:
                 out.append(ch)
                 i += 1
                 continue
@@ -296,55 +309,83 @@ def _strip_js_comments_preserve_lines(src: str) -> str:
 
 
 def _dereverb_remux_uses_video_copy(line: str) -> bool:
-    """Return True only when the last output video codec flag after the last `-i` is `copy`."""
+    """Return True only when every ffmpeg remux_dereverb segment keeps output video as `copy`."""
     tokens: list[str] = []
-    for m in re.finditer(r'"([^"]*)"|\'([^\']*)\'|([^\s,\[\]()]+)', line):
-        if m.group(1) is not None:
-            tokens.extend(m.group(1).split())
-        elif m.group(2) is not None:
-            tokens.extend(m.group(2).split())
+    for m in re.finditer(r'"([^"]*)"|\'([^\']*)\'|(&&|\|\||[;|]|[^\s,\[\]();|&]+)', line):
+        if m.group(1) is not None or m.group(2) is not None:
+            raw_str = m.group(1) if m.group(1) is not None else m.group(2)
+            for part in re.split(r"(\s+|&&|\|\||[;|])", raw_str):
+                if part and not part.isspace():
+                    tokens.append(part)
         else:
             tokens.append(m.group(3))
 
-    ff_idx: int | None = None
-    for idx, tok in enumerate(tokens):
-        low = tok.lower()
-        if low == "ffmpeg" or low.endswith("/ffmpeg") or low == "ffmpeg.exe":
-            ff_idx = idx
-            break
-    if ff_idx is None:
+    segments: list[list[str]] = [[]]
+    for tok in tokens:
+        if tok in {"&&", "||", ";", "|"}:
+            segments.append([])
+        else:
+            segments[-1].append(tok)
+
+    matched_segments = [
+        seg
+        for seg in segments
+        if any("remux_dereverb" in t for t in seg)
+        and any(
+            t.lower() == "ffmpeg" or t.lower().endswith("/ffmpeg") or t.lower() == "ffmpeg.exe"
+            for t in seg
+        )
+    ]
+    if not matched_segments:
         return False
 
-    tail = tokens[ff_idx + 1 :]
-    last_input_end = -1
-    i = 0
-    while i < len(tail):
-        if tail[i] == "-i" and i + 1 < len(tail):
-            last_input_end = i + 2
-            i += 2
-            continue
-        i += 1
-    if last_input_end < 0:
-        return False
-
-    video_codec: str | None = None
-    out_toks = tail[last_input_end:]
-    i = 0
-    while i < len(out_toks):
-        tok = out_toks[i].lower()
-        if "=" in tok:
-            flag, val = tok.split("=", 1)
-            if flag in {"-c:v", "-codec:v", "-vcodec", "-c:v:0", "-codec:v:0", "-c", "-codec"}:
-                video_codec = val
-            i += 1
-            continue
-        if tok in {"-c:v", "-codec:v", "-vcodec", "-c:v:0", "-codec:v:0", "-c", "-codec"}:
-            if i + 1 < len(out_toks):
-                video_codec = out_toks[i + 1].lower()
+    explicit_flags = {"-c:v", "-codec:v", "-vcodec", "-c:v:0", "-codec:v:0"}
+    generic_flags = {"-c", "-codec"}
+    for seg in matched_segments:
+        ff_idx = next(
+            idx
+            for idx, tok in enumerate(seg)
+            if tok.lower() == "ffmpeg" or tok.lower().endswith("/ffmpeg") or tok.lower() == "ffmpeg.exe"
+        )
+        tail = seg[ff_idx + 1 :]
+        last_input_end = -1
+        i = 0
+        while i < len(tail):
+            if tail[i] == "-i" and i + 1 < len(tail):
+                last_input_end = i + 2
                 i += 2
                 continue
-        i += 1
-    return video_codec == "copy"
+            i += 1
+        if last_input_end < 0:
+            return False
+
+        explicit_vcodec: str | None = None
+        generic_codec: str | None = None
+        out_toks = tail[last_input_end:]
+        i = 0
+        while i < len(out_toks):
+            tok = out_toks[i].lower()
+            if "=" in tok:
+                flag, val = tok.split("=", 1)
+                if flag in explicit_flags:
+                    explicit_vcodec = val
+                elif flag in generic_flags:
+                    generic_codec = val
+                i += 1
+                continue
+            if tok in explicit_flags and i + 1 < len(out_toks):
+                explicit_vcodec = out_toks[i + 1].lower()
+                i += 2
+                continue
+            if tok in generic_flags and i + 1 < len(out_toks):
+                generic_codec = out_toks[i + 1].lower()
+                i += 2
+                continue
+            i += 1
+        effective = explicit_vcodec if explicit_vcodec is not None else generic_codec
+        if effective != "copy":
+            return False
+    return True
 
 
 def _alimiter_level_disabled(params: str) -> bool:
@@ -420,7 +461,7 @@ def scan_cold_start_episode_dir(
         with os.scandir(cur_fd) as it:
             for entry in sorted(it, key=lambda e: e.name):
                 name = entry.name
-                if "\x00" in name or "/" in name or "\\" in name or name in (".", ".."):
+                if _CTRL_CHARS_RE.search(name) or "/" in name or "\\" in name or name in (".", ".."):
                     rel_bad = f"{rel_prefix}/{name}" if rel_prefix else name
                     ledger.append({"path": rel_bad, "disposition": "skipped", "reason": "invalid_path"})
                     continue
@@ -598,7 +639,11 @@ def run_formula_v93_static_and_falsified_review(
         is_js_like = ext in {".tsx", ".ts", ".jsx", ".js"}
         scan_text = _strip_js_comments_preserve_lines(mf.content) if is_js_like else mf.content
         for line_no, raw_line in enumerate(scan_text.splitlines(), start=1):
-            line = _strip_hash_comment(raw_line) if (not is_js_like and ext in {".py", ".sh"}) else raw_line
+            line = (
+                _strip_hash_comment(raw_line, allow_sq_escape=(ext == ".py"))
+                if (not is_js_like and ext in {".py", ".sh"})
+                else raw_line
+            )
             if not line.strip():
                 continue
 
@@ -612,10 +657,7 @@ def run_formula_v93_static_and_falsified_review(
                         "verdict": "VERIFIED",
                     }
                 )
-            if any(
-                math.isfinite(float(m.group("val"))) and float(m.group("val")) > 2.0
-                for m in RIM_YELLOW_RE.finditer(line)
-            ):
+            if any(float(m.group("val")) > 2.0 for m in RIM_YELLOW_RE.finditer(line)):
                 verified.append(
                     {
                         "path": mf.path,
@@ -645,7 +687,7 @@ def run_formula_v93_static_and_falsified_review(
                         "verdict": "VERIFIED",
                     }
                 )
-            if "remux_dereverb" in line and "ffmpeg" in line and not _dereverb_remux_uses_video_copy(line):
+            if "remux_dereverb" in line and "ffmpeg" in line.lower() and not _dereverb_remux_uses_video_copy(line):
                 verified.append(
                     {
                         "path": mf.path,
@@ -669,7 +711,7 @@ def run_formula_v93_static_and_falsified_review(
         raw_c_path = cand.get("path", "")
         raw_c_line = cand.get("line")
         try:
-            c_path = _normalize_posix_rel_path(str(raw_c_path))
+            c_path = _normalize_posix_rel_path(raw_c_path)
         except ValueError:
             falsified.append(
                 {
@@ -701,10 +743,10 @@ def run_formula_v93_static_and_falsified_review(
         matches: list[tuple[int, int]] = []
         if snippet:
             for ln, txt in file_hunk.items():
-                if isinstance(ln, bool) or not isinstance(ln, int) or ln < 1:
+                if isinstance(ln, bool) or not isinstance(ln, int) or ln < 1 or not isinstance(txt, str):
                     continue
                 dist = abs(ln - raw_c_line)
-                if dist <= MAX_HUNK_REANCHOR_DISTANCE and snippet in str(txt):
+                if dist <= MAX_HUNK_REANCHOR_DISTANCE and snippet in txt:
                     matches.append((dist, ln))
         if matches:
             _, anchored = min(matches)

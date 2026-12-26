@@ -99,9 +99,9 @@ def format_conflict_copy_name(filename: str, device_label: str, timestamp_tag: s
     safe_ts = re.sub(r"[^0-9TZ_-]", "", timestamp_tag.strip()) or "unknown-time"
     p = PurePosixPath(base)
     stem = _UNSAFE_NAME_CHARS_RE.sub("-", p.stem).strip(" .") or "take"
-    if stem.upper() in _WINDOWS_RESERVED_STEMS:
+    if stem.split(".")[0].upper() in _WINDOWS_RESERVED_STEMS:
         stem = f"take-{stem}"
-    suffix = _UNSAFE_NAME_CHARS_RE.sub("", p.suffix).rstrip(" ")
+    suffix = _UNSAFE_NAME_CHARS_RE.sub("", p.suffix).rstrip(" .")
     return f"{stem}.conflict-{safe_device}-{safe_ts}{suffix}"
 
 
@@ -251,7 +251,12 @@ class ResumableTakeQueue:
         if not isinstance(expected_sha256, str) or not SHA256_HEX_RE.fullmatch(expected_sha256):
             return False, "INVALID_SHA256"
 
-        actual = hashlib.sha256(payload).hexdigest()
+        hash_input = (
+            payload.tobytes()
+            if isinstance(payload, memoryview) and not payload.c_contiguous
+            else payload
+        )
+        actual = hashlib.sha256(hash_input).hexdigest()
         if actual != expected_sha256.lower():
             return False, "CHUNK_SHA256_MISMATCH"
 

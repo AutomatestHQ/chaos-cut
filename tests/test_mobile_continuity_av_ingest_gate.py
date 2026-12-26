@@ -130,9 +130,14 @@ class TestMobileContinuityAvIngestGate(unittest.TestCase):
         with self.assertRaises(ValueError):
             q.missing_chunk_indices(resume_path=42)  # type: ignore[arg-type]
         mv = memoryview(array.array("i", [1, 2, 3]))
-        q_mv = MOD.ResumableTakeQueue("take-mv", total_chunks=1, max_buffered_chunks=1)
+        q_mv = MOD.ResumableTakeQueue("take-mv", total_chunks=2, max_buffered_chunks=2)
         self.assertEqual(q_mv.enqueue_chunk(0, mv, hashlib.sha256(mv).hexdigest(), "usb"), (True, "BUFFERED"))
         self.assertEqual(q_mv._in_flight[0].size_bytes, mv.nbytes)
+        strided = memoryview(b"abcdef")[::2]
+        self.assertEqual(
+            q_mv.enqueue_chunk(1, strided, hashlib.sha256(strided.tobytes()).hexdigest(), "usb"),
+            (True, "BUFFERED"),
+        )
         self.assertEqual(q.enqueue_chunk(2, c2, hashlib.sha256(c2).hexdigest(), "usb"), (True, "BUFFERED"))
         self.assertEqual(q.flush_committed(), 1)
         self.assertTrue(q.summary()["complete"])
@@ -166,6 +171,8 @@ class TestMobileContinuityAvIngestGate(unittest.TestCase):
         safe = MOD.format_conflict_copy_name("../../dir/raw_aroll.mov", "Pixel 9", "20261226T1940Z")
         self.assertEqual(safe, "raw_aroll.conflict-Pixel-9-20261226T1940Z.mov")
         self.assertTrue(MOD.format_conflict_copy_name("CON.mov", "dev", "2026T").startswith("take-CON.conflict-"))
+        self.assertTrue(MOD.format_conflict_copy_name("CON.tar.gz", "dev", "2026T").startswith("take-CON.tar.conflict-"))
+        self.assertFalse(MOD.format_conflict_copy_name("raw.mov. ", "dev", "2026T").endswith("."))
         self.assertNotIn(":", MOD.format_conflict_copy_name("C:raw.mov", "dev", "2026T"))
         self.assertNotIn("\n", MOD.format_conflict_copy_name("take\nEVIL.mov", "dev", "2026T"))
         with self.assertRaises(ValueError):

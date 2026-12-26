@@ -91,8 +91,14 @@ class OcrMediaBundleAndReviewGateTests(unittest.TestCase):
                 'cmd2 = "ffmpeg -i in.mp4 -i clean.wav remux_dereverb -c:v copy -c:v libx264 out.mp4"\n'
                 'cmd3 = "ffmpeg -c:v copy -i in.mp4 remux_dereverb out.mp4"\n'
                 'cmd4 = "ffmpeg -i in.mp4 remux_dereverb out.mp4"  # -c:v copy\n'
-                'ok_inline = 1  # rim_yellow_mean = 9.0\n',
-                16,
+                'ok_inline = 1  # rim_yellow_mean = 9.0\n'
+                'cmd5 = "ffmpeg -i in.mp4 remux_dereverb -c:v libx264 out.mp4 && echo -c:v copy"\n'
+                'cmd6 = "ffmpeg -i a.mp4 remux_dereverb -c:v libx264 b.mp4; ffmpeg -i in.mp4 -c:v copy out.mp4"\n'
+                'cmd7 = "ffmpeg -i in.mp4 remux_dereverb -c:v libx264 -c copy out.mp4"\n'
+                'cmd8 = "FFMPEG -i in.mp4 remux_dereverb out.mp4"\n'
+                'inf_halo = 1; rim_yellow_mean = 1e999\n'
+                "escaped_sq = 'it\\'s'  # rim_yellow_mean = 9.0\n",
+                22,
             ),
             MediaReviewFile(
                 "compositions/HookCard.tsx",
@@ -100,8 +106,9 @@ class OcrMediaBundleAndReviewGateTests(unittest.TestCase):
                 "export const jitter = () => Math.random();\n"
                 "export const tpl = () => `${Date.now()}`;\n"
                 "export const url = () => <div>https://example.com {Math.random()}</div>;\n"
-                "export const apos = () => <p>users' note {Math.random()}</p>;\n",
-                5,
+                "export const apos = () => <p>users' note {Math.random()}</p>;\n"
+                "export const kw = () => { return'a/*'; Math.random(); // */\n",
+                6,
             ),
         ]
         res = run_formula_v93_static_and_falsified_review(files)
@@ -112,15 +119,15 @@ class OcrMediaBundleAndReviewGateTests(unittest.TestCase):
         self.assertIn("REMOTION_NONDETERMINISTIC_API", rule_ids)
         self.assertIn("DEREVERB_REMUX_REENCODE_FORBIDDEN", rule_ids)
         remotion_lines = [v["line"] for v in res["verified"] if v["rule_id"] == "REMOTION_NONDETERMINISTIC_API"]
-        self.assertEqual(remotion_lines, [2, 3, 4, 5])
+        self.assertEqual(remotion_lines, [2, 3, 4, 5, 6])
         alimiter_lines = [v["line"] for v in res["verified"] if v["rule_id"] == "ALIMITER_MISSING_LEVEL_ZERO"]
         self.assertEqual(alimiter_lines, [2, 5, 6, 8])
         halo_lines = [v["line"] for v in res["verified"] if v["rule_id"] == "PRESENTER_YELLOW_HALO_EXCEEDED"]
-        self.assertEqual(halo_lines, [3, 9, 10, 11])
+        self.assertEqual(halo_lines, [3, 9, 10, 11, 21])
         gan_lines = [v["line"] for v in res["verified"] if v["rule_id"] == "NON_COMMERCIAL_GAN_FORBIDDEN"]
         self.assertEqual(gan_lines, [1, 7, 12])
         remux_lines = [v["line"] for v in res["verified"] if v["rule_id"] == "DEREVERB_REMUX_REENCODE_FORBIDDEN"]
-        self.assertEqual(remux_lines, [4, 13, 14, 15])
+        self.assertEqual(remux_lines, [4, 13, 14, 15, 17, 18, 19, 20])
         self.assertTrue(res["coverage_complete"])
 
     def test_clean_formula_v93_chain_passes_with_zero_false_positives(self) -> None:
@@ -155,6 +162,9 @@ class OcrMediaBundleAndReviewGateTests(unittest.TestCase):
             (root / "leaked_ghs.py").write_text('T = "' + "gh" + "s_" + "a" * 24 + '"\n', encoding="utf-8")
             (root / "leaked_asia.py").write_text('A = "' + "AS" + "IA" + "0" * 16 + '"\n', encoding="utf-8")
             (root / "bad_utf8.ts").write_bytes(b"\xff\xfe\x00\x01")
+            (root / "bad\nname.py").write_text("x = 1\n", encoding="utf-8")
+            (root / "credentials.dev.json").write_text('{"k": "v"}\n', encoding="utf-8")
+            (root / ".envrc").write_text("export X=1\n", encoding="utf-8")
             if hasattr(os, "mkfifo"):
                 os.mkfifo(root / "pipe.py")
             outside = root / "outside.txt"
@@ -177,6 +187,10 @@ class OcrMediaBundleAndReviewGateTests(unittest.TestCase):
                 self.assertEqual(reasons["prod.env"], "secret_exclude")
                 self.assertEqual(reasons["client_oauth.json"], "secret_exclude")
                 self.assertEqual(reasons["api_token.json"], "secret_exclude")
+                self.assertEqual(reasons["credentials.dev.json"], "secret_exclude")
+                self.assertEqual(reasons[".envrc"], "secret_exclude")
+                self.assertEqual(reasons["bad\nname.py"], "invalid_path")
+                self.assertEqual(bundle_media_files(scan["files"])[0]["files"][0], "Comp.tsx")
                 self.assertEqual(reasons["leaked.py"], "secret_content_exclude")
                 self.assertEqual(reasons["leaked_ghs.py"], "secret_content_exclude")
                 self.assertEqual(reasons["leaked_asia.py"], "secret_content_exclude")
@@ -209,6 +223,7 @@ class OcrMediaBundleAndReviewGateTests(unittest.TestCase):
                 0: "const bogus = 0;",
                 10: "const holdFrames = Math.round(0.20 * fps);",
                 22: "const x = None;",
+                50: None,
             },
             "./episodes/ep1/Comp.tsx": {
                 18: "const holdFrames = Math.round(0.20 * fps);",
@@ -217,7 +232,9 @@ class OcrMediaBundleAndReviewGateTests(unittest.TestCase):
         cands = [
             {"path": "episodes\\ep1\\Comp.tsx", "line": 15, "existing_code": "0.20 * fps", "rule_id": "HOLD-SHORT"},
             {"path": "episodes/ep1/Comp.tsx", "line": 18, "existing_code": "missingSymbol()", "rule_id": "GHOST"},
+            {"path": None, "line": 1, "existing_code": "None", "rule_id": "NONE-PATH"},
             {"path": "episodes/ep1/Comp.tsx", "line": 22, "existing_code": None, "rule_id": "NONE-SNIP"},
+            {"path": "episodes/ep1/Comp.tsx", "line": 50, "existing_code": "None", "rule_id": "NONE-HUNK"},
             {"path": "episodes/ep1/Comp.tsx", "line": 1, "existing_code": "const bogus = 0;", "rule_id": "LINE-ZERO"},
             {"path": "../escape.tsx", "line": 1, "existing_code": "x", "rule_id": "TRAVERSAL"},
             {"path": "episodes/ep1/Comp.tsx", "line": True, "existing_code": "0.20 * fps", "rule_id": "BOOL-LINE"},
@@ -225,7 +242,7 @@ class OcrMediaBundleAndReviewGateTests(unittest.TestCase):
         out = run_formula_v93_static_and_falsified_review(files, diff_hunks_by_path=hunks, llm_candidates=cands)
         self.assertEqual(len(out["verified"]), 1)
         self.assertEqual(out["verified"][0]["line"], 18)
-        self.assertEqual(len(out["falsified"]), 5)
+        self.assertEqual(len(out["falsified"]), 7)
 
     def test_empty_file_list_returns_no_reviewable_files(self) -> None:
         out = run_formula_v93_static_and_falsified_review([])

@@ -44,13 +44,26 @@ class AstryxTokenBleedAndMotionSpecGateTests(unittest.TestCase):
             "export const S = () => <div>https://example.com {useEffect(() => {})}</div>;",
             "export const S = () => <p>users' {useEffect(() => {})}</p>;",
             "export const S = () => <div>ok</div>{useEffect(() => {})}<span>end</span>;",
+            "export const S = () => <div>{a} / {useEffect(() => {})} / {b}</div>;",
+            "export const S = () => <div>/ {useEffect(() => {})} /</div>;",
+            "export const S = () => (useEffect)(() => {});",
+            "export const S = () => (useEffect as (f: () => void) => void)(() => {});",
+            "export const S = () => useEffect?.call(null, () => {});",
+            "export const S = () => (0, useEffect)(() => {});",
+            "import * as R from 'react'; R['useEffect'].call(null, () => {});",
+            "import * as R from 'react'; R['useEffect']!(() => {});",
+            "export const S = () => { return'a/*'; useEffect(() => {}); // */",
         ]
         for snippet in bypasses:
             res = gate.audit_remotion_react_effects(snippet)
             self.assertFalse(res["ok"], msg=f"Missed Effect bypass: {snippet}")
 
         ignored = gate.audit_remotion_react_effects(
-            '// useEffect(() => {})\nconst note = "do not call useEffect()";\nexport const S = () => useCurrentFrame();'
+            '// useEffect(() => {})\nconst note = "do not call useEffect()";\n'
+            "export const S = () => { return'useEffect()'; };\n"
+            "import React from 'react'; const s = \"React['useEffect'](() => {})\";\n"
+            "const imp = 'import { useEffect as fx } from \"react\"'; const fx = () => {}; fx();\n"
+            "export const ok = () => useCurrentFrame();"
         )
         self.assertTrue(ignored["ok"])
 
@@ -113,6 +126,7 @@ class AstryxTokenBleedAndMotionSpecGateTests(unittest.TestCase):
             ["#FFF\x0c--evil:1", "#000"],
             ["#FFF\\3b", "#000"],
             ["'unclosed", "#000"],
+            ["</style><script>alert(1)</script>", "#000"],
             [None, "#000"],
         ]
         for pair in bad_tokens:
@@ -179,6 +193,17 @@ class AstryxTokenBleedAndMotionSpecGateTests(unittest.TestCase):
 
         split_call = gate.audit_rtl_logical_props_and_arabic_spans('const chars = "\u0642\u0635\u0629".split("");')
         self.assertIn("ARABIC_STRING_SPLIT_LIGATURE_BREAK", split_call)
+
+        backtick = gate.audit_rtl_logical_props_and_arabic_spans("const s = { textAlign: `left` };")
+        self.assertIn("PHYSICAL_PROP_FORBIDDEN:textAlign:left", backtick)
+
+        self.assertNotIn("ARABIC_PER_CHAR_SPAN_LIGATURE_BREAK", gate.audit_rtl_logical_props_and_arabic_spans("<span>\u0642</spanx>"))
+
+        # Regression guard for quadratic ReDoS on unclosed Arabic Array.from(...)
+        import time
+        t0 = time.monotonic()
+        gate.audit_rtl_logical_props_and_arabic_spans('Array.from("' + "\u0642" * 20000 + "!")
+        self.assertLess(time.monotonic() - t0, 0.25)
 
     def test_clean_rtl_component_passes(self) -> None:
         errs = gate.audit_rtl_logical_props_and_arabic_spans(

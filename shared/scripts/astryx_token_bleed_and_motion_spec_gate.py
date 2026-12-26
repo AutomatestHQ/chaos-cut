@@ -47,7 +47,7 @@ SHARED_INDICATOR_MAP: dict[str, str] = {
 _ACRONYM_BOUNDARY_RE = re.compile(r"([A-Z]+)([A-Z][a-z])")
 _CAMEL_BOUNDARY_RE = re.compile(r"([a-z0-9])([A-Z])")
 _CSS_IDENT_RE = re.compile(r"^[a-zA-Z][a-zA-Z0-9_-]*$")
-_CSS_UNSAFE_VAL_RE = re.compile(r"[\x00-\x1f\x7f\u2028\u2029;{}\\\'\"`]|/\*|\*/|\burl\s*\(", re.IGNORECASE)
+_CSS_UNSAFE_VAL_RE = re.compile(r"[\x00-\x1f\x7f\u2028\u2029;{}\\\'\"`<>]|/\*|\*/|\burl\s*\(", re.IGNORECASE)
 _REACT_NAMED_IMPORT_RE = re.compile(
     r"import\s+(?:([A-Za-z_$][\w$]*)\s*,\s*)?\{([^}]*)\}\s*from\s*['\"]react['\"]"
 )
@@ -92,7 +92,7 @@ _PHYSICAL_PROP_RE = re.compile(
     r")\b"
 )
 _DIRECTIONAL_VALUE_PROP_RE = re.compile(
-    r"""\b(float|clear|textAlign|text-align)\s*(?:=|:)\s*(?:\{\s*)?['"]?(left|right)['"]?\b""",
+    r"""\b(float|clear|textAlign|text-align)\s*(?:=|:)\s*(?:\{\s*)?['"`]?(left|right)['"`]?\b""",
     re.IGNORECASE,
 )
 _AR_CHAR_CLASS = r"\u0600-\u06FF\u0750-\u077F\u08A0-\u08FF\uFB50-\uFDFF\uFE70-\uFEFF"
@@ -103,10 +103,10 @@ _ARABIC_SINGLE_CHAR_INNER_RE = re.compile(
 )
 _ARABIC_SPLIT_CALL_RE = re.compile(
     rf"(?:[{_AR_CHAR_CLASS}][^;\n]{{0,40}}\.split\(\s*(?:\"\"|''|``)\s*\)"
-    rf"|Array\.from\(\s*[\"'`][^\"'`]*[{_AR_CHAR_CLASS}][^\"'`]*[\"'`]"
-    rf"|\[\s*\.\.\.\s*[\"'`][^\"'`]*[{_AR_CHAR_CLASS}][^\"'`]*[\"'`]\s*\])"
+    rf"|Array\.from\(\s*[\"'`][^\"'`{_AR_CHAR_CLASS}]*[{_AR_CHAR_CLASS}][^\"'`]*[\"'`]"
+    rf"|\[\s*\.\.\.\s*[\"'`][^\"'`{_AR_CHAR_CLASS}]*[{_AR_CHAR_CLASS}][^\"'`]*[\"'`]\s*\])"
 )
-_REGEX_PREV_CHARS = frozenset("(,=:[!&|?{};~+-*%^>")
+_REGEX_PREV_CHARS = frozenset("(,=:[!&|?{;~+-*%^")
 _REGEX_PREV_KEYWORDS = frozenset(
     {"return", "case", "throw", "in", "of", "typeof", "yield", "await", "delete", "void", "new"}
 )
@@ -162,7 +162,7 @@ def _strip_js_comments_and_strings(src: str, *, blank_strings: bool) -> str:
         ch = src[i]
         if ch == "'" and i > 0 and src[i - 1].isalpha():
             _, prev_kw = _prev_sig_token(out)
-            if (i + 1 < n and src[i + 1].isalpha()) or prev_kw not in _JS_EXPR_KW_BEFORE_QUOTE:
+            if prev_kw not in _JS_EXPR_KW_BEFORE_QUOTE:
                 out.append(ch)
                 i += 1
                 continue
@@ -310,43 +310,128 @@ def _skip_ws_and_generics(code: str, pos: int) -> int:
     return pos
 
 
+def _consume_effect_call_suffix(code: str, pos: int) -> bool:
+    """Return True when code[pos:] invokes the preceding callable (handles !, ?., .call/apply/bind, generics)."""
+    n = len(code)
+    while pos < n and code[pos].isspace():
+        pos += 1
+    if pos < n and code[pos] == "!":
+        pos += 1
+        while pos < n and code[pos].isspace():
+            pos += 1
+    if code[pos : pos + 2] == "?.":
+        pos += 2
+        while pos < n and code[pos].isspace():
+            pos += 1
+    m_meta = re.match(r"\.?(?:call|apply|bind)\b", code[pos:])
+    if m_meta:
+        pos += m_meta.end()
+    pos = _skip_ws_and_generics(code, pos)
+    return pos < n and code[pos] == "("
+
+
+def _skip_balanced_paren_after_open(code: str, open_pos: int) -> int | None:
+    """Given index of '(', return index right after its matching ')' (bounded linear scan)."""
+    n = len(code)
+    depth = 0
+    j = open_pos
+    while j < n and j - open_pos <= 512:
+        c = code[j]
+        if c == "(":
+            depth += 1
+        elif c == ")":
+            depth -= 1
+            if depth == 0:
+                return j + 1
+        elif c in ";{}":
+            return None
+        j += 1
+    return None
+
+
+def _mask_non_syntax_strings(code_with_strings: str) -> str:
+    """Blank string literals unless preceded by `from`, `require(`, or `[` so string text cannot spoof AST scans."""
+    out: list[str] = []
+    i = 0
+    n = len(code_with_strings)
+    while i < n:
+        ch = code_with_strings[i]
+        if ch in ("'", '"', "`"):
+            prev_ch, prev_kw = _prev_sig_token(out)
+            keep = prev_kw == "from" or prev_ch == "[" or (
+                prev_ch == "(" and "".join(out[-12:]).rstrip().endswith("require(")
+            )
+            q = ch
+            j = i + 1
+            while j < n:
+                sc = code_with_strings[j]
+                if sc == "\\" and j + 1 < n:
+                    j += 2
+                    continue
+                if sc == q:
+                    j += 1
+                    break
+                j += 1
+            lit = code_with_strings[i:j]
+            out.append(lit if keep else ("\n" * lit.count("\n") or "''"))
+            i = j
+            continue
+        out.append(ch)
+        i += 1
+    return "".join(out)
+
+
 def _find_ident_effect_call_lines(code: str, ident: str) -> list[int]:
-    """Return 1-indexed line numbers where `ident` is invoked directly, optionally, via generic, as-cast, or call/apply."""
+    """Return 1-indexed line numbers where `ident` is invoked directly, parenthesized, cast, comma-op, or via call/apply."""
     lines: list[int] = []
     n = len(code)
-    pat = re.compile(rf"(?:\(\s*)?\b{re.escape(ident)}\b")
+    pat = re.compile(rf"\b{re.escape(ident)}\b")
     for m in pat.finditer(code):
+        start = m.start()
         pos = m.end()
-        if m.group(0).startswith("("):
-            m_as = re.match(r"\s+as\s+[^)]{1,64}\)\s*", code[pos:])
-            if m_as:
-                pos += m_as.end()
-            else:
+        while pos < n and code[pos].isspace():
+            pos += 1
+        # Check parenthesized wrappers: (ident)(), (0, ident)(), (ident as (...) => void)().
+        left = start - 1
+        while left >= 0 and code[left].isspace():
+            left -= 1
+        wrapped = False
+        if left >= 0 and code[left] == "(":
+            wrapped = True
+            open_pos = left
+        elif left >= 0 and code[left] == ",":
+            scan = left - 1
+            depth = 0
+            while scan >= 0 and left - scan <= 128:
+                sc = code[scan]
+                if sc == ")":
+                    depth += 1
+                elif sc == "(":
+                    if depth == 0:
+                        wrapped = True
+                        open_pos = scan
+                        break
+                    depth -= 1
+                elif sc in ";{}":
+                    break
+                scan -= 1
+        if wrapped:
+            after_close = _skip_balanced_paren_after_open(code, open_pos)
+            if after_close is not None and _consume_effect_call_suffix(code, after_close):
+                lines.append(code.count("\n", 0, start) + 1)
                 continue
-        else:
-            while pos < n and code[pos].isspace():
-                pos += 1
-            if pos < n and code[pos] == "!":
-                pos += 1
-                while pos < n and code[pos].isspace():
-                    pos += 1
-            if code[pos : pos + 2] == "?.":
-                pos += 2
-            m_meta = re.match(r"\.(?:call|apply|bind)\b", code[pos:])
-            if m_meta:
-                pos += m_meta.end()
-            pos = _skip_ws_and_generics(code, pos)
-        if pos < n and code[pos] == "(":
-            lines.append(code.count("\n", 0, m.start()) + 1)
+        if _consume_effect_call_suffix(code, pos):
+            lines.append(code.count("\n", 0, start) + 1)
     return lines
 
 
 def _has_arabic_single_char_span(src: str) -> bool:
     """Linear brace-aware scanner catching <span> wrapping a single Arabic character (with optional marks)."""
+    low = src.lower()
     n = len(src)
     i = 0
     while i < n:
-        low_idx = src.lower().find("<span", i)
+        low_idx = low.find("<span", i)
         if low_idx == -1:
             break
         after = low_idx + 5
@@ -376,11 +461,13 @@ def _has_arabic_single_char_span(src: str) -> bool:
                 if j > after and src[j - 1] == "/":
                     j += 1
                     break
-                close_idx = src.lower().find("</span", j + 1)
+                close_idx = low.find("</span", j + 1)
                 if close_idx != -1:
-                    inner = src[j + 1 : close_idx]
-                    if _ARABIC_SINGLE_CHAR_INNER_RE.match(inner):
-                        return True
+                    c_after = close_idx + 6
+                    if c_after < n and (src[c_after].isspace() or src[c_after] == ">"):
+                        inner = src[j + 1 : close_idx]
+                        if _ARABIC_SINGLE_CHAR_INNER_RE.match(inner):
+                            return True
                 j += 1
                 break
             j += 1
@@ -404,29 +491,30 @@ def audit_remotion_react_effects(
 
     raw_src = tsx_source or ""
     code_with_strings = _strip_js_comments_and_strings(raw_src, blank_strings=False)
+    syntax_view = _mask_non_syntax_strings(code_with_strings)
     aliased_hooks: list[tuple[str, str]] = []
     react_namespaces: set[str] = set()
     banned_set = set(BANNED_REACT_EFFECTS)
 
-    for m_imp in _REACT_NAMED_IMPORT_RE.finditer(code_with_strings):
+    for m_imp in _REACT_NAMED_IMPORT_RE.finditer(syntax_view):
         if m_imp.group(1):
             react_namespaces.add(m_imp.group(1))
         for m_alias in _ALIAS_ITEM_RE.finditer(m_imp.group(2)):
             orig, local = m_alias.group(1), m_alias.group(2)
             if orig in banned_set:
                 aliased_hooks.append((local, orig))
-    for m_ns in _REACT_DEFAULT_OR_NS_IMPORT_RE.finditer(code_with_strings):
+    for m_ns in _REACT_DEFAULT_OR_NS_IMPORT_RE.finditer(syntax_view):
         react_namespaces.add(m_ns.group(1))
-    for m_req in _REACT_REQUIRE_NS_RE.finditer(code_with_strings):
+    for m_req in _REACT_REQUIRE_NS_RE.finditer(syntax_view):
         react_namespaces.add(m_req.group(1))
-    for m_rd in _REACT_REQUIRE_DESTRUCT_RE.finditer(code_with_strings):
+    for m_rd in _REACT_REQUIRE_DESTRUCT_RE.finditer(syntax_view):
         for m_item in _DESTRUCT_ITEM_RE.finditer(m_rd.group(1)):
             orig, local = m_item.group(1), m_item.group(2) or m_item.group(1)
             if orig in banned_set:
                 aliased_hooks.append((local, orig))
     for ns in react_namespaces:
         ns_destruct_re = re.compile(rf"\b(?:const|let|var)\s*\{{([^}}]*)\}}\s*=\s*{re.escape(ns)}\b")
-        for m_nd in ns_destruct_re.finditer(code_with_strings):
+        for m_nd in ns_destruct_re.finditer(syntax_view):
             for m_item in _DESTRUCT_ITEM_RE.finditer(m_nd.group(1)):
                 orig, local = m_item.group(1), m_item.group(2) or m_item.group(1)
                 if orig in banned_set:
@@ -455,10 +543,11 @@ def audit_remotion_react_effects(
 
     for ns in react_namespaces:
         bracket_pat = re.compile(
-            rf"\b{re.escape(ns)}\s*\[\s*['\"`]({'|'.join(re.escape(h) for h in BANNED_REACT_EFFECTS)})['\"`]\s*\]\s*(?:\?\.)?\s*\("
+            rf"\b{re.escape(ns)}\s*\[\s*['\"`]({'|'.join(re.escape(h) for h in BANNED_REACT_EFFECTS)})['\"`]\s*\]"
         )
-        for m_br in bracket_pat.finditer(code_with_strings):
-            _add_hit(m_br.group(1), code_with_strings.count("\n", 0, m_br.start()) + 1)
+        for m_br in bracket_pat.finditer(syntax_view):
+            if _consume_effect_call_suffix(syntax_view, m_br.end()):
+                _add_hit(m_br.group(1), syntax_view.count("\n", 0, m_br.start()) + 1)
 
     hits.sort(key=lambda h: (h["line"], h["hook"]))
     justified = bool(allowlisted_reasons) and all(isinstance(r, str) and r.strip() for r in allowlisted_reasons)
@@ -476,12 +565,12 @@ def derive_and_validate_theme_target(
     prefix: str = "caliber",
     candidate_selector: str = "",
 ) -> dict[str, Any]:
-    pref = (prefix or "").strip()
+    pref = prefix.strip() if isinstance(prefix, str) else ""
     if not _CSS_IDENT_RE.match(pref):
-        return {"ok": False, "expected": "", "candidate": candidate_selector, "code": "INVALID_THEME_PREFIX"}
-    comp = (component_name or "").strip()
+        return {"ok": False, "expected": "", "candidate": str(candidate_selector), "code": "INVALID_THEME_PREFIX"}
+    comp = component_name.strip() if isinstance(component_name, str) else ""
     if not comp:
-        return {"ok": False, "expected": "", "candidate": candidate_selector, "code": "EMPTY_COMPONENT_NAME"}
+        return {"ok": False, "expected": "", "candidate": str(candidate_selector), "code": "EMPTY_COMPONENT_NAME"}
 
     if comp in PLURAL_CONTAINER_MAP:
         base_slug = PLURAL_CONTAINER_MAP[comp]
@@ -519,9 +608,9 @@ def compile_zero_runtime_theme_css(
     layer_name: str = "caliber-base",
     max_css_bytes: int = MAX_THEME_CSS_BYTES,
 ) -> str:
-    if not _CSS_IDENT_RE.match((theme_name or "").strip()):
+    if not isinstance(theme_name, str) or not _CSS_IDENT_RE.match(theme_name.strip()):
         raise ValueError(f"INVALID_THEME_NAME:{theme_name!r}")
-    if not _CSS_IDENT_RE.match((layer_name or "").strip()):
+    if not isinstance(layer_name, str) or not _CSS_IDENT_RE.match(layer_name.strip()):
         raise ValueError(f"INVALID_LAYER_NAME:{layer_name!r}")
     if isinstance(max_css_bytes, bool) or not isinstance(max_css_bytes, int) or max_css_bytes <= 0:
         raise ValueError("max_css_bytes must be a positive int")
