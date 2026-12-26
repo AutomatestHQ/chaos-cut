@@ -285,6 +285,9 @@ chaos-cut/
 │   ├── test_chaos3d_studio_engine.py
 │   ├── test_motion_director_4act_choreographer.py
 │   ├── test_render_pipeline_ontology_rca.py
+│   ├── test_astryx_token_bleed_and_motion_spec_gate.py
+│   ├── test_mobile_continuity_av_ingest_gate.py
+│   ├── test_ocr_media_bundle_and_review_gate.py
 │   └── test_oss_demo_smoke.py
 ```
 
