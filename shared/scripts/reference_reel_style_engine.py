@@ -32,7 +32,7 @@ import house_standards  # noqa: E402
 
 BOUNDARY_FADE_MS: int = 30
 _EN_ONLY_MODEL_RE = re.compile(
-    r"(?:\.en(?:$|[._/:@#-])|(?:^|[/_.:@#-])(?:faster-)?distil-(?:whisper-)?(?:large-v[23](?:\.5)?|medium|small|base|tiny)(?:$|[._/:@#-]))",
+    r"(?:\.en(?:$|[._/:@#-])|(?:^|[/_.:@#-])(?:faster[-_])?distil[-_](?:whisper[-_])?(?:large[-_]v[23](?:\.5)?|medium|small|base|tiny)(?:$|[._/:@#-]))",
     re.IGNORECASE,
 )
 BANNED_IMPERSONATION_KEYS: frozenset[str] = frozenset(
@@ -105,9 +105,10 @@ def _finalize_caption_group(index: int, bucket: Sequence[WordTiming], *, next_st
     start_s = round(float(bucket[0].start_sec), 3)
     raw_end_s = float(bucket[-1].end_sec)
     padded_end_s = max(raw_end_s, start_s + 0.04)
-    if next_start_sec is not None and next_start_sec >= raw_end_s:
-        padded_end_s = min(padded_end_s, float(next_start_sec))
-    end_s = round(padded_end_s, 3)
+    if next_start_sec is not None:
+        next_r = round(float(next_start_sec), 3)
+        padded_end_s = min(padded_end_s, next_r)
+    end_s = max(start_s, round(padded_end_s, 3))
     return {
         "group_index": index,
         "track_kind": "captions",
@@ -373,13 +374,13 @@ def _atomic_write_utf8(target: Path, content: str, *, mode: int | None = None) -
         if probe.parent == probe:
             break
         probe = probe.parent
-    for d in reversed(missing_dirs):
-        d.mkdir(exist_ok=True)
-        created_dirs.append(d)
-
-    fd, tmp_name = tempfile.mkstemp(prefix=f".{target.name}.", suffix=".tmp", dir=target.parent)
-    tmp_path = Path(tmp_name)
+    tmp_path: Path | None = None
     try:
+        for d in reversed(missing_dirs):
+            d.mkdir(exist_ok=True)
+            created_dirs.append(d)
+        fd, tmp_name = tempfile.mkstemp(prefix=f".{target.name}.", suffix=".tmp", dir=target.parent)
+        tmp_path = Path(tmp_name)
         with os.fdopen(fd, "w", encoding="utf-8", newline="") as fh:
             if mode is not None and hasattr(os, "fchmod"):
                 os.fchmod(fh.fileno(), mode)
@@ -392,7 +393,7 @@ def _atomic_write_utf8(target: Path, content: str, *, mode: int | None = None) -
             raise ReferenceReelEngineError("EDIT_SYMLINK_FORBIDDEN", f"Symlink appeared at target: {target}")
         os.replace(tmp_path, target)
     except Exception:
-        if tmp_path.exists():
+        if tmp_path is not None and tmp_path.exists():
             tmp_path.unlink(missing_ok=True)
         for d in reversed(created_dirs):
             try:
@@ -421,7 +422,10 @@ def apply_whole_gesture_atomic_edits(
             raise ReferenceReelEngineError("EDIT_PATH_TRAVERSAL", f"Unsafe relative path: {rel_path!r}")
         if not isinstance(content, str):
             raise ReferenceReelEngineError("EDIT_CONTENT_INVALID", f"Content for {rel_path!r} must be str")
-        payload_bytes += len(content.encode("utf-8"))
+        try:
+            payload_bytes += len(content.encode("utf-8"))
+        except UnicodeEncodeError as exc:
+            raise ReferenceReelEngineError("EDIT_CONTENT_INVALID_UTF8", f"Invalid UTF-8 content for {rel_path!r}") from exc
         clean_rel = Path(rel_path)
         if clean_rel.is_absolute() or ".." in clean_rel.parts or clean_rel.parts == ():
             raise ReferenceReelEngineError("EDIT_PATH_TRAVERSAL", f"Unsafe relative path: {rel_path!r}")

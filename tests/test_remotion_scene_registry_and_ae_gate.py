@@ -73,6 +73,16 @@ class TestRemotionSceneRegistryAndAeGate(unittest.TestCase):
         self.assertIn("MULTI_WILL_CHANGE_JITTER:2", bad["findings"])
         self.assertIn("MISSING_CPU_GRADIENT_FALLBACK", bad["findings"])
 
+        for trick in (
+            r"const re = /https?:\/\//; const b = Math.random();",
+            r"const re = /[//]/; const b = Math.random();",
+            "const re = /a/*/; const b = Math.random();",
+            "<div>It's fine</div>\nconst sep = '/*';\nconst bad = Math.random();",
+            "return/*comment*/Math.random();",
+        ):
+            self.assertIn("BANNED_MATH_RANDOM", audit_ae_determinism_and_drift(trick)["findings"], msg=trick)
+        self.assertTrue(audit_ae_determinism_and_drift("<div>Don't wait</div>\n// Math.random()\nconst x = 1;")["ok"])
+
     def test_arabic_char_split_missing_bdi_and_safe_stage_caught(self) -> None:
         bad = 'const c = "مرحبا".split("").map((x)=>x);\n<div>تشغيل Remotion هنا</div>'
         res = audit_arabic_rtl_and_safe_stage(bad, [{"name": "card", "role": "companion_lower_card", "x_min": 72, "x_max": 820}])
@@ -96,9 +106,20 @@ class TestRemotionSceneRegistryAndAeGate(unittest.TestCase):
             '<div>تشغيل AI هنا</div>',
             '<div>تشغيل remotion هنا</div>',
             '<div>مرحبا <a && b < 2 ? Remotion : "" ></div>',
+            '<bdi data-dir="ltr">مرحبا Remotion</bdi>',
+            '<bdi dir="ltr" /><span>مرحبا Remotion</span></bdi>',
+            '<div>مرحبا <bdi dir="ltr">نص Remotion</bdi></div>',
+            'const s = "مرحبا"; const p = s.split(``);',
         ):
             out = audit_arabic_rtl_and_safe_stage(bypass_src)
             self.assertFalse(out["ok"], msg=bypass_src)
+
+        import time
+        t0 = time.monotonic()
+        audit_arabic_rtl_and_safe_stage("مرحبا <div " + (" " * 2000) + "x")
+        self.assertLess(time.monotonic() - t0, 0.25)
+        nested_jsx = '<div style={{ color: "red" }}>مرحبا <bdi dir="ltr">Remotion</bdi></div>'
+        self.assertTrue(audit_arabic_rtl_and_safe_stage(nested_jsx)["ok"])
 
     def test_arabic_with_bdi_safe_stage_clamp_and_remotion_hold(self) -> None:
         self.assertEqual(STAGE_X_BOUNDS_9X16, (144.0, 936.0))
@@ -125,6 +146,17 @@ class TestRemotionSceneRegistryAndAeGate(unittest.TestCase):
         self.assertIn("UNPINNED_REMOTION_SPEC:@remotion/cli=^4.0.550", bad_hold["findings"])
         self.assertIn("REMOTION_MAJOR_HOLD_VIOLATION:optionalDependencies:remotion-next=npm:remotion@5.0.0>=5.0.0", bad_hold["findings"])
         self.assertIn("REMOTION_MAJOR_HOLD_VIOLATION:overrides:remotion=5.1.0>=5.0.0", bad_hold["findings"])
+
+        for extra_pkg in (
+            {"resolutions": {"**/remotion": "5.0.0"}},
+            {"resolutions": {"pkg/@remotion/cli": "5.0.0"}},
+            {"overrides": {"remotion@^4.0.0": "5.0.0"}},
+            {"overrides": {"remotion": {".": "5.0.0"}}},
+            {"overrides": {"some-pkg>remotion": "5.0.0"}},
+            {"pnpm": {"overrides": {"remotion": "5.0.0"}}},
+            {"dependencies": {"alias": "NPM:remotion@5.0.0"}},
+        ):
+            self.assertFalse(check_remotion_version_hold(extra_pkg)["ok"], msg=extra_pkg)
 
         brand_manifest = json.loads((ROOT / "docs" / "brand" / "brand-manifest.json").read_text(encoding="utf-8"))
         self.assertIs(brand_manifest["rerender_locked_episodes"], False)

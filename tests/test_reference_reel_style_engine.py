@@ -77,6 +77,13 @@ class ReferenceReelStyleEngineTests(unittest.TestCase):
             max_words_per_group=1,
         )
         self.assertEqual([g["text"] for g in merge_parallel_caption_shards([tight])], ["a", "b"])
+        eps = build_leak_free_caption_groups(
+            [WordTiming("a", 1.0, 1.005), WordTiming("b", 1.0049995, 1.2)],
+            max_words_per_group=1,
+        )
+        self.assertEqual([g["text"] for g in merge_parallel_caption_shards([eps])], ["a", "b"])
+        with self.assertRaises(ReferenceReelEngineError):
+            validate_whisper_model_for_language(model_id="distil_large_v3", language_hint="ar")
 
     def test_hdr_bt2020c_fallback_driftless_30ms_fade_join_and_quality_knee(self) -> None:
         hdr = normalize_hdr_colorspace("bt2020c", "unknown")
@@ -165,6 +172,10 @@ class ReferenceReelStyleEngineTests(unittest.TestCase):
                 apply_whole_gesture_atomic_edits(work, {"newdir/a.txt": "ok", "newdir": "collision"})
             self.assertEqual(col.exception.code, "EDIT_PATH_COLLISION")
             self.assertFalse((work / "newdir").exists())
+
+            with self.assertRaises(ReferenceReelEngineError) as surr:
+                apply_whole_gesture_atomic_edits(work, {"bad.txt": "\ud800"})
+            self.assertEqual(surr.exception.code, "EDIT_CONTENT_INVALID_UTF8")
 
         cyc: dict[str, object] = {"median_cut_sec": 1.8}
         cyc["self"] = cyc

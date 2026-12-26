@@ -20,7 +20,7 @@ ENGINEERING_PRESETS = frozenset({"classic", "signal-flow", "blueprint", "editori
 HANDDRAWN_PRESETS = frozenset({"sketch", "pastel", "playbook", "notebook"})
 _SHA40_RE = re.compile(r"[0-9a-fA-F]{40}")
 _XML_INVALID_RE = re.compile(r"[\x00-\x08\x0b\x0c\x0e-\x1f\ud800-\udfff\ufffe\uffff]")
-_CLITIC_LATIN_RE = re.compile(r"^([\u0600-\u06FF\u0750-\u077F\u08A0-\u08FF\uFB50-\uFDFF\uFE70-\uFEFF\u0640]+)([A-Za-z0-9][A-Za-z0-9_+.%/-]*)$")
+_CLITIC_LATIN_RE = re.compile(r"^([\u0600-\u06FF\u0750-\u077F\u08A0-\u08FF\uFB50-\uFDFF\uFE70-\uFEFF\u0640]+)([A-Za-z0-9].*)$")
 
 
 def _is_arabic_char(ch: str) -> bool:
@@ -47,6 +47,22 @@ def _safe_xml_text(raw: Any) -> str:
     return xml_escape(cleaned, {'"': "&quot;", "'": "&apos;"})
 
 
+def _has_strictly_outer_pair(core: str, opener: str, closer: str) -> bool:
+    if len(core) < 2 or core[0] != opener or core[-1] != closer:
+        return False
+    if opener == closer:
+        return core.count(opener) == 2
+    depth = 0
+    for idx, ch in enumerate(core):
+        if ch == opener:
+            depth += 1
+        elif ch == closer:
+            depth -= 1
+            if depth < 0 or (depth == 0 and idx < len(core) - 1):
+                return False
+    return depth == 0
+
+
 def _peel_outer_delims(tok: str) -> tuple[str, str, str]:
     lead = ""
     trail = ""
@@ -54,13 +70,14 @@ def _peel_outer_delims(tok: str) -> tuple[str, str, str]:
     pairs = {"(": ")", "[": "]", "{": "}", '"': '"', "'": "'"}
     while core and core[0] in ".,;:!?،؛؟()[]{}\"'":
         ch = core[0]
-        if ch in pairs and core.endswith(pairs[ch]) and len(core) > 1:
-            lead += ch
-            trail = pairs[ch] + trail
-            core = core[1:-1]
-            continue
-        if ch in pairs and pairs[ch] in core[1:]:
-            break
+        if ch in pairs:
+            if _has_strictly_outer_pair(core, ch, pairs[ch]):
+                lead += ch
+                trail = pairs[ch] + trail
+                core = core[1:-1]
+                continue
+            if pairs[ch] in core[1:]:
+                break
         lead += ch
         core = core[1:]
     while core and core[-1] in ".,;:!?،؛؟)]}\"'":
@@ -79,10 +96,16 @@ def _format_rtl_bdi_line(ln: str) -> str:
     i = 0
     while i < len(raw_toks):
         tok = raw_toks[i]
-        m_clitic = _CLITIC_LATIN_RE.match(tok)
+        t_lead, t_core, t_trail = _peel_outer_delims(tok)
+        m_clitic = _CLITIC_LATIN_RE.match(t_core)
         if m_clitic:
-            ar_pfx, lat_tail = m_clitic.groups()
-            out.append(f'{html.escape(ar_pfx, quote=False)}<bdi dir="ltr">{html.escape(lat_tail, quote=False)}</bdi>')
+            ar_pfx, lat_raw = m_clitic.groups()
+            l_lead, l_core, l_trail = _peel_outer_delims(lat_raw)
+            out.append(
+                f'{html.escape(t_lead + ar_pfx + l_lead, quote=False)}'
+                f'<bdi dir="ltr">{html.escape(l_core, quote=False)}</bdi>'
+                f'{html.escape(l_trail + t_trail, quote=False)}'
+            )
             i += 1
             continue
         if any(_is_latin_or_digit(c) for c in tok) and not any(_is_arabic_char(c) for c in tok):

@@ -142,10 +142,10 @@ def evaluate_packaging_first_pairs(
         is_empty = not title or not thumb
         if is_empty:
             defects.append("EMPTY_TITLE_OR_THUMBNAIL")
-        is_dup = bool(norm_title) and norm_title in seen_titles
+        is_dup = (not is_empty) and bool(norm_title) and norm_title in seen_titles
         if is_dup:
             defects.append("DUPLICATE_PAIR_TITLE")
-        if norm_title:
+        if (not is_empty) and norm_title:
             seen_titles.add(norm_title)
         if not is_empty and not is_dup:
             distinct_non_empty += 1
@@ -337,6 +337,9 @@ def correlate_retention_cliffs_to_edl(
     for a_ts in audio_anomaly_timestamps_s:
         if not _is_finite_real(a_ts) or float(a_ts) < 0.0:
             raise ValueError(f"Invalid audio anomaly timestamp: {a_ts!r}")
+
+    if curve_101 is not None and isinstance(curve_101, (str, bytes, bytearray)):
+        raise ValueError("curve_101 must be a numeric sequence, not str/bytes")
 
     if float(published_age_hours) < 48.0 and not curve_101:
         return RetentionCorrelationReport(

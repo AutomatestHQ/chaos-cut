@@ -38,25 +38,42 @@ _SEEDED_RAND_RE = re.compile(r"\b(?:random|noise2D)\s*\(")
 _CSS_GRADIENT_RE = re.compile(r"\b(?:linear|radial)-gradient\s*\(", re.IGNORECASE)
 _AR_CHAR_CLASS = r"\u0600-\u06FF\u0750-\u077F\u08A0-\u08FF\uFB50-\uFDFF\uFE70-\uFEFF"
 _ARABIC_TEXT_RE = re.compile(rf"[{_AR_CHAR_CLASS}]")
-_ARABIC_CHAR_SPLIT_RE = re.compile(rf"""[{_AR_CHAR_CLASS}][^;\n]{{0,40}}\s*\.split\(\s*["']{{2}}\s*\)""")
+_ARABIC_CHAR_SPLIT_RE = re.compile(rf"""[{_AR_CHAR_CLASS}][^;\n]{{0,40}}\s*\.split\(\s*(?:""|''|``)\s*\)""")
 _ARABIC_ARRAY_FROM_RE = re.compile(rf"""Array\.from\(\s*["'`][^"'`]*[{_AR_CHAR_CLASS}][^"'`]*["'`]""")
 _ARABIC_SPREAD_RE = re.compile(rf"""\[\s*\.\.\.\s*["'`][^"'`]*[{_AR_CHAR_CLASS}][^"'`]*["'`]\s*\]""")
 _ARABIC_VAR_BIND_RE = re.compile(rf"""\b(?:const|let|var)\s+([A-Za-z_$][\w$]*)\s*=\s*["'`][^"'`]*[{_AR_CHAR_CLASS}][^"'`]*["'`]""")
 _LATIN_CALLOUT_RE = re.compile(r"\b(?:[A-Z]{2,}|[A-Za-z][A-Za-z0-9_+-]{2,})\b")
-_JSX_TAG_RE = re.compile(r"""</?[A-Za-z][A-Za-z0-9_.-]*(?:\s+(?:[^"'<>{}]|\{[^{}]*\}|"[^"]*"|'[^']*')*)?\s*/?>""")
 _BDI_OPEN_RE = re.compile(r"""<bdi\b([^>]*)>""", re.IGNORECASE)
 _BDI_CLOSE_RE = re.compile(r"""</bdi\s*>""", re.IGNORECASE)
-_DIR_ATTR_RE = re.compile(r"""\bdir\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s>]+))""", re.IGNORECASE)
+_DIR_ATTR_RE = re.compile(r"""(?:^|\s)dir\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s/>]+))""", re.IGNORECASE)
 _EXACT_SEMVER_RE = re.compile(r"^(\d+)\.(\d+)\.(\d+)(?:-[0-9A-Za-z.-]+)?$")
-_NPM_ALIAS_RE = re.compile(r"^npm:(.+?)@(.+)$")
+_NPM_ALIAS_RE = re.compile(r"^npm:(.+?)@(.+)$", re.IGNORECASE)
+_REGEX_PREV_CHARS = frozenset("(,=:[!&|?{};~+-*%^<>")
+_REGEX_PREV_KEYWORDS = frozenset({"return", "case", "throw", "in", "of", "typeof", "yield", "await", "delete", "void", "new"})
+_PKG_TAIL_RE = re.compile(r"^(?:(?:[^@/][^/]*|\*\*)/)*(@[^/@>]+/[^/@>]+|[^/@>]+)(?:@.*)?$")
 
 
 def _is_finite_real(val: Any) -> bool:
     return isinstance(val, (int, float)) and not isinstance(val, bool) and math.isfinite(float(val))
 
 
+def _prev_sig_token(out: list[str]) -> tuple[str, str]:
+    idx = len(out) - 1
+    while idx >= 0 and out[idx].isspace():
+        idx -= 1
+    if idx < 0:
+        return "", ""
+    ch = out[idx]
+    if ch.isalnum() or ch in "_$":
+        end = idx + 1
+        while idx >= 0 and (out[idx].isalnum() or out[idx] in "_$"):
+            idx -= 1
+        return ch, "".join(out[idx + 1 : end])
+    return ch, ""
+
+
 def _strip_js_comments(src: str) -> str:
-    """Strip // and /* */ comments while preserving quoted string literals."""
+    """Strip // and /* */ comments while preserving strings, contractions, and regex literals."""
     out: list[str] = []
     i = 0
     n = len(src)
@@ -73,6 +90,10 @@ def _strip_js_comments(src: str) -> str:
                 quote = None
             i += 1
             continue
+        if ch == "'" and 0 < i < n - 1 and src[i - 1].isalpha() and src[i + 1].isalpha():
+            out.append(ch)
+            i += 1
+            continue
         if ch in ("'", '"', "`"):
             quote = ch
             out.append(ch)
@@ -84,25 +105,67 @@ def _strip_js_comments(src: str) -> str:
             continue
         if ch == "/" and i + 1 < n and src[i + 1] == "*":
             end = src.find("*/", i + 2)
+            out.append(" ")
             i = n if end == -1 else end + 2
             continue
+        if ch == "/" and i + 1 < n:
+            prev_ch, prev_kw = _prev_sig_token(out)
+            if prev_ch == "" or prev_ch in _REGEX_PREV_CHARS or prev_kw in _REGEX_PREV_KEYWORDS:
+                j = i + 1
+                in_class = False
+                closed = False
+                while j < n and src[j] != "\n":
+                    rc = src[j]
+                    if rc == "\\" and j + 1 < n:
+                        j += 2
+                        continue
+                    if rc == "[":
+                        in_class = True
+                    elif rc == "]":
+                        in_class = False
+                    elif rc == "/" and not in_class:
+                        j += 1
+                        closed = True
+                        break
+                    j += 1
+                if closed:
+                    out.append(src[i:j])
+                    i = j
+                    continue
         out.append(ch)
         i += 1
     return "".join(out)
 
 
-def _check_remotion_dep_entry(name: str, raw_spec: Any, checked: dict[str, str], findings: list[str], section: str) -> None:
+def _extract_selector_pkg_name(raw_key: str, parent_pkg: str | None) -> str:
+    if raw_key == "." and parent_pkg:
+        return parent_pkg
+    seg = raw_key.rsplit(">", 1)[-1].strip()
+    m = _PKG_TAIL_RE.match(seg)
+    return (m.group(1) if m else seg).strip()
+
+
+def _check_remotion_dep_entry(
+    name: str,
+    raw_spec: Any,
+    checked: dict[str, str],
+    findings: list[str],
+    section: str,
+    *,
+    parent_pkg: str | None = None,
+) -> None:
+    resolved_name = _extract_selector_pkg_name(name, parent_pkg)
     if isinstance(raw_spec, Mapping):
         for k, v in raw_spec.items():
-            _check_remotion_dep_entry(str(k), v, checked, findings, section)
+            _check_remotion_dep_entry(str(k), v, checked, findings, section, parent_pkg=resolved_name)
         return
     spec = str(raw_spec).strip()
     alias_m = _NPM_ALIAS_RE.match(spec)
-    target_name = alias_m.group(1) if alias_m else name
-    ver_spec = alias_m.group(2) if alias_m else spec
+    target_name = (alias_m.group(1) if alias_m else resolved_name).strip().lower()
+    ver_spec = (alias_m.group(2) if alias_m else spec).strip()
     if target_name != "remotion" and not target_name.startswith("@remotion/"):
         return
-    label = f"{section}:{name}" if (alias_m or section != "dependencies") else name
+    label = f"{section}:{resolved_name}" if (alias_m or section != "dependencies") else resolved_name
     checked[label] = spec
     m = _EXACT_SEMVER_RE.match(ver_spec)
     if not m:
@@ -123,6 +186,10 @@ def check_remotion_version_hold(package_json: Mapping[str, Any]) -> dict[str, An
             continue
         for name, raw_spec in deps.items():
             _check_remotion_dep_entry(str(name), raw_spec, checked, findings, section)
+    pnpm_cfg = package_json.get("pnpm")
+    if isinstance(pnpm_cfg, Mapping) and isinstance(pnpm_cfg.get("overrides"), Mapping):
+        for name, raw_spec in pnpm_cfg["overrides"].items():
+            _check_remotion_dep_entry(str(name), raw_spec, checked, findings, "pnpm.overrides")
     return {"ok": len(findings) == 0, "hold_below_major": REMOTION_MAJOR_HOLD, "checked": checked, "findings": findings}
 
 
@@ -210,10 +277,73 @@ def audit_ae_determinism_and_drift(
     }
 
 
+def _strip_jsx_tags(line: str) -> str:
+    """Linear O(N) JSX/HTML tag stripper supporting nested braces without swallowing JS comparisons."""
+    out: list[str] = []
+    i = 0
+    n = len(line)
+    while i < n:
+        if line[i] == "<" and i + 1 < n and (line[i + 1].isalpha() or line[i + 1] == "/"):
+            j = i + 1
+            if line[j] == "/":
+                j += 1
+            if j < n and line[j].isalpha():
+                while j < n and (line[j].isalnum() or line[j] in "_.-"):
+                    j += 1
+                if j < n and line[j] in " \t\r\n/>":
+                    quote: str | None = None
+                    brace = 0
+                    valid = True
+                    while j < n:
+                        c = line[j]
+                        if quote:
+                            if c == "\\" and j + 1 < n:
+                                j += 2
+                                continue
+                            if c == quote:
+                                quote = None
+                            j += 1
+                            continue
+                        if c in ('"', "'"):
+                            quote = c
+                            j += 1
+                            continue
+                        if c == "{":
+                            brace += 1
+                            j += 1
+                            continue
+                        if c == "}":
+                            if brace == 0:
+                                valid = False
+                                break
+                            brace -= 1
+                            j += 1
+                            continue
+                        if brace == 0 and c in ("<", "&", "|", "?", ";"):
+                            valid = False
+                            break
+                        if brace == 0 and c == ">":
+                            j += 1
+                            break
+                        j += 1
+                    else:
+                        out.append(line[i:])
+                        break
+                    if valid and quote is None and brace == 0:
+                        out.append(" ")
+                        i = j
+                        continue
+        out.append(line[i])
+        i += 1
+    return "".join(out)
+
+
 def _strip_strict_bdi_ltr_spans(line: str) -> str:
-    """Remove only single-line, properly closed, non-nested, single-dir='ltr' <bdi> spans."""
+    """Remove only single-line, closed, non-nested, non-Arabic, single-dir='ltr' <bdi> spans."""
     tokens: list[tuple[int, int, str, str]] = []
     for m in _BDI_OPEN_RE.finditer(line):
+        if m.group(1).rstrip().endswith("/"):
+            continue
         tokens.append((m.start(), m.end(), "open", m.group(1)))
     for m in _BDI_CLOSE_RE.finditer(line):
         tokens.append((m.start(), m.end(), "close", ""))
@@ -224,13 +354,13 @@ def _strip_strict_bdi_ltr_spans(line: str) -> str:
     for start, end, kind, attrs in tokens:
         if kind == "open":
             if stack:
-                stack[-1][2] = True
+                stack[-1][3] = True
             dir_vals = [next(g for g in dm.groups() if g is not None).strip().lower() for dm in _DIR_ATTR_RE.finditer(attrs)]
             is_valid_ltr = (len(dir_vals) == 1 and dir_vals[0] == "ltr")
-            stack.append([start, is_valid_ltr, False])
+            stack.append([start, end, is_valid_ltr, False])
         elif stack:
-            open_start, is_valid_ltr, had_nested = stack.pop()
-            if is_valid_ltr and not had_nested and not stack:
+            open_start, open_end, is_valid_ltr, had_nested = stack.pop()
+            if is_valid_ltr and not had_nested and not stack and not _ARABIC_TEXT_RE.search(line[open_end:start]):
                 remove_ranges.append((open_start, end))
 
     if not remove_ranges:
@@ -251,7 +381,7 @@ def _has_arabic_char_split(code: str) -> bool:
         return True
     for var_name in _ARABIC_VAR_BIND_RE.findall(code):
         esc = re.escape(var_name)
-        if re.search(rf"""\b{esc}\s*\.split\(\s*["']{{2}}\s*\)|Array\.from\(\s*{esc}\s*\)|\[\s*\.\.\.\s*{esc}\s*\]""", code):
+        if re.search(rf"""\b{esc}\s*\.split\(\s*(?:""|''|``)\s*\)|Array\.from\(\s*{esc}\s*\)|\[\s*\.\.\.\s*{esc}\s*\]""", code):
             return True
     return False
 
@@ -277,7 +407,7 @@ def audit_arabic_rtl_and_safe_stage(
             if not _ARABIC_TEXT_RE.search(line):
                 continue
             unisolated = _strip_strict_bdi_ltr_spans(line)
-            visible = _JSX_TAG_RE.sub(" ", unisolated)
+            visible = _strip_jsx_tags(unisolated)
             if _ARABIC_TEXT_RE.search(visible) and _LATIN_CALLOUT_RE.search(visible):
                 findings.append("MISSING_BDI_LTR_ISOLATION")
                 break

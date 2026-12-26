@@ -161,6 +161,14 @@ class YouTubePackagingViralityEdlTests(unittest.TestCase):
             yts_cut.correlate_retention_cliffs_to_edl(duration_s=30.0, curve_101=curve, published_age_hours=72.0, outro_logo_hold_s=45.0)
         with self.assertRaises(ValueError):
             yts_cut.correlate_retention_cliffs_to_edl(duration_s=30.0, curve_101=curve, published_age_hours=72.0, static_spans=[(10.0, 5.0)])
+        with self.assertRaises(ValueError):
+            yts_cut.correlate_retention_cliffs_to_edl(duration_s=30.0, curve_101=b"", published_age_hours=10.0)  # type: ignore[arg-type]
+
+        empty_then_valid = list(self._five_valid_pairs())
+        empty_then_valid.insert(0, {"title": empty_then_valid[0]["title"], "thumbnail_text": "", "click_score": 5, "deliver_score": 5})
+        ev_rep = yts_cut.evaluate_packaging_first_pairs(empty_then_valid)
+        self.assertTrue(ev_rep.locked)
+        self.assertNotIn("DUPLICATE_PAIR_TITLE", ev_rep.pairs[1].defects)
 
     def test_low_2s_stayed_to_watch_emits_frame_zero_cold_open_recut(self) -> None:
         curve = [95.0 - (i * 0.1) for i in range(101)]

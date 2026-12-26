@@ -85,6 +85,13 @@ class DiagramStoryRemotionBridgeTests(unittest.TestCase):
 
         clitic = wrap_bilingual_diagram_label("والAPI جاهز", max_units_per_line=30.0)
         self.assertIn('وال<bdi dir="ltr">API</bdi>', clitic["bdi_lines"][0])
+        self.assertEqual(wrap_bilingual_diagram_label("اختبار (A) and (B) الآن", max_units_per_line=30.0)["bdi_lines"][0], 'اختبار <bdi dir="ltr">(A) and (B)</bdi> الآن')
+        self.assertEqual(wrap_bilingual_diagram_label('اختبار "Hello" "World" الآن', max_units_per_line=30.0)["bdi_lines"][0], 'اختبار <bdi dir="ltr">"Hello" "World"</bdi> الآن')
+        self.assertEqual(wrap_bilingual_diagram_label("اختبار [a] [b] الآن", max_units_per_line=30.0)["bdi_lines"][0], 'اختبار <bdi dir="ltr">[a] [b]</bdi> الآن')
+        self.assertEqual(wrap_bilingual_diagram_label("استخدم والAPI.", max_units_per_line=30.0)["bdi_lines"][0], 'استخدم وال<bdi dir="ltr">API</bdi>.')
+        self.assertEqual(wrap_bilingual_diagram_label("استخدم والAPI, الآن", max_units_per_line=30.0)["bdi_lines"][0], 'استخدم وال<bdi dir="ltr">API</bdi>, الآن')
+        self.assertEqual(wrap_bilingual_diagram_label("استخدم والsleep() الآن", max_units_per_line=30.0)["bdi_lines"][0], 'استخدم وال<bdi dir="ltr">sleep()</bdi> الآن')
+        self.assertEqual(wrap_bilingual_diagram_label("اختبار (والAPI) الآن", max_units_per_line=30.0)["bdi_lines"][0], 'اختبار (وال<bdi dir="ltr">API</bdi>) الآن')
 
     def test_pptx_zip32_ooxml_escaping_and_excalidraw_roughness_contracts(self) -> None:
         story = {"beats": [{"id": "s1", "op": "focus", "anchor": "core&1", "duration_sec": 2.0, "caption": "Core <ok> \x00\ufffe\ud800"}]}
