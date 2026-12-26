@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Symlinks all the upstream repository skills into local coding agents (OpenCode, Gemini, Claude, Codex)
+# Symlinks all AutomatestHQ/chaos-cut skills into local coding agents (OpenCode, Gemini, Claude, Codex)
 set -euo pipefail
 REPO_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
 for DEST_ROOT in "$HOME/.agents/skills" "$HOME/.gemini/skills" "$HOME/.claude/skills" "$HOME/.codex/skills"; do

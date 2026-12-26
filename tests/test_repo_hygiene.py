@@ -44,19 +44,41 @@ def _find_orphan_pytest_entries(tree: object) -> list[str]:
     import ast
 
     assert isinstance(tree, ast.Module)
-    testcase_aliases = {"TestCase", "IsolatedAsyncioTestCase"}
-    module_aliases: set[str] = set()
+    tc_names = ("TestCase", "IsolatedAsyncioTestCase")
+    testcase_aliases: set[str] = set()
+    unittest_aliases: set[str] = set()
+    case_aliases: set[str] = set()
     for node in tree.body:
-        if isinstance(node, ast.ImportFrom) and node.module and node.module.split(".")[0] == "unittest":
-            for alias in node.names:
-                if alias.name in ("TestCase", "IsolatedAsyncioTestCase"):
-                    testcase_aliases.add(alias.asname or alias.name)
+        if isinstance(node, ast.ImportFrom):
+            mod = node.module or ""
+            if node.level == 0 and mod in ("unittest", "unittest.case"):
+                for alias in node.names:
+                    local = alias.asname or alias.name
+                    if alias.name in tc_names:
+                        testcase_aliases.add(local)
+                    elif mod == "unittest" and alias.name == "case":
+                        case_aliases.add(local)
         elif isinstance(node, ast.Import):
             for alias in node.names:
                 if alias.name == "unittest":
-                    module_aliases.add(alias.asname or alias.name)
+                    unittest_aliases.add(alias.asname or "unittest")
+                elif alias.name == "unittest.case":
+                    if alias.asname:
+                        case_aliases.add(alias.asname)
+                    else:
+                        unittest_aliases.add("unittest")
 
     classes = {node.name: node for node in tree.body if isinstance(node, ast.ClassDef)}
+
+    def _is_unittest_tc_attr(expr: object) -> bool:
+        if not isinstance(expr, ast.Attribute) or expr.attr not in tc_names:
+            return False
+        val = expr.value
+        if isinstance(val, ast.Name):
+            return val.id in unittest_aliases or val.id in case_aliases
+        if isinstance(val, ast.Attribute) and val.attr == "case" and isinstance(val.value, ast.Name):
+            return val.value.id in unittest_aliases
+        return False
 
     def _inherits_testcase(name: str, seen: tuple[str, ...] = ()) -> bool:
         if name in seen:
@@ -68,23 +90,32 @@ def _find_orphan_pytest_entries(tree: object) -> list[str]:
             if isinstance(base, ast.Name):
                 if base.id in testcase_aliases or _inherits_testcase(base.id, (*seen, name)):
                     return True
-            elif isinstance(base, ast.Attribute) and base.attr in ("TestCase", "IsolatedAsyncioTestCase"):
-                if isinstance(base.value, ast.Name) and (base.value.id in module_aliases or base.value.id == "unittest"):
-                    return True
-                if isinstance(base.value, ast.Attribute) and base.value.attr == "case":
-                    return True
+            elif _is_unittest_tc_attr(base):
+                return True
         return False
+
+    def _has_test_method(name: str, seen: tuple[str, ...] = ()) -> bool:
+        if name in seen:
+            return False
+        cls = classes.get(name)
+        if cls is None:
+            return False
+        if any(
+            isinstance(item, (ast.FunctionDef, ast.AsyncFunctionDef)) and item.name.startswith("test_")
+            for item in cls.body
+        ):
+            return True
+        return any(
+            isinstance(base, ast.Name) and _has_test_method(base.id, (*seen, name))
+            for base in cls.bases
+        )
 
     found: list[str] = []
     for node in tree.body:
         if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef)) and node.name.startswith("test_"):
             found.append(node.name)
         elif isinstance(node, ast.ClassDef) and node.name.startswith("Test"):
-            has_test_method = any(
-                isinstance(item, (ast.FunctionDef, ast.AsyncFunctionDef)) and item.name.startswith("test_")
-                for item in node.body
-            )
-            if has_test_method and not _inherits_testcase(node.name):
+            if _has_test_method(node.name) and not _inherits_testcase(node.name):
                 found.append(f"class {node.name}")
     return found
 
@@ -245,22 +276,46 @@ class TestRepoHygiene(unittest.TestCase):
 
         src = (
             "import unittest\n"
+            "import unittest as u\n"
+            "import unittest.case as c\n"
+            "from unittest import case as uc\n"
             "from unittest import TestCase as TC\n"
+            "import other\n"
             "class Base(unittest.TestCase): pass\n"
+            "class Mixin:\n"
+            "    def test_inherited(self): pass\n"
             "class TestGoodDirect(TC):\n"
             "    def test_ok(self): pass\n"
+            "class TestGoodAliasMod(u.TestCase):\n"
+            "    def test_ok(self): pass\n"
+            "class TestGoodCaseAlias(uc.TestCase):\n"
+            "    def test_ok(self): pass\n"
+            "class TestGoodCaseModAlias(c.TestCase):\n"
+            "    def test_ok(self): pass\n"
             "class TestGoodSub(Base):\n"
+            "    def test_ok(self): pass\n"
+            "class TestGoodDotted(u.case.TestCase):\n"
             "    def test_ok(self): pass\n"
             "class TestOrphanClass:\n"
             "    def test_skipped(self): pass\n"
             "class TestAsyncOrphanClass:\n"
             "    async def test_skipped(self): pass\n"
+            "class TestFakeAttr(other.case.TestCase):\n"
+            "    def test_skipped(self): pass\n"
+            "class TestInheritedOnly(Mixin): pass\n"
             "class TestHelperOnly:\n"
             "    def helper(self): pass\n"
             "def test_top_level(): pass\n"
         )
         found = _find_orphan_pytest_entries(ast.parse(src))
-        self.assertEqual(found, ["class TestOrphanClass", "class TestAsyncOrphanClass", "test_top_level"])
+        self.assertEqual(
+            found,
+            ["class TestOrphanClass", "class TestAsyncOrphanClass", "class TestFakeAttr", "class TestInheritedOnly", "test_top_level"],
+        )
+        shadowed = "class TestCase: pass\nclass TestShadowed(TestCase):\n    def test_bad(self): pass\n"
+        self.assertEqual(_find_orphan_pytest_entries(ast.parse(shadowed)), ["class TestShadowed"])
+        cycle = "class TestA(TestB):\n    def test_x(self): pass\nclass TestB(TestA): pass\n"
+        self.assertEqual(_find_orphan_pytest_entries(ast.parse(cycle)), ["class TestA", "class TestB"])
 
     def test_no_em_dashes_in_skill_docs(self) -> None:
         """Shift-left #148: zero U+2014 em-dashes (or HTML entities) in SKILL.md and avatar/voice/dub/gpu skill docs."""
