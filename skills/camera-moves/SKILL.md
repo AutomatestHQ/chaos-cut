@@ -60,7 +60,7 @@ cp skills/camera-moves/templates/{camera_math.ts,CameraRig.tsx} remotion/src/   
 `RerenderV4.tsx` `Punch`: a spring punch-in of 0.10 with a 45 frame hold and a critically damped release, origin at the top edge, plus an 8 frame decaying shake (amplitude 10). The cold open used a 0.06 punch-in at origin 50% 22% and an 18 amplitude shake. B-roll panels ran a linear 1.00 to 1.08 push over the clip. The house defaults (`camera.punch_in`) are the Beats prototype numbers; the v4 values are reproducible by passing `amount`, `hold_frames` and `release_frames` on the move.
 
 ## QA
-The items are in `qa.yaml`. The effects add no loudness or caption rules. Ending freeze: give the plan `static_from_frame`.
+The items are in `qa.yaml`. The effects add no loudness or caption rules. Ending freeze: give the plan `static_from_frame`. A held plate whose zoom reaches its cap and then stops will fail the freeze gate a few seconds later; keep a continuous pan for the whole hold.
 
 ## C1 compositing helpers and BiDi word firewall
 For motion compositing and joins, see:

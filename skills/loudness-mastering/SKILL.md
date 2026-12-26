@@ -52,6 +52,8 @@ The whole file can read -14 while the no-voice sections (cold open, outro) drift
 - Clipping after the mix: check true peak with `ebur128=peak=true` (not just `volumedetect`).
 - Cuts: 10 ms fades at every joint (`build_edit.py` does it) or you get clicks.
 - Raw/intermediate wavs are big: list them in the notes for owner-approved cleanup, do not delete without the delete guard.
+- Do not pause the final master encode. A stopped ffmpeg can leave the AAC true peak hotter than the limiter. If the encoded true peak misses the house ceiling, lower the limiter and remaster in one uninterrupted pass, then judge that encoded file.
+- Whole-file BGM leveling is not enough when the loop is quieter at the start and louder at the end. Measure the cold-open and outro windows and level each window before the master.
 
 ## QA checklist
 - [ ] Supplied "clean" audio measured, not assumed; voice raw kept.
