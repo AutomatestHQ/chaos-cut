@@ -20,74 +20,10 @@ import brand_overlay_paths  # noqa: E402
 _ENV_VARS = ("CHAOSCUT_BRAND_OVERLAY", "AUTOMATEST_BRAIN_DIR", "CHAOSCUT_BRAND_OVERLAY_PATH")
 
 
-def test_neutral_default_loads_without_overlay(monkeypatch):
-    for var in _ENV_VARS:
-        monkeypatch.delenv(var, raising=False)
-
-    assert brand_overlay.resolve_overlay_dir("automatest") is None
-    assert brand_overlay.resolve_overlay_dir("omg") is None
-    assert not brand_overlay.is_overlay_active()
-
-    kit = brand_overlay.load_brand_kit()
-    assert kit["_overlay_source"] == "neutral-default"
-    assert kit["brandName"] == "Example Studio"
-    assert "drive_folder_id" not in json.dumps(kit)
-
-
-def test_explicit_overlay_env_takes_precedence(monkeypatch, tmp_path: Path):
-    overlay_dir = tmp_path / "custom-brand"
-    overlay_dir.mkdir()
-    (overlay_dir / "brand-kit.json").write_text(
-        json.dumps({"brand": {"id": "custom", "name": "Custom Brand"}}),
-        encoding="utf-8",
-    )
-    monkeypatch.setenv("CHAOSCUT_BRAND_OVERLAY", str(overlay_dir))
-
-    assert brand_overlay.is_overlay_active()
-    kit = brand_overlay.load_brand_kit()
-    assert kit["brand"]["id"] == "custom"
-    assert kit["_overlay_source"].endswith("brand-kit.json")
-
-
-def test_brain_dir_env_resolution(monkeypatch, tmp_path: Path):
-    for var in _ENV_VARS:
-        monkeypatch.delenv(var, raising=False)
-
-    retro_root = tmp_path / "retro-brain"
-    omg_brand = retro_root / "brand" / "retro"
-    omg_brand.mkdir(parents=True)
-    (omg_brand / "brand.json").write_text(
-        json.dumps({"brandName": "Private OMG Test", "shortName": "OMG"}),
-        encoding="utf-8",
-    )
-    monkeypatch.setenv("CHAOSCUT_BRAND_OVERLAY_PATH", str(omg_brand))
-
-    kit = brand_overlay.load_brand_kit("omg")
-    assert kit["shortName"] == "OMG"
-    assert brand_overlay.is_overlay_active("omg")
-    assert not brand_overlay.is_overlay_active("automatest")
-
-
-def test_overlay_path_list_picks_matching_brand(monkeypatch, tmp_path: Path):
-    for var in _ENV_VARS:
-        monkeypatch.delenv(var, raising=False)
-    first = tmp_path / "overlays" / "school"
-    second = tmp_path / "overlays" / "retro"
-    first.mkdir(parents=True)
-    second.mkdir(parents=True)
-    (first / "brand.json").write_text(json.dumps({"brandName": "School"}), encoding="utf-8")
-    (second / "brand.json").write_text(json.dumps({"brandName": "Retro", "shortName": "Retro"}), encoding="utf-8")
-    monkeypatch.setenv("CHAOSCUT_BRAND_OVERLAY_PATH", os.pathsep.join([str(first), str(second)]))
-
-    assert brand_overlay.overlay_path_entries() == [first.resolve(), second.resolve()]
-    assert brand_overlay.resolve_overlay_dir("retro") == second.resolve()
-    assert brand_overlay.resolve_overlay_dir("school") == first.resolve()
-    assert brand_overlay.resolve_overlay_dir("automatest") is None
-    assert brand_overlay.resolve_overlay_dir() == first.resolve()
-
-
 class TestBrandOverlayUnittest(unittest.TestCase):
     """Unittest coverage so `python3 -m unittest tests.test_brand_overlay` executes in CI."""
+
+    # assert-justified: converted 4 module-level pytest functions (bare assert) into unittest methods (self.assert*) so CI unittest executes all of them
 
     def setUp(self) -> None:
         self._saved = {k: os.environ.get(k) for k in _ENV_VARS}
@@ -100,6 +36,60 @@ class TestBrandOverlayUnittest(unittest.TestCase):
                 os.environ.pop(k, None)
             else:
                 os.environ[k] = v
+
+    def test_neutral_default_loads_without_overlay(self) -> None:
+        self.assertIsNone(brand_overlay.resolve_overlay_dir("automatest"))
+        self.assertIsNone(brand_overlay.resolve_overlay_dir("omg"))
+        self.assertFalse(brand_overlay.is_overlay_active())
+        kit = brand_overlay.load_brand_kit()
+        self.assertEqual(kit["_overlay_source"], "neutral-default")
+        self.assertEqual(kit["brandName"], "Example Studio")
+        self.assertNotIn("drive_folder_id", json.dumps(kit))
+
+    def test_explicit_overlay_env_takes_precedence(self) -> None:
+        with tempfile.TemporaryDirectory() as td:
+            overlay_dir = Path(td) / "custom-brand"
+            overlay_dir.mkdir()
+            (overlay_dir / "brand-kit.json").write_text(
+                json.dumps({"brand": {"id": "custom", "name": "Custom Brand"}}),
+                encoding="utf-8",
+            )
+            os.environ["CHAOSCUT_BRAND_OVERLAY"] = str(overlay_dir)
+            self.assertTrue(brand_overlay.is_overlay_active())
+            self.assertIsNone(brand_overlay.resolve_overlay_dir("automatest"))
+            kit = brand_overlay.load_brand_kit()
+            self.assertEqual(kit["brand"]["id"], "custom")
+            self.assertTrue(kit["_overlay_source"].endswith("brand-kit.json"))
+
+    def test_brain_dir_env_resolution(self) -> None:
+        with tempfile.TemporaryDirectory() as td:
+            retro_root = Path(td) / "retro-brain"
+            omg_brand = retro_root / "brand" / "retro"
+            omg_brand.mkdir(parents=True)
+            (omg_brand / "brand.json").write_text(
+                json.dumps({"brandName": "Private OMG Test", "shortName": "OMG"}),
+                encoding="utf-8",
+            )
+            os.environ["CHAOSCUT_BRAND_OVERLAY_PATH"] = str(omg_brand)
+            kit = brand_overlay.load_brand_kit("omg")
+            self.assertEqual(kit["shortName"], "OMG")
+            self.assertTrue(brand_overlay.is_overlay_active("omg"))
+            self.assertFalse(brand_overlay.is_overlay_active("automatest"))
+
+    def test_overlay_path_list_picks_matching_brand(self) -> None:
+        with tempfile.TemporaryDirectory() as td:
+            first = Path(td) / "overlays" / "school"
+            second = Path(td) / "overlays" / "retro"
+            first.mkdir(parents=True)
+            second.mkdir(parents=True)
+            (first / "brand.json").write_text(json.dumps({"brandName": "School"}), encoding="utf-8")
+            (second / "brand.json").write_text(json.dumps({"brandName": "Retro", "shortName": "Retro"}), encoding="utf-8")
+            os.environ["CHAOSCUT_BRAND_OVERLAY_PATH"] = os.pathsep.join([str(first), str(second)])
+            self.assertEqual(brand_overlay.overlay_path_entries(), [first.resolve(), second.resolve()])
+            self.assertEqual(brand_overlay.resolve_overlay_dir("retro"), second.resolve())
+            self.assertEqual(brand_overlay.resolve_overlay_dir("school"), first.resolve())
+            self.assertIsNone(brand_overlay.resolve_overlay_dir("automatest"))
+            self.assertEqual(brand_overlay.resolve_overlay_dir(), first.resolve())
 
     def test_unconfigured_stays_neutral_even_with_sibling_brains(self) -> None:
         with tempfile.TemporaryDirectory() as td:

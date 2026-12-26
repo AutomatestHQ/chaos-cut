@@ -385,7 +385,19 @@ class TestCaliberBrand(unittest.TestCase):
             unlisted_fp = root / "shared" / "brand-logos" / "first-party" / "chaoscut" / "unlisted-dark.svg"
             unlisted_fp.write_text(
                 '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100">'
-                '<g fill="#00335C"><rect width="100" height="100"/></g></svg>',
+                '<style>.a, .b { width: 100%; height: 100%; fill: #00335C }</style>'
+                '<rect class="b"/><script>alert(1)</script><path fill="#005596" d="M 0 0 H 10 Z"/>'
+                '<g fill="#00335C"><rect width="100" height="100" fill="none"/></g></svg>',
+                encoding="utf-8",
+            )
+            (kit_dir / "huge-func.json").write_text(
+                json.dumps({"colors": {"x": "rgb(" + "9" * 400 + ", 0, 0) hsl(" + "9" * 400 + ", 50%, 50%)", "arbitrary": [6, 8, 13]}}),
+                encoding="utf-8",
+            )
+            none_svg = root / "shared" / "brand-logos" / "none-dark.svg"
+            none_svg.write_text(
+                '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100">'
+                '<g fill="#00335C"><rect width="100" height="100" fill="none"/></g></svg>',
                 encoding="utf-8",
             )
             bj = root / "shared" / "brand" / "brand.json"
@@ -395,6 +407,7 @@ class TestCaliberBrand(unittest.TestCase):
 
             findings = caliber_mod.audit_caliber_brand(root)
             self.assertFalse(any("valid-plate.json" in f for f in findings), findings)
+            self.assertFalse(any("none-dark.svg" in f for f in findings), findings)
             self.assertTrue(
                 any(
                     "legacy-rgb.json: banned legacy hex(es)" in f
@@ -403,10 +416,19 @@ class TestCaliberBrand(unittest.TestCase):
                 ),
                 findings,
             )
+            self.assertTrue(any("huge-func.json: banned legacy hex(es) ['#06080D']" in f for f in findings), findings)
             self.assertTrue(any("deep.json: invalid JSON" in f for f in findings), findings)
+            self.assertTrue(any("registry: unlisted first-party SVG" in f for f in findings), findings)
+            self.assertTrue(any("unlisted-dark.svg: forbidden SVG element <script>" in f for f in findings), findings)
+            self.assertTrue(any("unlisted-dark.svg: forbidden Krypton Sapphire" in f for f in findings), findings)
             self.assertTrue(any("unlisted-dark.svg: full dark-mode background slab uses #00335C" in f for f in findings), findings)
             self.assertTrue(any("broken.json: invalid JSON" in f for f in findings), findings)
             self.assertTrue(any("shared/brand/brand.json: banned legacy hex #FF3B4D" in f for f in findings), findings)
+
+            pal_p = root / "docs" / "brand" / "palette.json"
+            pal_p.unlink()
+            pal_p.symlink_to(kit_dir / "valid-plate.json")
+            self.assertTrue(any("docs/brand/palette.json: symlink forbidden" in f for f in caliber_mod.audit_caliber_brand(root)))
 
             bj.unlink()
             bj.symlink_to(kit_dir / "valid-plate.json")

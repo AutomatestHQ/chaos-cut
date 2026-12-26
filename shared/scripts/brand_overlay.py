@@ -69,6 +69,7 @@ def resolve_overlay_dir(brand_id: str | None = None) -> Path | None:
                 for cand in expanded:
                     if want in overlay_brand_names(cand):
                         return cand
+                return None
             return expanded[0]
 
     entries = overlay_path_entries()
@@ -106,11 +107,15 @@ def load_brand_kit(brand_id: str | None = None) -> dict[str, Any]:
     if overlay is not None:
         for filename in ("brand-kit.json", "brand.json"):
             candidate = overlay / filename
-            if candidate.is_file():
+            if candidate.is_file() and not candidate.is_symlink():
                 data = json.loads(candidate.read_text(encoding="utf-8"))
+                if not isinstance(data, dict):
+                    raise ValueError(f"Brand kit root must be an object: {candidate}")
                 data["_overlay_source"] = str(candidate)
                 return data
     data = json.loads(NEUTRAL_BRAND_JSON.read_text(encoding="utf-8"))
+    if not isinstance(data, dict):
+        raise ValueError(f"Neutral brand config must be an object: {NEUTRAL_BRAND_JSON}")
     data["_overlay_source"] = "neutral-default"
     return data
 
@@ -199,7 +204,10 @@ def main(argv: list[str] | None = None) -> int:
         if hit is None:
             import brand_overlay_paths
 
-            cand = brand_overlay_paths.legacy_path(args.resolve)
+            try:
+                cand = brand_overlay_paths.legacy_path(args.resolve)
+            except ValueError:
+                return 1
             if cand.exists():
                 hit = cand
         if hit is not None:

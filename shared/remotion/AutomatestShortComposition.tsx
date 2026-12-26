@@ -159,7 +159,7 @@ export const AutomatestShortComposition: React.FC<AutomatestShortProps> = ({
           style={{
             position: "absolute",
             left: 56,
-            top: 972,
+            top: isSplit ? 716 : 972,
             width: 220,
             height: 220,
             borderRadius: 18,
@@ -226,7 +226,7 @@ export const AutomatestShortComposition: React.FC<AutomatestShortProps> = ({
           dir="rtl"
           style={{
             position: "absolute",
-            top: 1090,
+            top: isSplit ? 830 : 1090,
             left: activeBeat?.showRoboMohab && spriteCount > 0 ? 296 : 56,
             backgroundColor: AUTOMATEST_CALIBER_V2.sapphire,
             color: "#FFFFFF",

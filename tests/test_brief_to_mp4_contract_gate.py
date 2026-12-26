@@ -106,6 +106,8 @@ class TestBriefToMp4ContractGate(unittest.TestCase):
         self.assertEqual(gate.sweep_rendered_ocr_text([f"x {gate.HOME_PREFIX}u/f"])["exit_code"], 1)
         self.assertEqual(gate.sweep_rendered_ocr_text(["TODO ok"], allowed_code_literals={"DO"})["exit_code"], 1)
         self.assertEqual(gate.sweep_rendered_ocr_text([f"{gate.HOME_PREFIX}u"], allowed_code_literals={"home"})["exit_code"], 1)
+        self.assertEqual(gate.sweep_rendered_ocr_text(["[INSERT text"], allowed_code_literals={"INSERT"})["exit_code"], 1)
+        self.assertEqual(gate.sweep_rendered_ocr_text([f"x {gate.HOME_PREFIX.upper()}u/f"])["exit_code"], 1)
         for token in ("[INSERT", "FIXME", "TBD", "PLACEHOLDER"):
             self.assertEqual(gate.sweep_rendered_ocr_text([f"card {token}"])["exit_code"], 1, token)
 
@@ -119,26 +121,43 @@ class TestBriefToMp4ContractGate(unittest.TestCase):
             "assets": [{"license": "cc0", "initial_url": "https://assets.example.org/a", "final_url": "https://assets.example.org/b"}],
         }
         self.assertTrue(gate.lint_motion_and_commercial_firewall(clean)["ok"])
-        # NaN/Inf/bool, whitespace-obfuscated npx --yes, loopback/private/userinfo/control-char URLs
+        # NaN/Inf/bool, whitespace-obfuscated npx --yes / -y, non-canonical IPv4/private/userinfo/control-char URLs
         bad = {
             "fps": False,
             "root_duration_sec": float("nan"),
-            "blender_sample_clamp_indirect": float("nan"),
+            "arrival_duration_sec": -0.5,
+            "blender_sample_clamp_indirect": 0,
             "svg_path_lengths": [float("nan")],
-            "packages": ["npx\t--yes remotion"],
+            "packages": ["npx\t--yes remotion", "npx -y foo"],
             "assets": [
                 {"license": "cc0", "initial_url": "https://127.0.0.1/x"},
+                {"license": "cc0", "initial_url": "https://127.1/x"},
+                {"license": "cc0", "initial_url": "https://0177.0.0.1/x"},
+                {"license": "cc0", "initial_url": "https://0x7f.0.0.1/x"},
+                {"license": "cc0", "initial_url": "https://100.64.0.1/x"},
                 {"license": "cc0", "initial_url": "https://user:pass@example.org/x"},
                 {"license": "cc0", "initial_url": "https://a..b.org/x"},
                 {"license": "cc0", "initial_url": "https://example.org/\nbad"},
             ],
         }
         v = gate.lint_motion_and_commercial_firewall(bad)["violations"]
-        for expected in ("invalid_fps", "invalid_root_duration_sec", "blender_sample_clamp_indirect_gt_10", "svg_path_length_one_trap", "banned_package:npx --yes"):
+        for expected in (
+            "invalid_fps",
+            "invalid_root_duration_sec",
+            "invalid_motion_duration",
+            "blender_sample_clamp_indirect_gt_10",
+            "svg_path_length_one_trap",
+            "banned_package:npx --yes",
+            "banned_package:npx -y",
+        ):
             self.assertIn(expected, v)
-        self.assertEqual(v.count("non_https_url:initial_url"), 4)
+        self.assertEqual(v.count("non_https_url:initial_url"), 8)
         self.assertFalse(gate.audit_script_provenance_and_retime([{"source": "none", "text": "ok", "start_sec": -1.0}])["ok"])
         self.assertFalse(gate.audit_script_provenance_and_retime([{"source": "none", "text": "ok"}], fps=0)["ok"])
+        self.assertFalse(gate.check_seams_and_join_audio([0.1] * 10, join_frames=[1.5])["ok"])
+        pcm_res = gate.check_seams_and_join_audio([0.1] * 10, join_pcm_steps=[0.30, float("nan")])
+        self.assertIn("audio_pop_detected", pcm_res["issues"])
+        self.assertIn("invalid_pcm_step", pcm_res["issues"])
         clutter = gate.check_scene_clutter([
             {"bbox": (100, 400, 250, 440), "text": "one two three four five six seven eight"},
             {"bbox": (200, 410, 350, 450), "text": "overlap"},

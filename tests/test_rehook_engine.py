@@ -191,6 +191,26 @@ class TestChaosCutRehookEngine(unittest.TestCase):
         ):
             self.assertIn(expected, codes, (expected, verdict["violations"]))
 
+    def test_r2_overflow_aspect_and_minimal_export(self) -> None:
+        base = rhk.plan_episode_rehooks(mode="automatest-shorts", speech_duration_s=36.0)
+        # Huge rgb/hsl tokens must never crash with OverflowError/ValueError
+        huge = copy.deepcopy(base)
+        huge["rehooks"][0]["badgeText"] = "rgb(" + "9" * 400 + ", 0, 0) hsl(" + "9" * 400 + ", 50%, 50%)"
+        huge["rehooks"][0]["badgeHtml"] = rhk.format_bidi_callout_html(huge["rehooks"][0]["badgeText"], rtl_card=False)
+        self.assertIsInstance(rhk.validate_rehook_plan(huge), dict)
+        # Invalid aspect rejected
+        bad_aspect = copy.deepcopy(base)
+        bad_aspect["aspect"] = "4:3"
+        self.assertFalse(rhk.validate_rehook_plan(bad_aspect)["ok"])
+        # Minimal hand-authored validated plan exports without KeyError
+        minimal = copy.deepcopy(base)
+        for ev in minimal["rehooks"]:
+            for k in ("badgeHtml", "preCueFrame", "tabularNumerals", "tokens", "sfxSampleId", "sfxRole"):
+                ev.pop(k, None)
+        self.assertTrue(rhk.validate_rehook_plan(minimal)["ok"])
+        tracks = rhk.export_remotion_rehook_tracks(minimal)
+        self.assertEqual(len(tracks["rehookOverlays"]), len(minimal["rehooks"]))
+
 
 if __name__ == "__main__":
     unittest.main()

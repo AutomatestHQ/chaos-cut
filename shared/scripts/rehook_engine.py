@@ -80,8 +80,8 @@ EPISODE_NUM_RE = re.compile(
     re.IGNORECASE,
 )
 HEX_COLOR_RE = re.compile(r"(?<![0-9A-Za-z])#([0-9A-Fa-f]{8}|[0-9A-Fa-f]{6}|[0-9A-Fa-f]{3})(?![0-9A-Za-z])")
-_RGB_FUNC_RE = re.compile(r"rgba?\(\s*(\d+(?:\.\d+)?%?)(?:,\s*|\s+)(\d+(?:\.\d+)?%?)(?:,\s*|\s+)(\d+(?:\.\d+)?%?)(?:[^)]*)\)", re.I)
-_HSL_FUNC_RE = re.compile(r"hsla?\(\s*(\d+(?:\.\d+)?)(?:deg)?(?:,\s*|\s+)(\d+(?:\.\d+)?)%(?:,\s*|\s+)(\d+(?:\.\d+)?)%(?:[^)]*)\)", re.I)
+_RGB_FUNC_RE = re.compile(r"rgba?\(\s*(\d+(?:\.\d+)?%?)(?:\s*,\s*|\s+)(\d+(?:\.\d+)?%?)(?:\s*,\s*|\s+)(\d+(?:\.\d+)?%?)(?:[^)]*)\)", re.I)
+_HSL_FUNC_RE = re.compile(r"hsla?\(\s*(\d+(?:\.\d+)?)(?:deg)?(?:\s*,\s*|\s+)(\d+(?:\.\d+)?)%(?:\s*,\s*|\s+)(\d+(?:\.\d+)?)%(?:[^)]*)\)", re.I)
 EM_DASH_ENT_RE = re.compile(r"(?:\u2014|&mdash;|&#8212;|&#x2014;)", re.IGNORECASE)
 STOPWATCH_TOKEN_RE = re.compile(r"\b(?:red[-_\s]*stopwatch|stopwatch[-_\s]*chrome)\b", re.IGNORECASE)
 
@@ -104,12 +104,31 @@ def _extract_forbidden_colors(blob: str) -> set[str]:
             hx = hx[:6]
         found.add(f"#{hx}")
     for m in _RGB_FUNC_RE.finditer(blob):
-        chans = [max(0, min(255, int(round(float(m.group(i)[:-1]) * 2.55 if m.group(i).endswith("%") else float(m.group(i)))))) for i in (1, 2, 3)]
-        found.add(f"#{chans[0]:02X}{chans[1]:02X}{chans[2]:02X}")
+        chans: list[int] = []
+        ok_rgb = True
+        for i in (1, 2, 3):
+            tok = m.group(i)
+            try:
+                val = float(tok[:-1]) * 2.55 if tok.endswith("%") else float(tok)
+            except (ValueError, OverflowError):
+                ok_rgb = False
+                break
+            if not math.isfinite(val):
+                ok_rgb = False
+                break
+            chans.append(max(0, min(255, int(round(val)))))
+        if ok_rgb and len(chans) == 3:
+            found.add(f"#{chans[0]:02X}{chans[1]:02X}{chans[2]:02X}")
     for m in _HSL_FUNC_RE.finditer(blob):
-        hue = (float(m.group(1)) % 360.0) / 360.0
-        sat = max(0.0, min(1.0, float(m.group(2)) / 100.0))
-        lit = max(0.0, min(1.0, float(m.group(3)) / 100.0))
+        try:
+            h_raw, s_raw, l_raw = (float(m.group(i)) for i in (1, 2, 3))
+        except (ValueError, OverflowError):
+            continue
+        if not (math.isfinite(h_raw) and math.isfinite(s_raw) and math.isfinite(l_raw)):
+            continue
+        hue = (h_raw % 360.0) / 360.0
+        sat = max(0.0, min(1.0, s_raw / 100.0))
+        lit = max(0.0, min(1.0, l_raw / 100.0))
         r, g, b = colorsys.hls_to_rgb(hue, lit, sat)
         found.add(f"#{int(round(r * 255)):02X}{int(round(g * 255)):02X}{int(round(b * 255)):02X}")
     return found & FORBIDDEN_BRAND_HEXES
@@ -601,6 +620,8 @@ def validate_rehook_plan(plan: Mapping[str, Any]) -> dict[str, Any]:
         }
     fps = raw_fps
     aspect = str(plan.get("aspect") or "9:16").strip()
+    if aspect not in ("9:16", "16:9"):
+        _fail("RHK_SCHEMA_INVALID", f"Invalid aspect: {aspect!r} (expected '9:16' or '16:9')")
     mode = str(plan.get("mode") or "automatest-shorts").strip().lower()
     rtl_card = str(plan.get("language") or "en").strip().lower().startswith("ar")
     _, _, _, default_max_gap = _mode_defaults(mode, fps)
@@ -846,19 +867,21 @@ def export_remotion_rehook_tracks(plan: Mapping[str, Any]) -> dict[str, Any]:
     duck_windows: list[dict[str, Any]] = []
 
     for ev in plan["rehooks"]:
+        badge_text = ev.get("badgeText", "")
+        rtl_card = str(plan.get("language") or "en").strip().lower().startswith("ar")
         overlays.append({
             "kind": "rehook_callout",
             "archetypeId": ev["archetypeId"],
-            "visualCue": ev["visualCue"],
+            "visualCue": ev.get("visualCue", ""),
             "fromFrame": ev["startFrame"],
             "toFrame": ev["endFrame"],
-            "preCueFrame": ev["preCueFrame"],
-            "payoffFrame": ev["payoffFrame"],
-            "badgeText": ev["badgeText"],
-            "badgeHtml": ev["badgeHtml"],
-            "tabularNumerals": ev["tabularNumerals"],
+            "preCueFrame": ev.get("preCueFrame", ev["startFrame"]),
+            "payoffFrame": ev.get("payoffFrame"),
+            "badgeText": badge_text,
+            "badgeHtml": ev.get("badgeHtml") or format_bidi_callout_html(badge_text, rtl_card=rtl_card),
+            "tabularNumerals": bool(ev.get("tabularNumerals", False)),
             "box": ev["box"],
-            "tokens": ev["tokens"],
+            "tokens": ev.get("tokens") or {},
             "motion": {
                 "driver": "useCurrentFrame",
                 "springDampingRatio": 0.78,
@@ -867,10 +890,12 @@ def export_remotion_rehook_tracks(plan: Mapping[str, Any]) -> dict[str, Any]:
                 "cssTransitionsAllowed": False,
             },
         })
+        arch_meta = CATALOG_BY_ID.get(str(ev["archetypeId"]).upper())
+        sfx_role = ev.get("sfxRole") or (arch_meta.sfx_role if arch_meta else "ui")
         sfx_events.append({
             "frame": ev["sfxFrame"],
-            "role": ev["sfxRole"],
-            "sampleId": ev["sfxSampleId"],
+            "role": sfx_role,
+            "sampleId": ev.get("sfxSampleId") or sfx_role,
         })
         duck_s = float(ev.get("bgmDuckSec") or 0.0)
         if duck_s > 0.0:
@@ -935,7 +960,7 @@ def main(argv: Sequence[str] | None = None) -> int:
         try:
             loaded = safe_read_regular_json(args.plan_json)
             verdict = validate_rehook_plan(loaded)
-        except (OSError, ValueError, TypeError, RecursionError) as exc:
+        except (OSError, ValueError, TypeError, OverflowError, RecursionError) as exc:
             print(json.dumps({"ok": False, "error": str(exc)}, ensure_ascii=False), file=sys.stderr)
             return 2
         print(json.dumps(verdict, indent=2, ensure_ascii=False))

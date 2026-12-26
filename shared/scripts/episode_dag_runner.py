@@ -28,6 +28,7 @@ import contextlib
 import fcntl
 import json
 import os
+import re
 import shutil
 import subprocess
 import sys
@@ -106,13 +107,21 @@ class EpisodeQueueLock:
                 self._fd = None
 
 
+MAX_ZIP_EXTRACT_BYTES = 2 * 1024 * 1024 * 1024
+_SLUG_RE = re.compile(r"^[A-Za-z0-9._-]+$")
+
+
 def _stage_pack_into_workdir(pack_path: Path, workdir: Path) -> Path:
-    """Unpack `episode_pack.zip` or copy an episode directory into `workdir/pack` safely (rejecting zip-slip)."""
+    """Unpack `episode_pack.zip` or copy an episode directory into `workdir/pack` safely (rejecting zip-slip & symlinks)."""
     pack_dst = workdir / "pack"
     pack_dst.mkdir(parents=True, exist_ok=True)
     dst_root = pack_dst.resolve()
 
+    if pack_path.is_symlink():
+        raise ValueError(f"Episode pack symlink rejected: {pack_path}")
+
     if pack_path.is_file() and zipfile.is_zipfile(pack_path):
+        total_bytes = 0
         with zipfile.ZipFile(pack_path, "r") as zf:
             names = [zi.filename for zi in zf.infolist() if not zi.is_dir()]
             # Strip single common top-level directory inside zip if present
@@ -125,6 +134,8 @@ def _stage_pack_into_workdir(pack_path: Path, workdir: Path) -> Path:
             for zi in zf.infolist():
                 if zi.is_dir():
                     continue
+                if ((zi.external_attr >> 16) & 0o170000) == 0o120000:
+                    raise ValueError(f"Zip symlink member rejected: {zi.filename!r}")
                 rel_name = zi.filename[len(strip_prefix) :] if (strip_prefix and zi.filename.startswith(strip_prefix)) else zi.filename
                 if not rel_name or rel_name.startswith("/") or ".." in Path(rel_name).parts:
                     raise ValueError(f"Unsafe zip member rejected: {zi.filename!r}")
@@ -133,11 +144,23 @@ def _stage_pack_into_workdir(pack_path: Path, workdir: Path) -> Path:
                     raise ValueError(f"Zip-slip path rejected: {zi.filename!r}")
                 target.parent.mkdir(parents=True, exist_ok=True)
                 with zf.open(zi, "r") as src_f, open(target, "wb") as out_f:
-                    shutil.copyfileobj(src_f, out_f)
+                    while True:
+                        chunk = src_f.read(65_536)
+                        if not chunk:
+                            break
+                        total_bytes += len(chunk)
+                        if total_bytes > MAX_ZIP_EXTRACT_BYTES:
+                            raise ValueError(f"Episode pack zip exceeds {MAX_ZIP_EXTRACT_BYTES} B extraction cap")
+                        out_f.write(chunk)
         return pack_dst
 
     if pack_path.is_dir():
-        shutil.copytree(pack_path, pack_dst, dirs_exist_ok=True)
+        for root_dir, dirnames, filenames in os.walk(pack_path, followlinks=False):
+            base = Path(root_dir)
+            for entry in [*dirnames, *filenames]:
+                if (base / entry).is_symlink():
+                    raise ValueError(f"Symlink inside episode pack rejected: {base / entry}")
+        shutil.copytree(pack_path, pack_dst, dirs_exist_ok=True, symlinks=True)
         return pack_dst
 
     raise FileNotFoundError(f"Episode pack must be an existing directory or .zip archive: {pack_path}")
@@ -361,6 +384,8 @@ def run_episode_pack(
     if retro_yaml is not None and not Path(retro_yaml).is_file():
         raise FileNotFoundError(f"Explicit retrospective file not found: {retro_yaml}")
     slug = episode_slug.strip() or pack_path.stem.replace("_episode_pack", "").replace("-episode-pack", "")
+    if not slug or slug in (".", "..") or not _SLUG_RE.fullmatch(slug):
+        raise ValueError(f"Invalid episode slug: {slug!r}")
     workdir = Path(workdir).resolve()
     workdir.mkdir(parents=True, exist_ok=True)
     worktree_symlink_guard.repair_shared_symlinks(workdir, REPO_ROOT)

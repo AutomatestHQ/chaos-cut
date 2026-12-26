@@ -65,9 +65,12 @@ def _overlay_roots() -> list[Path]:
                 roots.append(cand)
     raw = os.environ.get("AUTOMATEST_BRAIN_DIR", "").strip()
     if raw:
-        cand = (Path(raw).expanduser() / "brand" / "automatest").resolve()
-        if cand.is_dir() and cand not in roots:
-            roots.append(cand)
+        raw_p = Path(raw).expanduser()
+        brand_p = raw_p / "brand" / "automatest"
+        if not raw_p.is_symlink() and not (raw_p / "brand").is_symlink() and not brand_p.is_symlink():
+            cand = brand_p.resolve()
+            if cand.is_dir() and cand not in roots:
+                roots.append(cand)
     for cand in overlay_path_entries():
         if cand not in roots:
             roots.append(cand)
@@ -102,16 +105,24 @@ def _candidate_rel_paths(rel: str) -> list[str]:
     return cands
 
 
+def _contained_existing(base: Path, rel: str | Path) -> Path | None:
+    try:
+        p = base if str(rel) == "." else _safe_contained(base, rel)
+    except ValueError:
+        return None
+    return p if p.exists() else None
+
+
 def overlay_candidate(rel: str) -> Path | None:
-    """Return the first existing overlay location for an old in-repo relative path."""
+    """Return the first existing, contained overlay location for an old in-repo relative path."""
     rel_clean = rel.strip("/")
     if not rel_clean or ".." in Path(rel_clean).parts:
         return None
     cands = _candidate_rel_paths(rel_clean)
     for root in _overlay_roots():
         for c in cands:
-            p = root if c == "." else root / c
-            if p.exists():
+            p = _contained_existing(root, c)
+            if p is not None:
                 return p
         if rel_clean.startswith("skills/"):
             tail = rel_clean[len("skills/"):]
@@ -119,13 +130,15 @@ def overlay_candidate(rel: str) -> Path | None:
             if fcc.is_dir() and not fcc.is_symlink():
                 for grp in sorted(fcc.iterdir()):
                     if grp.is_dir() and not grp.is_symlink() and grp.name != "skills":
-                        p = grp / tail
-                        if p.exists():
+                        p = _contained_existing(root, f"from-chaos-cut/{grp.name}/{tail}")
+                        if p is not None:
                             return p
             if root.parent.name == "brand" and not root.parent.is_symlink():
-                brain_skill = root.parent.parent / rel_clean
-                if brain_skill.exists():
-                    return brain_skill
+                brain_skills = root.parent.parent / "skills"
+                if brain_skills.is_dir() and not brain_skills.is_symlink():
+                    p = _contained_existing(brain_skills, tail)
+                    if p is not None:
+                        return p
     return None
 
 
@@ -140,7 +153,7 @@ def _safe_contained(base: Path, rel: str | Path) -> Path:
     return cand
 
 
-def _is_within_any_overlay(cand: Path) -> bool:
+def _is_within_any_overlay(cand: Path, *, allow_brain_skills: bool = False) -> bool:
     cand_res = cand.resolve()
     for root in _overlay_roots():
         root_res = root.resolve()
@@ -149,9 +162,10 @@ def _is_within_any_overlay(cand: Path) -> bool:
             return True
         except ValueError:
             pass
-        if root.parent.name == "brand" and not root.parent.is_symlink():
+        if allow_brain_skills and root.parent.name == "brand" and not root.parent.is_symlink():
+            brain_skills = (root.parent.parent / "skills").resolve()
             try:
-                cand_res.relative_to(root.parent.parent.resolve())
+                cand_res.relative_to(brain_skills)
                 return True
             except ValueError:
                 pass
@@ -166,7 +180,8 @@ def legacy_path(rel: str | Path, repo_root: Path | None = None) -> Path:
     if local.exists():
         return local
     cand = overlay_candidate(rel_s)
-    if cand is not None and cand.exists() and _is_within_any_overlay(cand):
+    allow_skills = rel_s.strip("/").startswith("skills/")
+    if cand is not None and cand.exists() and _is_within_any_overlay(cand, allow_brain_skills=allow_skills):
         return cand
     return local
 

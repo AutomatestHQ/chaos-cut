@@ -24,12 +24,13 @@ ALLOWED_LICENSES = frozenset({"cc0", "pdm", "by", "cc-by"})
 BANNED_PACKAGES = (
     "f5-" + "tts", "music" + "gen", "audio" + "craft", "trel" + "lis", "nvdif" + "frast",
     "diff-gaussian-" + "rasterization", "hunyuan" + "3d-2", "ai-anime-" + "series",
-    "gs" + "ap", "green" + "sock", "mcp-for-" + "blender", "blender-" + "mcp", "npx " + "--yes",
+    "gs" + "ap", "green" + "sock", "mcp-for-" + "blender", "blender-" + "mcp", "npx " + "--yes", "npx " + "-y",
 )
 HOME_PREFIX = "/" + "ho" + "me/"
 PLACEHOLDER_RE = re.compile(r"\b(?:TODO|TBD|FIXME|PLACEHOLDER|LOREM IPSUM)\b|\[INSERT", re.I)
 _CTRL_WS_RE = re.compile(r"[\x00-\x20\x7f]")
 _WS_RUN_RE = re.compile(r"\s+")
+_NUM_IPV4_LABEL_RE = re.compile(r"^(?:0x[0-9a-f]+|\d+)$", re.I)
 
 
 def _finite_num(val: Any) -> float | None:
@@ -75,11 +76,17 @@ def _is_https(url: Any) -> bool:
         return False
     try:
         ip = ipaddress.ip_address(host)
-        return not (ip.is_private or ip.is_loopback or ip.is_link_local or ip.is_multicast or ip.is_reserved or ip.is_unspecified)
+        if not ip.is_global:
+            return False
+        return ip.ipv4_mapped is None or ip.ipv4_mapped.is_global
     except ValueError:
         pass
     labels = host.split(".")
-    return len(labels) >= 2 and all(lbl for lbl in labels)
+    if len(labels) < 2 or not all(lbl for lbl in labels):
+        return False
+    if all(_NUM_IPV4_LABEL_RE.match(lbl) for lbl in labels):
+        return False
+    return True
 
 
 def evaluate_brief_contract(checks: dict[str, str | bool | None]) -> tuple[int, dict[str, Any]]:
@@ -112,13 +119,13 @@ def lint_motion_and_commercial_firewall(m: dict[str, Any]) -> dict[str, Any]:
         v.append("root_duration_exceeds_frames")
     arr = None if m.get("arrival_duration_sec") is None else _finite_num(m.get("arrival_duration_sec"))
     ext = None if m.get("exit_duration_sec") is None else _finite_num(m.get("exit_duration_sec"))
-    if (m.get("arrival_duration_sec") is not None and arr is None) or (m.get("exit_duration_sec") is not None and ext is None):
+    if (m.get("arrival_duration_sec") is not None and (arr is None or arr < 0.0)) or (m.get("exit_duration_sec") is not None and (ext is None or ext < 0.0)):
         v.append("invalid_motion_duration")
     elif arr is not None and ext is not None and ext >= arr:
         v.append("exit_duration_must_be_shorter_than_arrival")
     ee = None if m.get("entrance_end_sec") is None else _finite_num(m.get("entrance_end_sec"))
     es = None if m.get("exit_start_sec") is None else _finite_num(m.get("exit_start_sec"))
-    if (m.get("entrance_end_sec") is not None and ee is None) or (m.get("exit_start_sec") is not None and es is None):
+    if (m.get("entrance_end_sec") is not None and (ee is None or ee < 0.0)) or (m.get("exit_start_sec") is not None and (es is None or es < 0.0)):
         v.append("invalid_entrance_exit_bounds")
     elif ee is not None and es is not None and ee > es:
         v.append("entrance_overlaps_exit_trap")
@@ -149,7 +156,7 @@ def lint_motion_and_commercial_firewall(m: dict[str, Any]) -> dict[str, Any]:
     raw_c = m.get("blender_sample_clamp_indirect")
     if raw_c is not None:
         c = _finite_num(raw_c)
-        if c is None or c > 10.0:
+        if c is None or c <= 0.0 or c > 10.0:
             v.append("blender_sample_clamp_indirect_gt_10")
     raw_pkgs = m.get("packages")
     if raw_pkgs is not None and not isinstance(raw_pkgs, list):
@@ -176,10 +183,13 @@ def lint_motion_and_commercial_firewall(m: dict[str, Any]) -> dict[str, Any]:
 
 def audit_script_provenance_and_retime(beats: list[dict[str, Any]], fps: int = 30) -> dict[str, Any]:
     fps_n = _finite_num(fps)
-    if fps_n is None or fps_n <= 0.0:
-        return {"ok": False, "errors": ["invalid_fps"], "silence_hierarchy_sec": SILENCE_HIERARCHY_SEC, "beats": []}
+    if not isinstance(beats, list) or fps_n is None or fps_n <= 0.0:
+        return {"ok": False, "errors": ["invalid_input"], "silence_hierarchy_sec": SILENCE_HIERARCHY_SEC, "beats": []}
     errs, out, cur = [], [], Fraction(0)
     for i, b in enumerate(beats):
+        if not isinstance(b, dict):
+            errs.append(f"beat_{i}_invalid_entry")
+            continue
         if b.get("source") != "none" and not _is_https(b.get("source")):
             errs.append(f"beat_{i}_invalid_source")
         mb = max(2.0, len(str(b.get("text") or "").split()) / 3.0 + 0.5)
@@ -279,18 +289,23 @@ def check_seams_and_join_audio(
         else:
             run, anc = 0, d
     for jf in join_frames or []:
+        if isinstance(jf, bool) or not isinstance(jf, int):
+            iss.append("invalid_join_frame")
+            continue
         if 0 <= jf < n:
             nb = [norm_diffs[k] for k in (jf - 2, jf - 1, jf + 1, jf + 2) if 0 <= k < n]
             avg = sum(nb) / len(nb) if nb else 0.0
             if avg > 0 and norm_diffs[jf] >= 3.0 * avg:
                 iss.append(f"join_spike:{jf}")
+    pop_flagged = False
     for s in join_pcm_steps or []:
         sn = _finite_num(s)
         if sn is None:
-            iss.append("invalid_pcm_step")
-        elif abs(sn) > step_n:
+            if "invalid_pcm_step" not in iss:
+                iss.append("invalid_pcm_step")
+        elif abs(sn) > step_n and not pop_flagged:
             iss.append("audio_pop_detected")
-            break
+            pop_flagged = True
     return {"ok": not iss, "issues": iss}
 
 
@@ -301,7 +316,11 @@ def sweep_rendered_ocr_text(
     if not tesseract_available or frames_capped:
         return {"status": "INCOMPLETE", "exit_code": EXIT_INCOMPLETE, "hits": []}
     safe_lits = sorted(
-        (lit for lit in (allowed_code_literals or set()) if lit and lit not in HOME_PREFIX and HOME_PREFIX not in lit),
+        (
+            lit for lit in (allowed_code_literals or set())
+            if lit and lit.lower() not in HOME_PREFIX and HOME_PREFIX not in lit.lower()
+            and lit.upper() != "INSERT"
+        ),
         key=len,
         reverse=True,
     )
@@ -311,7 +330,7 @@ def sweep_rendered_ocr_text(
             t = re.sub(rf"(?<![\w/.-]){re.escape(lit)}(?![\w/.-])", "", t)
         if PLACEHOLDER_RE.search(t):
             hits.append(f"placeholder_frame:{i}")
-        if HOME_PREFIX in t:
+        if HOME_PREFIX in t.lower():
             hits.append(f"home_path_frame:{i}")
     return {"status": "FAIL" if hits else "PASS", "exit_code": EXIT_FAIL if hits else EXIT_PASS, "hits": hits}
 
