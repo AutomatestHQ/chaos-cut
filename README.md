@@ -264,6 +264,9 @@ chaos-cut/
 │   ├── test_nvme_episode_kv_store.py
 │   ├── test_voicestudio_dub_and_narration.py
 │   ├── test_codegraph_remotion_impact_gate.py
+│   ├── test_wiki_bundle_and_vfs.py
+│   ├── test_motion_primitives_and_peak_gate.py
+│   ├── test_seg_studio_comprehension_and_reach_gate.py
 │   └── test_oss_demo_smoke.py
 ```
 
