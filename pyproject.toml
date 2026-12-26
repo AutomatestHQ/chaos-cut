@@ -149,6 +149,9 @@ py-modules = [
   "diagram_story_remotion_bridge",
   "remotion_scene_registry_and_ae_gate",
   "youtube_packaging_virality_and_edl_correlator",
+  "chaos3d_studio_engine",
+  "motion_director_4act_choreographer",
+  "render_pipeline_ontology_rca",
 ]
 
 [project.scripts]

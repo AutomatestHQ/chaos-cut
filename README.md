@@ -282,6 +282,9 @@ chaos-cut/
 │   ├── test_diagram_story_remotion_bridge.py
 │   ├── test_remotion_scene_registry_and_ae_gate.py
 │   ├── test_youtube_packaging_virality_and_edl_correlator.py
+│   ├── test_chaos3d_studio_engine.py
+│   ├── test_motion_director_4act_choreographer.py
+│   ├── test_render_pipeline_ontology_rca.py
 │   └── test_oss_demo_smoke.py
 ```
 
