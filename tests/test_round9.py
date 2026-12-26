@@ -27,6 +27,7 @@ SCRIPT_EXTRA_PATTERNS = {
     "qa_thresholds.audio_sample_rate_hz": r"(?<![\d\w.])48000(?![\d])",
     "encode.final.audio": r"(?<![\w.])192k\b",
     "encode.remotion_raw.mp4": r"crf[= ]16\b",
+    "cold_open.min_s": r"\b(?:MAX_)?COLD_OPEN(?:_HOOK|_MIN)?(?:_SECONDS|_SEC|_S)\s*(?::\s*float\s*)?=\s*3(?:\.0+)?(?![\d.])",
 }
 # (path, key): legitimate literal, with the reason. Keep this list short and explained.
 SCRIPT_ALLOWLIST: dict[tuple[str, str], str] = {}
@@ -74,6 +75,15 @@ class HouseLiteralsLeaveScripts(unittest.TestCase):
             self.assertIn("denoise.deepfilternet_atten_lim_db", rd(f), f)
         self.assertIn("picture.sharpen_last_vf", rd("shared/scripts/enhance_and_matte_presenter.py"))
         self.assertIn("cold_open.house_s", rd("skills/short-cold-open/templates/ColdOpen.tsx"))
+        self.assertIn("cold_open.min_s", rd("shared/scripts/seg_studio_comprehension_and_reach_gate.py"))
+
+    def test_cold_open_min_s_pattern_catches_constant_assignment(self) -> None:
+        pat = SCRIPT_EXTRA_PATTERNS["cold_open.min_s"]
+        self.assertRegex("MAX_COLD_OPEN_HOOK_SECONDS = 3.0", re.compile(pat, re.I))
+        self.assertRegex("COLD_OPEN_MIN_S: float = 3", re.compile(pat, re.I))
+        self.assertNotRegex('MAX_COLD_OPEN_HOOK_SECONDS = float(house_standards.get("cold_open.min_s"))', re.compile(pat, re.I))
+        self.assertNotRegex("cold_open_end_s: float = 3.2", re.compile(pat, re.I))
+        self.assertNotRegex("cold_open_sec: float = 3.10", re.compile(pat, re.I))
 
     def test_podcast_chain_keeps_its_own_dfn_limit(self) -> None:
         src = (ROOT / "shared/scripts/podcast_voice_isolator.py").read_text(encoding="utf-8")

@@ -4,21 +4,25 @@
 
 from __future__ import annotations
 
+import io
+import json
 import os
 import sys
 import tempfile
 import unittest
+from contextlib import redirect_stderr, redirect_stdout
 from pathlib import Path
 
-sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "scripts"))
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
-from wiki_bundle_and_vfs import (  # noqa: E402
+from scripts.wiki_bundle_and_vfs import (  # noqa: E402
     ClaimRecord,
     McpAssetSpec,
     WikiBundleError,
     compile_wiki_bundle,
     ensure_bundle_layout,
     load_keep_out_terms,
+    main,
     project_mcp_assets_fuse_free,
     sha256_hex,
     verify_claim_against_source,
@@ -197,6 +201,77 @@ class TestWikiBundleAndVfs(unittest.TestCase):
             os.symlink(root, sym_bundle)
             with self.assertRaisesRegex(WikiBundleError, "SYMLINK_TARGET_FORBIDDEN"):
                 ensure_bundle_layout(sym_bundle)
+
+    def test_cli_entrypoints(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp) / "cli-bundle"
+            out = io.StringIO()
+            with redirect_stdout(out):
+                rc = main(["ensure-layout", "--bundle-root", str(root)])
+            self.assertEqual(rc, 0)
+            payload = json.loads(out.getvalue())
+            self.assertTrue(payload["ok"])
+            self.assertFalse(payload["fuse_required"])
+            self.assertTrue((root / "04_decisions").is_dir())
+
+            src = Path(tmp) / "source.md"
+            src.write_text("Zero FUSE dependency keeps CPU failover deterministic.", encoding="utf-8")
+            out = io.StringIO()
+            with redirect_stdout(out):
+                rc = main([
+                    "verify-claim",
+                    "--source", str(src),
+                    "--claim-id", "C1",
+                    "--quote", "Zero FUSE dependency",
+                    "--statement", "Zero FUSE dependency is preserved.",
+                ])
+            self.assertEqual(rc, 0)
+            self.assertTrue(json.loads(out.getvalue())["ok"])
+
+            out = io.StringIO()
+            with redirect_stdout(out):
+                rc = main([
+                    "verify-claim",
+                    "--source", str(src),
+                    "--claim-id", "C2",
+                    "--quote", "missing quote",
+                    "--statement", "Unsupported claim.",
+                ])
+            self.assertEqual(rc, 1)
+            self.assertIn("CLAIM_QUOTE_NOT_VERBATIM", json.loads(out.getvalue())["failures"])
+
+            manifest = Path(tmp) / "manifest.json"
+            manifest.write_text(json.dumps({
+                "raw_sources": {"brief.md": "CPU failover works with zero FUSE dependency."},
+                "claims": [{
+                    "claim_id": "C1",
+                    "source_name": "brief.md",
+                    "quote": "zero FUSE dependency",
+                    "statement": "CPU failover runs with zero FUSE dependency.",
+                }],
+                "pillar_notes": {"04_decisions": {"failover.md": "# Failover\n"}},
+                "keep_out_terms": ["embargoed"],
+            }), encoding="utf-8")
+            out = io.StringIO()
+            with redirect_stdout(out):
+                rc = main(["compile", "--bundle-root", str(Path(tmp) / "compiled"), "--manifest", str(manifest)])
+            self.assertEqual(rc, 0)
+            self.assertEqual(json.loads(out.getvalue())["written"], 3)
+
+            bad_manifest = Path(tmp) / "bad.json"
+            bad_manifest.write_text('{"raw_sources": "not-a-dict"}', encoding="utf-8")
+            err = io.StringIO()
+            with redirect_stderr(err):
+                rc = main(["compile", "--bundle-root", str(Path(tmp) / "bad-out"), "--manifest", str(bad_manifest)])
+            self.assertEqual(rc, 2)
+
+            sym_manifest = Path(tmp) / "sym.json"
+            os.symlink(manifest, sym_manifest)
+            out = io.StringIO()
+            with redirect_stdout(out):
+                rc = main(["compile", "--bundle-root", str(Path(tmp) / "sym-out"), "--manifest", str(sym_manifest)])
+            self.assertEqual(rc, 1)
+            self.assertEqual(json.loads(out.getvalue())["code"], "SYMLINK_PATH_FORBIDDEN")
 
 
 if __name__ == "__main__":

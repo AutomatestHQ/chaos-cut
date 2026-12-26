@@ -3,8 +3,13 @@
 
 from __future__ import annotations
 
+from contextlib import redirect_stderr, redirect_stdout
+import io
+import json
+import os
 from pathlib import Path
 import sys
+import tempfile
 import unittest
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "shared" / "scripts"))
@@ -17,6 +22,7 @@ from seg_studio_comprehension_and_reach_gate import (  # noqa: E402
     build_safe_media_probe_plan,
     classify_probe_outcome,
     detect_script_timeline_drift,
+    main,
     select_preferred_subtitle_track,
     validate_shortlink_redirect,
 )
@@ -139,6 +145,64 @@ class SegStudioComprehensionAndReachTests(unittest.TestCase):
         self.assertEqual(classify_probe_outcome(200, "<html>verify you are human</html>"), "PLATFORM_BLOCKED")
         self.assertEqual(classify_probe_outcome(200, '{"title":"How to verify you are human"}'), "OK")
         self.assertEqual(classify_probe_outcome(200, '{"id":"ok"}'), "OK")
+
+    def test_cli_entrypoints(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            cues_path = Path(tmp) / "cues.json"
+            cues_path.write_text(json.dumps([
+                {"cue_id": "c1", "start_sec": 0.0, "end_sec": 2.0, "text": "Stop flaky UI tests.", "has_hook_marker": True}
+            ]), encoding="utf-8")
+            out = io.StringIO()
+            with redirect_stdout(out):
+                rc = main(["audit-comprehension", "--cues", str(cues_path)])
+            self.assertEqual(rc, 0)
+            self.assertTrue(json.loads(out.getvalue())["ok"])
+
+            beats_ok = Path(tmp) / "beats_ok.json"
+            beats_ok.write_text(json.dumps([
+                {"cue_id": "c1", "start_sec": 0.0, "end_sec": 1.4, "caption_text": "Stop flaky UI tests.", "deliberate_note": "Trim"}
+            ]), encoding="utf-8")
+            out = io.StringIO()
+            with redirect_stdout(out):
+                rc = main(["drift-report", "--cues", str(cues_path), "--beats", str(beats_ok)])
+            self.assertEqual(rc, 0)
+            self.assertTrue(json.loads(out.getvalue())["ok"])
+
+            beats_bad = Path(tmp) / "beats_bad.json"
+            beats_bad.write_text(json.dumps([]), encoding="utf-8")
+            out = io.StringIO()
+            with redirect_stdout(out):
+                rc = main(["drift-report", "--cues", str(cues_path), "--beats", str(beats_bad)])
+            self.assertEqual(rc, 1)
+            self.assertEqual(json.loads(out.getvalue())["drifts"][0]["category"], "MISSING_TIMELINE_BEAT")
+
+            bad_cues = Path(tmp) / "bad_cues.json"
+            bad_cues.write_text(json.dumps([
+                {"cue_id": "c1", "start_sec": True, "end_sec": 2.0, "text": "bad"}
+            ]), encoding="utf-8")
+            err = io.StringIO()
+            with redirect_stderr(err):
+                rc = main(["audit-comprehension", "--cues", str(bad_cues)])
+            self.assertEqual(rc, 2)
+
+            sym_cues = Path(tmp) / "sym_cues.json"
+            os.symlink(cues_path, sym_cues)
+            err = io.StringIO()
+            with redirect_stderr(err):
+                rc = main(["audit-comprehension", "--cues", str(sym_cues)])
+            self.assertEqual(rc, 2)
+
+        out = io.StringIO()
+        with redirect_stdout(out):
+            rc = main(["probe-plan", "--url", "https://www.youtube.com/watch?v=dQw4w9WgXcQ"])
+        self.assertEqual(rc, 0)
+        self.assertEqual(json.loads(out.getvalue())["budget_seconds"], 30.0)
+
+        out = io.StringIO()
+        with redirect_stdout(out):
+            rc = main(["validate-redirect", "--source-url", "https://b23.tv/abc", "--target-url", "https://127.0.0.1/x"])
+        self.assertEqual(rc, 1)
+        self.assertIn("SSRF_BLOCKED", json.loads(out.getvalue())["error"])
 
 
 if __name__ == "__main__":
