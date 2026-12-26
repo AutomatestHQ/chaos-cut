@@ -241,7 +241,13 @@ class TestBrandOverlayUnittest(unittest.TestCase):
                     os.environ["AUTOMATEST_BRAIN_DIR"] = str(brain_sym)
                     self.assertIsNone(brand_overlay.resolve_overlay_dir("automatest"))
                     self.assertIsNone(brand_overlay.resolve_overlay_dir())
+                    os.environ.pop("AUTOMATEST_BRAIN_DIR", None)
+                    os.environ["CHAOSCUT_BRAND_OVERLAY"] = str(sym_ov / "sub")
+                    self.assertIsNone(brand_overlay.resolve_overlay_dir())
+                    os.environ["CHAOSCUT_BRAND_OVERLAY"] = f"{sym_ov}/sub/.."
+                    self.assertIsNone(brand_overlay.resolve_overlay_dir())
                 finally:
+                    os.environ.pop("CHAOSCUT_BRAND_OVERLAY", None)
                     if old_ab is None:
                         os.environ.pop("AUTOMATEST_BRAIN_DIR", None)
                     else:

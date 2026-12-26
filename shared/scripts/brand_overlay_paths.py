@@ -16,10 +16,22 @@ from pathlib import Path
 REPO_ROOT = Path(__file__).resolve().parents[2]
 
 
+def has_symlink_component(path: Path) -> bool:
+    """Return True if path or any existing parent component is a symlink."""
+    cur = path
+    while True:
+        if cur.is_symlink():
+            return True
+        parent = cur.parent
+        if parent == cur:
+            return False
+        cur = parent
+
+
 def expand_overlay_entry(path: Path) -> list[Path]:
     """Expand an overlay directory or a brain repo root containing brand/<slug>/ subdirs."""
     p = path.expanduser()
-    if not p.is_dir() or p.is_symlink():
+    if ".." in p.parts or has_symlink_component(p) or not p.is_dir():
         return []
     resolved = p.resolve()
     if (resolved / "brand-kit.json").is_file() or (resolved / "brand.json").is_file():
@@ -67,7 +79,7 @@ def _overlay_roots() -> list[Path]:
     if raw:
         raw_p = Path(raw).expanduser()
         brand_p = raw_p / "brand" / "automatest"
-        if not raw_p.is_symlink() and not (raw_p / "brand").is_symlink() and not brand_p.is_symlink():
+        if ".." not in raw_p.parts and not has_symlink_component(raw_p) and not (raw_p / "brand").is_symlink() and not brand_p.is_symlink():
             cand = brand_p.resolve()
             if cand.is_dir() and cand not in roots:
                 roots.append(cand)

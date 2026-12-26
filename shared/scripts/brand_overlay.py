@@ -20,7 +20,7 @@ import stat
 from pathlib import Path
 from typing import Any
 
-from brand_overlay_paths import _safe_contained, expand_overlay_entry, overlay_path_entries
+from brand_overlay_paths import _safe_contained, expand_overlay_entry, has_symlink_component, overlay_path_entries
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
 NEUTRAL_BRAND_JSON = REPO_ROOT / "shared" / "brand" / "brand.json"
@@ -84,18 +84,6 @@ def overlay_brand_names(overlay: Path) -> set[str]:
     return names
 
 
-def _has_symlink_component(path: Path) -> bool:
-    """Return True if path or any existing parent component is a symlink."""
-    cur = path
-    while True:
-        if cur.is_symlink():
-            return True
-        parent = cur.parent
-        if parent == cur:
-            return False
-        cur = parent
-
-
 def resolve_overlay_dir(brand_id: str | None = None) -> Path | None:
     """Return the active private brand overlay directory, or None for neutral mode."""
     explicit = os.environ.get("CHAOSCUT_BRAND_OVERLAY", "").strip()
@@ -120,7 +108,7 @@ def resolve_overlay_dir(brand_id: str | None = None) -> Path | None:
                 raw_p = Path(root).expanduser()
                 brand_dir = raw_p / "brand"
                 target_p = raw_p / subpath
-                if not _has_symlink_component(raw_p) and not brand_dir.is_symlink() and not target_p.is_symlink():
+                if ".." not in raw_p.parts and not has_symlink_component(raw_p) and not brand_dir.is_symlink() and not target_p.is_symlink():
                     candidate = target_p.resolve()
                     if candidate.is_dir():
                         return candidate
@@ -135,7 +123,7 @@ def resolve_overlay_dir(brand_id: str | None = None) -> Path | None:
         raw_p = Path(root).expanduser()
         brand_dir = raw_p / "brand"
         target_p = raw_p / _AUTOMATEST_BRAIN[1]
-        if not _has_symlink_component(raw_p) and not brand_dir.is_symlink() and not target_p.is_symlink():
+        if ".." not in raw_p.parts and not has_symlink_component(raw_p) and not brand_dir.is_symlink() and not target_p.is_symlink():
             candidate = target_p.resolve()
             if candidate.is_dir():
                 return candidate
@@ -214,9 +202,11 @@ def overlay_status(brand_id: str | None = None, repo_root: Path | None = None) -
     configured = [str(p) for p in overlay_path_entries()]
     ab_root = os.environ.get(_AUTOMATEST_BRAIN[0], "").strip()
     if ab_root:
-        ab_cand = (Path(ab_root).expanduser() / _AUTOMATEST_BRAIN[1]).resolve()
-        if ab_cand.is_dir() and str(ab_cand) not in configured:
-            configured.insert(0, str(ab_cand))
+        raw_ab = Path(ab_root).expanduser()
+        if ".." not in raw_ab.parts and not has_symlink_component(raw_ab) and not (raw_ab / "brand").is_symlink() and not (raw_ab / _AUTOMATEST_BRAIN[1]).is_symlink():
+            ab_cand = (raw_ab / _AUTOMATEST_BRAIN[1]).resolve()
+            if ab_cand.is_dir() and str(ab_cand) not in configured:
+                configured.insert(0, str(ab_cand))
     siblings = [str(p) for p in discover_sibling_overlays(repo_root)]
     hint = ""
     if active_dir is None and siblings:
@@ -299,13 +289,13 @@ def resolve_chaos_uri(uri: str, repo_root: Path | str | None = None) -> dict[str
             legacy_env = os.environ.get("CHAOS_BRAND_OVERLAY", "").strip()
             if legacy_env:
                 raw_ov = Path(legacy_env).expanduser()
-                if ".." in raw_ov.parts or _has_symlink_component(raw_ov):
+                if ".." in raw_ov.parts or has_symlink_component(raw_ov):
                     return {"uri": uri, "status": "BROKEN", "path": None, "reason": "symlink_overlay"}
                 cand_ov = raw_ov.resolve()
                 if cand_ov.is_dir():
                     ov_root = cand_ov
         if ov_root is not None:
-            if _has_symlink_component(ov_root):
+            if has_symlink_component(ov_root):
                 return {"uri": uri, "status": "BROKEN", "path": None, "reason": "symlink_overlay"}
             ov_root = ov_root.resolve()
             if "<" in rel_clean or ">" in rel_clean:

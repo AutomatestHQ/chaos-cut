@@ -100,7 +100,9 @@ _RGB_CSV_RE = re.compile(r"^\s*(\d+(?:\.\d+)?)\s*,\s*(\d+(?:\.\d+)?)\s*,\s*(\d+(
 _HSL_RE = re.compile(r"hsla?\(\s*(\d+(?:\.\d+)?)(?:deg)?(?:\s*,\s*|\s+)(\d+(?:\.\d+)?)%(?:\s*,\s*|\s+)(\d+(?:\.\d+)?)%(?:[^)]*)\)", re.I)
 _CSS_RULE_RE = re.compile(r"([^{}]+)\{([^}]*)\}")
 _CSS_DECL_RE = re.compile(r"(?<![A-Za-z0-9_-])(width|height|fill)\s*:\s*([^;]+)", re.I)
-_MEDIA_ANY_RE = re.compile(r"@media\b[^{]*\{", re.I)
+_CSS_IMPORTANT_RE = re.compile(r"\s*!\s*important\s*$", re.I)
+_CSS_AT_RULE_RE = re.compile(r"@([a-z-]+)\b[^{]*\{", re.I)
+_SIMPLE_SELECTOR_RE = re.compile(r"^(?:[A-Za-z_][A-Za-z0-9_-]*|\.[A-Za-z_][A-Za-z0-9_-]*|#[A-Za-z_][A-Za-z0-9_-]*)$")
 _MEDIA_PRM_RE = re.compile(r"@media\s*\(\s*prefers-reduced-motion\s*:\s*no-preference\s*\)\s*\{", re.I)
 _CSS_ANIM_RE = re.compile(r"(?:@keyframes\b|\banimation(?:-name)?\s*:)", re.I)
 
@@ -193,6 +195,89 @@ def _find_forbidden_uri(val: str) -> str | None:
         if scheme in compact:
             return scheme
     return None
+
+
+def _extract_opaque_colors(text: str) -> set[str]:
+    """Extract non-fully-transparent colors (skipping #RRGGBB00 / rgba(...,0) / hsla(...,0))."""
+    out: set[str] = set()
+    for m in _HEX_RE.finditer(text):
+        h = m.group(1).upper()
+        if len(h) == 8:
+            if int(h[6:8], 16) == 0:
+                continue
+            h = h[:6]
+        elif len(h) == 3:
+            h = "".join(c * 2 for c in h)
+        out.add(f"#{h}")
+    for m in _RGB_RE.finditer(text):
+        full = m.group(0)
+        if full.lower().startswith("rgba("):
+            inner = full[5:-1]
+            alpha_tok = inner.split(",")[-1].strip() if "," in inner else (inner.split("/")[-1].strip() if "/" in inner else "")
+            if alpha_tok:
+                try:
+                    av = float(alpha_tok[:-1]) / 100.0 if alpha_tok.endswith("%") else float(alpha_tok)
+                    if math.isfinite(av) and av <= 0.0:
+                        continue
+                except (ValueError, OverflowError):
+                    pass
+        chans = [_chan(m.group(i)) for i in (1, 2, 3)]
+        if all(c is not None for c in chans):
+            out.add(f"#{chans[0]:02X}{chans[1]:02X}{chans[2]:02X}")
+    for m in _HSL_RE.finditer(text):
+        full = m.group(0)
+        if full.lower().startswith("hsla("):
+            inner = full[5:-1]
+            alpha_tok = inner.split(",")[-1].strip() if "," in inner else (inner.split("/")[-1].strip() if "/" in inner else "")
+            if alpha_tok:
+                try:
+                    av = float(alpha_tok[:-1]) / 100.0 if alpha_tok.endswith("%") else float(alpha_tok)
+                    if math.isfinite(av) and av <= 0.0:
+                        continue
+                except (ValueError, OverflowError):
+                    pass
+        try:
+            h_raw, s_raw, l_raw = (float(m.group(i)) for i in (1, 2, 3))
+        except (ValueError, OverflowError):
+            continue
+        if not (math.isfinite(h_raw) and math.isfinite(s_raw) and math.isfinite(l_raw)):
+            continue
+        hue = (h_raw % 360.0) / 360.0
+        sat = max(0.0, min(1.0, s_raw / 100.0))
+        lit = max(0.0, min(1.0, l_raw / 100.0))
+        r, g, b = colorsys.hls_to_rgb(hue, lit, sat)
+        out.add(f"#{int(round(r * 255)):02X}{int(round(g * 255)):02X}{int(round(b * 255)):02X}")
+    return out
+
+
+def _mask_css_strings(css: str) -> tuple[str, bool]:
+    """Replace quoted CSS string literals with empty quotes so regexes cannot read inside strings."""
+    out: list[str] = []
+    i = 0
+    n = len(css)
+    while i < n:
+        ch = css[i]
+        if ch in ("'", '"'):
+            q = ch
+            i += 1
+            closed = False
+            while i < n:
+                c2 = css[i]
+                if c2 == "\\" and i + 1 < n:
+                    i += 2
+                    continue
+                if c2 == q:
+                    i += 1
+                    closed = True
+                    break
+                i += 1
+            if not closed:
+                return css, False
+            out.append(q + q)
+            continue
+        out.append(ch)
+        i += 1
+    return "".join(out), True
 
 
 def _strip_css_comments(css: str) -> tuple[str, bool]:
@@ -308,7 +393,7 @@ def _png_dimensions(data: bytes) -> tuple[int, int] | None:
 
 def _covers_axis(raw: str, vb_span: float | None) -> bool:
     """Return True when an SVG rect axis dimension covers >= 90% of the canvas."""
-    s = str(raw or "").strip().lower()
+    s = _CSS_IMPORTANT_RE.sub("", str(raw or "").strip()).strip().lower()
     if not s:
         return False
     if s.endswith("%"):
@@ -325,60 +410,138 @@ def _covers_axis(raw: str, vb_span: float | None) -> bool:
     return bool(vb_span is not None and vb_span > 0 and val >= 0.9 * vb_span)
 
 
-def _build_css_selector_map(tree: ET.Element) -> tuple[dict[str, dict[str, str]], bool]:
-    """Parse unconditional <style> rules inside an SVG tree into selector -> property declarations."""
-    css_sel_decls: dict[str, dict[str, str]] = {}
+def _parse_css_decls(body: str) -> dict[str, tuple[str, bool]]:
+    """Parse width/height/fill declarations into prop -> (value, is_important)."""
+    out: dict[str, tuple[str, bool]] = {}
+    for dm in _CSS_DECL_RE.finditer(body):
+        prop = dm.group(1).lower()
+        raw_val = dm.group(2).strip()
+        is_imp = bool(_CSS_IMPORTANT_RE.search(raw_val))
+        clean_val = _CSS_IMPORTANT_RE.sub("", raw_val).strip()
+        prev = out.get(prop)
+        if prev is None or is_imp or not prev[1]:
+            out[prop] = (clean_val, is_imp)
+    return out
+
+
+def _build_css_selector_rules(tree: ET.Element) -> tuple[list[tuple[str, dict[str, tuple[str, bool]]]], bool]:
+    """Parse unconditional <style> rules in source order; fail closed on conditional/complex paint rules."""
+    rules: list[tuple[str, dict[str, tuple[str, bool]]]] = []
     all_ok = True
     for elem in tree.iter():
         if elem.tag.rsplit("}", 1)[-1] == "style" and elem.text:
-            cleaned_css, ok = _strip_media_blocks(elem.text, _MEDIA_ANY_RE)
-            if not ok:
+            no_cmt, cmt_ok = _strip_css_comments(elem.text)
+            if not cmt_ok:
                 all_ok = False
                 continue
-            for m in _CSS_RULE_RE.finditer(cleaned_css):
+            masked, str_ok = _mask_css_strings(no_cmt)
+            if not str_ok:
+                all_ok = False
+                continue
+            # Scan at-rules: strip @keyframes/@media PRM only when free of paint/sizing overrides; fail closed otherwise.
+            unconditional: list[str] = []
+            pos = 0
+            n = len(masked)
+            while pos < n:
+                am = _CSS_AT_RULE_RE.search(masked, pos)
+                if not am:
+                    unconditional.append(masked[pos:])
+                    break
+                unconditional.append(masked[pos : am.start()])
+                at_name = am.group(1).lower()
+                i = am.end()
+                depth = 1
+                while i < n and depth > 0:
+                    if masked[i] == "{":
+                        depth += 1
+                    elif masked[i] == "}":
+                        depth -= 1
+                    i += 1
+                if depth != 0:
+                    all_ok = False
+                    pos = n
+                    break
+                inner = masked[am.end() : i - 1]
+                if at_name == "keyframes" or _CSS_DECL_RE.search(inner) is None:
+                    pass
+                else:
+                    all_ok = False
+                pos = i
+            for m in _CSS_RULE_RE.finditer("".join(unconditional)):
                 raw_sels, body = m.group(1), m.group(2)
-                parsed_decls = {dm.group(1).lower(): dm.group(2).strip() for dm in _CSS_DECL_RE.finditer(body)}
+                parsed_decls = _parse_css_decls(body)
                 if not parsed_decls:
                     continue
                 for raw_sel in raw_sels.split(","):
                     sel = raw_sel.strip()
-                    if sel and not sel.startswith("@"):
-                        css_sel_decls.setdefault(sel, {}).update(parsed_decls)
-    return css_sel_decls, all_ok
+                    if not sel:
+                        continue
+                    if not _SIMPLE_SELECTOR_RE.fullmatch(sel):
+                        all_ok = False
+                        continue
+                    rules.append((sel, parsed_decls))
+    return rules, all_ok
+
+
+def _selector_specificity(sel: str, tag: str, classes: set[str], node_id: str) -> int | None:
+    if sel.startswith("#"):
+        return 3 if node_id and sel[1:] == node_id else None
+    if sel.startswith("."):
+        return 2 if sel[1:] in classes else None
+    return 1 if sel == tag else None
 
 
 def _effective_fill_state(
     node: ET.Element,
-    css_sel_decls: dict[str, dict[str, str]],
+    css_rules: list[tuple[str, dict[str, tuple[str, bool]]]],
     inherited: set[str],
-) -> tuple[set[str], dict[str, str], dict[str, str], bool]:
-    """Return (effective_fill_colors, style_decls, sel_decls, css_ok) using SVG/CSS precedence."""
+    *,
+    opaque_only: bool = False,
+) -> tuple[set[str], dict[str, str], bool]:
+    """Resolve fill/width/height via CSS specificity + source order + !important (fail closed on malformed inline CSS)."""
     tag = node.tag.rsplit("}", 1)[-1]
     raw_style = str(node.attrib.get("style") or "")
-    cleaned_style, css_ok = _strip_css_comments(raw_style)
-    style_decls = {dm.group(1).lower(): dm.group(2).strip() for dm in _CSS_DECL_RE.finditer(cleaned_style)} if css_ok else {}
-    sel_decls: dict[str, str] = {}
-    sel_decls.update(css_sel_decls.get(tag, {}))
-    for cls_name in (node.attrib.get("class") or "").split():
-        sel_decls.update(css_sel_decls.get(f".{cls_name}", {}))
-    if node.attrib.get("id"):
-        sel_decls.update(css_sel_decls.get(f"#{node.attrib['id']}", {}))
-    if "fill" in style_decls:
-        effective = _extract_colors(style_decls["fill"])
-    elif "fill" in sel_decls:
-        effective = _extract_colors(sel_decls["fill"])
-    elif "fill" in node.attrib:
-        effective = _extract_colors(node.attrib["fill"])
+    no_cmt, cmt_ok = _strip_css_comments(raw_style)
+    masked_style, str_ok = _mask_css_strings(no_cmt) if cmt_ok else ("", False)
+    css_ok = cmt_ok and str_ok
+    style_decls = _parse_css_decls(masked_style) if css_ok else {}
+    classes = set((node.attrib.get("class") or "").split())
+    node_id = str(node.attrib.get("id") or "")
+
+    # winner[prop] = (priority_tuple, value) where priority = (is_important, specificity, order_idx)
+    winners: dict[str, tuple[tuple[int, int, int], str]] = {}
+    for prop in ("fill", "width", "height"):
+        if prop in node.attrib:
+            winners[prop] = ((0, 0, -1), str(node.attrib[prop]))
+    for order_idx, (sel, decls) in enumerate(css_rules):
+        spec = _selector_specificity(sel, tag, classes, node_id)
+        if spec is None:
+            continue
+        for prop, (val, is_imp) in decls.items():
+            prio = (1 if is_imp else 0, spec, order_idx)
+            cur = winners.get(prop)
+            if cur is None or prio >= cur[0]:
+                winners[prop] = (prio, val)
+    for prop, (val, is_imp) in style_decls.items():
+        prio = (1 if is_imp else 0, 4, len(css_rules))
+        cur = winners.get(prop)
+        if cur is None or prio >= cur[0]:
+            winners[prop] = (prio, val)
+
+    resolved_props = {k: v for k, (_, v) in winners.items()}
+    if "fill" in resolved_props:
+        extractor = _extract_opaque_colors if opaque_only else _extract_colors
+        effective = extractor(resolved_props["fill"])
     else:
         effective = inherited
-    return effective, style_decls, sel_decls, css_ok
+    return effective, resolved_props, css_ok
 
 
 def _check_navy_dark_slab(
     tree: ET.Element,
     rel: str,
     findings: list[str],
-    css_sel_decls: dict[str, dict[str, str]] | None = None,
+    css_rules: list[tuple[str, dict[str, tuple[str, bool]]]] | None = None,
 ) -> None:
     """Flag full-canvas #00335C background slabs inside *-dark.svg assets."""
     vb_parts = (tree.attrib.get("viewBox") or "").replace(",", " ").split()
@@ -391,27 +554,18 @@ def _check_navy_dark_slab(
                 vb_w, vb_h = cand_w, cand_h
         except ValueError:
             vb_w, vb_h = None, None
-    if css_sel_decls is None:
-        css_sel_decls, style_ok = _build_css_selector_map(tree)
+    if css_rules is None:
+        css_rules, style_ok = _build_css_selector_rules(tree)
         if not style_ok:
-            findings.append(f"{rel}: malformed or unclosed CSS comment/string/@media block in <style>")
-
-    def _pick_dim(prop: str, node: ET.Element, style_decls: dict[str, str], sel_decls: dict[str, str]) -> str:
-        if prop in style_decls:
-            return style_decls[prop]
-        if prop in sel_decls:
-            return sel_decls[prop]
-        return str(node.attrib.get(prop) or "")
+            findings.append(f"{rel}: malformed or unsupported CSS rule/at-rule/@media block in <style>")
 
     def _walk(node: ET.Element, inherited: set[str]) -> None:
         tag = node.tag.rsplit("}", 1)[-1]
-        effective, style_decls, sel_decls, inline_ok = _effective_fill_state(node, css_sel_decls, inherited)
+        effective, resolved_props, inline_ok = _effective_fill_state(node, css_rules, inherited)
         if not inline_ok:
             findings.append(f"{rel}: malformed inline CSS style on <{tag}>")
         if tag == "rect" and "#00335C" in effective:
-            raw_w = _pick_dim("width", node, style_decls, sel_decls)
-            raw_h = _pick_dim("height", node, style_decls, sel_decls)
-            if _covers_axis(raw_w, vb_w) and _covers_axis(raw_h, vb_h):
+            if _covers_axis(resolved_props.get("width", ""), vb_w) and _covers_axis(resolved_props.get("height", ""), vb_h):
                 findings.append(f"{rel}: full dark-mode background slab uses #00335C instead of #0F172A Stealth Obsidian")
         for child in node:
             _walk(child, effective)
@@ -450,21 +604,24 @@ def _audit_svg_tree(
     has_text = False
     has_unguarded_animation = False
     is_dark_svg = svg.stem.casefold().endswith("-dark")
-    css_sel_decls, style_ok = _build_css_selector_map(tree)
+    css_rules, style_ok = _build_css_selector_rules(tree)
     if not style_ok:
-        findings.append(f"{rel}: malformed or unclosed CSS comment/string/@media block in <style>")
+        findings.append(f"{rel}: malformed or unsupported CSS rule/at-rule/@media block in <style>")
     if is_dark_svg:
-        _check_navy_dark_slab(tree, rel, findings, css_sel_decls=css_sel_decls)
+        _check_navy_dark_slab(tree, rel, findings, css_rules=css_rules)
 
     def _walk_white_tile(node: ET.Element, inherited: set[str]) -> bool:
-        effective, _style_decls, _sel_decls, inline_ok = _effective_fill_state(node, css_sel_decls, inherited)
+        effective, _resolved, inline_ok = _effective_fill_state(node, css_rules, inherited, opaque_only=True)
+        found = False
         if not inline_ok:
             if not is_dark_svg:
                 findings.append(f"{rel}: malformed inline CSS style on <{node.tag.rsplit('}', 1)[-1]}>")
-            return False
-        if node.tag.rsplit("}", 1)[-1] == "rect" and "#FFFFFF" in effective:
-            return True
-        return any(_walk_white_tile(ch, effective) for ch in node)
+        elif node.tag.rsplit("}", 1)[-1] == "rect" and "#FFFFFF" in effective:
+            found = True
+        for ch in node:
+            if _walk_white_tile(ch, effective):
+                found = True
+        return found
 
     has_white_tile = _walk_white_tile(tree, set())
 

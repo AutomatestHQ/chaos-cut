@@ -308,6 +308,31 @@ class TestCartoonCreatorSuite(unittest.TestCase):
         self.assertFalse(oob["ok"])
         self.assertIn("DEPTH_SANDWICH_TITLE_OUT_OF_BOUNDS", oob["issues"])
 
+        # R2: big-int OverflowError, retro aliases, zero-padded entities, inf diff, speaking_mask bool, huge fps
+        r2 = self._valid_rig_spec()
+        r2["brand"] = "retro-8bit"
+        r2["halo_5bg_max_pct"] = 10**400
+        r2["moustache_bottom_y"] = -1e308
+        r2["mouth_center_y"] = 1e308
+        r2["speaking_mask"] = [0] * len(r2["tilt_deg"])
+        r2["note"] = "&#08212; &#x02014;"
+        r2_res = ctn.validate_cartoon_rig_and_motion(r2)
+        self.assertFalse(r2_res["ok"])
+        for code in (
+            "CARTOON_RETRO_SCOPE_FORBIDDEN",
+            "CARTOON_5BG_HALO_EXCEEDS_0_05_PCT",
+            "RCA_DOUBLE_MOUTH_ON_MOUSTACHE",
+            "CARTOON_TIMELINE_TRACKS_INVALID",
+            "HB5_U2014_EM_DASH_FORBIDDEN",
+        ):
+            self.assertIn(code, r2_res["issues"], r2_res["issues"])
+        r2["brand"] = "OMG"
+        self.assertIn("CARTOON_RETRO_SCOPE_FORBIDDEN", ctn.validate_cartoon_rig_and_motion(r2)["issues"])
+        with self.assertRaises(ValueError):
+            ctn.compile_bilingual_carousel_spec([{"headline": "ok"}], fps=10**400)
+        self.assertFalse(ctn.compile_bilingual_carousel_spec(["bad-slide"])["ok"])  # type: ignore[list-item]
+        self.assertFalse(ctn.compile_style_skin_timeline(["bad-beat"])["ok"])  # type: ignore[list-item]
+
     def test_symlink_refused_and_cli_roundtrip(self) -> None:
         with tempfile.TemporaryDirectory() as td:
             root = Path(td)

@@ -171,6 +171,7 @@ class TestRepoHygiene(unittest.TestCase):
         ci_doc = yaml.safe_load(ci_raw)
         self.assertEqual(ci_doc.get("permissions"), {"contents": "read"}, "ci.yml must declare workflow-level permissions: contents: read")
         self.assertNotIn("vars.CHAOSCUT_RUNNER == 'self-hosted'", ci_raw, "ci.yml must use runner.environment == 'self-hosted' for custom runner labels")
+        self.assertNotRegex(ci_raw, r"vars\.CHAOSCUT_RUNNER\s*[!=]=\s*['\"]self-hosted['\"]", "ci.yml must not compare vars.CHAOSCUT_RUNNER literally to self-hosted")
         for doc_name in ("LICENSE", "NOTICE", "SECURITY.md", "CONTRIBUTING.md", "CODE_OF_CONDUCT.md"):
             self.assertTrue((REPO_ROOT / doc_name).is_file(), f"Missing OSS health file: {doc_name}")
         self.assertGreaterEqual((REPO_ROOT / "LICENSE").stat().st_size, 11000, "LICENSE must be full canonical Apache-2.0 text")

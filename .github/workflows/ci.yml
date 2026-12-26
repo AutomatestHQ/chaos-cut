@@ -326,17 +326,14 @@ jobs:
           RAW_SHARD_COUNT: ${{ vars.CI_SHARD_COUNT || '1' }}
         run: |
           set -euo pipefail
+          LC_ALL=C
           case "$RAW_SHARD_COUNT" in
-            ""|0*|*[!0-9]*)
-              echo "Invalid CI_SHARD_COUNT='$RAW_SHARD_COUNT' (must be positive integer)" >&2
-              exit 1
+            [1-9]|[1-5][0-9]|6[0-4])
+              SHARD_COUNT="$RAW_SHARD_COUNT"
               ;;
             *)
-              if [ "$RAW_SHARD_COUNT" -gt 64 ]; then
-                echo "Invalid CI_SHARD_COUNT='$RAW_SHARD_COUNT' (must be <= 64)" >&2
-                exit 1
-              fi
-              SHARD_COUNT="$RAW_SHARD_COUNT"
+              echo "Invalid CI_SHARD_COUNT='$RAW_SHARD_COUNT' (must be integer 1..64)" >&2
+              exit 1
               ;;
           esac
           SHARDS_JSON=$(python3 -c 'import json, sys; print(json.dumps(list(range(int(sys.argv[1])))))' "$SHARD_COUNT")

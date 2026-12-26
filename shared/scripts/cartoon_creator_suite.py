@@ -148,7 +148,7 @@ ASCII_TOKEN_RE = re.compile(r"([A-Za-z0-9_./:-]*[A-Za-z][A-Za-z0-9_./:-]*)")
 HEX_RE = re.compile(r"(?<![0-9A-Za-z])#([0-9A-Fa-f]{8}|[0-9A-Fa-f]{6}|[0-9A-Fa-f]{3})(?![0-9A-Za-z])")
 _RGB_FUNC_RE = re.compile(r"rgba?\(\s*(\d+(?:\.\d+)?%?)(?:\s*,\s*|\s+)(\d+(?:\.\d+)?%?)(?:\s*,\s*|\s+)(\d+(?:\.\d+)?%?)(?:[^)]*)\)", re.I)
 _HSL_FUNC_RE = re.compile(r"hsla?\(\s*(\d+(?:\.\d+)?)(?:deg)?(?:\s*,\s*|\s+)(\d+(?:\.\d+)?)%(?:\s*,\s*|\s+)(\d+(?:\.\d+)?)%(?:[^)]*)\)", re.I)
-EM_DASH_ENT_RE = re.compile(r"(?:\u2014|&mdash;|&#8212;|&#x2014;)", re.IGNORECASE)
+EM_DASH_ENT_RE = re.compile(r"(?:\u2014|&mdash;|&#0*8212;|&#x0*2014;)", re.IGNORECASE)
 _FRAC_EXP_RE = re.compile(r"[eE]([+-]?\d+)$")
 WORD_NORM_RE = re.compile(r"[^\w\u0600-\u06FF]+", re.UNICODE)
 
@@ -160,7 +160,10 @@ def _is_exact_int(val: Any) -> bool:
 def _finite_float(val: Any) -> float | None:
     if isinstance(val, bool) or not isinstance(val, (int, float)):
         return None
-    fval = float(val)
+    try:
+        fval = float(val)
+    except (OverflowError, ValueError):
+        return None
     return fval if math.isfinite(fval) else None
 
 
@@ -290,7 +293,7 @@ def validate_cartoon_rig_and_motion(spec: Mapping[str, Any]) -> dict[str, Any]:
         return {"ok": False, "issues": ["CARTOON_SPEC_INVALID"]}
     issues = _scan_brand_and_supply_chain(spec)
     brand = str(spec.get("brand") or "automatest").strip().lower()
-    if brand == "retro":
+    if brand in ("retro", "omg") or brand.startswith("retro-"):
         issues.append("CARTOON_RETRO_SCOPE_FORBIDDEN")
 
     fps = spec.get("fps")
@@ -317,7 +320,12 @@ def validate_cartoon_rig_and_motion(spec: Mapping[str, Any]) -> dict[str, Any]:
     # RCA v1.1 geometric anatomy & matte gates (fail closed when omitted or non-boolean)
     moustache_bot_y = _finite_float(spec.get("moustache_bottom_y"))
     mouth_center_y = _finite_float(spec.get("mouth_center_y"))
-    if moustache_bot_y is None or mouth_center_y is None or (mouth_center_y - moustache_bot_y) < 20.0:
+    if (
+        moustache_bot_y is None
+        or mouth_center_y is None
+        or not math.isfinite(mouth_center_y - moustache_bot_y)
+        or (mouth_center_y - moustache_bot_y) < 20.0
+    ):
         issues.append("RCA_DOUBLE_MOUTH_ON_MOUSTACHE")
     if spec.get("original_lips_erased") is not True:
         issues.append("RCA_ORIGINAL_LIPS_NOT_ERASED")
@@ -343,9 +351,9 @@ def validate_cartoon_rig_and_motion(spec: Mapping[str, Any]) -> dict[str, Any]:
         hdy_n = [_finite_float(v) for v in raw_hdy]
         raw_speaking = spec.get("speaking_mask")
         if raw_speaking is None:
-            speaking = [True] * len(tilt_n)
-        elif isinstance(raw_speaking, list) and len(raw_speaking) == len(tilt_n):
-            speaking = [bool(v) for v in raw_speaking]
+            speaking: list[bool] = [True] * len(tilt_n)
+        elif isinstance(raw_speaking, list) and len(raw_speaking) == len(tilt_n) and all(isinstance(v, bool) for v in raw_speaking):
+            speaking = list(raw_speaking)
         else:
             speaking = []
         if (
@@ -417,12 +425,12 @@ def compile_bilingual_carousel_spec(
     fps: int = 60,
 ) -> dict[str, Any]:
     """Compile bilingual 4:5, 1:1, or LinkedIn PDF carousel cards with true RTL mark mirroring & settledFrame."""
-    if not slides:
-        raise ValueError("Carousel requires at least 1 slide")
+    if not isinstance(slides, (list, tuple)) or not slides:
+        raise ValueError("Carousel requires a non-empty list of slides")
     if skin_id not in STYLE_SKINS:
         raise ValueError(f"Unknown StyleSkin: {skin_id!r}")
-    if not _is_exact_int(fps) or fps <= 0:
-        raise ValueError(f"Carousel fps must be a positive integer, got {fps!r}")
+    if not _is_exact_int(fps) or not (1 <= fps <= 1000):
+        raise ValueError(f"Carousel fps must be an integer in 1..1000, got {fps!r}")
     dims = {"4:5": (1080, 1350), "1:1": (1080, 1080), "linkedin_pdf": (1080, 1350)}.get(aspect)
     if dims is None:
         raise ValueError(f"Unsupported carousel aspect: {aspect!r}")
@@ -438,6 +446,9 @@ def compile_bilingual_carousel_spec(
     violations = _scan_brand_and_supply_chain(list(slides))
 
     for idx, sl in enumerate(slides):
+        if not isinstance(sl, Mapping):
+            violations.append(f"CAROUSEL_SLIDE_{idx}_INVALID_OBJECT")
+            continue
         headline = str(sl.get("headline") or "").strip()
         body = str(sl.get("body") or "").strip()
         word_count = len((headline + " " + body).split())
@@ -497,7 +508,7 @@ def compile_bilingual_carousel_spec(
         "direction": "rtl" if rtl else "ltr",
         "skinId": skin_id,
         "tokens": skin,
-        "loopPosterFrame": compiled_slides[0]["settledFrame"],
+        "loopPosterFrame": compiled_slides[0]["settledFrame"] if compiled_slides else round(0.45 * fps),
         "slides": compiled_slides,
     }
 
@@ -516,10 +527,12 @@ def compile_style_skin_timeline(
     true_peak_dbtp: float = -2.0,
 ) -> dict[str, Any]:
     """Compile a declarative BeatTimeline x StyleSkin composition with 2x supersampling & -14 LUFS audio guard."""
+    if not isinstance(beats, (list, tuple)):
+        raise ValueError("beats must be a sequence of objects")
     if skin_id not in STYLE_SKINS:
         raise ValueError(f"Unknown StyleSkin: {skin_id!r}")
     dims = {"9:16": (1080, 1920), "16:9": (1920, 1080), "4:5": (1080, 1350)}.get(aspect)
-    if dims is None or not _is_exact_int(fps) or fps <= 0:
+    if dims is None or not _is_exact_int(fps) or not (1 <= fps <= 1000):
         raise ValueError(f"Invalid aspect {aspect!r} or fps {fps!r}")
 
     issues = _scan_brand_and_supply_chain(list(beats))
@@ -533,6 +546,9 @@ def compile_style_skin_timeline(
     cur = Fraction(0)
     compiled_beats: list[dict[str, Any]] = []
     for i, b in enumerate(beats):
+        if not isinstance(b, Mapping):
+            issues.append(f"BEAT_{i}_INVALID_OBJECT")
+            continue
         dur_s = _parse_positive_fraction(b.get("duration_sec"), "2.5")
         arr_s = _parse_positive_fraction(b.get("arrival_sec"), "0.35", allow_zero=True)
         ext_s = _parse_positive_fraction(b.get("exit_sec"), "0.22", allow_zero=True)
@@ -673,8 +689,12 @@ def dedupe_retake_clauses(
     thr = _finite_float(similarity_threshold)
     if thr is None or not (0.0 < thr <= 1.0):
         raise ValueError(f"similarity_threshold must be in (0.0, 1.0], got {similarity_threshold!r}")
+    if not isinstance(clauses, (list, tuple)):
+        raise ValueError("clauses must be a list or tuple of objects")
     groups: list[list[dict[str, Any]]] = []
     for cl in clauses:
+        if not isinstance(cl, Mapping):
+            raise ValueError("Each clause must be a JSON object")
         item = dict(cl)
         toks = _clause_tokens(str(item.get("text") or ""))
         if groups and _jaccard(_clause_tokens(str(groups[-1][-1].get("text") or "")), toks) >= thr:
@@ -782,7 +802,7 @@ def main(argv: Sequence[str] | None = None) -> int:
             res = plan_aroll_depth_sandwich(safe_read_regular_json(args.spec_json))
             print(json.dumps(res, indent=2, ensure_ascii=False))
             return 0 if res["ok"] else 1
-    except (OSError, ValueError, RecursionError) as exc:
+    except (OSError, ValueError, TypeError, OverflowError, RecursionError) as exc:
         print(f"ERROR: {exc}", file=sys.stderr)
         return 2
     return 2

@@ -222,6 +222,8 @@ def check_scene_clutter(els: list[dict[str, Any]], stage: tuple[int, int, int, i
         or float(s_nums[3]) <= float(s_nums[1])  # type: ignore[arg-type]
     ):
         return {"ok": False, "issues": ["invalid_stage"], "group_count": 0}
+    if not isinstance(els, (list, tuple)):
+        return {"ok": False, "issues": ["invalid_bbox"], "group_count": 0}
     sx0, sy0, sx1, sy1 = (float(s_nums[i]) for i in range(4))  # type: ignore[arg-type]
     n, par = len(els), list(range(len(els)))
 

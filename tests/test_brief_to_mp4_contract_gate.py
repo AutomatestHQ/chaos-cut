@@ -172,6 +172,7 @@ class TestBriefToMp4ContractGate(unittest.TestCase):
             s_res = gate.check_scene_clutter([{"bbox": (10, 10, 20, 20), "text": "ok"}], stage=bad_stage)  # type: ignore[arg-type]
             self.assertEqual(s_res, {"ok": False, "issues": ["invalid_stage"], "group_count": 0})
         self.assertEqual(gate.check_scene_clutter(["not-a-dict"])["issues"], ["invalid_bbox"])  # type: ignore[list-item]
+        self.assertEqual(gate.check_scene_clutter(None)["issues"], ["invalid_bbox"])  # type: ignore[arg-type]
 
         with tempfile.TemporaryDirectory() as td:
             ok_p = Path(td) / "ok.json"

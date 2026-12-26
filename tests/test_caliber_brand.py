@@ -582,6 +582,64 @@ class TestCaliberBrand(unittest.TestCase):
             self.assertTrue(any("media-dark.svg: full dark-mode background slab uses #00335C" in f for f in findings), findings)
             self.assertTrue(any("media-dark.svg: missing #FFFFFF" in f for f in findings), findings)
 
+    def test_r2_css_source_order_at_rules_important_strings_and_zero_alpha(self) -> None:
+        with tempfile.TemporaryDirectory() as td:
+            root = Path(td)
+            _copy_brand_subset(root)
+            bd = root / "docs" / "brand"
+            (bd / "order-dark.svg").write_text(
+                '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100" data-geometry="caliber-v1" '
+                'data-product="chaos-cut"><style>.a{fill:#FFFFFF}.b{fill:#00335C}</style>'
+                '<rect class="b a" width="100" height="100"/></svg>',
+                encoding="utf-8",
+            )
+            (bd / "supports-dark.svg").write_text(
+                '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100" data-geometry="caliber-v1" '
+                'data-product="chaos-cut"><style>.bg{fill:#00335C}@supports(x:1){.bg{fill:#FFFFFF}}</style>'
+                '<rect class="bg" width="100" height="100"/></svg>',
+                encoding="utf-8",
+            )
+            (bd / "desc-dark.svg").write_text(
+                '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100" data-geometry="caliber-v1" '
+                'data-product="chaos-cut"><style>svg rect{fill:#00335C}</style>'
+                '<rect width="100" height="100" fill="#FFFFFF"/></svg>',
+                encoding="utf-8",
+            )
+            (bd / "imp-dark.svg").write_text(
+                '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100" data-geometry="caliber-v1" '
+                'data-product="chaos-cut"><style>rect{fill:#00335C !important}</style>'
+                '<rect style="width:100% !important;height:100% !important;fill:#FFFFFF"/></svg>',
+                encoding="utf-8",
+            )
+            (bd / "str-dark.svg").write_text(
+                '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100" data-geometry="caliber-v1" '
+                'data-product="chaos-cut"><style>.bg{--x:"}";fill:#00335C}</style>'
+                '<rect class="bg" width="100" height="100" style="--note:\'x; fill:#FFFFFF\'"/></svg>',
+                encoding="utf-8",
+            )
+            (bd / "malformed-after-white.svg").write_text(
+                '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" data-geometry="caliber-v1" '
+                'data-product="chaos-cut"><rect width="64" height="64" fill="#FFFFFF"/>'
+                '<rect width="10" height="10" style="/* unclosed"/></svg>',
+                encoding="utf-8",
+            )
+            (bd / "alpha0-white.svg").write_text(
+                '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" data-geometry="caliber-v1" '
+                'data-product="chaos-cut"><rect width="64" height="64" style="fill:#FFFFFF00"/>'
+                '<rect width="10" height="10" style="fill:rgba(255,255,255,0)"/></svg>',
+                encoding="utf-8",
+            )
+
+            findings = caliber_mod.audit_caliber_brand(root)
+            self.assertTrue(any("order-dark.svg: full dark-mode background slab uses #00335C" in f for f in findings), findings)
+            self.assertTrue(any("supports-dark.svg: malformed or unsupported CSS" in f for f in findings), findings)
+            self.assertTrue(any("desc-dark.svg: malformed or unsupported CSS" in f for f in findings), findings)
+            self.assertTrue(any("imp-dark.svg: full dark-mode background slab uses #00335C" in f for f in findings), findings)
+            self.assertTrue(any("str-dark.svg: full dark-mode background slab uses #00335C" in f for f in findings), findings)
+            self.assertTrue(any("str-dark.svg: missing #FFFFFF" in f for f in findings), findings)
+            self.assertTrue(any("malformed-after-white.svg: malformed inline CSS style" in f for f in findings), findings)
+            self.assertTrue(any("alpha0-white.svg: missing #FFFFFF" in f for f in findings), findings)
+
 
 if __name__ == "__main__":
     unittest.main()
