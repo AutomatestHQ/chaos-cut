@@ -29,6 +29,8 @@ description: Use when background music must be mixed under a voice in a Short.
 ## Pitfalls
 - BGM so loud the captions' words are masked: lower the loop, do not raise the voice past the master target.
 - Blaming the music for a high true peak when an SFX sits on a voice peak.
+- Do not chain `afade=t=in` onto a full raw bed to open the outro. That fade-in zeros every sample before its start, including the cold open. Use a volume envelope that leaves the cold open and outro audible and ducks only the speech window.
+- When the voice stem is mixed below the delivered master loudness, set the pre-master pocket quieter by that same gain. Otherwise the later master gain lifts the bed and the music-to-voice gap falls under the house floor.
 
 ## QA checklist
 - [ ] Music under the voice about -25 LUFS (house key bgm.under_voice_lufs) with the pocket EQ; mute window audible and exact; per-section loudness about -14 (`loudness-mastering`).

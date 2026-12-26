@@ -108,6 +108,7 @@ Draft -> pack -> fix list -> next draft; show the owner QA frames **before** the
 - Believing an AI video-review tool or a person about a defect ("camera goes black", "font is not X", "headroom") without evidence: such reviews can hallucinate. Verify on frames and measurements first (`luma_scan.sh`, 2x crop vs a font reference, `matte_headroom.py`, head-track) and log the verdict (`external-review-triage`).
 - Re-reading a changed still by the same filename (viewers cache by path): write each new crop/sheet to a new name. Run the QA scripts one at a time with renders (shared box).
 - Infinite-loop FFmpeg renders: never pair `-loop 1` / `-stream_loop -1` with multi-input filters (`maskedmerge`, `overlay`, `alphamerge`, etc.) without `shortest=1:eof_action=endall`, explicit `-t`/`-frames:v`, and a bounded `timeout`; use `shared/scripts/ffmpeg_safe.py` instead of raw ad-hoc `maskedmerge` commands and verify output duration via `ffprobe` (`shared/scripts/shift_left_preflight.py`).
+- A held still whose zoom reaches its cap and then stops will fail `freezedetect` a few seconds later. Keep a continuous pan, or another motion that never settles, for the whole hold.
 
 ## Standard way of working
 
