@@ -114,6 +114,9 @@ def used_watch_binaries():
 
 
 class Completeness(unittest.TestCase):
+    def test_scripts_package_is_recognized_as_local_module(self):
+        self.assertIn("scripts", local_modules())
+
     def test_every_third_party_import_is_declared(self):
         missing = {k: sorted(v)[:3] for k, v in third_party_imports().items() if k not in declared_imports()}
         self.assertEqual(missing, {}, "add these imports to docs/setup/dependencies.json (import_names) with a pin and licence")

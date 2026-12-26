@@ -11,8 +11,10 @@ Implements:
 
 from __future__ import annotations
 
-from dataclasses import dataclass
+import argparse
+from dataclasses import asdict, dataclass
 import ipaddress
+import json
 import math
 from pathlib import Path
 import re
@@ -24,6 +26,7 @@ _SCRIPT_DIR = str(Path(__file__).resolve().parent)
 if _SCRIPT_DIR not in sys.path:
     sys.path.insert(0, _SCRIPT_DIR)
 import house_standards  # noqa: E402
+from icm_episode_bundle_gate import _read_utf8_nofollow  # noqa: E402
 
 SHARED_PROBE_BUDGET_SECONDS = 30.0
 MAX_COLD_OPEN_HOOK_SECONDS = float(house_standards.get("cold_open.min_s"))
@@ -446,3 +449,165 @@ def classify_probe_outcome(http_status: int, body_snippet: str = "") -> str:
     if 200 <= http_status < 300:
         return "OK"
     return "UPSTREAM_ERROR"
+
+
+EXIT_PASS = 0
+EXIT_FAIL = 1
+EXIT_USAGE = 2
+
+
+class _TargetReadError(ValueError):
+    """Fail-closed target read error (symlink, missing, non-regular, oversized, invalid UTF-8)."""
+
+    def __init__(self, code: str, message: str) -> None:
+        self.code = code
+        super().__init__(f"{code}: {message}")
+
+
+def _reject_json_constant(token: str) -> None:
+    raise ValueError(f"BAD_INPUT:Non-standard JSON constant rejected: {token}")
+
+
+def _no_duplicate_keys(pairs: list[tuple[str, object]]) -> dict[str, object]:
+    out: dict[str, object] = {}
+    for key, val in pairs:
+        if key in out:
+            raise ValueError(f"BAD_INPUT:Duplicate JSON key rejected: {key!r}")
+        out[key] = val
+    return out
+
+
+def _read_json_list(path: Path, label: str) -> list[object]:
+    text, err = _read_utf8_nofollow(path)
+    if err is not None:
+        raise _TargetReadError(err, f"Cannot safely read {label} JSON file: {path}")
+    assert text is not None
+    data = json.loads(text, parse_constant=_reject_json_constant, object_pairs_hook=_no_duplicate_keys)
+    if not isinstance(data, list):
+        raise ValueError(f"BAD_INPUT:{label} JSON must be a list.")
+    return data
+
+
+def _require_str(item: dict[str, object], key: str, label: str) -> str:
+    val = item.get(key)
+    if not isinstance(val, str):
+        raise ValueError(f"BAD_INPUT:{label}.{key} must be a string.")
+    return val
+
+
+def _require_num(item: dict[str, object], key: str, label: str) -> float:
+    val = item.get(key)
+    if not _is_valid_time(val):
+        raise ValueError(f"BAD_INPUT:{label}.{key} must be a finite number.")
+    return float(val)
+
+
+def _parse_cues(raw: list[object]) -> list[ScriptCue]:
+    cues: list[ScriptCue] = []
+    for idx, entry in enumerate(raw):
+        if not isinstance(entry, dict):
+            raise ValueError(f"BAD_INPUT:cues[{idx}] must be an object.")
+        hook = entry.get("has_hook_marker", False)
+        if not isinstance(hook, bool):
+            raise ValueError(f"BAD_INPUT:cues[{idx}].has_hook_marker must be a boolean.")
+        cues.append(
+            ScriptCue(
+                cue_id=_require_str(entry, "cue_id", f"cues[{idx}]"),
+                start_sec=_require_num(entry, "start_sec", f"cues[{idx}]"),
+                end_sec=_require_num(entry, "end_sec", f"cues[{idx}]"),
+                text=_require_str(entry, "text", f"cues[{idx}]"),
+                has_hook_marker=hook,
+            )
+        )
+    return cues
+
+
+def _parse_beats(raw: list[object]) -> list[TimelineBeat]:
+    beats: list[TimelineBeat] = []
+    for idx, entry in enumerate(raw):
+        if not isinstance(entry, dict):
+            raise ValueError(f"BAD_INPUT:beats[{idx}] must be an object.")
+        note = entry.get("deliberate_note", "")
+        if not isinstance(note, str):
+            raise ValueError(f"BAD_INPUT:beats[{idx}].deliberate_note must be a string.")
+        beats.append(
+            TimelineBeat(
+                cue_id=_require_str(entry, "cue_id", f"beats[{idx}]"),
+                start_sec=_require_num(entry, "start_sec", f"beats[{idx}]"),
+                end_sec=_require_num(entry, "end_sec", f"beats[{idx}]"),
+                caption_text=_require_str(entry, "caption_text", f"beats[{idx}]"),
+                deliberate_note=note,
+            )
+        )
+    return beats
+
+
+def main(argv: Sequence[str] | None = None) -> int:
+    parser = argparse.ArgumentParser(description="ChaosCut Wave SEG Studio Comprehension & Safe Probe CLI.")
+    sub = parser.add_subparsers(dest="command", required=True)
+
+    p_audit = sub.add_parser("audit-comprehension", help="Audit standalone script cues for naive-viewer comprehension.")
+    p_audit.add_argument("--cues", required=True)
+    p_audit.add_argument("--glossary-term", action="append", default=[])
+
+    p_drift = sub.add_parser("drift-report", help="Compare approved script cues against timeline beats.")
+    p_drift.add_argument("--cues", required=True)
+    p_drift.add_argument("--beats", required=True)
+    p_drift.add_argument("--duration-tolerance-sec", type=float, default=0.35)
+
+    p_probe = sub.add_parser("probe-plan", help="Build a hardened read-only yt-dlp metadata probe plan.")
+    p_probe.add_argument("--url", required=True)
+
+    p_redir = sub.add_parser("validate-redirect", help="Validate a short-link redirect against host pins and SSRF rules.")
+    p_redir.add_argument("--source-url", required=True)
+    p_redir.add_argument("--target-url", required=True)
+
+    args = parser.parse_args(argv)
+    try:
+        if args.command == "audit-comprehension":
+            cues = _parse_cues(_read_json_list(Path(args.cues), "cues"))
+            issues = audit_stage6_naive_viewer_comprehension(cues, glossary_terms=args.glossary_term)
+            ok = not any(issue.severity in ("BLOCKER", "MAJOR") for issue in issues)
+            print(json.dumps({"ok": ok, "issues": [asdict(i) for i in issues]}))
+            return EXIT_PASS if ok else EXIT_FAIL
+
+        if args.command == "drift-report":
+            cues = _parse_cues(_read_json_list(Path(args.cues), "cues"))
+            beats = _parse_beats(_read_json_list(Path(args.beats), "beats"))
+            drifts = detect_script_timeline_drift(
+                cues,
+                beats,
+                duration_tolerance_sec=args.duration_tolerance_sec,
+            )
+            ok = all(d.category == "DELIBERATE_DURATION_TRIM" for d in drifts)
+            print(json.dumps({"ok": ok, "drifts": [asdict(d) for d in drifts]}))
+            return EXIT_PASS if ok else EXIT_FAIL
+
+        if args.command == "probe-plan":
+            plan = build_safe_media_probe_plan(args.url)
+            print(json.dumps({"ok": True, **asdict(plan)}))
+            return EXIT_PASS
+
+        validate_shortlink_redirect(args.source_url, args.target_url)
+        print(json.dumps({"ok": True}))
+        return EXIT_PASS
+    except _TargetReadError as exc:
+        print(json.dumps({"ok": False, "code": exc.code, "error": str(exc)}))
+        return EXIT_FAIL
+    except OSError as exc:
+        print(json.dumps({"ok": False, "code": "IO_ERROR", "error": str(exc)}), file=sys.stderr)
+        return EXIT_FAIL
+    except ValueError as exc:
+        msg = str(exc)
+        if msg.startswith(("SSRF_BLOCKED:", "BAD_INPUT:")) and args.command in ("probe-plan", "validate-redirect"):
+            print(json.dumps({"ok": False, "error": msg}))
+            return EXIT_FAIL
+        print(f"ERROR: {msg}", file=sys.stderr)
+        return EXIT_USAGE
+    except (TypeError, RecursionError) as exc:
+        print(f"ERROR: {exc}", file=sys.stderr)
+        return EXIT_USAGE
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

@@ -27,6 +27,7 @@ SCRIPT_EXTRA_PATTERNS = {
     "qa_thresholds.audio_sample_rate_hz": r"(?<![\d\w.])48000(?![\d])",
     "encode.final.audio": r"(?<![\w.])192k\b",
     "encode.remotion_raw.mp4": r"crf[= ]16\b",
+    "cold_open.min_s": r"\b(?:(?:MAX|MIN)_)?COLD_OPEN(?:_HOOK|_MIN)*(?:_SECONDS|_SEC|_S)\s*(?::\s*(?:int|float|number|Final\[(?:int|float)\])\s*)?=\s*(?:float\(\s*3(?:\.0*)?\s*\)|3(?:\.0*)?(?![\d._eE]))",
 }
 # (path, key): legitimate literal, with the reason. Keep this list short and explained.
 SCRIPT_ALLOWLIST: dict[tuple[str, str], str] = {}
@@ -74,6 +75,31 @@ class HouseLiteralsLeaveScripts(unittest.TestCase):
             self.assertIn("denoise.deepfilternet_atten_lim_db", rd(f), f)
         self.assertIn("picture.sharpen_last_vf", rd("shared/scripts/enhance_and_matte_presenter.py"))
         self.assertIn("cold_open.house_s", rd("skills/short-cold-open/templates/ColdOpen.tsx"))
+        self.assertIn("cold_open.min_s", rd("shared/scripts/seg_studio_comprehension_and_reach_gate.py"))
+
+    def test_cold_open_min_s_pattern_catches_constant_assignment(self) -> None:
+        rx = re.compile(SCRIPT_EXTRA_PATTERNS["cold_open.min_s"], re.I)
+        for bad in (
+            "MAX_COLD_OPEN_HOOK_SECONDS = 3.0",
+            "COLD_OPEN_MIN_S: int = 3",
+            "COLD_OPEN_MIN_S: Final[float] = 3.0",
+            "const COLD_OPEN_MIN_S: number = 3;",
+            "MIN_COLD_OPEN_SECONDS = 3.0",
+            "COLD_OPEN_HOOK_MIN_S = 3.0",
+            "COLD_OPEN_MIN_S = 3.",
+            "COLD_OPEN_MIN_S = float(3)",
+        ):
+            self.assertRegex(bad, rx, bad)
+        for ok in (
+            'MAX_COLD_OPEN_HOOK_SECONDS = float(house_standards.get("cold_open.min_s"))',
+            "cold_open_end_s: float = 3.2",
+            "cold_open_sec: float = 3.10",
+            "MAX_COLD_OPEN_HOOK_SECONDS = 3e2",
+            "COLD_OPEN_MIN_S = 3.0e1",
+            "COLD_OPEN_MIN_S = 3_000",
+            "COLD_OPEN_MIN_S = 3.0_5",
+        ):
+            self.assertNotRegex(ok, rx, ok)
 
     def test_podcast_chain_keeps_its_own_dfn_limit(self) -> None:
         src = (ROOT / "shared/scripts/podcast_voice_isolator.py").read_text(encoding="utf-8")

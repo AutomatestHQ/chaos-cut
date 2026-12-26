@@ -3,8 +3,14 @@
 
 from __future__ import annotations
 
+from contextlib import redirect_stderr, redirect_stdout
+import io
+import json
+import os
 from pathlib import Path
+import subprocess
 import sys
+import tempfile
 import unittest
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "shared" / "scripts"))
@@ -17,6 +23,7 @@ from seg_studio_comprehension_and_reach_gate import (  # noqa: E402
     build_safe_media_probe_plan,
     classify_probe_outcome,
     detect_script_timeline_drift,
+    main,
     select_preferred_subtitle_track,
     validate_shortlink_redirect,
 )
@@ -139,6 +146,132 @@ class SegStudioComprehensionAndReachTests(unittest.TestCase):
         self.assertEqual(classify_probe_outcome(200, "<html>verify you are human</html>"), "PLATFORM_BLOCKED")
         self.assertEqual(classify_probe_outcome(200, '{"title":"How to verify you are human"}'), "OK")
         self.assertEqual(classify_probe_outcome(200, '{"id":"ok"}'), "OK")
+
+    def test_cli_entrypoints(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            cues_path = Path(tmp) / "cues.json"
+            cues_path.write_text(json.dumps([
+                {"cue_id": "c1", "start_sec": 0.0, "end_sec": 2.0, "text": "Stop flaky UI tests.", "has_hook_marker": True}
+            ]), encoding="utf-8")
+            out = io.StringIO()
+            with redirect_stdout(out):
+                rc = main(["audit-comprehension", "--cues", str(cues_path)])
+            self.assertEqual(rc, 0)
+            self.assertTrue(json.loads(out.getvalue())["ok"])
+
+            beats_ok = Path(tmp) / "beats_ok.json"
+            beats_ok.write_text(json.dumps([
+                {"cue_id": "c1", "start_sec": 0.0, "end_sec": 1.4, "caption_text": "Stop flaky UI tests.", "deliberate_note": "Trim"}
+            ]), encoding="utf-8")
+            out = io.StringIO()
+            with redirect_stdout(out):
+                rc = main(["drift-report", "--cues", str(cues_path), "--beats", str(beats_ok)])
+            self.assertEqual(rc, 0)
+            self.assertTrue(json.loads(out.getvalue())["ok"])
+
+            beats_bad = Path(tmp) / "beats_bad.json"
+            beats_bad.write_text(json.dumps([]), encoding="utf-8")
+            out = io.StringIO()
+            with redirect_stdout(out):
+                rc = main(["drift-report", "--cues", str(cues_path), "--beats", str(beats_bad)])
+            self.assertEqual(rc, 1)
+            self.assertEqual(json.loads(out.getvalue())["drifts"][0]["category"], "MISSING_TIMELINE_BEAT")
+
+            bad_cues = Path(tmp) / "bad_cues.json"
+            bad_cues.write_text(json.dumps([
+                {"cue_id": "c1", "start_sec": True, "end_sec": 2.0, "text": "bad"}
+            ]), encoding="utf-8")
+            err = io.StringIO()
+            with redirect_stderr(err):
+                rc = main(["audit-comprehension", "--cues", str(bad_cues)])
+            self.assertEqual(rc, 2)
+
+            sym_cues = Path(tmp) / "sym_cues.json"
+            os.symlink(cues_path, sym_cues)
+            out = io.StringIO()
+            with redirect_stdout(out):
+                rc = main(["audit-comprehension", "--cues", str(sym_cues)])
+            self.assertEqual(rc, 1)
+            self.assertEqual(json.loads(out.getvalue())["code"], "SYMLINK_PATH_FORBIDDEN")
+
+            # MAJOR dangling callback fails comprehension; glossary term silences NIT.
+            major_cues = Path(tmp) / "major_cues.json"
+            major_cues.write_text(json.dumps([
+                {"cue_id": "c1", "start_sec": 0.0, "end_sec": 2.0, "text": "As we saw earlier, XZRQ works.", "has_hook_marker": True}
+            ]), encoding="utf-8")
+            out = io.StringIO()
+            with redirect_stdout(out):
+                rc = main(["audit-comprehension", "--cues", str(major_cues), "--glossary-term", "XZRQ"])
+            self.assertEqual(rc, 1)
+            codes = {i["code"] for i in json.loads(out.getvalue())["issues"]}
+            self.assertIn("DANGLING_CONTEXT_CALLBACK", codes)
+            self.assertNotIn("UNDEFINED_ACRONYM_FOR_NAIVE_VIEWER", codes)
+
+            # Empty cues -> BLOCKER failure; negative/nan tolerance -> EXIT_USAGE; valid tolerance -> PASS.
+            empty_cues = Path(tmp) / "empty.json"
+            empty_cues.write_text("[]", encoding="utf-8")
+            out = io.StringIO()
+            with redirect_stdout(out):
+                rc = main(["audit-comprehension", "--cues", str(empty_cues)])
+            self.assertEqual(rc, 1)
+            self.assertEqual(json.loads(out.getvalue())["issues"][0]["code"], "EMPTY_SCRIPT")
+
+            out = io.StringIO()
+            with redirect_stdout(out):
+                rc = main(["drift-report", "--cues", str(cues_path), "--beats", str(beats_ok), "--duration-tolerance-sec", "0.75"])
+            self.assertEqual(rc, 0)
+            for bad_tol in ("-0.1", "nan"):
+                err = io.StringIO()
+                with redirect_stderr(err):
+                    rc = main(["drift-report", "--cues", str(cues_path), "--beats", str(beats_ok), "--duration-tolerance-sec", bad_tol])
+                self.assertEqual(rc, 2, bad_tol)
+
+            # Duplicate JSON keys and non-standard JSON constants rejected.
+            for raw_bad in (
+                '[{"cue_id": "c1", "start_sec": 0, "end_sec": 2, "text": "x", "has_hook_marker": false, "has_hook_marker": true}]',
+                '[{"cue_id": "c1", "start_sec": NaN, "end_sec": 2, "text": "x"}]',
+            ):
+                dup = Path(tmp) / "dup.json"
+                dup.write_text(raw_bad, encoding="utf-8")
+                err = io.StringIO()
+                with redirect_stderr(err):
+                    rc = main(["audit-comprehension", "--cues", str(dup)])
+                self.assertEqual(rc, 2, raw_bad)
+
+        out = io.StringIO()
+        with redirect_stdout(out):
+            rc = main(["probe-plan", "--url", "https://www.youtube.com/watch?v=dQw4w9WgXcQ"])
+        self.assertEqual(rc, 0)
+        self.assertEqual(json.loads(out.getvalue())["budget_seconds"], 30.0)
+
+        out = io.StringIO()
+        with redirect_stdout(out):
+            rc = main(["probe-plan", "--url=--exec=id"])
+        self.assertEqual(rc, 1)
+        self.assertIn("BAD_INPUT", json.loads(out.getvalue())["error"])
+
+        out = io.StringIO()
+        with redirect_stdout(out):
+            rc = main(["validate-redirect", "--source-url", "https://b23.tv/abc", "--target-url", "https://127.0.0.1/x"])
+        self.assertEqual(rc, 1)
+        self.assertIn("SSRF_BLOCKED", json.loads(out.getvalue())["error"])
+
+        out = io.StringIO()
+        with redirect_stdout(out):
+            rc = main(["validate-redirect", "--source-url", "https://youtu.be/abc", "--target-url", "https://www.youtube.com/watch?v=abc"])
+        self.assertEqual(rc, 0)
+        self.assertTrue(json.loads(out.getvalue())["ok"])
+
+        # Subprocess smoke verifies __main__ guard.
+        script = Path(__file__).resolve().parents[1] / "shared" / "scripts" / "seg_studio_comprehension_and_reach_gate.py"
+        proc = subprocess.run(
+            [sys.executable, str(script), "probe-plan", "--url", "https://www.youtube.com/watch?v=dQw4w9WgXcQ"],
+            capture_output=True,
+            text=True,
+            check=False,
+        )
+        self.assertEqual(proc.returncode, 0, proc.stderr)
+        self.assertTrue(json.loads(proc.stdout)["ok"])
 
 
 if __name__ == "__main__":
