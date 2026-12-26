@@ -27,6 +27,7 @@ _SCRIPT_DIR = str(Path(__file__).resolve().parent)
 if _SCRIPT_DIR not in sys.path:
     sys.path.insert(0, _SCRIPT_DIR)
 import house_standards  # noqa: E402
+from icm_episode_bundle_gate import _has_symlink_ancestor  # noqa: E402
 
 HOUSE_TRUE_PEAK_MAX_DBTP = float(house_standards.get("loudness.true_peak_max_dbtp"))
 _WAV_CHUNK_FRAMES = 4096
@@ -35,7 +36,12 @@ Point2D = tuple[float, float]
 
 
 def _is_real_finite(val: object) -> bool:
-    return isinstance(val, (int, float)) and not isinstance(val, bool) and math.isfinite(val)
+    if not isinstance(val, (int, float)) or isinstance(val, bool):
+        return False
+    try:
+        return math.isfinite(val)
+    except OverflowError:
+        return False
 
 
 def evaluate_damped_spring(
@@ -60,8 +66,10 @@ def evaluate_damped_spring(
 
     x0 = from_value - to_value
     v0 = initial_velocity
-    omega0 = math.sqrt(stiffness) / math.sqrt(mass)
-    zeta = damping / (2.0 * math.sqrt(stiffness) * math.sqrt(mass))
+    sk = math.sqrt(stiffness)
+    sm = math.sqrt(mass)
+    omega0 = sk / sm
+    zeta = damping / (2.0 * sk) / sm
 
     if zeta < 1.0 - 1e-7:
         omega_d = omega0 * math.sqrt(1.0 - zeta * zeta)
@@ -74,23 +82,26 @@ def evaluate_damped_spring(
         v = decay * ((c2 * omega_d - zeta * omega0 * c1) * cos_t - (c1 * omega_d + zeta * omega0 * c2) * sin_t)
     elif zeta <= 1.0 + 1e-7:
         decay = math.exp(-omega0 * t_sec)
+        if decay == 0.0:
+            return (to_value, 0.0)
         c1 = x0
         c2 = v0 + omega0 * x0
         x = decay * (c1 + c2 * t_sec)
         v = decay * (c2 - omega0 * (c1 + c2 * t_sec))
     else:
-        rad_factor = zeta * math.sqrt(1.0 - 1.0 / (zeta * zeta))
+        rad_factor = zeta * math.sqrt(1.0 - (1.0 / zeta) ** 2)
         r1 = -omega0 / (zeta + rad_factor)
         r2 = -omega0 * (zeta + rad_factor)
         c1 = (v0 - r2 * x0) / (r1 - r2)
-        c2 = x0 - c1
+        c2 = (r1 * x0 - v0) / (r1 - r2)
         e1 = math.exp(r1 * t_sec)
         e2 = math.exp(r2 * t_sec)
         x = c1 * e1 + c2 * e2
         v = c1 * r1 * e1 + c2 * r2 * e2
 
     span = abs(from_value - to_value)
-    rest_eps = 1e-4 if span >= 1.0 or span == 0.0 else 1e-4 * span
+    scale = span if span > 0.0 else abs(initial_velocity)
+    rest_eps = 1e-4 if scale >= 1.0 or scale == 0.0 else 1e-4 * scale
     if damping > 0.0 and abs(x) < rest_eps and abs(v) < rest_eps:
         return (to_value, 0.0)
     return (to_value + x, v)
@@ -148,6 +159,7 @@ def interpolate_aligned_rings(
     a = resample_closed_ring(ring_a, sample_count)
     b_fwd = resample_closed_ring(ring_b, sample_count)
     b_rev = list(reversed(b_fwd))
+    norm_scale = max(max(abs(x), abs(y)) for pt in (*a, *b_fwd) for x, y in (pt,)) or 1.0
 
     best_cost = math.inf
     best_b = b_fwd
@@ -155,8 +167,8 @@ def interpolate_aligned_rings(
     for cand in (b_fwd, b_rev):
         for shift in range(sample_count):
             cost = sum(
-                (a[i][0] - cand[(i + shift) % sample_count][0]) ** 2
-                + (a[i][1] - cand[(i + shift) % sample_count][1]) ** 2
+                ((a[i][0] - cand[(i + shift) % sample_count][0]) / norm_scale) ** 2
+                + ((a[i][1] - cand[(i + shift) % sample_count][1]) / norm_scale) ** 2
                 for i in range(sample_count)
             )
             if cost < best_cost:
@@ -186,9 +198,11 @@ def extract_pcm16_wav_peaks(
     """
     if isinstance(bucket_count, bool) or not isinstance(bucket_count, int) or bucket_count < 1:
         raise ValueError("bucket_count must be an integer >= 1")
-    ceiling_dbtp = HOUSE_TRUE_PEAK_MAX_DBTP if max_true_peak_dbtp is None else float(max_true_peak_dbtp)
-    if (max_true_peak_dbtp is not None and not _is_real_finite(max_true_peak_dbtp)) or not math.isfinite(ceiling_dbtp):
+    if max_true_peak_dbtp is not None and not _is_real_finite(max_true_peak_dbtp):
         raise ValueError("max_true_peak_dbtp must be a finite non-boolean number")
+    ceiling_dbtp = HOUSE_TRUE_PEAK_MAX_DBTP if max_true_peak_dbtp is None else float(max_true_peak_dbtp)
+    if _has_symlink_ancestor(Path(wav_path)):
+        raise ValueError(f"WAV path must not traverse symlinks: {wav_path}")
 
     flags = os.O_RDONLY | getattr(os, "O_NOFOLLOW", 0) | getattr(os, "O_NONBLOCK", 0)
     fd = os.open(str(wav_path), flags)
@@ -210,7 +224,16 @@ def extract_pcm16_wav_peaks(
             raise ValueError("Only 16-bit PCM WAV input with valid sample rate is supported")
 
         frame_bytes = 2 * channels
-        total_f_est = max(nframes, 1)
+        total_f_est = nframes
+        if total_f_est <= 0:
+            counted = 0
+            while True:
+                raw_cnt = wf.readframes(_WAV_CHUNK_FRAMES)
+                if not raw_cnt:
+                    break
+                counted += len(raw_cnt) // frame_bytes
+            total_f_est = max(counted, 1)
+            wf.rewind()
         bucket_peaks = [0.0] * bucket_count
         bucket_seen = [False] * bucket_count
         max_amp = 0.0

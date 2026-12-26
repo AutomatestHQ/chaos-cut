@@ -62,6 +62,15 @@ class TestWikiBundleAndVfs(unittest.TestCase):
         self.assertTrue(
             any(e.startswith("KEEP_OUT_TERM_HIT:") for e in verify_claim_against_source(blocked, src, ["Forbidden_Term"]))
         )
+        zw_split = ClaimRecord(
+            claim_id="C5",
+            source_name="notes.md",
+            quote="unchanged SFX assets",
+            statement="Contains secret\u200bembargo leak.",
+        )
+        self.assertTrue(
+            any(e.startswith("KEEP_OUT_TERM_HIT:") for e in verify_claim_against_source(zw_split, src, ["secret embargo"]))
+        )
 
     def test_fuse_free_asset_projection_and_mtime_cache(self) -> None:
         payload = b"RIFF....WAVE"
@@ -118,6 +127,13 @@ class TestWikiBundleAndVfs(unittest.TestCase):
             os.symlink(outside / "target", sym_file)
             with self.assertRaisesRegex(WikiBundleError, "SYMLINK_TARGET_FORBIDDEN"):
                 write_if_bytes_changed(sym_file, b"data")
+            # Trailing newline paths/digests and standalone trusted_root traversal must fail closed.
+            with self.assertRaisesRegex(WikiBundleError, "ASSET_PATH_UNSAFE"):
+                project_mcp_assets_fuse_free(shelf, [McpAssetSpec("nl", "sfx/a.wav\n", digest, payload)])
+            with self.assertRaisesRegex(WikiBundleError, "ASSET_DIGEST_INVALID"):
+                project_mcp_assets_fuse_free(shelf, [McpAssetSpec("nlh", "sfx/a.wav", digest + "\n", payload)])
+            with self.assertRaisesRegex(WikiBundleError, "ASSET_PATH_UNSAFE"):
+                write_if_bytes_changed(shelf / "a" / ".." / ".." / "esc.wav", b"x", trusted_root=shelf)
 
     def test_compile_wiki_bundle_creates_all_pillars_and_caches(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:
@@ -162,6 +178,17 @@ class TestWikiBundleAndVfs(unittest.TestCase):
                 )
             with self.assertRaisesRegex(WikiBundleError, "WIKI_PILLAR_INVALID"):
                 compile_wiki_bundle(bad_root, raw, claims, {"99_bad": {"x.md": "no"}})
+            with self.assertRaisesRegex(WikiBundleError, "INVALID_CLAIM_ID"):
+                compile_wiki_bundle(bad_root, raw, [ClaimRecord("C1\ninjected", "brief.md", "zero FUSE dependency", "no")], notes)
+            with self.assertRaisesRegex(WikiBundleError, "KEEP_OUT_TERM_HIT"):
+                compile_wiki_bundle(bad_root, raw, claims, notes, keep_out_terms=["brief"])
+            # Pre-existing symlink at claims/claims.md must fail closed before writing raw sources.
+            sym_bundle_claims = Path(tmp) / "sym_claims_bundle"
+            (sym_bundle_claims / "claims").mkdir(parents=True)
+            os.symlink(root / "04_decisions" / "failover.md", sym_bundle_claims / "claims" / "claims.md")
+            with self.assertRaisesRegex(WikiBundleError, "SYMLINK_TARGET_FORBIDDEN"):
+                compile_wiki_bundle(sym_bundle_claims, raw, claims, notes)
+            self.assertFalse((sym_bundle_claims / "sources" / "raw" / "brief.md").exists())
 
             ko_file = Path(tmp) / "keep-out.txt"
             ko_file.write_text("# comment\n  Embargoed \n", encoding="utf-8")

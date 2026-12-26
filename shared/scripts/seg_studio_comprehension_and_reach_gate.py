@@ -105,7 +105,12 @@ class SafeMediaProbePlan:
 
 
 def _is_valid_time(val: object) -> bool:
-    return isinstance(val, (int, float)) and not isinstance(val, bool) and math.isfinite(val)
+    if not isinstance(val, (int, float)) or isinstance(val, bool):
+        return False
+    try:
+        return math.isfinite(val)
+    except OverflowError:
+        return False
 
 
 def _validate_range(label: str, start_sec: float, end_sec: float) -> None:
@@ -127,7 +132,7 @@ def audit_stage6_naive_viewer_comprehension(
     ordered_cues = tuple(sorted(cues, key=lambda c: (c.start_sec, c.end_sec, c.cue_id)))
 
     issues: list[ComprehensionIssue] = []
-    defined_terms = {term.upper() for term in glossary_terms} | set(COMMON_KNOWN_ACRONYMS)
+    defined_terms = {t for term in glossary_terms if (t := term.strip().upper())} | set(COMMON_KNOWN_ACRONYMS)
     full_opening_hooks = [
         c for c in ordered_cues if 0.0 <= c.start_sec <= MAX_COLD_OPEN_HOOK_SECONDS and c.has_hook_marker
     ]
@@ -153,7 +158,7 @@ def audit_stage6_naive_viewer_comprehension(
                     )
                 )
         for token in ACRONYM_TOKEN_RE.findall(cue.text):
-            expanded_inline = bool(re.search(rf"\b(?:[A-Za-z0-9-]+\s+){{2,}}\({re.escape(token)}\)", cue.text))
+            expanded_inline = bool(re.search(rf"\b(?:[A-Z][A-Za-z0-9-]*\s+){{2,}}\({re.escape(token)}\)", cue.text))
             if token not in defined_terms and not expanded_inline:
                 issues.append(
                     ComprehensionIssue(
@@ -176,8 +181,12 @@ def detect_script_timeline_drift(
     """Read-only /egm-drift-report classifier between script cues and Remotion/OTIO timeline."""
     if not _is_valid_time(duration_tolerance_sec) or duration_tolerance_sec < 0.0:
         raise ValueError(f"BAD_INPUT:Invalid duration_tolerance_sec: {duration_tolerance_sec}")
+    seen_approved_ids: set[str] = set()
     for cue in approved_cues:
         _validate_range(cue.cue_id, cue.start_sec, cue.end_sec)
+        if cue.cue_id in seen_approved_ids:
+            raise ValueError(f"BAD_INPUT:Duplicate approved cue_id '{cue.cue_id}'.")
+        seen_approved_ids.add(cue.cue_id)
 
     by_id: dict[str, TimelineBeat] = {}
     drifts: list[TimelineDriftRecord] = []
@@ -284,9 +293,17 @@ def _decode_path_bounded(path: str) -> str:
     for _ in range(5):
         nxt = unquote(cur)
         if nxt == cur:
-            break
+            return cur
         cur = nxt
+    if unquote(cur) != cur:
+        raise ValueError("BAD_INPUT:Excessive percent-encoding in URL path.")
     return cur
+
+
+def _is_open_redirect_path(decoded_path: str) -> bool:
+    segments = [seg.split(";", 1)[0].lower() for seg in decoded_path.split("/")]
+    normalized = [seg for seg in segments if seg and seg != "."]
+    return bool(normalized) and normalized[0] == "redirect"
 
 
 def _same_media_family(src_host: str, dst_host: str) -> bool:
@@ -302,9 +319,13 @@ def validate_shortlink_redirect(source_url: str, redirect_target_url: str) -> No
     hosts: list[str] = []
     for candidate in (source_url, redirect_target_url):
         raw = candidate.strip()
-        if not raw or any(ord(ch) < 0x20 or ord(ch) == 0x7F or ch.isspace() for ch in raw):
+        if not raw or any(ord(ch) < 0x20 or 0x7F <= ord(ch) <= 0x9F or ch.isspace() for ch in raw):
             raise ValueError("BAD_INPUT:Control characters or internal whitespace rejected in media URL.")
-        parsed = urlsplit(raw)
+        try:
+            parsed = urlsplit(raw)
+            host_raw = parsed.hostname
+        except ValueError as exc:
+            raise ValueError("BAD_INPUT:Malformed media URL.") from exc
         if parsed.scheme != "https":
             raise ValueError(f"BAD_INPUT:Only https:// media URLs allowed, got '{parsed.scheme}'.")
         if parsed.username is not None or parsed.password is not None:
@@ -315,13 +336,15 @@ def validate_shortlink_redirect(source_url: str, redirect_target_url: str) -> No
             raise ValueError("BAD_INPUT:Invalid URL port.") from exc
         if port not in (None, 443):
             raise ValueError(f"SSRF_BLOCKED:Non-443 port '{port}' rejected.")
-        host = _strip_single_trailing_dot((parsed.hostname or "").lower())
+        host = _strip_single_trailing_dot((host_raw or "").lower())
         if not host or _is_forbidden_ip_or_local_host(host):
             raise ValueError(f"SSRF_BLOCKED:Host '{host}' is private, loopback, or invalid.")
         decoded_path = _decode_path_bounded(parsed.path)
+        if any(ord(ch) < 0x20 or 0x7F <= ord(ch) <= 0x9F for ch in decoded_path):
+            raise ValueError("BAD_INPUT:Encoded control characters rejected in URL path.")
         if "\\" in decoded_path or ".." in decoded_path.split("/"):
             raise ValueError("BAD_INPUT:Dot-segment or backslash path traversal rejected.")
-        if decoded_path.rstrip("/").lower() == "/redirect":
+        if _is_open_redirect_path(decoded_path):
             raise ValueError("SSRF_BLOCKED:Open-redirect endpoint rejected.")
         hosts.append(host)
 
@@ -343,15 +366,17 @@ def select_preferred_subtitle_track(
     """Select metadata-first subtitle track using language match then human -> spoken -> auto priority."""
     if not tracks:
         return None
-    want = preferred_lang.strip().lower() if preferred_lang else None
+    want = preferred_lang.strip().lower().replace("_", "-") if preferred_lang else None
+    want_base = want.split("-", 1)[0] if want else None
 
     def _key(track: Mapping[str, str]) -> tuple[int, int]:
-        lang = str(track.get("lang") or "").strip().lower()
+        lang = str(track.get("lang") or "").strip().lower().replace("_", "-")
+        lang_base = lang.split("-", 1)[0] if lang else ""
         if want is None:
             lang_rank = 0
         elif lang == want:
             lang_rank = 0
-        elif lang.startswith(f"{want}-"):
+        elif want_base and lang_base == want_base:
             lang_rank = 1
         else:
             lang_rank = 2
@@ -371,7 +396,10 @@ def build_safe_media_probe_plan(url: str) -> SafeMediaProbePlan:
     stripped = url.strip()
     if not stripped or stripped.startswith("-"):
         raise ValueError("BAD_INPUT:URL cannot be empty or start with '-'.")
-    host = _strip_single_trailing_dot((urlsplit(stripped).hostname or "").lower())
+    try:
+        host = _strip_single_trailing_dot((urlsplit(stripped).hostname or "").lower())
+    except ValueError as exc:
+        raise ValueError("BAD_INPUT:Malformed media URL.") from exc
     if host not in PINNED_SHORTLINK_TARGETS:
         target = stripped
     elif host == "b23.tv":
@@ -409,9 +437,11 @@ def classify_probe_outcome(http_status: int, body_snippet: str = "") -> str:
     lowered = body_snippet.lower()
     stripped = body_snippet.lstrip()
     looks_json = stripped.startswith("{") or stripped.startswith("[")
-    if http_status == 403 or "whoa there, pardner" in lowered:
+    if http_status == 403:
         return "PLATFORM_BLOCKED"
-    if "verify you are human" in lowered and (http_status == 503 or not looks_json):
+    if ("whoa there, pardner" in lowered or "verify you are human" in lowered) and (
+        http_status == 503 or not looks_json
+    ):
         return "PLATFORM_BLOCKED"
     if 200 <= http_status < 300:
         return "OK"

@@ -38,10 +38,14 @@ class MotionPrimitivesAndPeakGateTests(unittest.TestCase):
         undamp_pos, undamp_vel = prim.evaluate_damped_spring(10.0, from_value=0.0, to_value=1.0, stiffness=1.0, damping=0.0)
         self.assertNotEqual(undamp_vel, 0.0)
         self.assertTrue(math.isfinite(undamp_pos))
-        # Extreme over-damped finite values avoid catastrophic cancellation.
-        ext_pos, _ = prim.evaluate_damped_spring(0.1, from_value=0.0, to_value=1.0, stiffness=1.0, damping=1e12, mass=1.0)
+        # Extreme over-damped finite values avoid catastrophic cancellation in c2 and velocity.
+        ext_pos, ext_vel = prim.evaluate_damped_spring(1e-10, from_value=0.0, to_value=1.0, stiffness=1.0, damping=1e10, mass=1.0)
         self.assertTrue(math.isfinite(ext_pos))
-        for bad in (math.nan, math.inf, -1.0, True):
+        self.assertAlmostEqual(ext_vel, 1e-10 * (1.0 - math.exp(-1.0)), delta=1e-16)
+        # Huge finite t_sec in critically damped branch returns exact rest state (not NaN).
+        huge_pos, huge_vel = prim.evaluate_damped_spring(1e300, from_value=0.0, to_value=2.0, stiffness=100.0, damping=20.0, mass=1.0)
+        self.assertEqual((huge_pos, huge_vel), (2.0, 0.0))
+        for bad in (math.nan, math.inf, -1.0, True, 10**400):
             with self.assertRaises(ValueError):
                 prim.evaluate_damped_spring(bad)  # type: ignore[arg-type]
 
@@ -113,11 +117,13 @@ class MotionPrimitivesAndPeakGateTests(unittest.TestCase):
 
             sym_wav = pathlib.Path(tmp) / "sym.wav"
             os.symlink(wav_file, sym_wav)
-            with self.assertRaises(OSError):
+            with self.assertRaises(ValueError):
                 prim.extract_pcm16_wav_peaks(sym_wav, bucket_count=4)
 
             with self.assertRaises(ValueError):
                 prim.extract_pcm16_wav_peaks(wav_file, bucket_count=True)  # type: ignore[arg-type]
+            with self.assertRaises(ValueError):
+                prim.extract_pcm16_wav_peaks(wav_file, max_true_peak_dbtp=10**400)  # type: ignore[arg-type]
 
 
 if __name__ == "__main__":

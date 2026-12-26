@@ -34,6 +34,7 @@ from icm_episode_bundle_gate import (  # noqa: E402
     _fold_keep_out,
     _has_symlink_ancestor,
     _read_utf8_nofollow,
+    check_keep_out,
     normalize_bilingual,
 )
 
@@ -51,8 +52,9 @@ WIKI_PILLARS: tuple[str, ...] = (
     "04_decisions",
 )
 
-_SAFE_REL_PART = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._-]{0,127}$")
-_LOWER_HEX_64 = re.compile(r"^[0-9a-f]{64}$")
+_SAFE_REL_PART = re.compile(r"\A[A-Za-z0-9][A-Za-z0-9._-]{0,127}\Z")
+_SAFE_CLAIM_ID = re.compile(r"\A[A-Za-z0-9][A-Za-z0-9._-]{0,127}\Z")
+_LOWER_HEX_64 = re.compile(r"\A[0-9a-f]{64}\Z")
 _EXTRA_NEGATIONS = frozenset({"zero"})
 
 
@@ -133,24 +135,9 @@ def ensure_bundle_layout(bundle_root: str | Path) -> dict[str, Path]:
     paths: dict[str, Path] = {}
     for rel in (*ICM_STAGES, *WIKI_PILLARS):
         parts = rel.split("/")
-        target = root / rel
-        cur = root
-        for part in parts:
-            cur = cur / part
-            try:
-                st = os.lstat(cur)
-            except OSError as exc:
-                if exc.errno == errno.ENOENT:
-                    break
-                if exc.errno == errno.ENOTDIR:
-                    raise WikiBundleError("NON_DIRECTORY_COMPONENT", f"Non-directory path component: {cur}") from exc
-                raise
-            if stat.S_ISLNK(st.st_mode):
-                raise WikiBundleError("SYMLINK_TARGET_FORBIDDEN", f"Refusing symlink path component: {cur}")
-            if not stat.S_ISDIR(st.st_mode):
-                raise WikiBundleError("NON_DIRECTORY_COMPONENT", f"Expected directory component: {cur}")
-        target.mkdir(parents=True, exist_ok=True)
-        paths[rel] = target
+        fd = _ensure_dir_chain_from_anchor(root / rel)
+        os.close(fd)
+        paths[rel] = root / rel
     return paths
 
 
@@ -158,8 +145,14 @@ def load_keep_out_terms(keep_out_path: str | Path) -> list[str]:
     """Read non-comment keep-out terms safely (no symlink, regular file, size-capped)."""
     path = Path(keep_out_path)
     _assert_no_symlink_root(path)
-    if not path.exists() and not path.is_symlink():
-        return []
+    try:
+        os.lstat(path)
+    except OSError as exc:
+        if exc.errno == errno.ENOENT:
+            return []
+        if exc.errno == errno.ENOTDIR:
+            raise WikiBundleError("NON_DIRECTORY_COMPONENT", f"Non-directory path component: {path}") from exc
+        raise
     text, err = _read_utf8_nofollow(path)
     if err is not None:
         raise WikiBundleError(err, f"Cannot safely read keep-out file: {path}")
@@ -175,13 +168,10 @@ def load_keep_out_terms(keep_out_path: str | Path) -> list[str]:
 
 
 def _find_keep_out_hits(text: str, keep_out_terms: Sequence[str]) -> list[str]:
-    folded_text = _fold_keep_out(text)
-    hits: list[str] = []
-    for term in keep_out_terms:
-        norm = _fold_keep_out(term)
-        if norm and norm in folded_text:
-            hits.append(f"KEEP_OUT_TERM_HIT:{norm}")
-    return hits
+    phrases = [norm for term in keep_out_terms if (norm := _fold_keep_out(term))]
+    if not phrases:
+        return []
+    return [f"KEEP_OUT_TERM_HIT:{issue.message}" for issue in check_keep_out(text, phrases)]
 
 
 def _claim_negations(text: str) -> set[str]:
@@ -239,23 +229,48 @@ def _open_dir_nofollow(parent_fd: int | None, name: str, *, create: bool) -> int
         raise
 
 
+def _ensure_dir_chain_from_anchor(directory: Path) -> int:
+    """Open/create `directory` walking from anchor via O_DIRECTORY | O_NOFOLLOW dir_fd chain."""
+    abs_dir = directory if directory.is_absolute() else (Path.cwd() / directory)
+    _assert_no_symlink_root(abs_dir)
+    anchor = abs_dir.anchor or "/"
+    parts = [p for p in abs_dir.parts[1:] if p]
+    if any(p in (".", "..") for p in parts):
+        raise WikiBundleError("ASSET_PATH_UNSAFE", f"Unsafe directory segment in: {abs_dir}")
+    cur_fd = _open_dir_nofollow(None, anchor, create=False)
+    try:
+        for part in parts:
+            nxt_fd = _open_dir_nofollow(cur_fd, part, create=True)
+            os.close(cur_fd)
+            cur_fd = nxt_fd
+    except BaseException:
+        os.close(cur_fd)
+        raise
+    return cur_fd
+
+
 def _open_parent_dir_fd(dest: Path, *, trusted_root: Path | None = None) -> tuple[int, str]:
-    """Open dest.parent via O_DIRECTORY | O_NOFOLLOW dir_fd chain (creates missing dirs)."""
+    """Open dest.parent via O_DIRECTORY | O_NOFOLLOW dir_fd chain (rejects traversal outside root)."""
     abs_dest = dest if dest.is_absolute() else (Path.cwd() / dest)
+    if any(p in (".", "..") for p in abs_dest.parts):
+        raise WikiBundleError("ASSET_PATH_UNSAFE", f"Refusing dot-segment path: {dest}")
     _assert_no_symlink_root(abs_dest.parent)
     if trusted_root is not None:
         abs_root = trusted_root if trusted_root.is_absolute() else (Path.cwd() / trusted_root)
-        _assert_no_symlink_root(abs_root)
-        rel = abs_dest.relative_to(abs_root)
-        abs_root.mkdir(parents=True, exist_ok=True)
-        base_fd = _open_dir_nofollow(None, str(abs_root), create=False)
+        if any(p in (".", "..") for p in abs_root.parts):
+            raise WikiBundleError("ASSET_PATH_UNSAFE", f"Refusing dot-segment root: {trusted_root}")
+        try:
+            rel = abs_dest.relative_to(abs_root)
+        except ValueError as exc:
+            raise WikiBundleError("ASSET_PATH_UNSAFE", f"Target escapes trusted root: {dest}") from exc
+        if not rel.parts or any(not p or p in (".", "..") for p in rel.parts):
+            raise WikiBundleError("ASSET_PATH_UNSAFE", f"Unsafe relative target: {dest}")
+        cur_fd = _ensure_dir_chain_from_anchor(abs_root)
         walk_parts = rel.parts[:-1]
     else:
-        abs_dest.parent.mkdir(parents=True, exist_ok=True)
-        base_fd = _open_dir_nofollow(None, str(abs_dest.parent), create=False)
+        cur_fd = _ensure_dir_chain_from_anchor(abs_dest.parent)
         walk_parts = ()
 
-    cur_fd = base_fd
     try:
         for part in walk_parts:
             nxt_fd = _open_dir_nofollow(cur_fd, part, create=True)
@@ -287,12 +302,15 @@ def write_if_bytes_changed(target: str | Path, payload: bytes, *, trusted_root: 
                     raise WikiBundleError("NON_REGULAR_TARGET", f"Refusing non-regular target: {dest}")
                 if st.st_size == len(payload):
                     chunks: list[bytes] = []
-                    while True:
-                        buf = os.read(rfd, 65536)
+                    total = 0
+                    limit = len(payload) + 1
+                    while total < limit:
+                        buf = os.read(rfd, min(65536, limit - total))
                         if not buf:
                             break
                         chunks.append(buf)
-                    if b"".join(chunks) == payload:
+                        total += len(buf)
+                    if total == len(payload) and b"".join(chunks) == payload:
                         return False
             finally:
                 os.close(rfd)
@@ -319,6 +337,10 @@ def write_if_bytes_changed(target: str | Path, payload: bytes, *, trusted_root: 
         os.close(wfd)
         try:
             os.replace(tmp_name, leaf, src_dir_fd=dir_fd, dst_dir_fd=dir_fd)
+            try:
+                os.fsync(dir_fd)
+            except OSError:
+                pass
         except BaseException:
             try:
                 os.unlink(tmp_name, dir_fd=dir_fd)
@@ -331,11 +353,19 @@ def write_if_bytes_changed(target: str | Path, payload: bytes, *, trusted_root: 
 
 
 def _resolve_safe_rel(root: Path, rel_path: str) -> tuple[Path, tuple[str, ...]]:
-    if not rel_path or "\x00" in rel_path or "\\" in rel_path or rel_path.startswith("/") or rel_path.endswith("/"):
+    if (
+        not rel_path
+        or "\x00" in rel_path
+        or "\n" in rel_path
+        or "\r" in rel_path
+        or "\\" in rel_path
+        or rel_path.startswith("/")
+        or rel_path.endswith("/")
+    ):
         raise WikiBundleError("ASSET_PATH_UNSAFE", f"Unsafe path: {rel_path!r}")
     parts = tuple(rel_path.split("/"))
     for part in parts:
-        if not part or part in (".", "..") or not _SAFE_REL_PART.match(part):
+        if not part or part in (".", "..") or not _SAFE_REL_PART.fullmatch(part):
             raise WikiBundleError("ASSET_PATH_UNSAFE", f"Unsafe path segment: {part!r}")
     _assert_parent_dirs_and_leaf(root, parts)
     return root.joinpath(*parts), parts
@@ -371,7 +401,7 @@ def project_mcp_assets_fuse_free(
         digest = asset.expected_sha256.lower()
         if digest.startswith("sha256:"):
             digest = digest[len("sha256:") :]
-        if not _LOWER_HEX_64.match(digest):
+        if not _LOWER_HEX_64.fullmatch(digest):
             raise WikiBundleError("ASSET_DIGEST_INVALID", f"{asset.logical_id}: invalid sha256 digest")
         actual = sha256_hex(asset.payload)
         if actual != digest:
@@ -384,7 +414,7 @@ def project_mcp_assets_fuse_free(
         validated.append((dest, asset.payload))
     _assert_no_prefix_collisions(rel_tuples)
 
-    root.mkdir(parents=True, exist_ok=True)
+    os.close(_ensure_dir_chain_from_anchor(root))
     written: list[Path] = []
     cached: list[Path] = []
     for dest, payload in validated:
@@ -416,7 +446,7 @@ def compile_wiki_bundle(
     for name, text in sorted(raw_sources.items()):
         _assert_no_symlink_components(root, ("sources", "raw"))
         dest, parts = _resolve_safe_rel(root / "sources/raw", name)
-        hits = _find_keep_out_hits(text, keep_out_terms)
+        hits = _find_keep_out_hits(f"{name}\n{text}", keep_out_terms)
         if hits:
             raise WikiBundleError("KEEP_OUT_TERM_HIT", f"raw source {name!r}: {hits}")
         all_rel_tuples.append(("sources", "raw", *parts))
@@ -426,9 +456,14 @@ def compile_wiki_bundle(
     seen_claim_ids: set[str] = set()
     claim_lines = ["# Verified Claims\n"]
     for claim in sorted(claims, key=lambda c: c.claim_id):
+        if not _SAFE_CLAIM_ID.fullmatch(claim.claim_id):
+            raise WikiBundleError("INVALID_CLAIM_ID", f"Unsafe claim_id: {claim.claim_id!r}")
         if claim.claim_id in seen_claim_ids:
             raise WikiBundleError("DUPLICATE_CLAIM_ID", f"Duplicate claim_id: {claim.claim_id}")
         seen_claim_ids.add(claim.claim_id)
+        id_hits = _find_keep_out_hits(claim.claim_id, keep_out_terms)
+        if id_hits:
+            raise WikiBundleError("KEEP_OUT_TERM_HIT", f"claim_id {claim.claim_id!r}: {id_hits}")
         if claim.source_name not in raw_sources:
             violations[claim.claim_id] = ["CLAIM_SOURCE_MISSING"]
             continue
@@ -451,12 +486,13 @@ def compile_wiki_bundle(
         _assert_no_symlink_components(root, (pillar,))
         for note_name, body in sorted(notes.items()):
             dest, parts = _resolve_safe_rel(root / pillar, note_name)
-            hits = _find_keep_out_hits(body, keep_out_terms)
+            hits = _find_keep_out_hits(f"{note_name}\n{body}", keep_out_terms)
             if hits:
                 raise WikiBundleError("KEEP_OUT_TERM_HIT", f"pillar note {pillar}/{note_name!r}: {hits}")
             all_rel_tuples.append((pillar, *parts))
             note_targets.append((dest, body.encode("utf-8")))
 
+    _assert_parent_dirs_and_leaf(root, ("claims", "claims.md"))
     all_rel_tuples.append(("claims", "claims.md"))
     _assert_no_prefix_collisions(all_rel_tuples)
 

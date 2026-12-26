@@ -27,7 +27,7 @@ class SegStudioComprehensionAndReachTests(unittest.TestCase):
         cues = (
             ScriptCue("c1", 0.0, 2.5, "As we saw earlier, XZRQ speeds up every run. STOP waiting.", has_hook_marker=False),
             ScriptCue("c2", 2.5, 4.0, "Zero-Overhead Engine (ZOE) works."),
-            ScriptCue("c3", 4.0, 5.0, "Unexpanded (ABCD) still warns."),
+            ScriptCue("c3", 4.0, 5.0, "we ran the (ABCD) now."),
         )
         issues = audit_stage6_naive_viewer_comprehension(cues)
         codes = {item.code for item in issues}
@@ -62,6 +62,8 @@ class SegStudioComprehensionAndReachTests(unittest.TestCase):
         self.assertIn(("c4", "UNEXPLAINED_CAPTION_DRIFT"), drifts)
         self.assertIn(("c4", "DUPLICATE_TIMELINE_BEAT"), drifts)
         self.assertIn(("extra", "UNSCRIPTED_TIMELINE_BEAT"), drifts)
+        with self.assertRaisesRegex(ValueError, "BAD_INPUT"):
+            detect_script_timeline_drift([cues[0], cues[0]], beats)
 
     def test_shortlink_ssrf_and_flag_injection_are_rejected(self) -> None:
         for src, dst, err in (
@@ -79,6 +81,11 @@ class SegStudioComprehensionAndReachTests(unittest.TestCase):
             ("https://www.youtube.com/%2e%2e/admin", "https://www.youtube.com/watch?v=1", "BAD_INPUT"),
             ("https://www.youtube.com/%252e%252e/admin", "https://www.youtube.com/watch?v=1", "BAD_INPUT"),
             ("https://www.youtube.com/..%5cadmin", "https://www.youtube.com/watch?v=1", "BAD_INPUT"),
+            ("https://www.youtube.com/%25252525252e%25252525252e/admin", "https://www.youtube.com/watch?v=1", "BAD_INPUT"),
+            ("https://www.youtube.com//redirect?q=http://127.0.0.1", "https://www.youtube.com/watch?v=1", "SSRF_BLOCKED"),
+            ("https://www.youtube.com/./redirect;foo", "https://www.youtube.com/watch?v=1", "SSRF_BLOCKED"),
+            ("https://www.youtube.com/watch%00?v=1", "https://www.youtube.com/watch?v=1", "BAD_INPUT"),
+            ("https://www.youtube.com/watch\x85?v=1", "https://www.youtube.com/watch?v=1", "BAD_INPUT"),
         ):
             with self.assertRaisesRegex(ValueError, err):
                 validate_shortlink_redirect(src, dst)
@@ -128,6 +135,7 @@ class SegStudioComprehensionAndReachTests(unittest.TestCase):
         self.assertEqual(classify_probe_outcome(429), "RATE_LIMITED")
         self.assertEqual(classify_probe_outcome(403), "PLATFORM_BLOCKED")
         self.assertEqual(classify_probe_outcome(200, "Whoa there, pardner!"), "PLATFORM_BLOCKED")
+        self.assertEqual(classify_probe_outcome(200, '{"title":"Whoa there, pardner!"}'), "OK")
         self.assertEqual(classify_probe_outcome(200, "<html>verify you are human</html>"), "PLATFORM_BLOCKED")
         self.assertEqual(classify_probe_outcome(200, '{"title":"How to verify you are human"}'), "OK")
         self.assertEqual(classify_probe_outcome(200, '{"id":"ok"}'), "OK")
