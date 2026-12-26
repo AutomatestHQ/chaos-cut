@@ -507,13 +507,10 @@ def check_mode_stack(mode: str, stack: str) -> None:
 
 
 def build_presenter_4node_grade_vf() -> str:
-    """Return canonical 0/0 10/16-bit 4-node FFmpeg grade chain targeting 118..123 deg skin hue (delegates to selfie_cam_restore)."""
-    scr_dir = str(Path(__file__).resolve().parents[2] / "skills/selfie-cam-restore/scripts")
-    if scr_dir not in sys.path:
-        sys.path.insert(0, scr_dir)
-    import selfie_cam_restore as scr_mod  # noqa: E402
+    """Return canonical 0/0 10/16-bit 4-node FFmpeg grade chain targeting 118..123 deg skin hue (delegates to episode_dag_runner)."""
+    from episode_dag_runner import build_presenter_4node_grade_vf as _build_grade_vf  # noqa: E402
 
-    return scr_mod.build_4node_grade_vf(include_finish=False)
+    return _build_grade_vf()
 
 
 def main(argv: list[str] | None = None) -> int:

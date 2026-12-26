@@ -356,6 +356,155 @@ class TestCaliberBrand(unittest.TestCase):
             self.assertFalse(any("strip-dark.svg" in f for f in findings), findings)
             self.assertFalse(any("zero-dark.svg" in f for f in findings), findings)
 
+    def test_rejects_legacy_rgb_triples_and_invalid_json_in_templates_and_brand(self) -> None:
+        with tempfile.TemporaryDirectory() as td:
+            root = Path(td)
+            _copy_brand_subset(root)
+            kit_dir = root / "skills" / "brand-kit-manifest" / "templates"
+            kit_dir.mkdir(parents=True)
+            (kit_dir / "valid-plate.json").write_text(
+                json.dumps({"colors": {"captionPlateRgb": [17, 17, 17], "bg": "#0F172A"}}),
+                encoding="utf-8",
+            )
+            (kit_dir / "legacy-rgb.json").write_text(
+                json.dumps(
+                    {
+                        "colors": {
+                            "bgRgb": [6, 8, 13],
+                            "accentObj": {"r": 0, "g": 96, "b": 168},
+                            "bg": "16, 20, 28",
+                            "swatches": [[0, 38, 63, 255]],
+                            "hugeInt": 10**400,
+                        }
+                    }
+                ),
+                encoding="utf-8",
+            )
+            (kit_dir / "deep.json").write_text("{" + '"a":' * 1500 + "1" + "}" * 1500, encoding="utf-8")
+            (kit_dir / "broken.json").write_text("{not-json", encoding="utf-8")
+            unlisted_fp = root / "shared" / "brand-logos" / "first-party" / "chaoscut" / "unlisted-dark.svg"
+            unlisted_fp.write_text(
+                '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100">'
+                '<style>.a, .b { width: 100%; height: 100%; fill: #00335C }</style>'
+                '<rect class="b"/><script>alert(1)</script><path fill="#005596" d="M 0 0 H 10 Z"/>'
+                '<g fill="#00335C"><rect width="100" height="100" fill="none"/></g></svg>',
+                encoding="utf-8",
+            )
+            (kit_dir / "huge-func.json").write_text(
+                json.dumps({"colors": {"x": "rgb(" + "9" * 400 + ", 0, 0) hsl(" + "9" * 400 + ", 50%, 50%)", "arbitrary": [6, 8, 13]}}),
+                encoding="utf-8",
+            )
+            none_svg = root / "shared" / "brand-logos" / "none-dark.svg"
+            none_svg.write_text(
+                '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100">'
+                '<g fill="#00335C"><rect width="100" height="100" fill="none"/></g></svg>',
+                encoding="utf-8",
+            )
+            bj = root / "shared" / "brand" / "brand.json"
+            data = json.loads(bj.read_text(encoding="utf-8"))
+            data["colors"]["legacyTripleRgb"] = [255, 59, 77]
+            bj.write_text(json.dumps(data), encoding="utf-8")
+
+            findings = caliber_mod.audit_caliber_brand(root)
+            self.assertFalse(any("valid-plate.json" in f for f in findings), findings)
+            self.assertFalse(any("none-dark.svg" in f for f in findings), findings)
+            self.assertTrue(
+                any(
+                    "legacy-rgb.json: banned legacy hex(es)" in f
+                    and all(hx in f for hx in ("#00263F", "#0060A8", "#06080D", "#10141C"))
+                    for f in findings
+                ),
+                findings,
+            )
+            self.assertTrue(any("huge-func.json: banned legacy hex(es) ['#06080D']" in f for f in findings), findings)
+            self.assertTrue(any("deep.json: invalid JSON" in f for f in findings), findings)
+            self.assertTrue(any("registry: unlisted first-party SVG" in f for f in findings), findings)
+            self.assertTrue(any("unlisted-dark.svg: forbidden SVG element <script>" in f for f in findings), findings)
+            self.assertTrue(any("unlisted-dark.svg: forbidden Krypton Sapphire" in f for f in findings), findings)
+            self.assertTrue(any("unlisted-dark.svg: full dark-mode background slab uses #00335C" in f for f in findings), findings)
+            self.assertTrue(any("broken.json: invalid JSON" in f for f in findings), findings)
+            self.assertTrue(any("shared/brand/brand.json: banned legacy hex #FF3B4D" in f for f in findings), findings)
+
+            pal_p = root / "docs" / "brand" / "palette.json"
+            pal_p.unlink()
+            pal_p.symlink_to(kit_dir / "valid-plate.json")
+            self.assertTrue(any("docs/brand/palette.json: symlink forbidden" in f for f in caliber_mod.audit_caliber_brand(root)))
+
+            bj.unlink()
+            bj.symlink_to(kit_dir / "valid-plate.json")
+            self.assertTrue(any("shared/brand/brand.json: symlink forbidden" in f for f in caliber_mod.audit_caliber_brand(root)))
+
+    def test_shaft_lockup_dark_subtitle_and_bad_emphasis_meet_wcag_aa(self) -> None:
+        import xml.etree.ElementTree as ET
+
+        svg_text = (
+            REPO_ROOT / "shared" / "brand-logos" / "first-party" / "shaft-engine" / "shaft-lockup-dark.svg"
+        ).read_text(encoding="utf-8")
+        tree = ET.fromstring(svg_text)
+        sub_elems = [
+            el for el in tree.iter()
+            if el.tag.rsplit("}", 1)[-1] == "text" and (el.text or "").strip() == "TEST AUTOMATION ENGINE"
+        ]
+        self.assertEqual(len(sub_elems), 1)
+        self.assertEqual(sub_elems[0].attrib.get("fill"), "#CBD5E1")
+
+        def _contrast(fg: str, bg: str) -> float:
+            def _lum(hx: str) -> float:
+                h = hx.lstrip("#")
+                ch = [int(h[i : i + 2], 16) / 255.0 for i in (0, 2, 4)]
+                lin = [c / 12.92 if c <= 0.04045 else ((c + 0.055) / 1.055) ** 2.4 for c in ch]
+                return 0.2126 * lin[0] + 0.7152 * lin[1] + 0.0722 * lin[2]
+
+            la, lb = _lum(fg), _lum(bg)
+            return (max(la, lb) + 0.05) / (min(la, lb) + 0.05)
+
+        self.assertGreaterEqual(_contrast("#CBD5E1", "#0F172A"), 7.0)
+        for name in ("brand-kit.example.json", "brand-kit.automatest.example.json", "brand-kit.retro.example.json"):
+            kit = json.loads((REPO_ROOT / "skills" / "brand-kit-manifest" / "templates" / name).read_text(encoding="utf-8"))
+            bad_hex = kit["colors"]["emphasis"]["bad"]
+            self.assertGreaterEqual(_contrast(bad_hex, kit["colors"]["surface"]), 4.5, name)
+            self.assertGreaterEqual(_contrast(bad_hex, kit["colors"]["bg"]), 4.5, name)
+
+    def test_shared_scripts_have_no_import_cycles(self) -> None:
+        import ast
+
+        scripts_dir = REPO_ROOT / "shared" / "scripts"
+        py_files = {p.stem: p for p in scripts_dir.glob("*.py") if p.stem != "__init__"}
+        graph: dict[str, set[str]] = {}
+        for name, path in py_files.items():
+            tree = ast.parse(path.read_text(encoding="utf-8"), filename=str(path))
+            deps: set[str] = set()
+            for node in ast.walk(tree):
+                if isinstance(node, ast.Import):
+                    for alias in node.names:
+                        top = alias.name.split(".")[0]
+                        if top in py_files and top != name:
+                            deps.add(top)
+                elif isinstance(node, ast.ImportFrom) and node.module:
+                    top = node.module.split(".")[0]
+                    if top in py_files and top != name:
+                        deps.add(top)
+            graph[name] = deps
+        cycles: list[list[str]] = []
+        visiting: list[str] = []
+        visited: set[str] = set()
+
+        def _dfs(node: str) -> None:
+            if node in visiting:
+                cycles.append(visiting[visiting.index(node) :] + [node])
+                return
+            if node in visited:
+                return
+            visiting.append(node)
+            for dep in sorted(graph.get(node, ())):
+                _dfs(dep)
+            visiting.pop()
+            visited.add(node)
+
+        for mod in sorted(graph):
+            _dfs(mod)
+        self.assertEqual(cycles, [], f"Import cycles found in shared/scripts: {cycles}")
+
 
 if __name__ == "__main__":
     unittest.main()

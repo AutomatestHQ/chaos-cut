@@ -18,6 +18,8 @@ import os
 from pathlib import Path
 from typing import Any
 
+from brand_overlay_paths import _safe_contained, expand_overlay_entry, overlay_path_entries
+
 REPO_ROOT = Path(__file__).resolve().parents[2]
 NEUTRAL_BRAND_JSON = REPO_ROOT / "shared" / "brand" / "brand.json"
 
@@ -25,45 +27,6 @@ _AUTOMATEST_BRAIN = ("AUTOMATEST_BRAIN_DIR", Path("brand") / "automatest")
 
 # brand ids that name the same brand
 _BRAND_ALIASES = {"omg": "retro", "retro": "retro", "automatest": "automatest"}
-
-
-def expand_overlay_entry(path: Path) -> list[Path]:
-    """Expand an overlay directory or a brain repo root containing brand/<slug>/ subdirs."""
-    p = path.expanduser()
-    if not p.is_dir() or p.is_symlink():
-        return []
-    resolved = p.resolve()
-    if (resolved / "brand-kit.json").is_file() or (resolved / "brand.json").is_file():
-        return [resolved]
-    brand_parent = resolved / "brand"
-    if brand_parent.is_dir() and not brand_parent.is_symlink():
-        subdirs = [
-            sub.resolve()
-            for sub in sorted(brand_parent.iterdir())
-            if sub.is_dir() and not sub.is_symlink()
-        ]
-        kit_subdirs = [
-            sub for sub in subdirs
-            if (sub / "brand-kit.json").is_file() or (sub / "brand.json").is_file()
-        ]
-        if kit_subdirs:
-            return kit_subdirs
-        if subdirs:
-            return subdirs
-    return [resolved]
-
-
-def overlay_path_entries() -> list[Path]:
-    """Return existing overlay directories listed in CHAOSCUT_BRAND_OVERLAY_PATH."""
-    out: list[Path] = []
-    for part in os.environ.get("CHAOSCUT_BRAND_OVERLAY_PATH", "").split(os.pathsep):
-        part = part.strip()
-        if not part:
-            continue
-        for cand in expand_overlay_entry(Path(part)):
-            if cand not in out:
-                out.append(cand)
-    return out
 
 
 def _norm_brand(value: str) -> str:
@@ -106,6 +69,7 @@ def resolve_overlay_dir(brand_id: str | None = None) -> Path | None:
                 for cand in expanded:
                     if want in overlay_brand_names(cand):
                         return cand
+                return None
             return expanded[0]
 
     entries = overlay_path_entries()
@@ -143,11 +107,15 @@ def load_brand_kit(brand_id: str | None = None) -> dict[str, Any]:
     if overlay is not None:
         for filename in ("brand-kit.json", "brand.json"):
             candidate = overlay / filename
-            if candidate.is_file():
+            if candidate.is_file() and not candidate.is_symlink():
                 data = json.loads(candidate.read_text(encoding="utf-8"))
+                if not isinstance(data, dict):
+                    raise ValueError(f"Brand kit root must be an object: {candidate}")
                 data["_overlay_source"] = str(candidate)
                 return data
     data = json.loads(NEUTRAL_BRAND_JSON.read_text(encoding="utf-8"))
+    if not isinstance(data, dict):
+        raise ValueError(f"Neutral brand config must be an object: {NEUTRAL_BRAND_JSON}")
     data["_overlay_source"] = "neutral-default"
     return data
 
@@ -156,10 +124,16 @@ def resolve_asset(rel_path: str, brand_id: str | None = None) -> Path | None:
     """Resolve an asset path from the active overlay first, then the public repo."""
     overlay = resolve_overlay_dir(brand_id)
     if overlay is not None:
-        candidate = overlay / rel_path
+        try:
+            candidate = _safe_contained(overlay, rel_path)
+        except ValueError:
+            return None
         if candidate.exists():
             return candidate
-    fallback = REPO_ROOT / rel_path
+    try:
+        fallback = _safe_contained(REPO_ROOT, rel_path)
+    except ValueError:
+        return None
     return fallback if fallback.exists() else None
 
 
@@ -230,7 +204,10 @@ def main(argv: list[str] | None = None) -> int:
         if hit is None:
             import brand_overlay_paths
 
-            cand = brand_overlay_paths.legacy_path(args.resolve)
+            try:
+                cand = brand_overlay_paths.legacy_path(args.resolve)
+            except ValueError:
+                return 1
             if cand.exists():
                 hit = cand
         if hit is not None:

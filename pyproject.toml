@@ -94,6 +94,8 @@ py-modules = [
   "check_bgm_stems",
   "validate_episode_pack_completeness",
   "stage_contract", "production_loop",
+  "brief_to_mp4_contract_gate",
+  "rehook_engine",
   "creative_move_gate",
   "cv_bt709",
   "icm_episode_bundle_gate",

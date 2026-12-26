@@ -21,6 +21,7 @@ import argparse
 import colorsys
 import hashlib
 import json
+import math
 import re
 import struct
 import sys
@@ -90,16 +91,26 @@ _SMIL_TAGS = frozenset({"animate", "animatetransform", "animatemotion", "set"})
 _FORBIDDEN_URI_SCHEMES = ("javascript:", "vbscript:", "data:", "http://", "https://")
 _WS_CTRL_RE = re.compile(r"[\s\x00-\x1f]+")
 _HEX_RE = re.compile(r"(?<![0-9A-Za-z])#([0-9A-Fa-f]{8}|[0-9A-Fa-f]{6}|[0-9A-Fa-f]{3})(?![0-9A-Za-z])")
-_RGB_RE = re.compile(r"rgba?\(\s*(\d+(?:\.\d+)?%?)(?:,\s*|\s+)(\d+(?:\.\d+)?%?)(?:,\s*|\s+)(\d+(?:\.\d+)?%?)(?:[^)]*)\)", re.I)
-_HSL_RE = re.compile(r"hsla?\(\s*(\d+(?:\.\d+)?)(?:deg)?(?:,\s*|\s+)(\d+(?:\.\d+)?)%(?:,\s*|\s+)(\d+(?:\.\d+)?)%(?:[^)]*)\)", re.I)
-_CSS_CLASS_RULE_RE = re.compile(r"\.([A-Za-z_][A-Za-z0-9_-]*)\s*\{([^}]*)\}")
+_RGB_RE = re.compile(r"rgba?\(\s*(\d+(?:\.\d+)?%?)(?:\s*,\s*|\s+)(\d+(?:\.\d+)?%?)(?:\s*,\s*|\s+)(\d+(?:\.\d+)?%?)(?:[^)]*)\)", re.I)
+_RGB_KEY_RE = re.compile(
+    r"(?:rgb|colou?r|plate|bg|background|surface|line|border|primary|secondary|accent|fill|stroke|ink|text|shadow|gold|hot|bad|good|info|glow|swatch|palette|stop|gradient|canvas|panel|theme|tint|overlay|badge|pill|card|dark|light|tone|shade)",
+    re.I,
+)
+_RGB_CSV_RE = re.compile(r"^\s*(\d+(?:\.\d+)?)\s*,\s*(\d+(?:\.\d+)?)\s*,\s*(\d+(?:\.\d+)?)(?:\s*,\s*\d+(?:\.\d+)?)?\s*$")
+_HSL_RE = re.compile(r"hsla?\(\s*(\d+(?:\.\d+)?)(?:deg)?(?:\s*,\s*|\s+)(\d+(?:\.\d+)?)%(?:\s*,\s*|\s+)(\d+(?:\.\d+)?)%(?:[^)]*)\)", re.I)
+_CSS_RULE_RE = re.compile(r"([^{}]+)\{([^}]*)\}")
 _CSS_DECL_RE = re.compile(r"\b(width|height|fill)\s*:\s*([^;]+)", re.I)
 _MEDIA_PRM_RE = re.compile(r"@media\s*\(\s*prefers-reduced-motion\s*:\s*no-preference\s*\)\s*\{", re.I)
 _CSS_ANIM_RE = re.compile(r"(?:@keyframes\b|\banimation(?:-name)?\s*:)", re.I)
 
 
-def _chan(token: str) -> int:
-    val = float(token[:-1]) * 2.55 if token.endswith("%") else float(token)
+def _chan(token: str) -> int | None:
+    try:
+        val = float(token[:-1]) * 2.55 if token.endswith("%") else float(token)
+    except (ValueError, OverflowError):
+        return None
+    if not math.isfinite(val):
+        return None
     return max(0, min(255, int(round(val))))
 
 
@@ -113,14 +124,65 @@ def _extract_colors(text: str) -> set[str]:
             h = h[:6]
         out.add(f"#{h}")
     for m in _RGB_RE.finditer(text):
-        r, g, b = (_chan(m.group(i)) for i in (1, 2, 3))
-        out.add(f"#{r:02X}{g:02X}{b:02X}")
+        chans = [_chan(m.group(i)) for i in (1, 2, 3)]
+        if all(c is not None for c in chans):
+            out.add(f"#{chans[0]:02X}{chans[1]:02X}{chans[2]:02X}")
     for m in _HSL_RE.finditer(text):
-        hue = (float(m.group(1)) % 360.0) / 360.0
-        sat = max(0.0, min(1.0, float(m.group(2)) / 100.0))
-        lit = max(0.0, min(1.0, float(m.group(3)) / 100.0))
+        try:
+            h_raw, s_raw, l_raw = (float(m.group(i)) for i in (1, 2, 3))
+        except (ValueError, OverflowError):
+            continue
+        if not (math.isfinite(h_raw) and math.isfinite(s_raw) and math.isfinite(l_raw)):
+            continue
+        hue = (h_raw % 360.0) / 360.0
+        sat = max(0.0, min(1.0, s_raw / 100.0))
+        lit = max(0.0, min(1.0, l_raw / 100.0))
         r, g, b = colorsys.hls_to_rgb(hue, lit, sat)
         out.add(f"#{int(round(r * 255)):02X}{int(round(g * 255)):02X}{int(round(b * 255)):02X}")
+    return out
+
+
+def _rgb_byte(val: object) -> int | None:
+    if isinstance(val, bool) or not isinstance(val, (int, float)):
+        return None
+    try:
+        fval = float(val)
+    except OverflowError:
+        return None
+    if not (math.isfinite(fval) and 0.0 <= fval <= 255.0):
+        return None
+    return int(round(fval))
+
+
+def _extract_json_rgb_colors(obj: object, parent_key: str = "", *, in_color_tree: bool = False) -> set[str]:
+    """Extract hex colors from JSON numeric RGB/RGBA triples, {r,g,b} maps, and CSV RGB strings."""
+    out: set[str] = set()
+    if isinstance(obj, dict):
+        keys_l = {str(k).lower(): k for k in obj}
+        if set(keys_l) in ({"r", "g", "b"}, {"r", "g", "b", "a"}):
+            rb, gb, bb = (_rgb_byte(obj[keys_l[c]]) for c in ("r", "g", "b"))
+            if rb is not None and gb is not None and bb is not None:
+                out.add(f"#{rb:02X}{gb:02X}{bb:02X}")
+        for k, v in obj.items():
+            ks = str(k)
+            child_tree = in_color_tree or ks.lower() in ("colors", "colours", "palette", "theme", "tokens")
+            out.update(_extract_json_rgb_colors(v, ks, in_color_tree=child_tree))
+    elif isinstance(obj, list):
+        if (in_color_tree or _RGB_KEY_RE.search(parent_key)) and len(obj) in (3, 4):
+            rgb = [_rgb_byte(x) for x in obj[:3]]
+            if all(c is not None for c in rgb):
+                out.add(f"#{rgb[0]:02X}{rgb[1]:02X}{rgb[2]:02X}")
+        for item in obj:
+            out.update(_extract_json_rgb_colors(item, parent_key, in_color_tree=in_color_tree))
+    elif isinstance(obj, str) and (in_color_tree or _RGB_KEY_RE.search(parent_key)):
+        m = _RGB_CSV_RE.match(obj)
+        if m:
+            try:
+                vals = [float(m.group(i)) for i in (1, 2, 3)]
+            except (ValueError, OverflowError):
+                return out
+            if all(math.isfinite(x) and 0.0 <= x <= 255.0 for x in vals):
+                out.add(f"#{int(round(vals[0])):02X}{int(round(vals[1])):02X}{int(round(vals[2])):02X}")
     return out
 
 
@@ -269,29 +331,42 @@ def _check_navy_dark_slab(tree: ET.Element, rel: str, findings: list[str]) -> No
                 vb_w, vb_h = cand_w, cand_h
         except ValueError:
             vb_w, vb_h = None, None
-    css_class_fills: dict[str, set[str]] = {}
+    css_sel_decls: dict[str, dict[str, str]] = {}
     for elem in tree.iter():
         if elem.tag.rsplit("}", 1)[-1] == "style" and elem.text:
             cleaned_css, _ = _strip_css_comments(elem.text)
-            for m in _CSS_CLASS_RULE_RE.finditer(cleaned_css):
-                cls_name, body = m.group(1), m.group(2)
-                for dm in _CSS_DECL_RE.finditer(body):
-                    if dm.group(1).lower() == "fill":
-                        css_class_fills.setdefault(cls_name, set()).update(_extract_colors(dm.group(2)))
-    for elem in tree.iter():
-        if elem.tag.rsplit("}", 1)[-1] != "rect":
-            continue
-        style_text = str(elem.attrib.get("style") or "")
+            for m in _CSS_RULE_RE.finditer(cleaned_css):
+                raw_sels, body = m.group(1), m.group(2)
+                parsed_decls = {dm.group(1).lower(): dm.group(2).strip() for dm in _CSS_DECL_RE.finditer(body)}
+                if not parsed_decls:
+                    continue
+                for raw_sel in raw_sels.split(","):
+                    sel = raw_sel.strip()
+                    if sel and not sel.startswith("@"):
+                        css_sel_decls.setdefault(sel, {}).update(parsed_decls)
+
+    def _walk(node: ET.Element, inherited: set[str]) -> None:
+        tag = node.tag.rsplit("}", 1)[-1]
+        style_text = str(node.attrib.get("style") or "")
         style_decls = {dm.group(1).lower(): dm.group(2).strip() for dm in _CSS_DECL_RE.finditer(style_text)}
-        fill_colors = _extract_colors(f"{elem.attrib.get('fill') or ''} {style_decls.get('fill') or ''}")
-        for cls_name in (elem.attrib.get("class") or "").split():
-            fill_colors.update(css_class_fills.get(cls_name, set()))
-        if "#00335C" not in fill_colors:
-            continue
-        raw_w = elem.attrib.get("width") or style_decls.get("width") or ""
-        raw_h = elem.attrib.get("height") or style_decls.get("height") or ""
-        if _covers_axis(raw_w, vb_w) and _covers_axis(raw_h, vb_h):
-            findings.append(f"{rel}: full dark-mode background slab uses #00335C instead of #0F172A Stealth Obsidian")
+        sel_decls: dict[str, str] = {}
+        sel_decls.update(css_sel_decls.get(tag, {}))
+        for cls_name in (node.attrib.get("class") or "").split():
+            sel_decls.update(css_sel_decls.get(f".{cls_name}", {}))
+        if node.attrib.get("id"):
+            sel_decls.update(css_sel_decls.get(f"#{node.attrib['id']}", {}))
+        has_fill_override = ("fill" in style_decls) or ("fill" in node.attrib) or ("fill" in sel_decls)
+        raw_fill = style_decls.get("fill") or node.attrib.get("fill") or sel_decls.get("fill") or ""
+        effective = _extract_colors(raw_fill) if has_fill_override else inherited
+        if tag == "rect" and "#00335C" in effective:
+            raw_w = style_decls.get("width") or node.attrib.get("width") or sel_decls.get("width") or ""
+            raw_h = style_decls.get("height") or node.attrib.get("height") or sel_decls.get("height") or ""
+            if _covers_axis(raw_w, vb_w) and _covers_axis(raw_h, vb_h):
+                findings.append(f"{rel}: full dark-mode background slab uses #00335C instead of #0F172A Stealth Obsidian")
+        for child in node:
+            _walk(child, effective)
+
+    _walk(tree, set())
 
 
 def _audit_svg_tree(
@@ -394,19 +469,34 @@ def _audit_svg_tree(
     return findings
 
 
+def _read_json_dict(path: Path, label: str, findings: list[str]) -> dict | None:
+    if path.is_symlink():
+        findings.append(f"{label}: symlink forbidden")
+        return None
+    if not path.is_file():
+        findings.append(f"missing {label}")
+        return None
+    try:
+        data = json.loads(path.read_text(encoding="utf-8"))
+    except (ValueError, RecursionError) as exc:
+        findings.append(f"{label}: invalid JSON: {exc}")
+        return None
+    if not isinstance(data, dict):
+        findings.append(f"{label}: root must be object")
+        return None
+    return data
+
+
 def audit_caliber_brand(root: Path = ROOT) -> list[str]:
     findings: list[str] = []
     brand_dir = root / "docs" / "brand"
 
     # 1. docs/brand/palette.json
-    palette_path = brand_dir / "palette.json"
-    if not palette_path.is_file():
-        findings.append("missing docs/brand/palette.json")
-    else:
-        pal = json.loads(palette_path.read_text(encoding="utf-8"))
+    pal = _read_json_dict(brand_dir / "palette.json", "docs/brand/palette.json", findings)
+    if pal is not None:
         if pal.get("schemaVersion") != 4:
             findings.append(f"docs/brand/palette.json schemaVersion={pal.get('schemaVersion')}, expected 4")
-        colors = pal.get("colors") or {}
+        colors = pal.get("colors") if isinstance(pal.get("colors"), dict) else {}
         expected_hex = {
             "calmCanvas": "#FFFFFF",
             "tileKeyline": "#CBD5E1",
@@ -421,10 +511,17 @@ def audit_caliber_brand(root: Path = ROOT) -> list[str]:
                 findings.append(f"palette.json missing/mismatched token {key} != {wanted}")
 
     # 2. docs/brand/**/*.svg audit (recursive)
-    brand_svgs = sorted(brand_dir.rglob("*.svg")) if brand_dir.is_dir() else []
+    if brand_dir.is_symlink():
+        findings.append("docs/brand: symlink forbidden")
+        brand_svgs: list[Path] = []
+    else:
+        brand_svgs = sorted(brand_dir.rglob("*.svg")) if brand_dir.is_dir() else []
     if not brand_svgs:
         findings.append("no SVGs found under docs/brand")
     for svg in brand_svgs:
+        if svg.is_symlink():
+            findings.append(f"{svg.relative_to(root).as_posix()}: symlink forbidden")
+            continue
         findings.extend(
             _audit_svg_tree(
                 svg,
@@ -437,16 +534,13 @@ def audit_caliber_brand(root: Path = ROOT) -> list[str]:
         )
 
     # 3. docs/brand/brand-manifest.json bidirectional SVG coverage, SHA-256, viewBox, and Remotion Studio favicon/PNG
-    manifest_path = brand_dir / "brand-manifest.json"
-    if not manifest_path.is_file():
-        findings.append("missing docs/brand/brand-manifest.json")
-    else:
-        manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
+    manifest = _read_json_dict(brand_dir / "brand-manifest.json", "docs/brand/brand-manifest.json", findings)
+    if manifest is not None:
         if manifest.get("geometry") != "caliber-v1":
             findings.append(f"brand-manifest.json geometry={manifest.get('geometry')!r}, expected 'caliber-v1'")
         if manifest.get("rerender_locked_episodes") is not False:
             findings.append("brand-manifest.json rerender_locked_episodes must be false")
-        assets = manifest.get("assets") or {}
+        assets = manifest.get("assets") if isinstance(manifest.get("assets"), dict) else {}
         manifest_svgs: set[str] = set()
         for label, entry in assets.items():
             if not isinstance(entry, dict):
@@ -454,6 +548,9 @@ def audit_caliber_brand(root: Path = ROOT) -> list[str]:
             raw_rel = str(entry.get("path") or "")
             target = _safe_contained(brand_dir, raw_rel, f"brand-manifest:{label}", findings)
             if target is None:
+                continue
+            if target.is_symlink():
+                findings.append(f"brand-manifest:{label}: symlink forbidden ({raw_rel})")
                 continue
             rel_p = target.relative_to(brand_dir).as_posix()
             manifest_svgs.add(rel_p)
@@ -470,25 +567,27 @@ def audit_caliber_brand(root: Path = ROOT) -> list[str]:
                 vb = None
             if vb != entry.get("viewBox"):
                 findings.append(f"brand-manifest:{label}: viewBox mismatch for {rel_p}")
-        disk_svgs = {p.relative_to(brand_dir).as_posix() for p in brand_dir.rglob("*.svg")}
+        disk_svgs = {p.relative_to(brand_dir).as_posix() for p in brand_dir.rglob("*.svg")} if brand_dir.is_dir() and not brand_dir.is_symlink() else set()
         for unlisted in sorted(disk_svgs - manifest_svgs):
             findings.append(f"brand-manifest: unlisted SVG docs/brand/{unlisted}")
 
-        rem = manifest.get("remotion_studio_public") or {}
-        fav_entry = rem.get("favicon_svg") or {}
+        rem = manifest.get("remotion_studio_public") if isinstance(manifest.get("remotion_studio_public"), dict) else {}
+        fav_entry = rem.get("favicon_svg") if isinstance(rem.get("favicon_svg"), dict) else {}
         fav_path = _safe_contained(root, str(fav_entry.get("path") or ""), "brand-manifest:remotion_studio_public.favicon_svg", findings)
         docs_fav = brand_dir / "favicon.svg"
         if fav_path is not None:
-            if not fav_path.is_file():
+            if fav_path.is_symlink():
+                findings.append(f"Remotion Studio favicon symlink forbidden: {fav_entry.get('path')}")
+            elif not fav_path.is_file():
                 findings.append(f"missing Remotion Studio favicon: {fav_entry.get('path')}")
             else:
                 fav_bytes = fav_path.read_bytes()
                 if hashlib.sha256(fav_bytes).hexdigest() != fav_entry.get("sha256"):
                     findings.append("Remotion Studio public/favicon.svg sha256 mismatch")
-                if docs_fav.is_file() and fav_bytes != docs_fav.read_bytes():
+                if docs_fav.is_file() and not docs_fav.is_symlink() and fav_bytes != docs_fav.read_bytes():
                     findings.append("Remotion Studio public/favicon.svg does not match docs/brand/favicon.svg")
 
-        apple_entry = rem.get("apple_touch_icon_png") or {}
+        apple_entry = rem.get("apple_touch_icon_png") if isinstance(rem.get("apple_touch_icon_png"), dict) else {}
         apple_path = _safe_contained(
             root,
             str(apple_entry.get("path") or ""),
@@ -496,7 +595,9 @@ def audit_caliber_brand(root: Path = ROOT) -> list[str]:
             findings,
         )
         if apple_path is not None:
-            if not apple_path.is_file():
+            if apple_path.is_symlink():
+                findings.append(f"Remotion Studio apple-touch-icon.png symlink forbidden: {apple_entry.get('path')}")
+            elif not apple_path.is_file():
                 findings.append(f"missing Remotion Studio apple-touch-icon.png: {apple_entry.get('path')}")
             else:
                 apple_bytes = apple_path.read_bytes()
@@ -506,12 +607,11 @@ def audit_caliber_brand(root: Path = ROOT) -> list[str]:
                     findings.append(f"Remotion Studio apple-touch-icon.png expected 180x180, got {_png_dimensions(apple_bytes)}")
 
     # 4. shared/brand-logos/registry.json & first-party Caliber v2.0 SVGs
+    audited_first_party_svgs: set[Path] = set()
     reg_path = root / "shared" / "brand-logos" / "registry.json"
-    if not reg_path.is_file():
-        findings.append("missing shared/brand-logos/registry.json")
-    else:
-        reg = json.loads(reg_path.read_text(encoding="utf-8"))
-        pol = reg.get("policy") or {}
+    reg = _read_json_dict(reg_path, "shared/brand-logos/registry.json", findings)
+    if reg is not None:
+        pol = reg.get("policy") if isinstance(reg.get("policy"), dict) else {}
         if pol.get("design_system") != "caliber-v2":
             findings.append(f"registry policy.design_system={pol.get('design_system')!r}, expected 'caliber-v2'")
         if pol.get("geometry_id") != "caliber-v1":
@@ -521,7 +621,7 @@ def audit_caliber_brand(root: Path = ROOT) -> list[str]:
         if str(pol.get("automatest_plate_bg") or "").upper() != "#FFFFFF":
             findings.append(f"registry policy.automatest_plate_bg={pol.get('automatest_plate_bg')!r}, expected '#FFFFFF'")
 
-        fp = reg.get("first_party_brands") or {}
+        fp = reg.get("first_party_brands") if isinstance(reg.get("first_party_brands"), dict) else {}
         logos_root = reg_path.parent
         for brand_key in FIRST_PARTY_CALIBER_BRANDS:
             binfo = fp.get(brand_key)
@@ -537,6 +637,9 @@ def audit_caliber_brand(root: Path = ROOT) -> list[str]:
                 target = _safe_contained(logos_root, str(vinfo["file"]), f"registry:{brand_key}.{vkey}", findings)
                 if target is None:
                     continue
+                if target.is_symlink():
+                    findings.append(f"registry:{brand_key}.{vkey}: symlink forbidden ({vinfo['file']})")
+                    continue
                 if not target.is_file():
                     findings.append(f"registry:{brand_key}.{vkey}: missing {vinfo['file']}")
                     continue
@@ -544,6 +647,7 @@ def audit_caliber_brand(root: Path = ROOT) -> list[str]:
                 if got_sha != vinfo["sha256"]:
                     findings.append(f"registry:{brand_key}.{vkey}: sha256 mismatch for {vinfo['file']}")
                 if target.suffix.lower() == ".svg":
+                    audited_first_party_svgs.add(target.resolve())
                     findings.extend(
                         _audit_svg_tree(
                             target,
@@ -554,23 +658,56 @@ def audit_caliber_brand(root: Path = ROOT) -> list[str]:
                         )
                     )
 
+        fp_dir = logos_root / "first-party"
+        if fp_dir.is_dir() and not fp_dir.is_symlink():
+            for fp_svg in sorted(fp_dir.rglob("*.svg")):
+                if fp_svg.is_symlink():
+                    continue
+                fp_res = fp_svg.resolve()
+                if fp_res not in audited_first_party_svgs:
+                    rel_fp = fp_svg.relative_to(root).as_posix()
+                    findings.append(f"registry: unlisted first-party SVG {rel_fp}")
+                    audited_first_party_svgs.add(fp_res)
+                    findings.extend(
+                        _audit_svg_tree(
+                            fp_svg,
+                            root,
+                            is_shaft="shaft-engine" in fp_svg.relative_to(fp_dir).parts,
+                            require_white_tile=True,
+                            require_dual_region_lockup="lockup" in fp_svg.stem,
+                        )
+                    )
+
     # 5. shared/brand/brand.json stays strictly OSS-neutral
     neutral_path = root / "shared" / "brand" / "brand.json"
-    if not neutral_path.is_file():
+    if neutral_path.is_symlink():
+        findings.append("shared/brand/brand.json: symlink forbidden")
+    elif not neutral_path.is_file():
         findings.append("missing shared/brand/brand.json")
     else:
-        neutral = json.loads(neutral_path.read_text(encoding="utf-8"))
-        if neutral.get("brandName") != "Example Studio":
-            findings.append(f"shared/brand/brand.json brandName={neutral.get('brandName')!r}, expected 'Example Studio'")
-        if neutral.get("shortName") != "DEMO":
-            findings.append(f"shared/brand/brand.json shortName={neutral.get('shortName')!r}, expected 'DEMO'")
-        raw_neutral = json.dumps(neutral).lower()
-        for forbidden in ("drive_folder_id", "mohab", "omg-onemoregame", "one more game"):
-            if forbidden in raw_neutral:
-                findings.append(f"shared/brand/brand.json contains non-neutral token {forbidden!r}")
-        neutral_legacy = sorted(_extract_colors(raw_neutral) & BANNED_LEGACY_HEX)
-        for bad_hex in neutral_legacy:
-            findings.append(f"shared/brand/brand.json: banned legacy hex {bad_hex} found")
+        try:
+            neutral = json.loads(neutral_path.read_text(encoding="utf-8"))
+        except (ValueError, RecursionError) as exc:
+            findings.append(f"shared/brand/brand.json: invalid JSON: {exc}")
+            neutral = None
+        if neutral is not None and not isinstance(neutral, dict):
+            findings.append("shared/brand/brand.json: root must be object")
+        elif isinstance(neutral, dict):
+            if neutral.get("brandName") != "Example Studio":
+                findings.append(f"shared/brand/brand.json brandName={neutral.get('brandName')!r}, expected 'Example Studio'")
+            if neutral.get("shortName") != "DEMO":
+                findings.append(f"shared/brand/brand.json shortName={neutral.get('shortName')!r}, expected 'DEMO'")
+            raw_neutral = json.dumps(neutral).lower()
+            for forbidden in ("drive_folder_id", "mohab", "omg-onemoregame", "one more game"):
+                if forbidden in raw_neutral:
+                    findings.append(f"shared/brand/brand.json contains non-neutral token {forbidden!r}")
+            try:
+                neutral_legacy = sorted((_extract_colors(raw_neutral) | _extract_json_rgb_colors(neutral)) & BANNED_LEGACY_HEX)
+            except (ValueError, OverflowError, RecursionError) as exc:
+                findings.append(f"shared/brand/brand.json: color audit error: {exc}")
+                neutral_legacy = []
+            for bad_hex in neutral_legacy:
+                findings.append(f"shared/brand/brand.json: banned legacy hex {bad_hex} found")
 
     # 6. Non-video templates, mentioned-tool SVGs, Remotion compositions & brand-kit examples
     root_resolved = root.resolve()
@@ -600,8 +737,8 @@ def audit_caliber_brand(root: Path = ROOT) -> list[str]:
                 findings.append(f"{rel_p}: path escapes repository root")
                 continue
             rel_p = fpath.relative_to(root).as_posix()
-            is_extra_dark_svg = fpath.suffix.lower() == ".svg" and fpath.stem.endswith("-dark") and not (
-                rel_dir == "shared/brand-logos" and rel_parts and rel_parts[0] == "first-party"
+            is_extra_dark_svg = fpath.suffix.lower() == ".svg" and fpath.stem.endswith("-dark") and (
+                fpath.resolve() not in audited_first_party_svgs
             )
             if fpath.suffix.lower() == ".svg":
                 try:
@@ -611,7 +748,15 @@ def audit_caliber_brand(root: Path = ROOT) -> list[str]:
                     continue
             else:
                 text = fpath.read_text(encoding="utf-8", errors="ignore")
-            hits = _extract_colors(text) & BANNED_LEGACY_HEX
+            extracted_colors = _extract_colors(text)
+            if fpath.suffix.lower() == ".json":
+                try:
+                    parsed_json = json.loads(text)
+                    extracted_colors |= _extract_json_rgb_colors(parsed_json)
+                except (ValueError, OverflowError, RecursionError) as exc:
+                    findings.append(f"{rel_p}: invalid JSON: {exc}")
+                    continue
+            hits = extracted_colors & BANNED_LEGACY_HEX
             if hits:
                 findings.append(f"{rel_p}: banned legacy hex(es) {sorted(hits)} found")
             if is_extra_dark_svg:
