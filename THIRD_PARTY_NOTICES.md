@@ -30,6 +30,8 @@ Clean-room study pins. No third-party source lines are copied into this reposito
 | anthropics/claude-code-playground @ 569c5283d9a0 | Apache-2.0 | clean-room study pin: `replay-theater` turn-diff stepper HUD concept |
 | cursor/plugins (pstack v0.15.51) @ 200f83121db3, backnotprop/pstack @ 240423f15587 & ahmedbenaw/pstack @ d478a0dd244b | MIT | clean-room study pins: router-vs-leaf `disable-model-invocation`, Codex `allow_implicit_invocation` sidecars & plugin cache digest parity |
 | colbymchenry/codegraph v1.6.7 @ 1dd70eb2f9987e2110f8962557f467f6107a94ae (main @ 7e146f14258673120bc8bbe4c52489c9c3fbb6c3) | MIT | clean-room study pin: cross-language Remotion/brand/audio impact gate, 2.25-char/tok slicing, `O_NOFOLLOW`/`S_ISREG` guards & cycle detection (0 copied lines; Copyright (c) 2026 Colby Mchenry) |
+| omkar87796-sudo/forge-cli @ 75a519eda807d1be667f69fc0ca8b9561c1bdcf3 | MIT | clean-room study pin: off-index shadow undo, SIGINT(130) checkpoint & /swarm worktree planner ideas only (0 copied lines) |
+| enabled404/cvestate v1.0.0 @ 10de5e0 & mukul975/cve-mcp-server v0.2.0 @ 43c3395 | Apache-2.0 (README MIT badge drift noted) | clean-room study pins: lockfile/FFmpeg PURL Watchtower gate & defused-XML sidecar firewall ideas only (0 copied lines) |
 
 Blocked from standalone episode_pack redistribution: Mixkit Sound Effects Free License, Arphic Public License strokes, Clawd fan assets, and unattributed CC-BY files.
 Prefer earshot MIT synth and CC0 or public-domain stems.
