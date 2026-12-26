@@ -113,13 +113,14 @@ class TestCaliberDuoFonts(unittest.TestCase):
             css = fd / "caliber-duo.css"
             css.write_text(
                 css.read_text(encoding="utf-8")
-                + "\n@font-face { font-family: 'Caliber Display'; src: url('https://cdn.example/b.woff2'); font-weight: 700; }\n",
+                + "\n@font-face { font-family: 'Caliber Display'; src: url('https://cdn.example/b.woff2') format('woff2'); font-weight: 700; font-style: normal; font-display: swap; }\n",
                 encoding="utf-8",
             )
             findings = caliber_mod.audit_caliber_brand(root, require_caliber_duo=True)
             self.assertTrue(any("CaliberText-Medium.woff2" in f for f in findings), findings)
             self.assertTrue(any("CaliberDisplay-Bold.woff2" in f and "pendingUpstream" in f for f in findings), findings)
             self.assertTrue(any("extra.woff2" in f for f in findings), findings)
+            self.assertTrue(any("forbidden URI scheme https://" in f for f in findings), findings)
             self.assertTrue(any("non-local or invalid font url" in f for f in findings), findings)
 
         # 2. Bad lockup aria-label, sapphire bleed, unlisted asset
@@ -147,6 +148,86 @@ class TestCaliberDuoFonts(unittest.TestCase):
             findings = caliber_mod.audit_caliber_brand(root, require_caliber_duo=True)
             self.assertTrue(any("missing assets/brand" in f for f in findings), findings)
             self.assertTrue(any("missing shared/fonts/caliber-duo" in f for f in findings), findings)
+
+    def test_r1_adversarial_parser_and_manifest_bypasses(self) -> None:
+        # 1. CSS bypasses: duplicate prop, 2nd url fallback, @import, string-embedded @font-face, weight range
+        with tempfile.TemporaryDirectory() as td:
+            root = Path(td)
+            _copy_duo_subset(root)
+            fd = root / "shared" / "fonts" / "caliber-duo"
+            base_css = (fd / "caliber-duo.css").read_text(encoding="utf-8")
+            cases = [
+                ("dup-prop", base_css.replace("font-weight: 600;", "font-weight: 600;\n  font-weight: 700;"), "duplicate @font-face property"),
+                ("multi-url", base_css.replace("url('./CaliberDisplay-SemiBold.woff2') format('woff2');", "url('./CaliberDisplay-SemiBold.woff2') format('woff2'), url('./CaliberDisplay-Bold.woff2') format('woff2');"), "invalid or multi-source src"),
+                ("weight-range", base_css.replace("font-weight: 600;", "font-weight: 600 900;"), "invalid font-weight"),
+                ("import-remote", '@import "https://cdn.example/evil.css";\n' + base_css, "forbidden @import"),
+                ("string-face", base_css.replace("@font-face {\n  font-family: 'Caliber Display';\n  src: url('./CaliberDisplay-SemiBold.woff2') format('woff2');\n  font-weight: 600;\n  font-style: normal;\n  font-display: swap;\n}", ":root { --x: \"@font-face { font-family: 'Caliber Display'; src: url('./CaliberDisplay-SemiBold.woff2') format('woff2'); font-weight: 600; font-style: normal; font-display: swap; }\"; }"), "@font-face set"),
+                ("missing-spdx", base_css.replace("SPDX-License-Identifier: MIT OR OFL-1.1", ""), "missing SPDX-License-Identifier"),
+                ("unclosed-cmt", base_css + "\n/* unclosed", "unclosed CSS comment"),
+            ]
+            for label, payload, expected in cases:
+                (fd / "caliber-duo.css").write_text(payload, encoding="utf-8")
+                findings = caliber_mod.audit_caliber_brand(root, require_caliber_duo=True)
+                self.assertTrue(any(expected in f for f in findings), (label, findings))
+
+        # 2. Non-UTF-8 CSS & SVG, empty subdirs, deleted wordmark path, hidden keyline, symlink
+        with tempfile.TemporaryDirectory() as td:
+            root = Path(td)
+            _copy_duo_subset(root)
+            ab = root / "assets" / "brand"
+            fd = root / "shared" / "fonts" / "caliber-duo"
+            (ab / "chaos-cut-lockup-dark.svg").write_bytes(b"\xff\xfe\x00")
+            (fd / "caliber-duo.css").write_bytes(b"\xff\xfe\x00")
+            (ab / "empty_sub").mkdir()
+            (fd / "empty_sub").mkdir()
+            light = ab / "chaos-cut-lockup-light.svg"
+            light_txt = light.read_text(encoding="utf-8")
+            light.write_text(
+                light_txt.replace('stroke-width="18"', 'stroke-width="0"').replace('fill="#181D27"', 'fill="none"'),
+                encoding="utf-8",
+            )
+            outside = root / "outside.woff2"
+            outside.write_bytes(b"x")
+            (fd / "link.woff2").symlink_to(outside)
+            findings = caliber_mod.audit_caliber_brand(root, require_caliber_duo=True)
+            self.assertTrue(any("chaos-cut-lockup-dark.svg: invalid UTF-8" in f for f in findings), findings)
+            self.assertTrue(any("caliber-duo.css: invalid UTF-8" in f for f in findings), findings)
+            self.assertTrue(any("assets/brand: unexpected subdirectory" in f for f in findings), findings)
+            self.assertTrue(any("shared/fonts/caliber-duo: unexpected subdirectory" in f for f in findings), findings)
+            self.assertTrue(any("dual-region vector groups" in f for f in findings), findings)
+            self.assertTrue(any("visible keyline stroke" in f for f in findings), findings)
+            self.assertTrue(any("link.woff2: symlink forbidden" in f for f in findings), findings)
+
+        # 3. Malformed pendingUpstream + corrupt manifest still flags CSS faces
+        with tempfile.TemporaryDirectory() as td:
+            root = Path(td)
+            _copy_duo_subset(root)
+            fd = root / "shared" / "fonts" / "caliber-duo"
+            man_p = fd / "caliber-duo-font-manifest.json"
+            man = json.loads(man_p.read_text(encoding="utf-8"))
+            man["pendingUpstream"]["corruptWoff2"] = ["CaliberDisplay-Bold.woff2"]
+            man["fonts"].append({"family": "", "weight": 9999})
+            man_p.write_text(json.dumps(man), encoding="utf-8")
+            findings = caliber_mod.audit_caliber_brand(root, require_caliber_duo=True)
+            self.assertTrue(any("corruptWoff2 entry must be object" in f for f in findings), findings)
+            self.assertTrue(any("missing valid family" in f for f in findings), findings)
+
+            man_p.write_text("{broken", encoding="utf-8")
+            findings2 = caliber_mod.audit_caliber_brand(root, require_caliber_duo=True)
+            self.assertTrue(any("invalid JSON" in f for f in findings2), findings2)
+            self.assertTrue(any("@font-face set" in f for f in findings2), findings2)
+
+        # 4. WOFF2 header spec guards (flavor, alignment, uint32 UIntBase128, meta/priv bounds)
+        good = bytearray((REPO_ROOT / "shared" / "fonts" / "caliber-duo" / "CaliberDisplay-SemiBold.woff2").read_bytes())
+        bad_flavor = bytes(good[:4] + b"\xde\xad\xbe\xef" + good[8:])
+        self.assertIn("flavor", caliber_mod._woff2_header_ok(bad_flavor) or "")
+        bad_align = bytearray(good + b"\x00")
+        bad_align[8:12] = len(bad_align).to_bytes(4, "big")
+        self.assertIn("4-byte aligned", caliber_mod._woff2_header_ok(bytes(bad_align)) or "")
+        bad_meta = bytearray(good)
+        bad_meta[28:40] = (99999).to_bytes(4, "big") + (16).to_bytes(4, "big") + (32).to_bytes(4, "big")
+        self.assertIn("metadata block", caliber_mod._woff2_header_ok(bytes(bad_meta)) or "")
+        self.assertIn("uint32", str(caliber_mod._read_woff2_u128(bytes([0x90, 0x80, 0x80, 0x80, 0x00]), 0, "t")))
 
 
 if __name__ == "__main__":
