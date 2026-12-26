@@ -109,22 +109,43 @@ def compile_4act_beat_schedule(
     )
 
 
+_COMMENT_OR_STR_RE = re.compile(
+    r"""("(?:\\.|[^"\\])*"|'(?:\\.|[^'\\])*'|`(?:\\.|[^`\\])*`)|/\*.*?\*/|//[^\n]*""",
+    re.S,
+)
+
+
+def _strip_js_comments(src: str) -> str:
+    return _COMMENT_OR_STR_RE.sub(lambda m: m.group(1) if m.group(1) is not None else " ", src)
+
+
 _BANNED_REMOTION_PATTERNS: tuple[tuple[re.Pattern[str], str], ...] = (
-    (re.compile(r"\bMath(?:\s*\?\.)?\.(?:random)\s*\(|\bMath\[\s*['\"]random['\"]\s*\]\s*\("), "NONDETERMINISTIC_MATH_RANDOM"),
     (
         re.compile(
-            r"\bDate(?:\s*\?\.)?\.now\s*\(|\bDate\[\s*['\"]now['\"]\s*\]\s*\("
-            r"|\bnew\s+Date\b|(?<![.\w])Date\s*\(|\bperformance(?:\s*\?\.)?\.now\s*\("
+            r"\bMath\s*(?:\?\.\s*|\.\s*)random\s*(?:\?\.\s*)?\("
+            r"|\bMath\s*\[\s*['\"`]random['\"`]\s*\]\s*(?:\?\.\s*)?\("
+        ),
+        "NONDETERMINISTIC_MATH_RANDOM",
+    ),
+    (
+        re.compile(
+            r"\bDate\s*(?:\?\.\s*|\.\s*)now\s*(?:\?\.\s*)?\("
+            r"|\bDate\s*\[\s*['\"`]now['\"`]\s*\]\s*(?:\?\.\s*)?\("
+            r"|\bnew\s+Date\b|(?<![.\w])Date\s*(?:\?\.\s*)?\("
+            r"|\bperformance\s*(?:\?\.\s*|\.\s*)now\s*(?:\?\.\s*)?\("
         ),
         "NONDETERMINISTIC_WALL_CLOCK",
     ),
-    (re.compile(r"\brequestAnimationFrame(?:\s*\?\.)?\s*\("), "NONDETERMINISTIC_RAF_LOOP"),
+    (re.compile(r"\brequestAnimationFrame\s*(?:\?\.\s*)?\("), "NONDETERMINISTIC_RAF_LOOP"),
     (
-        re.compile(r"\b(?:transitionDuration|transitionProperty|WebkitTransition)\s*:"),
+        re.compile(
+            r"(?:['\"`]?)\b(?:transitionDuration|transitionProperty|WebkitTransition|transition-duration|transition-property)\b(?:['\"`]?)\s*:"
+            r"|\.style\.transition\s*="
+        ),
         "CSS_TRANSITION_FLICKER_IN_REMOTION",
     ),
 )
-_CSS_TRANSITION_PROP_RE = re.compile(r"\btransition\s*:\s*([^,;}\n]+)")
+_CSS_TRANSITION_PROP_RE = re.compile(r"(?:['\"`]?)\btransition\b(?:['\"`]?)\s*:\s*([^,;}\n]+)")
 
 
 def validate_video_vs_ui_reconciliation(
@@ -175,30 +196,34 @@ def validate_video_vs_ui_reconciliation(
     if active_non_ambient_count > MAX_ACTIVE_NON_AMBIENT:
         violations.append("ATTENTION_BUDGET_EXCEEDED")
 
+    cleaned_src = _strip_js_comments(component_source)
     seen: set[str] = set(violations)
     for pat, code in _BANNED_REMOTION_PATTERNS:
-        if code not in seen and pat.search(component_source):
+        if code not in seen and pat.search(cleaned_src):
             violations.append(code)
             seen.add(code)
     if "CSS_TRANSITION_FLICKER_IN_REMOTION" not in seen:
-        for m in _CSS_TRANSITION_PROP_RE.finditer(component_source):
-            if m.group(1).strip().strip("'\"`").strip().lower() != "none":
+        for m in _CSS_TRANSITION_PROP_RE.finditer(cleaned_src):
+            val = re.sub(r"\s*!important\s*$", "", m.group(1).strip().strip("'\"`").strip(), flags=re.I)
+            if val.lower() not in ("none", "undefined"):
                 violations.append("CSS_TRANSITION_FLICKER_IN_REMOTION")
                 break
     return violations
 
 
-def _scan_lottie_payload(node: Any) -> tuple[bool, bool]:
-    """Iteratively inspect Lottie JSON for CWE-95 expressions ('x'/'$bm_rt') and merge paths ('ty':'mm')."""
+def _scan_lottie_payload(node: Any) -> tuple[bool, bool, bool]:
+    """Iteratively inspect Lottie JSON for CWE-95 expressions ('x'/'$bm_rt'), merge paths ('ty':'mm'), and invalid JSON."""
     has_expr = False
     has_merge = False
+    if isinstance(node, (bytes, bytearray)):
+        node = node.decode("utf-8", errors="replace")
     if isinstance(node, str):
         if "$bm_rt" in node:
-            return (True, False)
+            has_expr = True
         try:
             node = json.loads(node)
         except json.JSONDecodeError:
-            return (False, False)
+            return (has_expr, False, True)
     visited: set[int] = set()
     stack: list[Any] = [node]
     while stack:
@@ -229,7 +254,7 @@ def _scan_lottie_payload(node: Any) -> tuple[bool, bool]:
                     stack.append(item)
         if has_expr and has_merge:
             break
-    return (has_expr, has_merge)
+    return (has_expr, has_merge, False)
 
 
 def preflight_vector_lottie_export(scene_spec: Mapping[str, Any]) -> list[str]:
@@ -247,9 +272,18 @@ def preflight_vector_lottie_export(scene_spec: Mapping[str, Any]) -> list[str]:
         ("unbaked_expression", "LOTTIE_UNBAKED_EXPRESSION_FORBIDDEN"),
     )
     for key, code in flag_map:
-        if bool(scene_spec.get(key)):
-            blockers.append(code)
-    has_expr, has_merge = _scan_lottie_payload(scene_spec.get("lottie_json"))
+        if key in scene_spec:
+            val = scene_spec[key]
+            if not isinstance(val, bool):
+                raise ValueError(f"{key} must be a bool, got {type(val).__name__}")
+            if val:
+                blockers.append(code)
+    for key in ("run_expressions", "has_expression"):
+        if key in scene_spec and not isinstance(scene_spec[key], bool):
+            raise ValueError(f"{key} must be a bool, got {type(scene_spec[key]).__name__}")
+    has_expr, has_merge, invalid_json = _scan_lottie_payload(scene_spec.get("lottie_json"))
+    if invalid_json:
+        blockers.append("LOTTIE_INVALID_JSON")
     if has_merge and "LOTTIE_BOOLEAN_PATH_OP_UNSUPPORTED" not in blockers:
         blockers.append("LOTTIE_BOOLEAN_PATH_OP_UNSUPPORTED")
     if bool(scene_spec.get("run_expressions")) or bool(scene_spec.get("has_expression")) or has_expr:

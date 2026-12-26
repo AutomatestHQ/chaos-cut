@@ -81,13 +81,30 @@ class TestRenderPipelineOntologyRca(unittest.TestCase):
         with self.assertRaises(ShaclValidationError):
             g.add_fact(_fact("f_clk", occurred_ms=5000, ingested_ms=4000, available_ms=6000))
 
-        # Duplicate fact_id overwrite rejected and caller metadata dict frozen on ingest
-        meta = {"reverb_score": 0.5}
+        # Duplicate fact_id overwrite rejected and caller metadata dict/set frozen on ingest
+        tags = {"t1"}
+        meta = {"reverb_score": 0.5, "tags": tags}
         g.add_fact(_fact("f_dup", is_canary=True, metadata=meta))
         meta["reverb_score"] = "POISONED"  # type: ignore[assignment]
-        self.assertEqual(g.query_as_of_t0("ep1", 5000)[0].metadata["reverb_score"], 0.5)
+        tags.add("POISON")
+        stored_meta = g.query_as_of_t0("ep1", 5000)[0].metadata
+        self.assertEqual(stored_meta["reverb_score"], 0.5)
+        self.assertEqual(stored_meta["tags"], frozenset({"t1"}))
         with self.assertRaises(ShaclValidationError):
             g.add_fact(_fact("f_dup", is_canary=False))
+        # Cyclic and deeply nested metadata fail closed with ShaclValidationError
+        cyc: dict[str, object] = {}
+        cyc["self"] = cyc
+        with self.assertRaises(ShaclValidationError):
+            g.add_fact(_fact("f_cyc", metadata=cyc))
+        deep: dict[str, object] = {}
+        cur = deep
+        for _ in range(70):
+            nxt: dict[str, object] = {}
+            cur["n"] = nxt
+            cur = nxt
+        with self.assertRaises(ShaclValidationError):
+            g.add_fact(_fact("f_deep", metadata=deep))
 
     def test_bitemporal_t0_filters_post_t0_canary(self) -> None:
         g = RenderPipelineGraph()

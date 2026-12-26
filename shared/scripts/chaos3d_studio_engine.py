@@ -53,8 +53,11 @@ COMPANION_ALCOVE_BOX: tuple[int, int, int, int] = tuple(
 COMPANION_ALCOVE_MAX_X: int = int(_STAGE_CFG["pixel_companion_left_content_max_x_px"])
 
 _FORBIDDEN_SPDX_RE = re.compile(
-    r"(?<![A-Z])(?:A?GPL|CC[\s_-]*BY(?:[\s_-]*SA)?[\s_-]*NC|NON[\s_-]*COMMERCIAL|"
-    r"BLENDER|UNVERIFIED|UNKNOWN|NOASSERTION|SSPL|BUSL|PROPRIETARY|NONE|TBD|PENDING)"
+    r"(?<!L)GPL"
+    r"|CC[\s_-]*BY(?:[\s_-]*[A-Z0-9.]+)*[\s_-]*NC"
+    r"|NON[\s_./-]*COMMERCIAL"
+    r"|BLENDER|UNVERIFIED|UNKNOWN|NOASSERTION|UNLICENSED|ALL[\s_-]*RIGHTS[\s_-]*RESERVED|SSPL|BUSL|PROPRIETARY"
+    r"|(?<![A-Z])(?:NONE|TBD|PENDING)(?![A-Z])"
 )
 
 
@@ -326,11 +329,12 @@ def _point_in_triangle_2d(
     a: tuple[float, float],
     b: tuple[float, float],
     c: tuple[float, float],
+    area_eps: float,
 ) -> bool:
     return (
-        _cross_2d(a, b, p) >= -1e-12
-        and _cross_2d(b, c, p) >= -1e-12
-        and _cross_2d(c, a, p) >= -1e-12
+        _cross_2d(a, b, p) >= -area_eps
+        and _cross_2d(b, c, p) >= -area_eps
+        and _cross_2d(c, a, p) >= -area_eps
     )
 
 
@@ -338,11 +342,11 @@ def _on_segment_2d(
     p: tuple[float, float],
     q: tuple[float, float],
     r: tuple[float, float],
-    eps: float,
+    lin_eps: float,
 ) -> bool:
     return (
-        min(p[0], r[0]) - eps <= q[0] <= max(p[0], r[0]) + eps
-        and min(p[1], r[1]) - eps <= q[1] <= max(p[1], r[1]) + eps
+        min(p[0], r[0]) - lin_eps <= q[0] <= max(p[0], r[0]) + lin_eps
+        and min(p[1], r[1]) - lin_eps <= q[1] <= max(p[1], r[1]) + lin_eps
     )
 
 
@@ -351,23 +355,24 @@ def _segments_intersect_2d(
     q1: tuple[float, float],
     p2: tuple[float, float],
     q2: tuple[float, float],
-    eps: float,
+    lin_eps: float,
+    area_eps: float,
 ) -> bool:
     o1 = _cross_2d(p1, q1, p2)
     o2 = _cross_2d(p1, q1, q2)
     o3 = _cross_2d(p2, q2, p1)
     o4 = _cross_2d(p2, q2, q1)
-    if (o1 > eps and o2 < -eps or o1 < -eps and o2 > eps) and (
-        o3 > eps and o4 < -eps or o3 < -eps and o4 > eps
+    if (o1 > area_eps and o2 < -area_eps or o1 < -area_eps and o2 > area_eps) and (
+        o3 > area_eps and o4 < -area_eps or o3 < -area_eps and o4 > area_eps
     ):
         return True
-    if abs(o1) <= eps and _on_segment_2d(p1, p2, q1, eps):
+    if abs(o1) <= area_eps and _on_segment_2d(p1, p2, q1, lin_eps):
         return True
-    if abs(o2) <= eps and _on_segment_2d(p1, q2, q1, eps):
+    if abs(o2) <= area_eps and _on_segment_2d(p1, q2, q1, lin_eps):
         return True
-    if abs(o3) <= eps and _on_segment_2d(p2, p1, q2, eps):
+    if abs(o3) <= area_eps and _on_segment_2d(p2, p1, q2, lin_eps):
         return True
-    if abs(o4) <= eps and _on_segment_2d(p2, q1, q2, eps):
+    if abs(o4) <= area_eps and _on_segment_2d(p2, q1, q2, lin_eps):
         return True
     return False
 
@@ -405,7 +410,7 @@ def _assert_simple_ring(pts: Sequence[tuple[float, float]], eps: float, area_eps
         for j in range(i + 1, n):
             if j == i or j == (i + 1) % n or (j + 1) % n == i:
                 continue
-            if _segments_intersect_2d(p1, q1, pts[j], pts[(j + 1) % n], area_eps):
+            if _segments_intersect_2d(p1, q1, pts[j], pts[(j + 1) % n], eps, area_eps):
                 raise StudioRollbackError("DEGENERATE_RING", "Polygon ring is self-intersecting")
 
 
@@ -425,7 +430,7 @@ def _triangulate_ccw_ring(pts: Sequence[tuple[float, float]], area_eps: float) -
                 continue
             if any(
                 other not in (i_prev, i_curr, i_next)
-                and _point_in_triangle_2d(pts[other], a, b, c)
+                and _point_in_triangle_2d(pts[other], a, b, c, area_eps)
                 for other in rem
             ):
                 continue
@@ -656,21 +661,23 @@ def mesh_from_vox_v150(
         if clen < 0 or child_len < 0 or cstart + clen + child_len > end_offset:
             raise StudioRollbackError("VOX_CHUNK_TRUNCATED", f"Chunk {cid!r} exceeds MAIN bounds")
         if cid == b"SIZE":
-            if grid_size is not None or clen != 12:
-                raise StudioRollbackError("VOX_SIZE_INVALID", "Expected single 12-byte SIZE chunk")
+            if grid_size is not None or clen != 12 or child_len != 0:
+                raise StudioRollbackError("VOX_SIZE_INVALID", "Expected single 12-byte leaf SIZE chunk")
             gx, gy, gz = struct.unpack_from("<3i", vox_bytes, cstart)
             if not all(1 <= d <= 256 for d in (gx, gy, gz)):
                 raise StudioRollbackError("VOX_SIZE_INVALID", f"Invalid SIZE dimensions {(gx, gy, gz)}")
             grid_size = (gx, gy, gz)
         elif cid == b"XYZI":
-            if xyzi_seen or clen < 4:
-                raise StudioRollbackError("VOX_CHUNK_TRUNCATED", "Expected single XYZI chunk with >= 4 bytes")
+            if xyzi_seen or clen < 4 or child_len != 0:
+                raise StudioRollbackError("VOX_CHUNK_TRUNCATED", "Expected single leaf XYZI chunk with >= 4 bytes")
             xyzi_seen = True
             n_vox = struct.unpack_from("<i", vox_bytes, cstart)[0]
             if n_vox < 0 or 4 + n_vox * 4 != clen:
                 raise StudioRollbackError("VOX_CHUNK_TRUNCATED", f"XYZI count {n_vox} mismatches chunk length {clen}")
             for i in range(n_vox):
                 x, y, z, _c = struct.unpack_from("<4B", vox_bytes, cstart + 4 + i * 4)
+                if (x, y, z) in occupied:
+                    raise StudioRollbackError("VOX_DUPLICATE_COORD", f"Duplicate voxel coordinate {(x, y, z)!r}")
                 occupied.add((x, y, z))
         offset = cstart + clen + child_len
     if grid_size is None:
@@ -755,7 +762,10 @@ def export_glb_v2(
         mn, mx = m.aabb()
         for x, y, z in m.vertices:
             pos_floats.extend((float(x), float(y), float(z)))
-        pos_bytes = struct.pack(f"<{len(pos_floats)}f", *pos_floats)
+        try:
+            pos_bytes = struct.pack(f"<{len(pos_floats)}f", *pos_floats)
+        except (OverflowError, struct.error) as exc:
+            raise StudioRollbackError("GLB_INVALID_VERTEX", f"Vertex exceeds float32 range in mesh {m.name!r}") from exc
 
         idx_ints: list[int] = []
         for a, b, c in m.faces:
@@ -929,15 +939,29 @@ def render_turntable_frame_rgba_png(
     light_dir = (-0.45, -0.55, 0.703)
 
     for m in meshes:
+        n_verts = len(m.vertices)
+        for v in m.vertices:
+            if not isinstance(v, (tuple, list)) or len(v) != 3 or not all(_is_finite_real(c) for c in v):
+                raise StudioRollbackError("INVALID_MESH", f"Non-finite vertex in mesh {m.name!r}")
+        for face in m.faces:
+            if (
+                not isinstance(face, (tuple, list))
+                or len(face) != 3
+                or not all(_is_strict_int(idx) and 0 <= idx < n_verts for idx in face)
+            ):
+                raise StudioRollbackError("INVALID_MESH", f"Invalid face index in mesh {m.name!r}: {face!r}")
         proj = [_project_point(v, yaw_rad, pitch_rad, width, height, scale) for v in m.vertices]
         for a, b, c in m.faces:
             va, vb, vc = m.vertices[a], m.vertices[b], m.vertices[c]
             ux, uy, uz = vb[0] - va[0], vb[1] - va[1], vb[2] - va[2]
             vx, vy, vz = vc[0] - va[0], vc[1] - va[1], vc[2] - va[2]
             nx, ny, nz = uy * vz - uz * vy, uz * vx - ux * vz, ux * vy - uy * vx
-            nlen = math.sqrt(nx * nx + ny * ny + nz * nz)
-            if nlen < 1e-9:
+            e1_sq = ux * ux + uy * uy + uz * uz
+            e2_sq = vx * vx + vy * vy + vz * vz
+            cross_sq = nx * nx + ny * ny + nz * nz
+            if not (math.isfinite(cross_sq) and e1_sq > 0.0 and e2_sq > 0.0 and cross_sq > 1e-18 * e1_sq * e2_sq):
                 continue
+            nlen = math.sqrt(cross_sq)
             nx, ny, nz = nx / nlen, ny / nlen, nz / nlen
 
             pa, pb, pc = proj[a], proj[b], proj[c]

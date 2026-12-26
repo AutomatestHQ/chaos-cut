@@ -112,13 +112,33 @@ def _is_strict_float(val: Any) -> bool:
         return False
 
 
-def _freeze_value(val: Any) -> Any:
+def _freeze_value(val: Any, _seen: Optional[Set[int]] = None, _depth: int = 0) -> Any:
+    if _depth > 64:
+        raise ShaclValidationError("metadata nesting depth exceeds 64")
+    if _seen is None:
+        _seen = set()
     if isinstance(val, Mapping):
-        return MappingProxyType({k: _freeze_value(v) for k, v in val.items()})
-    if isinstance(val, list):
-        return tuple(_freeze_value(item) for item in val)
-    if isinstance(val, tuple):
-        return tuple(_freeze_value(item) for item in val)
+        cid = id(val)
+        if cid in _seen:
+            raise ShaclValidationError("Cyclic metadata container rejected")
+        _seen.add(cid)
+        try:
+            return MappingProxyType({k: _freeze_value(v, _seen, _depth + 1) for k, v in val.items()})
+        finally:
+            _seen.discard(cid)
+    if isinstance(val, (list, tuple)):
+        cid = id(val)
+        if cid in _seen:
+            raise ShaclValidationError("Cyclic metadata container rejected")
+        _seen.add(cid)
+        try:
+            return tuple(_freeze_value(item, _seen, _depth + 1) for item in val)
+        finally:
+            _seen.discard(cid)
+    if isinstance(val, set):
+        return frozenset(_freeze_value(item, _seen, _depth + 1) for item in val)
+    if isinstance(val, (bytearray, memoryview)):
+        return bytes(val)
     return val
 
 

@@ -44,8 +44,16 @@ class Chaos3dStudioEngineTests(unittest.TestCase):
         self.assertEqual(quad.audit_manifold()["WT"], "fail")
         with self.assertRaises(eng.StudioRollbackError):
             eng.make_box(10**400, 1.0, 1.0)
-        # Uniform micro-scale cube remains valid under scale-relative tolerance
+        # Uniform micro-scale cube and concave L-ring remain valid under scale-relative tolerances
         self.assertEqual(eng.make_box(1e-5, 1e-5, 1e-5).audit_manifold()["WT"], "ok")
+        micro_l = eng._extrude_closed_2d_ring(
+            "micro_l",
+            [(0.0, 0.0), (1e-6, 0.0), (1e-6, 0.4e-6), (0.4e-6, 0.4e-6), (0.4e-6, 1e-6), (0.0, 1e-6)],
+            1e-6,
+        )
+        self.assertEqual(micro_l.audit_manifold()["WT"], "ok")
+        # Separate linear/area eps prevents false collinear intersection on large spans (gap=1e3 > lin_eps=1e2, << area_eps=1e16)
+        self.assertFalse(eng._segments_intersect_2d((0.0, 0.0), (1e14, 0.0), (1e14 + 1e3, 0.0), (2e14, 0.0), 1e2, 1e16))
 
     def test_svg_plate_extruder_concave_self_intersect_and_xxe_block(self) -> None:
         svg = '<svg xmlns="http://www.w3.org/2000/svg"><polygon points="0,0 120,0 120,80 0,80"/></svg>'
@@ -103,6 +111,20 @@ class Chaos3dStudioEngineTests(unittest.TestCase):
             eng.export_glb_v2([eng.Mesh3D("neg", vmesh.vertices, ((-1, 0, 1),))], strict=False)
         with self.assertRaises(eng.StudioRollbackError):
             eng.export_glb_v2([eng.Mesh3D("empty", vmesh.vertices, ())], strict=False)
+        with self.assertRaises(eng.StudioRollbackError):
+            eng.export_glb_v2([eng.make_box(1e40, 1e40, 1e40)])
+        dup_xyzi = (
+            b"VOX "
+            + struct.pack("<i", 150)
+            + b"MAIN"
+            + struct.pack("<2i", 0, 24 + 24)
+            + b"SIZE"
+            + struct.pack("<5i", 12, 0, 2, 2, 2)
+            + b"XYZI"
+            + struct.pack("<3i4B4B", 12, 0, 2, 0, 0, 0, 1, 0, 0, 0, 2)
+        )
+        with self.assertRaises(eng.StudioRollbackError):
+            eng.mesh_from_vox_v150(dup_xyzi)
 
         glb = eng.export_glb_v2([vmesh], spdx="MIT")
         magic, ver, total_len = struct.unpack_from("<3I", glb, 0)
@@ -124,6 +146,13 @@ class Chaos3dStudioEngineTests(unittest.TestCase):
             eng.render_turntable_frame_rgba_png([cube], width=32, height=32, halo_dilation_px=-1)
         with self.assertRaises(eng.StudioRollbackError):
             eng.render_turntable_frame_rgba_png([cube], width=32, height=32, halo_dilation_px=False)  # type: ignore[arg-type]
+        # Micro-scale mesh must render opaque pixels; invalid/OOB mesh must raise StudioRollbackError
+        _, micro_rgba = eng.render_turntable_frame_rgba_png([eng.make_box(1e-5, 1e-5, 1e-5)], width=64, height=64)
+        self.assertGreater(sum(1 for i in range(64 * 64) if micro_rgba[i * 4 + 3] > 0), 50)
+        with self.assertRaises(eng.StudioRollbackError):
+            eng.render_turntable_frame_rgba_png(
+                [eng.Mesh3D("oob", ((0.0, 0.0, 0.0), (1.0, 0.0, 0.0), (0.0, 1.0, 0.0)), ((0, 1, 9),))]
+            )
         png_bytes, rgba = eng.render_turntable_frame_rgba_png([cube], width=96, height=96, halo_dilation_px=5)
         self.assertTrue(png_bytes.startswith(b"\x89PNG\r\n\x1a\n"))
 
@@ -157,6 +186,13 @@ class Chaos3dStudioEngineTests(unittest.TestCase):
             "CC-BY-NC-4.0",
             "CC BY-NC 4.0",
             "CC-BY-SA-NC-4.0",
+            "CC-BY-4.0-NC",
+            "CC-BY-ND-NC-4.0",
+            "NON.COMMERCIAL",
+            "NON/COMMERCIAL",
+            "XAGPL-3.0",
+            "UNLICENSED",
+            "ALL-RIGHTS-RESERVED",
             "LicenseRef-NonCommercial",
             "SSPL-1.0",
             "BUSL-1.1",

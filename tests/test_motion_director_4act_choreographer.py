@@ -111,7 +111,10 @@ class MotionDirector4ActChoreographerTests(unittest.TestCase):
             travel_dx=0.0,
             travel_dy=0.0,
             active_non_ambient_count=1,
-            component_source='Math["random"](); new Date; requestAnimationFrame?.(cb); style={{ transition: myTrans }};',
+            component_source=(
+                "Math . random?.(); Date.now?.(); requestAnimationFrame?.(cb); "
+                "style={{ 'transition': 'all 200ms ease', 'transition-duration': '200ms' }};"
+            ),
         )
         for code in (
             "NONDETERMINISTIC_MATH_RANDOM",
@@ -128,7 +131,7 @@ class MotionDirector4ActChoreographerTests(unittest.TestCase):
             travel_dx=0.0,
             travel_dy=0.0,
             active_non_ambient_count=1,
-            component_source="style={{ transition: 'none' }};",
+            component_source="/* Date() in comment */ style={{ transition: 'none !important' // disabled\n }};",
         )
         self.assertEqual(none_ok, [])
         with self.assertRaises(ValueError):
@@ -168,6 +171,22 @@ class MotionDirector4ActChoreographerTests(unittest.TestCase):
             "LOTTIE_EXPRESSION_CWE95_FORBIDDEN",
             ch.preflight_vector_lottie_export({"lottie_json": '{"x": "alert(1)"}'}),
         )
+        # Raw JSON string with BOTH $bm_rt and ty:mm must report both; bytes & malformed JSON fail closed
+        both = ch.preflight_vector_lottie_export(
+            {"lottie_json": '{"layers":[{"t":{"x":"$bm_rt = 1"},"shapes":[{"ty":"mm"}]}]}'}
+        )
+        self.assertIn("LOTTIE_EXPRESSION_CWE95_FORBIDDEN", both)
+        self.assertIn("LOTTIE_BOOLEAN_PATH_OP_UNSUPPORTED", both)
+        self.assertIn(
+            "LOTTIE_EXPRESSION_CWE95_FORBIDDEN",
+            ch.preflight_vector_lottie_export({"lottie_json": b'{"x": "$bm_rt = 1"}'}),
+        )
+        self.assertIn(
+            "LOTTIE_INVALID_JSON",
+            ch.preflight_vector_lottie_export({"lottie_json": '{"x": "alert(1)", }'}),
+        )
+        with self.assertRaises(ValueError):
+            ch.preflight_vector_lottie_export({"repeating_gradient": "false"})
         with self.assertRaises(ValueError):
             ch.preflight_vector_lottie_export(None)  # type: ignore[arg-type]
         # Bezier tangent numeric "x" must NOT false-positive as JS expression
