@@ -6,7 +6,7 @@ Consolidates 5 clean-room creator capabilities for AutomatestHQ/chaos-cut (`cart
   1. Cartoon Character Rig & 60 fps RCA Motion Gate (9 collar-socketed poses, double-mouth & neck-shear guards,
      toggleable 6 px #FFFFFF die-cut sticker rim + #00335C halftone shadow, 5-BG <= 0.05% halo, SaaS endpoint firewall).
   2. Bilingual AR/EN Episode Carousel & Settled-Frame Loop-Poster Compiler (true RTL mark mirroring + escaped <bdi dir="ltr">).
-  3. Declarative BeatTimeline x StyleSkin 2x-Supersampled Compiler (Caliber v2.0 tokens, Motion Doctrine, -14 LUFS bus).
+  3. Declarative BeatTimeline x StyleSkin 2x-Supersampled Compiler (Caliber v2.0 tokens, Motion Doctrine, house loudness bus).
   4. Parameterized Product Shot Recipes & PageCam DOM Trajectory Planner (safe-zone clamped, MIT earshot-sfx on start+1).
   5. Multi-Take Clause Deduplicator, Native-4K Punch-In Guard & Z-Plane Behind-Presenter Title Depth-Sandwich Planner.
 """
@@ -25,7 +25,15 @@ import stat
 import sys
 from typing import Any, Mapping, Sequence
 
+_SCRIPT_DIR = str(Path(__file__).resolve().parent)
+if _SCRIPT_DIR not in sys.path:
+    sys.path.insert(0, _SCRIPT_DIR)
+import house_standards  # noqa: E402
+
 SCHEMA_VERSION = "cartoon-suite/v1"
+HOUSE_INTEGRATED_LUFS = float(house_standards.get("loudness.integrated_lufs"))
+HOUSE_TRUE_PEAK_MAX_DBTP = float(house_standards.get("loudness.true_peak_max_dbtp"))
+HOUSE_LIMITER_HZ = int(house_standards.get("loudness.limiter_oversample_hz"))
 MAX_JSON_BYTES = 2 * 1024 * 1024
 
 CALIBER_DARK_CANVAS = "#0F172A"
@@ -523,10 +531,10 @@ def compile_style_skin_timeline(
     aspect: str = "9:16",
     fps: int = 60,
     supersample: int = 2,
-    audio_lufs: float = -14.0,
+    audio_lufs: float | None = None,
     true_peak_dbtp: float = -2.0,
 ) -> dict[str, Any]:
-    """Compile a declarative BeatTimeline x StyleSkin composition with 2x supersampling & -14 LUFS audio guard."""
+    """Compile a declarative BeatTimeline x StyleSkin composition with 2x supersampling & house loudness guard."""
     if not isinstance(beats, (list, tuple)):
         raise ValueError("beats must be a sequence of objects")
     if skin_id not in STYLE_SKINS:
@@ -538,9 +546,10 @@ def compile_style_skin_timeline(
     issues = _scan_brand_and_supply_chain(list(beats))
     if not _is_exact_int(supersample) or supersample < 2:
         issues.append("SKIN_SUPERSAMPLE_BELOW_2X")
-    lufs_n = _finite_float(audio_lufs)
+    eff_lufs = HOUSE_INTEGRATED_LUFS if audio_lufs is None else audio_lufs
+    lufs_n = _finite_float(eff_lufs)
     peak_n = _finite_float(true_peak_dbtp)
-    if lufs_n is None or peak_n is None or abs(lufs_n - (-14.0)) > 0.4 or peak_n > -1.5:
+    if lufs_n is None or peak_n is None or abs(lufs_n - HOUSE_INTEGRATED_LUFS) > 0.4 or peak_n > HOUSE_TRUE_PEAK_MAX_DBTP:
         issues.append("SKIN_AUDIO_BUS_OUT_OF_HOUSE_SPEC")
 
     cur = Fraction(0)
@@ -590,7 +599,7 @@ def compile_style_skin_timeline(
         "tokens": STYLE_SKINS[skin_id],
         "delivery": {"width": w, "height": h, "fps": fps},
         "renderCanvas": {"width": w * eff_ss, "height": h * eff_ss, "supersample": supersample},
-        "audioBus": {"integratedLufs": audio_lufs, "truePeakDbtp": true_peak_dbtp, "limiterHz": 192000, "limiterLevel": 0},
+        "audioBus": {"integratedLufs": eff_lufs, "truePeakDbtp": true_peak_dbtp, "limiterHz": HOUSE_LIMITER_HZ, "limiterLevel": 0},
         "beats": compiled_beats,
     }
 
