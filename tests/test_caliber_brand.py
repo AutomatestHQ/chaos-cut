@@ -372,14 +372,22 @@ class TestCaliberBrand(unittest.TestCase):
                         "colors": {
                             "bgRgb": [6, 8, 13],
                             "accentObj": {"r": 0, "g": 96, "b": 168},
-                            "glowRgb": "16, 20, 28",
+                            "bg": "16, 20, 28",
                             "swatches": [[0, 38, 63, 255]],
+                            "hugeInt": 10**400,
                         }
                     }
                 ),
                 encoding="utf-8",
             )
+            (kit_dir / "deep.json").write_text("{" + '"a":' * 1500 + "1" + "}" * 1500, encoding="utf-8")
             (kit_dir / "broken.json").write_text("{not-json", encoding="utf-8")
+            unlisted_fp = root / "shared" / "brand-logos" / "first-party" / "chaoscut" / "unlisted-dark.svg"
+            unlisted_fp.write_text(
+                '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100">'
+                '<g fill="#00335C"><rect width="100" height="100"/></g></svg>',
+                encoding="utf-8",
+            )
             bj = root / "shared" / "brand" / "brand.json"
             data = json.loads(bj.read_text(encoding="utf-8"))
             data["colors"]["legacyTripleRgb"] = [255, 59, 77]
@@ -395,8 +403,14 @@ class TestCaliberBrand(unittest.TestCase):
                 ),
                 findings,
             )
+            self.assertTrue(any("deep.json: invalid JSON" in f for f in findings), findings)
+            self.assertTrue(any("unlisted-dark.svg: full dark-mode background slab uses #00335C" in f for f in findings), findings)
             self.assertTrue(any("broken.json: invalid JSON" in f for f in findings), findings)
             self.assertTrue(any("shared/brand/brand.json: banned legacy hex #FF3B4D" in f for f in findings), findings)
+
+            bj.unlink()
+            bj.symlink_to(kit_dir / "valid-plate.json")
+            self.assertTrue(any("shared/brand/brand.json: symlink forbidden" in f for f in caliber_mod.audit_caliber_brand(root)))
 
     def test_shaft_lockup_dark_subtitle_and_bad_emphasis_meet_wcag_aa(self) -> None:
         import xml.etree.ElementTree as ET
@@ -416,7 +430,7 @@ class TestCaliberBrand(unittest.TestCase):
             def _lum(hx: str) -> float:
                 h = hx.lstrip("#")
                 ch = [int(h[i : i + 2], 16) / 255.0 for i in (0, 2, 4)]
-                lin = [c / 12.92 if c <= 0.03928 else ((c + 0.055) / 1.055) ** 2.4 for c in ch]
+                lin = [c / 12.92 if c <= 0.04045 else ((c + 0.055) / 1.055) ** 2.4 for c in ch]
                 return 0.2126 * lin[0] + 0.7152 * lin[1] + 0.0722 * lin[2]
 
             la, lb = _lum(fg), _lum(bg)

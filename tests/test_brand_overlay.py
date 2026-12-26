@@ -164,6 +164,22 @@ class TestBrandOverlayUnittest(unittest.TestCase):
             self.assertTrue(payload["active"])
             self.assertEqual(payload["brand_name"], "Retro Channel")
 
+    def test_resolve_asset_blocks_traversal_absolute_and_symlink_escape(self) -> None:
+        with tempfile.TemporaryDirectory() as td:
+            ws = Path(td)
+            ov = ws / "overlay"
+            ov.mkdir()
+            (ov / "brand-kit.json").write_text(json.dumps({"brand": {"id": "custom"}}), encoding="utf-8")
+            secret = ws / "secret.txt"
+            secret.write_text("nope", encoding="utf-8")
+            (ov / "escape.txt").symlink_to(secret)
+            os.environ["CHAOSCUT_BRAND_OVERLAY"] = str(ov)
+
+            self.assertIsNone(brand_overlay.resolve_asset("/etc/passwd"))
+            self.assertIsNone(brand_overlay.resolve_asset("../secret.txt"))
+            self.assertIsNone(brand_overlay.resolve_asset("escape.txt"))
+            self.assertEqual(brand_overlay.resolve_asset("brand-kit.json"), (ov / "brand-kit.json").resolve())
+
 
 if __name__ == "__main__":
     unittest.main()

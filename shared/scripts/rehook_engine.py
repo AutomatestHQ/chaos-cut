@@ -18,6 +18,7 @@ budgets (`+0 B`), while enforcing:
 from __future__ import annotations
 
 import argparse
+import colorsys
 from dataclasses import dataclass
 import html
 import json
@@ -78,8 +79,40 @@ EPISODE_NUM_RE = re.compile(
     r"(?:^|\s)#\d{1,3}(?:\b|$)|\b(?:ep(?:isode)?|part|s\d+e)\s*#?\d{1,3}\b|\bE\d{2,}\b",
     re.IGNORECASE,
 )
-HEX_COLOR_RE = re.compile(r"#[0-9A-Fa-f]{6}\b")
+HEX_COLOR_RE = re.compile(r"(?<![0-9A-Za-z])#([0-9A-Fa-f]{8}|[0-9A-Fa-f]{6}|[0-9A-Fa-f]{3})(?![0-9A-Za-z])")
+_RGB_FUNC_RE = re.compile(r"rgba?\(\s*(\d+(?:\.\d+)?%?)(?:,\s*|\s+)(\d+(?:\.\d+)?%?)(?:,\s*|\s+)(\d+(?:\.\d+)?%?)(?:[^)]*)\)", re.I)
+_HSL_FUNC_RE = re.compile(r"hsla?\(\s*(\d+(?:\.\d+)?)(?:deg)?(?:,\s*|\s+)(\d+(?:\.\d+)?)%(?:,\s*|\s+)(\d+(?:\.\d+)?)%(?:[^)]*)\)", re.I)
+EM_DASH_ENT_RE = re.compile(r"(?:\u2014|&mdash;|&#8212;|&#x2014;)", re.IGNORECASE)
 STOPWATCH_TOKEN_RE = re.compile(r"\b(?:red[-_\s]*stopwatch|stopwatch[-_\s]*chrome)\b", re.IGNORECASE)
+
+
+def _is_exact_int(val: Any) -> bool:
+    return isinstance(val, int) and not isinstance(val, bool)
+
+
+def _is_finite_num(val: Any) -> bool:
+    return not isinstance(val, bool) and isinstance(val, (int, float)) and math.isfinite(float(val))
+
+
+def _extract_forbidden_colors(blob: str) -> set[str]:
+    found: set[str] = set()
+    for m in HEX_COLOR_RE.finditer(blob):
+        hx = m.group(1).upper()
+        if len(hx) == 3:
+            hx = "".join(c * 2 for c in hx)
+        elif len(hx) == 8:
+            hx = hx[:6]
+        found.add(f"#{hx}")
+    for m in _RGB_FUNC_RE.finditer(blob):
+        chans = [max(0, min(255, int(round(float(m.group(i)[:-1]) * 2.55 if m.group(i).endswith("%") else float(m.group(i)))))) for i in (1, 2, 3)]
+        found.add(f"#{chans[0]:02X}{chans[1]:02X}{chans[2]:02X}")
+    for m in _HSL_FUNC_RE.finditer(blob):
+        hue = (float(m.group(1)) % 360.0) / 360.0
+        sat = max(0.0, min(1.0, float(m.group(2)) / 100.0))
+        lit = max(0.0, min(1.0, float(m.group(3)) / 100.0))
+        r, g, b = colorsys.hls_to_rgb(hue, lit, sat)
+        found.add(f"#{int(round(r * 255)):02X}{int(round(g * 255)):02X}{int(round(b * 255)):02X}")
+    return found & FORBIDDEN_BRAND_HEXES
 
 
 @dataclass(frozen=True)
@@ -226,6 +259,7 @@ CATALOG_BY_SLUG: dict[str, RehookArchetype] = {a.slug: a for a in REHOOK_CATALOG
 
 MODE_DEFAULT_ROTATIONS: dict[str, tuple[str, ...]] = {
     "omg-shorts": ("RHK-09", "RHK-13", "RHK-12", "RHK-05", "RHK-14", "RHK-10"),
+    "retro-shorts": ("RHK-09", "RHK-13", "RHK-12", "RHK-05", "RHK-14", "RHK-10"),
     "automatest-shorts": ("RHK-17", "RHK-15", "RHK-01", "RHK-16", "RHK-19", "RHK-07"),
     "automatest-training": ("RHK-03", "RHK-18", "RHK-04", "RHK-15", "RHK-12", "RHK-07"),
     "automatest-launch": ("RHK-14", "RHK-16", "RHK-01", "RHK-07", "RHK-11", "RHK-15"),
@@ -395,8 +429,14 @@ def plan_episode_rehooks(
 ) -> dict[str, Any]:
     """Deterministically schedule mid-video rehooks across an episode's retention valleys."""
     aspect, eff_fps, target_cadence_s, max_gap_s = _mode_defaults(mode, fps)
-    if eff_fps <= 0 or not math.isfinite(speech_duration_s) or not math.isfinite(cold_open_end_s):
-        raise ValueError("speech_duration_s, cold_open_end_s, and fps must be finite and positive")
+    if (
+        (fps is not None and not _is_exact_int(fps))
+        or eff_fps <= 0
+        or not _is_finite_num(speech_duration_s)
+        or not _is_finite_num(cold_open_end_s)
+        or float(cold_open_end_s) < 0.0
+    ):
+        raise ValueError("speech_duration_s, cold_open_end_s (>= 0), and integer fps must be finite and positive")
     effective_cold_s = 0.0 if mode.strip().lower() in ("automatest-training", "training") else float(cold_open_end_s)
     if speech_duration_s <= effective_cold_s + 4.5:
         raise ValueError(
@@ -551,7 +591,7 @@ def validate_rehook_plan(plan: Mapping[str, Any]) -> dict[str, Any]:
         }
 
     raw_fps = plan.get("fps", 30)
-    if isinstance(raw_fps, bool) or not isinstance(raw_fps, int) or raw_fps <= 0:
+    if not _is_exact_int(raw_fps) or raw_fps <= 0:
         return {
             "ok": False,
             "rehookCount": 0,
@@ -562,13 +602,24 @@ def validate_rehook_plan(plan: Mapping[str, Any]) -> dict[str, Any]:
     fps = raw_fps
     aspect = str(plan.get("aspect") or "9:16").strip()
     mode = str(plan.get("mode") or "automatest-shorts").strip().lower()
+    rtl_card = str(plan.get("language") or "en").strip().lower().startswith("ar")
     _, _, _, default_max_gap = _mode_defaults(mode, fps)
-    max_gap_s = float(plan.get("maxRehookGapSec") or default_max_gap)
+    raw_gap = plan.get("maxRehookGapSec")
+    if raw_gap is None:
+        max_gap_s = default_max_gap
+    elif not _is_finite_num(raw_gap) or float(raw_gap) <= 0.0:
+        _fail("RHK_SCHEMA_INVALID", f"Invalid maxRehookGapSec: {raw_gap!r}")
+        max_gap_s = default_max_gap
+    else:
+        max_gap_s = float(raw_gap)
 
-    cold_end_f = int(plan.get("coldOpenEndFrame", 0))
-    speech_end_f = int(plan.get("speechEndFrame", 0))
-    if speech_end_f <= cold_end_f:
-        _fail("RHK_SCHEMA_INVALID", f"speechEndFrame ({speech_end_f}) <= coldOpenEndFrame ({cold_end_f})")
+    raw_cold = plan.get("coldOpenEndFrame", 0)
+    raw_speech = plan.get("speechEndFrame", 0)
+    if not _is_exact_int(raw_cold) or not _is_exact_int(raw_speech) or raw_cold < 0 or raw_speech <= raw_cold:
+        _fail("RHK_SCHEMA_INVALID", f"Invalid coldOpenEndFrame/speechEndFrame: {raw_cold!r}/{raw_speech!r}")
+        cold_end_f, speech_end_f = 0, 0
+    else:
+        cold_end_f, speech_end_f = raw_cold, raw_speech
 
     comp_pkg = plan.get("companionPackage")
     if comp_pkg is not None:
@@ -578,20 +629,30 @@ def validate_rehook_plan(plan: Mapping[str, Any]) -> dict[str, Any]:
 
     transcript = str(plan.get("spokenTranscript") or "")
     dissolve_ranges: list[tuple[int, int]] = []
-    for dr in plan.get("pixelDissolveFrames") or []:
-        if isinstance(dr, Sequence) and not isinstance(dr, (str, bytes)) and len(dr) == 2:
-            dissolve_ranges.append((int(dr[0]), int(dr[1])))
+    raw_dissolves = plan.get("pixelDissolveFrames")
+    if raw_dissolves is not None and (not isinstance(raw_dissolves, Sequence) or isinstance(raw_dissolves, (str, bytes))):
+        _fail("RHK_SCHEMA_INVALID", "pixelDissolveFrames must be a list of [start, end] frame pairs")
+    else:
+        for dr in raw_dissolves or []:
+            if not (isinstance(dr, Sequence) and not isinstance(dr, (str, bytes)) and len(dr) == 2 and _is_exact_int(dr[0]) and _is_exact_int(dr[1]) and dr[0] <= dr[1]):
+                _fail("RHK_SCHEMA_INVALID", f"Malformed pixelDissolveFrames entry: {dr!r}")
+            else:
+                dissolve_ranges.append((dr[0], dr[1]))
 
     face_boxes: list[list[float]] = []
-    for fb in plan.get("faceKeepoutBoxes") or []:
-        if isinstance(fb, Sequence) and not isinstance(fb, (str, bytes)) and len(fb) == 4:
-            face_boxes.append([float(v) for v in fb])
+    raw_faces = plan.get("faceKeepoutBoxes")
+    if raw_faces is not None and (not isinstance(raw_faces, Sequence) or isinstance(raw_faces, (str, bytes))):
+        _fail("RHK_SCHEMA_INVALID", "faceKeepoutBoxes must be a list of [x0, y0, x1, y1] boxes")
+    else:
+        for fb in raw_faces or []:
+            if not (isinstance(fb, Sequence) and not isinstance(fb, (str, bytes)) and len(fb) == 4 and all(_is_finite_num(v) for v in fb) and float(fb[2]) > float(fb[0]) and float(fb[3]) > float(fb[1])):
+                _fail("RHK_SCHEMA_INVALID", f"Malformed faceKeepoutBoxes entry: {fb!r}")
+            else:
+                face_boxes.append([float(v) for v in fb])
 
     raw_text_blob = json.dumps(plan, ensure_ascii=False)
-    for m in HEX_COLOR_RE.finditer(raw_text_blob):
-        hx = m.group(0).upper()
-        if hx in FORBIDDEN_BRAND_HEXES:
-            _fail("RHK_CALIBER_BRAND_HEX_FORBIDDEN", f"Forbidden non-Caliber hex token found: {hx}")
+    for hx in sorted(_extract_forbidden_colors(raw_text_blob)):
+        _fail("RHK_CALIBER_BRAND_HEX_FORBIDDEN", f"Forbidden non-Caliber hex token found: {hx}")
 
     rehooks = plan.get("rehooks")
     if not isinstance(rehooks, list) or not rehooks:
@@ -606,6 +667,7 @@ def validate_rehook_plan(plan: Mapping[str, Any]) -> dict[str, Any]:
 
     families_seen: set[str] = set()
     prev_start_f = cold_end_f
+    prev_end_f = cold_end_f
     prev_id = ""
     prev_family = ""
     max_obs_gap_s = 0.0
@@ -623,11 +685,17 @@ def validate_rehook_plan(plan: Mapping[str, Any]) -> dict[str, Any]:
             _fail("RHK_UNKNOWN_ARCHETYPE", f"rehooks[{idx}] unknown archetypeId: {aid!r}")
             continue
 
-        fam = str(item.get("family") or arch.family)
+        if item.get("family") is not None and str(item.get("family")) != arch.family:
+            _fail("RHK_FAMILY_MISMATCH", f"{aid} family {item.get('family')!r} != catalog {arch.family!r}")
+        fam = arch.family
         families_seen.add(fam)
 
-        start_f = int(item.get("startFrame", -1))
-        end_f = int(item.get("endFrame", -1))
+        raw_sf = item.get("startFrame")
+        raw_ef = item.get("endFrame")
+        if not _is_exact_int(raw_sf) or not _is_exact_int(raw_ef):
+            _fail("RHK_BEAT_TIMING_INVALID", f"{aid} startFrame/endFrame must be integers")
+            continue
+        start_f, end_f = raw_sf, raw_ef
         if start_f < cold_end_f:
             _fail("RHK_COLD_OPEN_COLLISION", f"{aid} startFrame {start_f} overlaps cold open (< {cold_end_f})")
         if end_f <= start_f:
@@ -636,6 +704,8 @@ def validate_rehook_plan(plan: Mapping[str, Any]) -> dict[str, Any]:
             _fail("RHK_END_CARD_COLLISION", f"{aid} endFrame {end_f} encroaches on EndCard (>= {speech_end_f})")
         if start_f < prev_start_f:
             _fail("RHK_BEAT_TIMING_INVALID", f"{aid} out-of-order startFrame {start_f} < {prev_start_f}")
+        elif idx > 0 and start_f < prev_end_f:
+            _fail("RHK_OVERLAPPING_REHOOK", f"{aid} startFrame {start_f} overlaps previous endFrame {prev_end_f}")
 
         gap_s = (start_f - prev_start_f) / float(fps)
         max_obs_gap_s = max(max_obs_gap_s, gap_s)
@@ -648,8 +718,9 @@ def validate_rehook_plan(plan: Mapping[str, Any]) -> dict[str, Any]:
             _fail("RHK_CONSECUTIVE_FAMILY_REPEAT", f"Adjacent rehooks repeat family {fam!r}")
 
         dur_s = (end_f - start_f) / float(fps)
-        if aid == "RHK-13" and dur_s > 5.0 + 1e-6:
-            _fail("RHK_FIVE_SECOND_STORY_OVERFLOW", f"RHK-13 duration {dur_s:.2f}s exceeds 5.0s cap")
+        if dur_s > arch.max_duration_s + 1e-6:
+            code = "RHK_FIVE_SECOND_STORY_OVERFLOW" if aid == "RHK-13" else "RHK_DURATION_CAP_EXCEEDED"
+            _fail(code, f"{aid} duration {dur_s:.2f}s exceeds {arch.max_duration_s:.1f}s cap")
 
         if bool(item.get("redStopwatchChrome")) or STOPWATCH_TOKEN_RE.search(str(item.get("visualCue") or "")):
             _fail("HB1_NO_RED_STOPWATCH_CHROME", f"{aid} uses banned red stopwatch chrome")
@@ -657,31 +728,40 @@ def validate_rehook_plan(plan: Mapping[str, Any]) -> dict[str, Any]:
             _fail("RHK_COUNTDOWN_NON_TABULAR", "RHK-11 countdown requires tabularNumerals=True")
 
         badge = str(item.get("badgeText") or "").strip()
-        if "\u2014" in badge or "\u2014" in str(item.get("badgeHtml") or ""):
-            _fail("HB5_NO_U2014_EM_DASH", f"{aid} contains forbidden U+2014 em-dash")
+        badge_html = item.get("badgeHtml")
+        expected_html = format_bidi_callout_html(badge, rtl_card=rtl_card)
+        if EM_DASH_ENT_RE.search(badge) or (badge_html is not None and EM_DASH_ENT_RE.search(str(badge_html))):
+            _fail("HB5_NO_U2014_EM_DASH", f"{aid} contains forbidden U+2014 em-dash or HTML entity")
+        if badge_html is not None and str(badge_html) != expected_html:
+            _fail("RHK_BADGE_HTML_MISMATCH", f"{aid} badgeHtml does not match sanitized badgeText output")
         if EPISODE_NUM_RE.search(badge):
             _fail("HB4_NO_EPISODE_NUMBERING_OR_LEGACY_V0", f"{aid} badge stamps episode numbering: {badge!r}")
         if len([w for w in badge.split() if w]) > 5:
             _fail("HB3_ONSCREEN_WORDS_OR_CAPTION_SHIFT", f"{aid} badge exceeds 5 on-screen words: {badge!r}")
-        if int(item.get("activeWordShiftPx", 0)) != 0:
-            _fail("HB3_ONSCREEN_WORDS_OR_CAPTION_SHIFT", f"{aid} activeWordShiftPx must be 0")
+        raw_shift = item.get("activeWordShiftPx", 0)
+        if not _is_exact_int(raw_shift) or raw_shift != 0:
+            _fail("HB3_ONSCREEN_WORDS_OR_CAPTION_SHIFT", f"{aid} activeWordShiftPx must be integer 0")
 
         if arch.requires_payoff:
             pf = item.get("payoffFrame")
-            if isinstance(pf, bool) or not isinstance(pf, int) or not (start_f < pf <= speech_end_f):
+            if not _is_exact_int(pf) or not (start_f < pf <= speech_end_f):
                 _fail("RHK_UNRESOLVED_OPEN_LOOP", f"{aid} open loop missing valid payoffFrame <= {speech_end_f}")
             else:
                 for d0, d1 in dissolve_ranges:
                     if not (d1 < pf - 10 or d0 > pf + 15):
                         _fail("RHK_DISSOLVE_OVER_PAYOFF", f"{aid} pixel dissolve [{d0}, {d1}] masks payoffFrame {pf}")
 
-        for logo in item.get("requestedLogos") or []:
-            if not logo_is_mentioned(str(logo), transcript):
-                _fail("HB_LOGO_UNMENTIONED", f"{aid} displays unmentioned third-party logo: {logo!r}")
+        raw_logos = item.get("requestedLogos")
+        if raw_logos is not None and (not isinstance(raw_logos, Sequence) or isinstance(raw_logos, (str, bytes))):
+            _fail("HB_LOGO_UNMENTIONED", f"{aid} requestedLogos must be a sequence of strings")
+        else:
+            for logo in raw_logos or []:
+                if not logo_is_mentioned(str(logo), transcript):
+                    _fail("HB_LOGO_UNMENTIONED", f"{aid} displays unmentioned third-party logo: {logo!r}")
 
         box = item.get("box")
-        if not isinstance(box, Sequence) or isinstance(box, (str, bytes)) or len(box) != 4:
-            _fail("RHK_ALCOVE_OR_SAFEZONE_VIOLATION", f"{aid} missing 4-coord overlay box")
+        if not isinstance(box, Sequence) or isinstance(box, (str, bytes)) or len(box) != 4 or not all(_is_finite_num(v) for v in box):
+            _fail("RHK_ALCOVE_OR_SAFEZONE_VIOLATION", f"{aid} missing finite 4-coord overlay box")
         else:
             bx = [float(v) for v in box]
             if aspect == "9:16":
@@ -696,8 +776,11 @@ def validate_rehook_plan(plan: Mapping[str, Any]) -> dict[str, Any]:
                     cx = (bx[0] + bx[2]) * 0.5
                     if abs(cx - 540.0) > 1.0:
                         _fail("RHK_ASYMMETRIC_STAGE_CENTER", f"{aid} full-stage cx={cx:.2f} != 540.0 +- 1.0")
-                if comp_pkg and boxes_overlap_strict(bx, COMPANION_ALCOVE_9X16):
-                    _fail("RHK_ALCOVE_OR_SAFEZONE_VIOLATION", f"{aid} box {bx} overlaps pixel companion alcove")
+                if comp_pkg and (
+                    boxes_overlap_strict(bx, COMPANION_ALCOVE_9X16)
+                    or (bx[1] < COMPANION_ALCOVE_9X16[3] and bx[3] > COMPANION_ALCOVE_9X16[1] and bx[2] > COMPANION_LEFT_MAX_X_9X16)
+                ):
+                    _fail("RHK_ALCOVE_OR_SAFEZONE_VIOLATION", f"{aid} box {bx} overlaps pixel companion alcove or 20px gutter")
             else:
                 ux0, uy0, ux1, uy1 = SAFE_BOX_16X9_YOUTUBE
                 if not (ux0 <= bx[0] < bx[2] <= ux1 and uy0 <= bx[1] < bx[3] <= uy1):
@@ -707,18 +790,19 @@ def validate_rehook_plan(plan: Mapping[str, Any]) -> dict[str, Any]:
                 if boxes_overlap_strict(bx, fb):
                     _fail("RHK_FACE_KEEPOUT_OVERLAP", f"{aid} box {bx} overlaps tracked face_keepout {fb}")
 
-        sfx_f = int(item.get("sfxFrame", -1))
-        if sfx_f != start_f + 1:
-            _fail("RHK_SFX_BUDGET_OR_TRANSIENT_DRIFT", f"{aid} sfxFrame {sfx_f} != startFrame + 1 ({start_f + 1})")
+        raw_sfx_f = item.get("sfxFrame")
+        if not _is_exact_int(raw_sfx_f) or raw_sfx_f != start_f + 1:
+            _fail("RHK_SFX_BUDGET_OR_TRANSIENT_DRIFT", f"{aid} sfxFrame {raw_sfx_f!r} != startFrame + 1 ({start_f + 1})")
         else:
-            sfx_frames.append(sfx_f)
+            sfx_frames.append(raw_sfx_f)
             sample_id = str(item.get("sfxSampleId") or arch.sfx_role)
-            t_sfx = sfx_f / float(fps)
+            t_sfx = raw_sfx_f / float(fps)
             if sample_id in sample_last_sec and (t_sfx - sample_last_sec[sample_id]) < 1.5 - 1e-6:
                 _fail("RHK_SFX_BUDGET_OR_TRANSIENT_DRIFT", f"{aid} reuses SFX {sample_id!r} within < 1.5s")
             sample_last_sec[sample_id] = t_sfx
 
         prev_start_f = start_f
+        prev_end_f = max(prev_end_f, end_f)
         prev_id = aid
         prev_family = fam
 
@@ -848,8 +932,12 @@ def main(argv: Sequence[str] | None = None) -> int:
         print(json.dumps(out, indent=2, ensure_ascii=False))
         return 0
     if args.cmd == "validate":
-        loaded = safe_read_regular_json(args.plan_json)
-        verdict = validate_rehook_plan(loaded)
+        try:
+            loaded = safe_read_regular_json(args.plan_json)
+            verdict = validate_rehook_plan(loaded)
+        except (OSError, ValueError, TypeError, RecursionError) as exc:
+            print(json.dumps({"ok": False, "error": str(exc)}, ensure_ascii=False), file=sys.stderr)
+            return 2
         print(json.dumps(verdict, indent=2, ensure_ascii=False))
         return 0 if verdict["ok"] else 1
     return 2

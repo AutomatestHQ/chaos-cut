@@ -18,7 +18,7 @@ import os
 from pathlib import Path
 from typing import Any
 
-from brand_overlay_paths import expand_overlay_entry, overlay_path_entries
+from brand_overlay_paths import _safe_contained, expand_overlay_entry, overlay_path_entries
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
 NEUTRAL_BRAND_JSON = REPO_ROOT / "shared" / "brand" / "brand.json"
@@ -119,10 +119,16 @@ def resolve_asset(rel_path: str, brand_id: str | None = None) -> Path | None:
     """Resolve an asset path from the active overlay first, then the public repo."""
     overlay = resolve_overlay_dir(brand_id)
     if overlay is not None:
-        candidate = overlay / rel_path
+        try:
+            candidate = _safe_contained(overlay, rel_path)
+        except ValueError:
+            return None
         if candidate.exists():
             return candidate
-    fallback = REPO_ROOT / rel_path
+    try:
+        fallback = _safe_contained(REPO_ROOT, rel_path)
+    except ValueError:
+        return None
     return fallback if fallback.exists() else None
 
 

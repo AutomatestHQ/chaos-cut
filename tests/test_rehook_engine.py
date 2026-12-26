@@ -153,6 +153,44 @@ class TestChaosCutRehookEngine(unittest.TestCase):
             payload = json.loads(proc.stdout)
             self.assertTrue(payload["ok"])
 
+    def test_r1_adversarial_bypasses_fail_closed(self) -> None:
+        base = rhk.plan_episode_rehooks(mode="retro-shorts", speech_duration_s=38.0)
+        self.assertTrue(rhk.validate_rehook_plan(base)["ok"])
+
+        t = copy.deepcopy(base)
+        t["maxRehookGapSec"] = float("nan")
+        t["pixelDissolveFrames"] = ["bad"]
+        t["faceKeepoutBoxes"] = [[100, 100, 50, 200]]
+        t["rehooks"][0]["badgeText"] = "OK"
+        t["rehooks"][0]["badgeHtml"] = '<img src=x onerror=alert(1)>&mdash; Ep #01'
+        t["rehooks"][0]["family"] = "fake_family"
+        t["rehooks"][0]["activeWordShiftPx"] = 0.5
+        t["rehooks"][0]["requestedLogos"] = "Playwright"
+        t["rehooks"][0]["tokens"]["accentHex"] = "#" + "005596FF"
+        t["rehooks"][1]["startFrame"] = t["rehooks"][0]["endFrame"] - 5
+        t["rehooks"][1]["tokens"]["bgHex"] = "rgb(0, 85, 150)"
+        t["rehooks"][1]["endFrame"] = t["rehooks"][1]["startFrame"] + 200
+        # Test 20px alcove gutter violation (x2=780 enters [772, 792] gutter at alcove y) and non-RHK-13 cap (RHK-12 max 3.5s)
+        t["rehooks"][2]["box"] = [108, 1168, 780, 1264]
+        t["rehooks"][2]["endFrame"] = t["rehooks"][2]["startFrame"] + 150
+
+        verdict = rhk.validate_rehook_plan(t)
+        self.assertFalse(verdict["ok"])
+        codes = {v["code"] for v in verdict["violations"]}
+        for expected in (
+            "RHK_SCHEMA_INVALID",
+            "HB5_NO_U2014_EM_DASH",
+            "RHK_BADGE_HTML_MISMATCH",
+            "RHK_FAMILY_MISMATCH",
+            "HB3_ONSCREEN_WORDS_OR_CAPTION_SHIFT",
+            "HB_LOGO_UNMENTIONED",
+            "RHK_CALIBER_BRAND_HEX_FORBIDDEN",
+            "RHK_OVERLAPPING_REHOOK",
+            "RHK_DURATION_CAP_EXCEEDED",
+            "RHK_ALCOVE_OR_SAFEZONE_VIOLATION",
+        ):
+            self.assertIn(expected, codes, (expected, verdict["violations"]))
+
 
 if __name__ == "__main__":
     unittest.main()

@@ -89,17 +89,77 @@ class TestBriefToMp4ContractGate(unittest.TestCase):
     def test_seams_and_join_audio(self) -> None:
         diffs = [0.1] * 60
         diffs[5], diffs[6] = 14.0, 13.0
-        res = gate.check_seams_and_join_audio(diffs, fps=30, join_frames=[10], join_pcm_steps=[0.30])
+        diffs[10] = 0.8
+        res = gate.check_seams_and_join_audio(diffs, fps=30, join_frames=[10], join_pcm_steps=[-0.30])
         self.assertFalse(res["ok"])
         self.assertIn("audio_pop_detected", res["issues"])
         self.assertIn("freeze_detected", res["issues"])
+        self.assertIn("join_spike:10", res["issues"])
         self.assertTrue(any(x.startswith("flicker_frame:") for x in res["issues"]))
+        self.assertFalse(gate.check_seams_and_join_audio([float("nan")] * 5)["ok"])
+        self.assertFalse(gate.check_seams_and_join_audio([-0.1] * 50)["ok"])
 
     def test_sweep_rendered_ocr_text(self) -> None:
         self.assertEqual(gate.sweep_rendered_ocr_text(["ok"], tesseract_available=False)["exit_code"], 3)
         self.assertEqual(gate.sweep_rendered_ocr_text(["ok"], frames_capped=True)["exit_code"], 3)
         self.assertEqual(gate.sweep_rendered_ocr_text(["TODO ok"], allowed_code_literals={"TODO"})["exit_code"], 0)
         self.assertEqual(gate.sweep_rendered_ocr_text([f"x {gate.HOME_PREFIX}u/f"])["exit_code"], 1)
+        self.assertEqual(gate.sweep_rendered_ocr_text(["TODO ok"], allowed_code_literals={"DO"})["exit_code"], 1)
+        self.assertEqual(gate.sweep_rendered_ocr_text([f"{gate.HOME_PREFIX}u"], allowed_code_literals={"home"})["exit_code"], 1)
+        for token in ("[INSERT", "FIXME", "TBD", "PLACEHOLDER"):
+            self.assertEqual(gate.sweep_rendered_ocr_text([f"card {token}"])["exit_code"], 1, token)
+
+    def test_hardened_url_numeric_whitespace_clutter_and_cli(self) -> None:
+        # Clean manifest passes
+        clean = {
+            "fps": 30, "root_duration_sec": 4.0, "total_frames": 120,
+            "arrival_duration_sec": 0.5, "exit_duration_sec": 0.25,
+            "entrance_end_sec": 0.5, "exit_start_sec": 3.0,
+            "threejs_bloom": True, "halffloat": True, "msaa_samples": 4,
+            "assets": [{"license": "cc0", "initial_url": "https://assets.example.org/a", "final_url": "https://assets.example.org/b"}],
+        }
+        self.assertTrue(gate.lint_motion_and_commercial_firewall(clean)["ok"])
+        # NaN/Inf/bool, whitespace-obfuscated npx --yes, loopback/private/userinfo/control-char URLs
+        bad = {
+            "fps": False,
+            "root_duration_sec": float("nan"),
+            "blender_sample_clamp_indirect": float("nan"),
+            "svg_path_lengths": [float("nan")],
+            "packages": ["npx\t--yes remotion"],
+            "assets": [
+                {"license": "cc0", "initial_url": "https://127.0.0.1/x"},
+                {"license": "cc0", "initial_url": "https://user:pass@example.org/x"},
+                {"license": "cc0", "initial_url": "https://a..b.org/x"},
+                {"license": "cc0", "initial_url": "https://example.org/\nbad"},
+            ],
+        }
+        v = gate.lint_motion_and_commercial_firewall(bad)["violations"]
+        for expected in ("invalid_fps", "invalid_root_duration_sec", "blender_sample_clamp_indirect_gt_10", "svg_path_length_one_trap", "banned_package:npx --yes"):
+            self.assertIn(expected, v)
+        self.assertEqual(v.count("non_https_url:initial_url"), 4)
+        self.assertFalse(gate.audit_script_provenance_and_retime([{"source": "none", "text": "ok", "start_sec": -1.0}])["ok"])
+        self.assertFalse(gate.audit_script_provenance_and_retime([{"source": "none", "text": "ok"}], fps=0)["ok"])
+        clutter = gate.check_scene_clutter([
+            {"bbox": (100, 400, 250, 440), "text": "one two three four five six seven eight"},
+            {"bbox": (200, 410, 350, 450), "text": "overlap"},
+            {"bbox": (400, 500, 550, 540), "text": "c"},
+            {"bbox": (600, 600, 750, 640), "text": "d"},
+            {"bbox": (800, 700, 950, 740), "text": "e"},
+        ])
+        for issue in ("card_exceeds_7_words", "card_overlap", "too_many_groups"):
+            self.assertIn(issue, clutter["issues"])
+        self.assertFalse(gate.check_scene_clutter([{"bbox": (300, 400, 100, 440), "text": "inv"}])["ok"])
+
+        with tempfile.TemporaryDirectory() as td:
+            ok_p = Path(td) / "ok.json"
+            ok_p.write_text(json.dumps(clean), encoding="utf-8")
+            bad_p = Path(td) / "bad.json"
+            bad_p.write_text(json.dumps({"packages": 123}), encoding="utf-8")
+            deep_p = Path(td) / "deep.json"
+            deep_p.write_text("{" + '"a":' * 1500 + "1" + "}" * 1500, encoding="utf-8")
+            self.assertEqual(gate.main([str(ok_p)]), 0)
+            self.assertEqual(gate.main([str(bad_p)]), 1)
+            self.assertEqual(gate.main([str(deep_p)]), 2)
 
 
 if __name__ == "__main__":
