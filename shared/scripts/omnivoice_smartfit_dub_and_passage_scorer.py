@@ -11,6 +11,7 @@ from __future__ import annotations
 import math
 import re
 import sys
+import unicodedata
 from dataclasses import dataclass
 from difflib import SequenceMatcher
 from pathlib import Path
@@ -33,6 +34,7 @@ NON_LATIN_SCRIPT_CPS: dict[str, float] = {
     "tfn": 12.0,  # Tifinagh
     "ar": 12.5,   # Arabic
     "zh": 4.2,    # CJK
+    "yue": 4.2,   # Cantonese
     "ja": 5.5,
     "th": 9.5,
     "lo": 9.0,
@@ -41,8 +43,22 @@ NON_LATIN_SCRIPT_CPS: dict[str, float] = {
 }
 DEFAULT_LATIN_CPS = 14.5
 
+_TARGET_SCRIPT_RANGES: dict[str, tuple[tuple[int, int], ...]] = {
+    "ar": ((0x0600, 0x06FF), (0x0750, 0x077F), (0x08A0, 0x08FF), (0xFB50, 0xFDFF), (0xFE70, 0xFEFF)),
+    "fa": ((0x0600, 0x06FF), (0x0750, 0x077F), (0xFB50, 0xFDFF), (0xFE70, 0xFEFF)),
+    "ur": ((0x0600, 0x06FF), (0x0750, 0x077F), (0xFB50, 0xFDFF), (0xFE70, 0xFEFF)),
+    "he": ((0x0590, 0x05FF), (0xFB1D, 0xFB4F)),
+    "zh": ((0x3400, 0x4DBF), (0x4E00, 0x9FFF), (0xF900, 0xFAFF)),
+    "yue": ((0x3400, 0x4DBF), (0x4E00, 0x9FFF), (0xF900, 0xFAFF)),
+    "ja": ((0x3040, 0x30FF), (0x3400, 0x4DBF), (0x4E00, 0x9FFF)),
+    "th": ((0x0E00, 0x0E7F),),
+    "lo": ((0x0E80, 0x0EFF),),
+    "my": ((0x1000, 0x109F),),
+    "km": ((0x1780, 0x17FF),),
+}
+
 _PROTECTED_TOKEN_RE = re.compile(
-    r"(?:https?://\S+|www\.\S+|\bv\d+\.\d+(?:\.\d+)*\b|\b\d+\.\d+\b|\b[\w\-]+\.[A-Za-z0-9]{2,5}\b)"
+    r"(?:https?://\S+|www\.\S+|\bv\d+\.\d+(?:\.\d+)*\b|\b\d+\.\d+\b|\b[\w\-]+(?:\.(?:[a-z0-9]{2,12}|[A-Z0-9]{2,12}))+\b)"
 )
 
 _CLOSING_CHARS = "\"'”’)]}»」』）】"
@@ -147,8 +163,22 @@ def split_multilingual_sentences(text: str) -> list[str]:
     return sentences
 
 
-def _contains_non_ascii_word_chars(text: str) -> bool:
-    return any(ord(c) > 127 and c.isalpha() for c in text)
+def _base_lang(code: str) -> str:
+    return str(code or "en").strip().lower().replace("_", "-").split("-")[0]
+
+
+def _has_target_script(text: str, lang_base: str) -> bool:
+    ranges = _TARGET_SCRIPT_RANGES.get(lang_base)
+    if not ranges:
+        return any(ord(c) > 127 and c.isalpha() for c in text)
+    return any(lo <= ord(ch) <= hi for ch in text for lo, hi in ranges)
+
+
+def _require_finite(val: float, name: str) -> float:
+    fval = float(val)
+    if not math.isfinite(fval):
+        raise ValueError(f"{name} must be finite, got {val!r}")
+    return fval
 
 
 def _normalize_for_copy_check(text: str) -> str:
@@ -176,16 +206,16 @@ def audit_offline_dub_translation_retention(
 
     src_norm = _normalize_for_copy_check(source_text)
     tgt_norm = _normalize_for_copy_check(target_text)
-    src_l = str(source_lang or "en").strip().lower()
-    tgt_l = str(target_lang or "en").strip().lower()
+    src_l = _base_lang(source_lang)
+    tgt_l = _base_lang(target_lang)
 
     if src_l != tgt_l and src_norm and tgt_norm == src_norm and len(src_norm) >= 4:
         reasons.append("COPIED_UNTRANSLATED_LINE_5017")
     elif (
         src_l == "en"
-        and tgt_l in {"ar", "zh", "ja", "th", "lo", "my", "km"}
+        and tgt_l in _TARGET_SCRIPT_RANGES
         and tgt_norm
-        and not _contains_non_ascii_word_chars(tgt_norm)
+        and not _has_target_script(tgt_norm, tgt_l)
         and len(re.findall(r"[a-z]{3,}", tgt_norm)) >= 2
     ):
         reasons.append("MISSING_TARGET_SCRIPT_5005")
@@ -206,10 +236,10 @@ def estimate_expected_speaking_duration_s(text: str, *, lang: str = "en") -> flo
     compact = re.sub(r"\s+", " ", str(text or "").strip())
     if not compact:
         return 0.0
-    norm_lang = str(lang or "en").strip().lower().split("-")[0]
+    norm_lang = _base_lang(lang)
     cps = NON_LATIN_SCRIPT_CPS.get(norm_lang, DEFAULT_LATIN_CPS)
-    # Count visible non-space characters to avoid diacritic/space inflation
-    vis_chars = sum(1 for ch in compact if not ch.isspace())
+    # Count visible non-space, non-combining characters to avoid diacritic/space inflation
+    vis_chars = sum(1 for ch in compact if not ch.isspace() and unicodedata.category(ch) != "Mn")
     return max(0.35, vis_chars / cps)
 
 
@@ -255,12 +285,16 @@ def score_passage_and_select_retry(
     retry_slot_end_clipped: bool = False,
 ) -> PassageScoreResult:
     """Score primary (and optional retry) TTS take via local ASR similarity & script-aware duration."""
+    p_dur = _require_finite(primary_duration_s, "primary_duration_s")
+    s_dur = _require_finite(slot_duration_s, "slot_duration_s")
+    if p_dur < 0.0 or s_dur < 0.0:
+        raise ValueError("primary_duration_s and slot_duration_s must be non-negative")
     expected_s = estimate_expected_speaking_duration_s(reference_text, lang=lang)
     p_score, p_flags = _score_single_take(
         reference_text,
         primary_asr_text,
-        float(primary_duration_s),
-        float(slot_duration_s),
+        p_dur,
+        s_dur,
         expected_s,
         slot_end_clipped=slot_end_clipped,
     )
@@ -277,11 +311,14 @@ def score_passage_and_select_retry(
             should_retry=should_retry,
         )
 
+    r_dur = _require_finite(retry_duration_s, "retry_duration_s")
+    if r_dur < 0.0:
+        raise ValueError("retry_duration_s must be non-negative")
     r_score, r_flags = _score_single_take(
         reference_text,
         retry_asr_text,
-        float(retry_duration_s),
-        float(slot_duration_s),
+        r_dur,
+        s_dur,
         expected_s,
         slot_end_clipped=retry_slot_end_clipped,
     )
@@ -326,29 +363,32 @@ def plan_smartfit_overlapping_timeline(
     peak_limit = (
         float(house_standards.get("loudness.true_peak_max_dbtp"))
         if peak_limit_dbtp is None
-        else float(peak_limit_dbtp)
+        else _require_finite(peak_limit_dbtp, "peak_limit_dbtp")
     )
+    vocal_target = _require_finite(vocal_target_lufs, "vocal_target_lufs")
     master_target = (
         float(house_standards.get("loudness.integrated_lufs"))
         if master_target_lufs is None
-        else float(master_target_lufs)
+        else _require_finite(master_target_lufs, "master_target_lufs")
     )
-    clamped_bed = max(0.0, min(4.0, float(bed_level)))
+    clamped_bed = max(0.0, min(4.0, _require_finite(bed_level, "bed_level")))
     if not cues:
         return SmartFitTimelinePlan(
             cues=(),
             clamped_bed_level=clamped_bed,
             peak_limit_dbtp=peak_limit,
-            vocal_target_lufs=vocal_target_lufs,
+            vocal_target_lufs=vocal_target,
             master_target_lufs=master_target,
             overlap_group_count=0,
         )
 
     for cue in cues:
-        s = float(cue["start_s"])
-        e = float(cue["end_s"])
-        if not (math.isfinite(s) and math.isfinite(e)) or e < s:
+        s = _require_finite(cue["start_s"], "cue.start_s")
+        e = _require_finite(cue["end_s"], "cue.end_s")
+        if s < 0.0 or e < s:
             raise ValueError(f"Invalid cue interval start_s={s!r}, end_s={e!r}")
+        _require_finite(cue.get("requested_video_slowdown", 1.0), "requested_video_slowdown")
+        _require_finite(cue.get("peak_dbtp", -3.0), "peak_dbtp")
 
     ordered = sorted(cues, key=lambda c: (float(c["start_s"]), float(c["end_s"])))
     groups: list[list[Mapping[str, Any]]] = []
@@ -365,6 +405,7 @@ def plan_smartfit_overlapping_timeline(
 
     planned: list[SmartFitCuePlan] = []
     window_offset_s = 0.0
+    ceiling_lin = _db_to_lin(max(-120.0, min(24.0, peak_limit)))
     for gi, grp in enumerate(groups):
         grp_id = f"ovg-{gi + 1}"
         win_start = min(float(c["start_s"]) for c in grp)
@@ -373,12 +414,12 @@ def plan_smartfit_overlapping_timeline(
         shared_slowdown = max(1.0, *(float(c.get("requested_video_slowdown", 1.0)) for c in grp))
 
         summed_peak_lin = sum(
-            _db_to_lin(float(c.get("peak_dbtp", -3.0))) for c in grp
+            _db_to_lin(max(-120.0, min(24.0, float(c.get("peak_dbtp", -3.0))))) for c in grp
         )
-        ceiling_lin = _db_to_lin(peak_limit)
         atten_db = 0.0
         if summed_peak_lin > ceiling_lin:
-            atten_db = round(_lin_to_db(ceiling_lin / summed_peak_lin), 3)
+            raw_atten = _lin_to_db(ceiling_lin / summed_peak_lin)
+            atten_db = math.floor(raw_atten * 1000.0) / 1000.0
 
         for c in grp:
             s = float(c["start_s"])
@@ -406,14 +447,17 @@ def plan_smartfit_overlapping_timeline(
         cues=tuple(planned),
         clamped_bed_level=clamped_bed,
         peak_limit_dbtp=peak_limit,
-        vocal_target_lufs=vocal_target_lufs,
+        vocal_target_lufs=vocal_target,
         master_target_lufs=master_target,
         overlap_group_count=len(groups),
     )
 
 
 def _format_ass_time(seconds: float) -> str:
-    total_cs = max(0, int(round(seconds * 100)))
+    sec = _require_finite(seconds, "ass_time")
+    if sec < 0.0:
+        raise ValueError(f"ASS timestamp must be non-negative, got {seconds!r}")
+    total_cs = int(round(sec * 100))
     h, rem = divmod(total_cs, 360000)
     m, rem = divmod(rem, 6000)
     s, cs = divmod(rem, 100)
@@ -421,7 +465,12 @@ def _format_ass_time(seconds: float) -> str:
 
 
 def _sanitize_ass_field(value: str) -> str:
-    return str(value or "").replace("\r", " ").replace("\n", " ")
+    cleaned = re.sub(r"[\x00-\x1f\x7f\u2028\u2029]+", " ", str(value or ""))
+    return cleaned.replace("{", "").replace("}", "")
+
+
+def _sanitize_ass_style(value: str) -> str:
+    return _sanitize_ass_field(value).replace(",", " ").strip() or "Default"
 
 
 def render_karaoke_ass_sidecar(
@@ -432,9 +481,9 @@ def render_karaoke_ass_sidecar(
     style_name: str = "Default",
 ) -> str:
     """Render retimed `\\kf` `.ass` karaoke sidecar, avoiding stray spaces in CJK/Thai and falling back for dual layout."""
-    norm_lang = str(lang or "en").strip().lower().split("-")[0]
+    norm_lang = _base_lang(lang)
     no_space = norm_lang in NO_SPACE_LANGS
-    safe_style = _sanitize_ass_field(style_name).strip() or "Default"
+    safe_style = _sanitize_ass_style(style_name)
 
     header = (
         "[Script Info]\n"
@@ -451,8 +500,10 @@ def render_karaoke_ass_sidecar(
     )
     lines = [header.rstrip("\n")]
     for cue in cues:
-        start_s = float(cue["start_s"])
-        end_s = float(cue["end_s"])
+        start_s = _require_finite(cue["start_s"], "cue.start_s")
+        end_s = _require_finite(cue["end_s"], "cue.end_s")
+        if start_s < 0.0 or end_s < start_s:
+            raise ValueError(f"Invalid ASS cue interval start_s={start_s!r}, end_s={end_s!r}")
         tokens = list(cue.get("tokens") or [])
         if dual_layout or not tokens:
             raw_text = _sanitize_ass_field(str(cue.get("text") or "")).strip()
@@ -467,7 +518,10 @@ def render_karaoke_ass_sidecar(
             parts: list[str] = []
             for idx, tok in enumerate(tokens):
                 word = _sanitize_ass_field(str(tok.get("word") or ""))
-                dur_cs = max(1, int(round(float(tok.get("duration_s", 0.25)) * 100)))
+                tok_dur = _require_finite(tok.get("duration_s", 0.25), "token.duration_s")
+                if tok_dur < 0.0:
+                    raise ValueError(f"token.duration_s must be non-negative, got {tok_dur!r}")
+                dur_cs = max(1, int(round(tok_dur * 100)))
                 sep = "" if (no_space or idx == len(tokens) - 1) else " "
                 parts.append(f"{{\\kf{dur_cs}}}{word}{sep}")
             lines.append(

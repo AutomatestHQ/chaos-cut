@@ -13,6 +13,7 @@ Implements:
 from __future__ import annotations
 
 import math
+import re
 import sys
 from dataclasses import dataclass
 from pathlib import Path
@@ -52,6 +53,10 @@ def _require_finite(val: float, name: str) -> float:
     return fval
 
 
+def _house_peak_ceiling() -> float:
+    return math.pow(10.0, float(house_standards.get("loudness.true_peak_max_dbtp")) / 20.0)
+
+
 def rms_dbfs(samples: Sequence[float], floor_db: float = -96.0) -> float:
     if not samples:
         return floor_db
@@ -73,7 +78,8 @@ def classify_frame_window(
     tonal_crest_music_max_db: float = 9.5,
 ) -> tuple[str, float, float]:
     """Classify a short PCM window [-1.0, 1.0] into speech, speech_over_music, music, or noise_or_breath."""
-    sr = int(house_standards.get("qa_thresholds.audio_sample_rate_hz")) if sample_rate is None else int(sample_rate)
+    ref_sr = int(house_standards.get("qa_thresholds.audio_sample_rate_hz"))
+    sr = ref_sr if sample_rate is None else int(sample_rate)
     if not samples or sr <= 0:
         return "noise_or_breath", -96.0, 0.0
     level_db = rms_dbfs(samples)
@@ -91,14 +97,15 @@ def classify_frame_window(
             zc += 1
         prev = val
     zcr = zc / max(1, len(samples) - 1)
+    zcr_norm = zcr * (sr / float(ref_sr))
     peak_db = 20.0 * math.log10(max(peak, 1e-9))
     crest_db = peak_db - level_db
-    voiced_ratio = max(0.0, min(1.0, 1.0 - (zcr / 0.35)))
-    if zcr > 0.28 and level_db < -30.0:
+    voiced_ratio = max(0.0, min(1.0, 1.0 - (zcr_norm / 0.35)))
+    if zcr_norm > 0.28 and level_db < -30.0:
         return "noise_or_breath", level_db, voiced_ratio
-    if crest_db <= tonal_crest_music_max_db and zcr <= 0.12:
+    if crest_db <= tonal_crest_music_max_db and zcr_norm <= 0.12:
         return "music", level_db, voiced_ratio
-    if zcr <= zcr_speech_max and crest_db <= 11.2:
+    if zcr_norm <= zcr_speech_max and crest_db <= 11.2:
         return "speech_over_music", level_db, voiced_ratio
     return "speech", level_db, voiced_ratio
 
@@ -169,13 +176,17 @@ def apply_mobile_mic_autoeq_and_speech_bwe(
     low_ema = 0.0
     mid_ema = 0.0
     plosive_hit = False
-    box_lin = math.pow(10.0, _require_finite(boxiness_cut_db, "boxiness_cut_db") / 20.0) - 1.0
-    sib_lin = math.pow(10.0, _require_finite(sibilance_cut_db, "sibilance_cut_db") / 20.0) - 1.0
-    bwe_db = _require_finite(bwe_air_gain_db, "bwe_air_gain_db")
-    air_lin = (math.pow(10.0, bwe_db / 20.0) - 1.0) if voiced_speech else 0.0
+    box_db = max(-60.0, min(24.0, _require_finite(boxiness_cut_db, "boxiness_cut_db")))
+    sib_db = max(-60.0, min(24.0, _require_finite(sibilance_cut_db, "sibilance_cut_db")))
+    bwe_db = max(-60.0, min(24.0, _require_finite(bwe_air_gain_db, "bwe_air_gain_db")))
+    box_lin = math.pow(10.0, box_db / 20.0) - 1.0
+    sib_lin = math.pow(10.0, sib_db / 20.0) - 1.0
+    apply_bwe = bool(voiced_speech and bwe_db > 0.0)
+    air_lin = (math.pow(10.0, bwe_db / 20.0) - 1.0) if apply_bwe else 0.0
+    peak_ceiling = _house_peak_ceiling()
 
     out: list[float] = []
-    prev = _require_finite(samples[0], "sample")
+    prev_high_comp = 0.0
     for x_raw in samples:
         x = _require_finite(x_raw, "sample")
         low_ema = 0.96 * low_ema + 0.04 * x
@@ -186,19 +197,21 @@ def apply_mobile_mic_autoeq_and_speech_bwe(
         if plosive_guard and abs(low_ema) > 0.35 and abs(high_comp) < 0.08:
             plosive_hit = True
             x = x - 0.65 * low_ema
+            high_comp = x - mid_ema
 
         eq_sample = x + (box_lin * box_band) + (sib_lin * 0.35 * high_comp)
-        if voiced_speech:
-            # Soft odd-harmonic upper-band excitation strictly gated to voiced speech frames
-            harmonic_seed = high_comp - (high_comp * high_comp * high_comp) * 0.33
-            slew = harmonic_seed - (prev - mid_ema)
+        if apply_bwe:
+            # Soft odd-harmonic upper-band excitation strictly gated to voiced speech with positive air gain
+            hc = max(-1.0, min(1.0, high_comp))
+            harmonic_seed = hc - (hc * hc * hc) * 0.33
+            slew = harmonic_seed - prev_high_comp
             eq_sample += air_lin * 0.18 * slew
-        prev = x
-        out.append(max(-0.89125, min(0.89125, eq_sample)))
+        prev_high_comp = high_comp
+        out.append(max(-peak_ceiling, min(peak_ceiling, eq_sample)))
 
     return out, {
-        "bwe_synthesized": bool(voiced_speech and bwe_db > 0.0),
-        "air_gain_applied_db": float(bwe_db if voiced_speech else 0.0),
+        "bwe_synthesized": apply_bwe,
+        "air_gain_applied_db": float(bwe_db if apply_bwe else 0.0),
         "plosive_attenuated": plosive_hit,
     }
 
@@ -229,8 +242,41 @@ def compute_dialogue_and_music_loudness(
     gain_curve: Sequence[tuple[float, float]] = (),
 ) -> dict[str, object]:
     """Compute separate Dialogue-LRA vs Music loudness and level speech without amplifying breaths/noise."""
-    speech_levels = [s.rms_dbfs for s in segments if s.kind in ("speech", "speech_over_music")]
-    music_levels = [s.rms_dbfs for s in segments if s.kind == "music"]
+    target_db = _require_finite(target_dialog_lufs, "target_dialog_lufs")
+    plus_lu = _require_finite(comfort_plus_lu, "comfort_plus_lu")
+    minus_lu = _require_finite(comfort_minus_lu, "comfort_minus_lu")
+
+    def _safe_seg_db(val: float) -> float:
+        fv = float(val)
+        if math.isnan(fv):
+            raise ValueError("segment rms_dbfs must not be NaN")
+        if fv == float("-inf"):
+            return -96.0
+        if not math.isfinite(fv):
+            raise ValueError(f"segment rms_dbfs must be finite or -inf, got {val!r}")
+        return max(-96.0, fv)
+
+    def _weighted_lufs(items: list[tuple[float, float]]) -> float:
+        if not items:
+            return -70.0
+        total_w = sum(w for _, w in items)
+        if total_w <= 0.0:
+            power = sum(math.pow(10.0, v / 10.0) for v, _ in items) / len(items)
+        else:
+            power = sum(w * math.pow(10.0, v / 10.0) for v, w in items) / total_w
+        return 10.0 * math.log10(max(1e-12, power))
+
+    speech_items = [
+        (_safe_seg_db(s.rms_dbfs), max(0.0, _require_finite(s.end_s, "seg.end_s") - _require_finite(s.start_s, "seg.start_s")))
+        for s in segments
+        if s.kind in ("speech", "speech_over_music")
+    ]
+    music_items = [
+        (_safe_seg_db(s.rms_dbfs), max(0.0, _require_finite(s.end_s, "seg.end_s") - _require_finite(s.start_s, "seg.start_s")))
+        for s in segments
+        if s.kind == "music"
+    ]
+    speech_levels = [v for v, _ in speech_items]
 
     def _percentile(vals: list[float], q: float) -> float:
         if not vals:
@@ -239,23 +285,16 @@ def compute_dialogue_and_music_loudness(
         idx = min(len(sv) - 1, max(0, int(round(q * (len(sv) - 1)))))
         return sv[idx]
 
-    dialog_lufs = (
-        10.0 * math.log10(sum(math.pow(10.0, v / 10.0) for v in speech_levels) / len(speech_levels))
-        if speech_levels
-        else -70.0
-    )
+    dialog_lufs = _weighted_lufs(speech_items)
     dialog_lra = max(0.0, _percentile(speech_levels, 0.95) - _percentile(speech_levels, 0.10)) if speech_levels else 0.0
-    music_lufs = (
-        10.0 * math.log10(sum(math.pow(10.0, v / 10.0) for v in music_levels) / len(music_levels))
-        if music_levels
-        else -70.0
-    )
+    music_lufs = _weighted_lufs(music_items)
 
     segment_gains_db: list[float] = []
-    min_allowed = target_dialog_lufs - comfort_minus_lu
-    max_allowed = target_dialog_lufs + comfort_plus_lu
+    min_allowed = target_db - minus_lu
+    max_allowed = target_db + plus_lu
     for seg in segments:
-        mid_t = 0.5 * (seg.start_s + seg.end_s)
+        seg_db = _safe_seg_db(seg.rms_dbfs)
+        mid_t = 0.5 * (_require_finite(seg.start_s, "seg.start_s") + _require_finite(seg.end_s, "seg.end_s"))
         manual_db = interpolate_gain_curve_db(gain_curve, mid_t)
         if seg.kind == "noise_or_breath":
             # Never apply upward leveler gain to breaths or ambient room noise
@@ -264,10 +303,10 @@ def compute_dialogue_and_music_loudness(
             segment_gains_db.append(manual_db)
         else:
             delta = 0.0
-            if seg.rms_dbfs < min_allowed:
-                delta = min(10.0, target_dialog_lufs - seg.rms_dbfs)
-            elif seg.rms_dbfs > max_allowed:
-                delta = max(-10.0, max_allowed - seg.rms_dbfs)
+            if seg_db < min_allowed:
+                delta = min(10.0, target_db - seg_db)
+            elif seg_db > max_allowed:
+                delta = max(-10.0, max_allowed - seg_db)
             segment_gains_db.append(round(delta + manual_db, 3))
 
     return {
@@ -298,10 +337,10 @@ def estimate_sync_offset_and_drift(
         a = ref_vals[a_start:a_end]
         if not a:
             return 0, 0.0
-        min_overlap = min(8, len(a))
+        min_overlap = max(8, len(a) // 2)
         n_tgt = len(tgt_vals)
         best_l = 0
-        best_c = -1.0
+        best_c: float | None = None
         for lag in range(-max_lag_hops, max_lag_hops + 1):
             overlap_a: list[float] = []
             overlap_b: list[float] = []
@@ -324,18 +363,24 @@ def estimate_sync_offset_and_drift(
                 da += xa * xa
                 db += xb * xb
             denom = math.sqrt(da * db)
-            corr = (num / denom) if denom > 1e-12 else 0.0
-            if corr > best_c:
+            if denom <= 1e-12:
+                continue
+            corr = num / denom
+            if best_c is None or corr > best_c:
                 best_c = corr
                 best_l = lag
-        return best_l, best_c
+        return (best_l, best_c) if best_c is not None else (0, 0.0)
 
     full_lag, full_corr = _best_lag(0, len(ref_vals))
     half = len(ref_vals) // 2
-    lag_head, _ = _best_lag(0, half)
-    lag_tail, _ = _best_lag(half, len(ref_vals))
-    span_s = max(hop_s, half * hop_s)
-    drift_ppm = ((lag_tail - lag_head) * hop_s / span_s) * 1_000_000.0 if full_corr >= 0.55 else 0.0
+    lag_head, head_corr = _best_lag(0, half)
+    lag_tail, tail_corr = _best_lag(half, len(ref_vals))
+    span_s = max(hop_s, (len(ref_vals) / 2.0) * hop_s)
+    drift_ppm = (
+        ((lag_tail - lag_head) * hop_s / span_s) * 1_000_000.0
+        if (head_corr >= 0.55 and tail_corr >= 0.55)
+        else 0.0
+    )
     tier = "confirmed" if full_corr >= 0.80 else ("likely" if full_corr >= 0.55 else "possible")
     return {
         "offset_s": round(full_lag * hop_s, 4),
@@ -352,14 +397,18 @@ def subtract_multitrack_bleed(
     bleed_gain: float = 0.18,
 ) -> list[float]:
     """Session-aware cross-channel bleed subtraction preserving room ambience without hard-gating."""
+    gain = max(0.0, min(1.0, _require_finite(bleed_gain, "bleed_gain")))
     n = min(len(primary_track), len(neighbor_track))
     if n == 0:
         return []
     p_rms = rms_dbfs(primary_track[:n])
     q_rms = rms_dbfs(neighbor_track[:n])
     # Suppress neighbor spill only when neighbor speaker dominates primary mic
-    eff_gain = bleed_gain if (q_rms - p_rms) >= 4.0 else (bleed_gain * 0.25)
-    return [float(primary_track[i]) - eff_gain * float(neighbor_track[i]) for i in range(n)]
+    eff_gain = gain if (q_rms - p_rms) >= 4.0 else (gain * 0.25)
+    return [
+        max(-1.0, min(1.0, _require_finite(primary_track[i], "primary") - eff_gain * _require_finite(neighbor_track[i], "neighbor")))
+        for i in range(n)
+    ]
 
 
 def export_cmx3600_edl(
@@ -371,39 +420,37 @@ def export_cmx3600_edl(
 ) -> str:
     """Export KEEP intervals (complement of cut regions) as a frame-accurate CMX3600 DaVinci Resolve EDL."""
     dur_total = _require_finite(total_duration_s, "total_duration_s")
-    if dur_total <= 0 or fps <= 0:
-        raise ValueError("total_duration_s and fps must be positive")
-    safe_title = title.replace("\r", " ").replace("\n", " ").strip() or "CHAOSCUT_AUP_CLEANROOM"
-    sorted_cuts = sorted(
-        (
-            max(0.0, min(dur_total, _require_finite(c.start_s, "cut.start_s"))),
-            max(0.0, min(dur_total, _require_finite(c.end_s, "cut.end_s"))),
-            c.reason,
-        )
-        for c in cuts
-        if c.end_s > c.start_s
-    )
+    if isinstance(fps, bool) or not isinstance(fps, int) or dur_total <= 0 or fps <= 0:
+        raise ValueError("total_duration_s must be positive and fps must be a positive integer")
+    safe_title = re.sub(r"[\x00-\x1f\x7f]+", " ", str(title or "")).strip() or "CHAOSCUT_AUP_CLEANROOM"
+    validated_cuts: list[tuple[float, float, str]] = []
+    for c in cuts:
+        cs = _require_finite(c.start_s, "cut.start_s")
+        ce = _require_finite(c.end_s, "cut.end_s")
+        if ce > cs:
+            cs_c = max(0.0, min(dur_total, cs))
+            ce_c = max(0.0, min(dur_total, ce))
+            if ce_c > cs_c:
+                validated_cuts.append((cs_c, ce_c, c.reason))
+    sorted_cuts = sorted(validated_cuts)
     merged: list[tuple[float, float, str]] = []
     for s, e, r in sorted_cuts:
-        if e <= s:
-            continue
         if merged and s <= merged[-1][1] + 1e-4:
             ps, pe, pr = merged[-1]
             merged[-1] = (ps, max(pe, e), pr)
         else:
             merged.append((s, e, r))
 
-    keeps: list[tuple[float, float]] = []
+    raw_keeps: list[tuple[float, float]] = []
     cursor = 0.0
     for s, e, _ in merged:
-        if s > cursor + (1.0 / fps):
-            keeps.append((cursor, s))
+        if s > cursor:
+            raw_keeps.append((cursor, s))
         cursor = max(cursor, e)
-    if dur_total > cursor + (1.0 / fps):
-        keeps.append((cursor, dur_total))
+    if dur_total > cursor:
+        raw_keeps.append((cursor, dur_total))
 
-    def _tc(sec: float) -> str:
-        total_frames = int(round(sec * fps))
+    def _tc_frames(total_frames: int) -> str:
         ff = total_frames % fps
         total_sec = total_frames // fps
         ss = total_sec % 60
@@ -412,13 +459,19 @@ def export_cmx3600_edl(
         return f"{hh:02d}:{mm:02d}:{ss:02d}:{ff:02d}"
 
     lines = [f"TITLE: {safe_title}", "FCM: NON-DROP FRAME", ""]
-    rec_cursor = 0.0
-    for idx, (ks, ke) in enumerate(keeps, start=1):
-        dur = ke - ks
+    rec_frame = 0
+    idx = 0
+    for ks, ke in raw_keeps:
+        kf_s = int(round(ks * fps))
+        kf_e = int(round(ke * fps))
+        dur_f = kf_e - kf_s
+        if dur_f <= 0:
+            continue
+        idx += 1
         lines.append(
-            f"{idx:03d}  AX       AA/V  C        {_tc(ks)} {_tc(ke)} {_tc(rec_cursor)} {_tc(rec_cursor + dur)}"
+            f"{idx:03d}  AX       AA/V  C        {_tc_frames(kf_s)} {_tc_frames(kf_e)} {_tc_frames(rec_frame)} {_tc_frames(rec_frame + dur_f)}"
         )
-        rec_cursor += dur
+        rec_frame += dur_f
     return "\n".join(lines) + "\n"
 
 

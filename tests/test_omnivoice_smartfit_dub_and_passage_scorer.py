@@ -38,6 +38,9 @@ class TestOmniVoiceSmartFit(unittest.TestCase):
         self.assertEqual(url_end, ["Visit https://example.org.", "Next sentence."])
         sentinel_text = split_multilingual_sentences("Literal \x00OVST0\x00 and report.pdf.")
         self.assertEqual(sentinel_text, ["Literal \x00OVST0\x00 and report.pdf."])
+        self.assertEqual(split_multilingual_sentences("Download archive.tar.gz now."), ["Download archive.tar.gz now."])
+        self.assertEqual(split_multilingual_sentences("Go to docs.example.org now."), ["Go to docs.example.org now."])
+        self.assertEqual(split_multilingual_sentences("Done.Next"), ["Done.", "Next"])
 
     def test_audit_offline_dub_detects_dropped_and_copied_lines(self) -> None:
         empty = audit_offline_dub_translation_retention("Hello.", "", source_lang="en", target_lang="ar", line_id="L41")
@@ -64,11 +67,27 @@ class TestOmniVoiceSmartFit(unittest.TestCase):
         self.assertEqual(no_script.status, "NEEDS_ATTENTION")
         self.assertIn("MISSING_TARGET_SCRIPT_5005", no_script.reason_codes)
 
+        bcp47_no_script = audit_offline_dub_translation_retention(
+            "Welcome to the demo", "Café résumé test", source_lang="en-US", target_lang="ar-EG", line_id="L45"
+        )
+        self.assertIn("MISSING_TARGET_SCRIPT_5005", bcp47_no_script.reason_codes)
+
+        same_base = audit_offline_dub_translation_retention(
+            "Hello world", "Hello world", source_lang="en", target_lang="en-US", line_id="L46"
+        )
+        self.assertEqual(same_base.status, "OK")
+
     def test_script_aware_duration_prevents_greek_arabic_inflation(self) -> None:
         el_dur = estimate_expected_speaking_duration_s("Καλημέρα κόσμε από το στούντιο", lang="el")
         ar_dur = estimate_expected_speaking_duration_s("مرحبا بالعالم من الاستوديو", lang="ar")
+        ar_diac = estimate_expected_speaking_duration_s("مَرْحَبًا", lang="ar")
+        ar_plain = estimate_expected_speaking_duration_s("مرحبا", lang="ar")
+        yue_dur = estimate_expected_speaking_duration_s("你好世界今日測試", lang="yue")
+        zh_dur = estimate_expected_speaking_duration_s("你好世界今日測試", lang="zh")
         self.assertLess(el_dur, 4.0)
         self.assertLess(ar_dur, 4.0)
+        self.assertAlmostEqual(ar_diac, ar_plain, places=4)
+        self.assertAlmostEqual(yue_dur, zh_dur, places=4)
         self.assertEqual(estimate_expected_speaking_duration_s(""), 0.0)
 
     def test_score_passage_flags_and_keeps_better_retry_take(self) -> None:
@@ -103,6 +122,10 @@ class TestOmniVoiceSmartFit(unittest.TestCase):
             retry_duration_s=5.0,
         )
         self.assertEqual(res_keep_primary.selected_take, "primary")
+        with self.assertRaises(ValueError):
+            score_passage_and_select_retry("hello", "hello", float("nan"), 2.0)
+        with self.assertRaises(ValueError):
+            score_passage_and_select_retry("hello", "hello", 1.0, float("inf"))
 
     def test_smartfit_overlapping_speakers_slowdown_and_peak_clamp(self) -> None:
         empty_plan = plan_smartfit_overlapping_timeline([], bed_level=-2.0)
@@ -127,6 +150,15 @@ class TestOmniVoiceSmartFit(unittest.TestCase):
         self.assertGreater(plan.cues[2].mapped_onset_s, 5.0)
         with self.assertRaises(ValueError):
             plan_smartfit_overlapping_timeline([{"cue_id": "bad", "start_s": 3.0, "end_s": 1.0}])
+        with self.assertRaises(ValueError):
+            plan_smartfit_overlapping_timeline([], bed_level=float("nan"))
+        with self.assertRaises(ValueError):
+            plan_smartfit_overlapping_timeline([{"cue_id": "bad", "start_s": 0.0, "end_s": 1.0, "peak_dbtp": float("nan")}])
+        ceil_plan = plan_smartfit_overlapping_timeline(
+            [{"cue_id": "c1", "start_s": 0.0, "end_s": 1.0, "peak_dbtp": -1.4996}],
+            peak_limit_dbtp=empty_plan.peak_limit_dbtp,
+        )
+        self.assertLessEqual(ceil_plan.cues[0].peak_gain_db, -0.001)
 
     def test_karaoke_ass_cjk_no_space_and_dual_layout_fallback(self) -> None:
         ass_zh = render_karaoke_ass_sidecar(
@@ -147,14 +179,19 @@ class TestOmniVoiceSmartFit(unittest.TestCase):
         self.assertNotIn("你好 ", ass_zh)
 
         ass_dual = render_karaoke_ass_sidecar(
-            [{"start_s": 0.0, "end_s": 1.5, "text": "Hello\nDialogue: 0,injected"}],
-            lang="en",
+            [{"start_s": 0.0, "end_s": 1.5, "text": "{\\pos(0,0)\\kf50}Hello\nDialogue: 0,injected"}],
+            lang="zh_CN",
             dual_layout=True,
-            style_name="Default\nInjected",
+            style_name="Default,Evil\nInjected",
         )
-        self.assertIn(",static-dual,Hello Dialogue: 0,injected", ass_dual)
-        self.assertIn("Style: Default Injected,", ass_dual)
-        self.assertNotIn("\\kf", ass_dual)
+        self.assertIn(",static-dual,\\pos(0,0)\\kf50Hello Dialogue: 0,injected", ass_dual)
+        self.assertIn("Style: Default Evil Injected,", ass_dual)
+        self.assertNotIn("{", ass_dual)
+        self.assertNotIn("}", ass_dual)
+        with self.assertRaises(ValueError):
+            render_karaoke_ass_sidecar([{"start_s": float("nan"), "end_s": 1.0, "text": "Hi"}])
+        with self.assertRaises(ValueError):
+            render_karaoke_ass_sidecar([{"start_s": 2.0, "end_s": 1.0, "text": "Hi"}])
 
 
 if __name__ == "__main__":
