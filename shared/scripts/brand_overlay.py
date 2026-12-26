@@ -15,6 +15,8 @@ from __future__ import annotations
 import argparse
 import json
 import os
+import re
+import stat
 from pathlib import Path
 from typing import Any
 
@@ -22,6 +24,8 @@ from brand_overlay_paths import _safe_contained, expand_overlay_entry, overlay_p
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
 NEUTRAL_BRAND_JSON = REPO_ROOT / "shared" / "brand" / "brand.json"
+MAX_BRAND_JSON_BYTES = 1 * 1024 * 1024
+_PLACEHOLDER_SEG_RE = re.compile(r"^<[A-Za-z0-9._-]+>$")
 
 _AUTOMATEST_BRAIN = ("AUTOMATEST_BRAIN_DIR", Path("brand") / "automatest")
 
@@ -34,16 +38,38 @@ def _norm_brand(value: str) -> str:
     return _BRAND_ALIASES.get(v, v)
 
 
+def _safe_read_json_file(path: Path, max_bytes: int = MAX_BRAND_JSON_BYTES) -> Any:
+    """Read a regular UTF-8 JSON file without following symlinks or exceeding max_bytes."""
+    if path.is_symlink():
+        raise OSError(f"Refusing symlink JSON path: {path}")
+    flags = os.O_RDONLY | getattr(os, "O_NOFOLLOW", 0) | getattr(os, "O_NONBLOCK", 0)
+    fd = os.open(str(path), flags)
+    try:
+        st = os.fstat(fd)
+        if not stat.S_ISREG(st.st_mode):
+            raise ValueError(f"Refusing non-regular JSON path: {path}")
+        if st.st_size > max_bytes:
+            raise ValueError(f"JSON file exceeds {max_bytes} B cap: {path}")
+    except BaseException:
+        os.close(fd)
+        raise
+    with os.fdopen(fd, "rb") as fh:
+        raw = fh.read(max_bytes + 1)
+    if len(raw) > max_bytes:
+        raise ValueError(f"JSON file exceeds {max_bytes} B cap: {path}")
+    return json.loads(raw.decode("utf-8"))
+
+
 def overlay_brand_names(overlay: Path) -> set[str]:
     """Brand names an overlay directory identifies itself with (folder name and kit ids)."""
     names = {_norm_brand(overlay.name)}
     for filename in ("brand-kit.json", "brand.json"):
         f = overlay / filename
-        if not f.is_file():
+        if f.is_symlink() or not f.is_file():
             continue
         try:
-            data = json.loads(f.read_text(encoding="utf-8"))
-        except (OSError, ValueError):
+            data = _safe_read_json_file(f)
+        except (OSError, ValueError, RecursionError):
             continue
         if not isinstance(data, dict):
             continue
@@ -108,12 +134,12 @@ def load_brand_kit(brand_id: str | None = None) -> dict[str, Any]:
         for filename in ("brand-kit.json", "brand.json"):
             candidate = overlay / filename
             if candidate.is_file() and not candidate.is_symlink():
-                data = json.loads(candidate.read_text(encoding="utf-8"))
+                data = _safe_read_json_file(candidate)
                 if not isinstance(data, dict):
                     raise ValueError(f"Brand kit root must be an object: {candidate}")
                 data["_overlay_source"] = str(candidate)
                 return data
-    data = json.loads(NEUTRAL_BRAND_JSON.read_text(encoding="utf-8"))
+    data = _safe_read_json_file(NEUTRAL_BRAND_JSON)
     if not isinstance(data, dict):
         raise ValueError(f"Neutral brand config must be an object: {NEUTRAL_BRAND_JSON}")
     data["_overlay_source"] = "neutral-default"
@@ -252,12 +278,40 @@ def resolve_chaos_uri(uri: str, repo_root: Path | str | None = None) -> dict[str
         if ov_root is None:
             legacy_env = os.environ.get("CHAOS_BRAND_OVERLAY", "").strip()
             if legacy_env:
-                cand_ov = Path(legacy_env).expanduser().resolve()
+                raw_ov = Path(legacy_env).expanduser()
+                if raw_ov.is_symlink():
+                    return {"uri": uri, "status": "BROKEN", "path": None, "reason": "symlink_overlay"}
+                cand_ov = raw_ov.resolve()
                 if cand_ov.is_dir():
                     ov_root = cand_ov
         if ov_root is not None:
+            if ov_root.is_symlink():
+                return {"uri": uri, "status": "BROKEN", "path": None, "reason": "symlink_overlay"}
             ov_root = ov_root.resolve()
             if "<" in rel_clean or ">" in rel_clean:
+                if any(ord(ch) < 32 for ch in rel_clean):
+                    return {"uri": uri, "status": "BROKEN", "path": None, "reason": "control_char"}
+                parts = [seg for seg in rel_clean.split("/") if seg != ""]
+                if not parts or any(seg in (".", "..") for seg in parts):
+                    return {"uri": uri, "status": "BROKEN", "path": None, "reason": "invalid_placeholder_path"}
+                prefix_parts: list[str] = []
+                in_placeholders = False
+                for seg in parts:
+                    if "<" in seg or ">" in seg:
+                        if not _PLACEHOLDER_SEG_RE.fullmatch(seg) or seg[1:-1] in (".", ".."):
+                            return {"uri": uri, "status": "BROKEN", "path": None, "reason": "invalid_placeholder_segment"}
+                        in_placeholders = True
+                    elif not in_placeholders:
+                        prefix_parts.append(seg)
+                cur = ov_root
+                for seg in prefix_parts:
+                    cur = cur / seg
+                    if cur.is_symlink():
+                        return {"uri": uri, "status": "BROKEN", "path": None, "reason": "symlink_prefix"}
+                try:
+                    cur.resolve(strict=False).relative_to(ov_root)
+                except ValueError:
+                    return {"uri": uri, "status": "BROKEN", "path": None, "reason": "escapes_overlay"}
                 if ov_root.exists():
                     return {"uri": uri, "status": "RESOLVED", "path": str(ov_root)}
                 return {"uri": uri, "status": "OPTIONAL_ABSENT", "path": None}

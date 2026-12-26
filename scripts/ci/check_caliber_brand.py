@@ -319,18 +319,8 @@ def _covers_axis(raw: str, vb_span: float | None) -> bool:
     return bool(vb_span is not None and vb_span > 0 and val >= 0.9 * vb_span)
 
 
-def _check_navy_dark_slab(tree: ET.Element, rel: str, findings: list[str]) -> None:
-    """Flag full-canvas #00335C background slabs inside *-dark.svg assets."""
-    vb_parts = (tree.attrib.get("viewBox") or "").replace(",", " ").split()
-    vb_w: float | None = None
-    vb_h: float | None = None
-    if len(vb_parts) == 4:
-        try:
-            cand_w, cand_h = float(vb_parts[2]), float(vb_parts[3])
-            if cand_w > 0 and cand_h > 0:
-                vb_w, vb_h = cand_w, cand_h
-        except ValueError:
-            vb_w, vb_h = None, None
+def _build_css_selector_map(tree: ET.Element) -> dict[str, dict[str, str]]:
+    """Parse <style> rules inside an SVG tree into selector -> property declarations."""
     css_sel_decls: dict[str, dict[str, str]] = {}
     for elem in tree.iter():
         if elem.tag.rsplit("}", 1)[-1] == "style" and elem.text:
@@ -344,20 +334,47 @@ def _check_navy_dark_slab(tree: ET.Element, rel: str, findings: list[str]) -> No
                     sel = raw_sel.strip()
                     if sel and not sel.startswith("@"):
                         css_sel_decls.setdefault(sel, {}).update(parsed_decls)
+    return css_sel_decls
+
+
+def _effective_fill_state(
+    node: ET.Element,
+    css_sel_decls: dict[str, dict[str, str]],
+    inherited: set[str],
+) -> tuple[set[str], dict[str, str], dict[str, str]]:
+    """Return (effective_fill_colors, style_decls, sel_decls) for an SVG element."""
+    tag = node.tag.rsplit("}", 1)[-1]
+    style_text = str(node.attrib.get("style") or "")
+    style_decls = {dm.group(1).lower(): dm.group(2).strip() for dm in _CSS_DECL_RE.finditer(style_text)}
+    sel_decls: dict[str, str] = {}
+    sel_decls.update(css_sel_decls.get(tag, {}))
+    for cls_name in (node.attrib.get("class") or "").split():
+        sel_decls.update(css_sel_decls.get(f".{cls_name}", {}))
+    if node.attrib.get("id"):
+        sel_decls.update(css_sel_decls.get(f"#{node.attrib['id']}", {}))
+    has_fill_override = ("fill" in style_decls) or ("fill" in node.attrib) or ("fill" in sel_decls)
+    raw_fill = style_decls.get("fill") or node.attrib.get("fill") or sel_decls.get("fill") or ""
+    effective = _extract_colors(raw_fill) if has_fill_override else inherited
+    return effective, style_decls, sel_decls
+
+
+def _check_navy_dark_slab(tree: ET.Element, rel: str, findings: list[str]) -> None:
+    """Flag full-canvas #00335C background slabs inside *-dark.svg assets."""
+    vb_parts = (tree.attrib.get("viewBox") or "").replace(",", " ").split()
+    vb_w: float | None = None
+    vb_h: float | None = None
+    if len(vb_parts) == 4:
+        try:
+            cand_w, cand_h = float(vb_parts[2]), float(vb_parts[3])
+            if cand_w > 0 and cand_h > 0:
+                vb_w, vb_h = cand_w, cand_h
+        except ValueError:
+            vb_w, vb_h = None, None
+    css_sel_decls = _build_css_selector_map(tree)
 
     def _walk(node: ET.Element, inherited: set[str]) -> None:
         tag = node.tag.rsplit("}", 1)[-1]
-        style_text = str(node.attrib.get("style") or "")
-        style_decls = {dm.group(1).lower(): dm.group(2).strip() for dm in _CSS_DECL_RE.finditer(style_text)}
-        sel_decls: dict[str, str] = {}
-        sel_decls.update(css_sel_decls.get(tag, {}))
-        for cls_name in (node.attrib.get("class") or "").split():
-            sel_decls.update(css_sel_decls.get(f".{cls_name}", {}))
-        if node.attrib.get("id"):
-            sel_decls.update(css_sel_decls.get(f"#{node.attrib['id']}", {}))
-        has_fill_override = ("fill" in style_decls) or ("fill" in node.attrib) or ("fill" in sel_decls)
-        raw_fill = style_decls.get("fill") or node.attrib.get("fill") or sel_decls.get("fill") or ""
-        effective = _extract_colors(raw_fill) if has_fill_override else inherited
+        effective, style_decls, sel_decls = _effective_fill_state(node, css_sel_decls, inherited)
         if tag == "rect" and "#00335C" in effective:
             raw_w = style_decls.get("width") or node.attrib.get("width") or sel_decls.get("width") or ""
             raw_h = style_decls.get("height") or node.attrib.get("height") or sel_decls.get("height") or ""
@@ -399,9 +416,18 @@ def _audit_svg_tree(
     has_path = False
     has_text = False
     has_unguarded_animation = False
-    is_dark_svg = svg.stem.endswith("-dark")
+    is_dark_svg = svg.stem.casefold().endswith("-dark")
     if is_dark_svg:
         _check_navy_dark_slab(tree, rel, findings)
+    css_sel_decls = _build_css_selector_map(tree)
+
+    def _walk_white_tile(node: ET.Element, inherited: set[str]) -> bool:
+        effective, _style_decls, _sel_decls = _effective_fill_state(node, css_sel_decls, inherited)
+        if node.tag.rsplit("}", 1)[-1] == "rect" and "#FFFFFF" in effective:
+            return True
+        return any(_walk_white_tile(ch, effective) for ch in node)
+
+    has_white_tile = _walk_white_tile(tree, set())
 
     for elem in tree.iter():
         tag = elem.tag.rsplit("}", 1)[-1]
@@ -410,11 +436,7 @@ def _audit_svg_tree(
             findings.append(f"{rel}: forbidden SVG element <{tag}>")
         if low_tag in _SMIL_TAGS:
             findings.append(f"{rel}: forbidden SMIL animation element <{tag}>")
-        if tag == "rect":
-            rect_fill = str(elem.attrib.get("fill") or "").strip().upper()
-            if rect_fill in ("#FFFFFF", "#FFF"):
-                has_white_tile = True
-        elif tag == "path":
+        if tag == "path":
             has_path = True
             bad_cmds = {cmd for cmd in _PATH_CMD_RE.findall(elem.attrib.get("d", "")) if cmd not in _ALLOWED_PATH_CMDS}
             if bad_cmds:
@@ -702,12 +724,14 @@ def audit_caliber_brand(root: Path = ROOT) -> list[str]:
                 if forbidden in raw_neutral:
                     findings.append(f"shared/brand/brand.json contains non-neutral token {forbidden!r}")
             try:
-                neutral_legacy = sorted((_extract_colors(raw_neutral) | _extract_json_rgb_colors(neutral)) & BANNED_LEGACY_HEX)
+                neutral_colors = _extract_colors(raw_neutral) | _extract_json_rgb_colors(neutral)
             except (ValueError, OverflowError, RecursionError) as exc:
                 findings.append(f"shared/brand/brand.json: color audit error: {exc}")
-                neutral_legacy = []
-            for bad_hex in neutral_legacy:
+                neutral_colors = set()
+            for bad_hex in sorted(neutral_colors & BANNED_LEGACY_HEX):
                 findings.append(f"shared/brand/brand.json: banned legacy hex {bad_hex} found")
+            if SAPPHIRE in neutral_colors:
+                findings.append(f"shared/brand/brand.json: forbidden Krypton Sapphire {SAPPHIRE} in Chaos* asset")
 
     # 6. Non-video templates, mentioned-tool SVGs, Remotion compositions & brand-kit examples
     root_resolved = root.resolve()
@@ -737,7 +761,7 @@ def audit_caliber_brand(root: Path = ROOT) -> list[str]:
                 findings.append(f"{rel_p}: path escapes repository root")
                 continue
             rel_p = fpath.relative_to(root).as_posix()
-            is_extra_dark_svg = fpath.suffix.lower() == ".svg" and fpath.stem.endswith("-dark") and (
+            is_extra_dark_svg = fpath.suffix.lower() == ".svg" and fpath.stem.casefold().endswith("-dark") and (
                 fpath.resolve() not in audited_first_party_svgs
             )
             if fpath.suffix.lower() == ".svg":

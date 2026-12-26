@@ -170,6 +170,55 @@ class TestBrandOverlayUnittest(unittest.TestCase):
             self.assertIsNone(brand_overlay.resolve_asset("escape.txt"))
             self.assertEqual(brand_overlay.resolve_asset("brand-kit.json"), (ov / "brand-kit.json").resolve())
 
+    def test_overlay_brand_names_skips_symlink_and_oversized_json(self) -> None:
+        with tempfile.TemporaryDirectory() as td:
+            ws = Path(td)
+            ov = ws / "ov"
+            ov.mkdir()
+            secret = ws / "secret.json"
+            secret.write_text(json.dumps({"brandId": "spoofed"}), encoding="utf-8")
+            (ov / "brand.json").symlink_to(secret)
+            (ov / "brand-kit.json").write_text(" " * (brand_overlay.MAX_BRAND_JSON_BYTES + 16), encoding="utf-8")
+            names = brand_overlay.overlay_brand_names(ov)
+            self.assertEqual(names, {"ov"})
+
+    def test_resolve_chaos_uri_blocks_legacy_symlink_and_bad_placeholders(self) -> None:
+        with tempfile.TemporaryDirectory() as td:
+            ws = Path(td)
+            real_ov = ws / "real-ov"
+            real_ov.mkdir()
+            outside = ws / "outside"
+            outside.mkdir()
+            (real_ov / "characters").symlink_to(outside)
+            sym_ov = ws / "sym-ov"
+            sym_ov.symlink_to(real_ov)
+
+            old_legacy = os.environ.get("CHAOS_BRAND_OVERLAY")
+            try:
+                os.environ["CHAOS_BRAND_OVERLAY"] = str(sym_ov)
+                res_sym = brand_overlay.resolve_chaos_uri("chaos://brand-overlay/characters/<rig>", repo_root=ws)
+                self.assertEqual(res_sym["status"], "BROKEN")
+                self.assertEqual(res_sym["reason"], "symlink_overlay")
+
+                os.environ["CHAOS_BRAND_OVERLAY"] = str(real_ov)
+                res_pref = brand_overlay.resolve_chaos_uri("chaos://brand-overlay/characters/<rig>", repo_root=ws)
+                self.assertEqual(res_pref["status"], "BROKEN")
+                self.assertEqual(res_pref["reason"], "symlink_prefix")
+
+                res_bad = brand_overlay.resolve_chaos_uri("chaos://brand-overlay/safe/<..>", repo_root=ws)
+                self.assertEqual(res_bad["status"], "BROKEN")
+
+                res_bad2 = brand_overlay.resolve_chaos_uri("chaos://brand-overlay/safe/a<b>c", repo_root=ws)
+                self.assertEqual(res_bad2["status"], "BROKEN")
+
+                res_ok = brand_overlay.resolve_chaos_uri("chaos://brand-overlay/safe/<anime-presenter>", repo_root=ws)
+                self.assertEqual(res_ok["status"], "RESOLVED")
+            finally:
+                if old_legacy is None:
+                    os.environ.pop("CHAOS_BRAND_OVERLAY", None)
+                else:
+                    os.environ["CHAOS_BRAND_OVERLAY"] = old_legacy
+
 
 if __name__ == "__main__":
     unittest.main()

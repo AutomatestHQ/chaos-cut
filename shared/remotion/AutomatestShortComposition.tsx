@@ -40,7 +40,7 @@ export const AutomatestShortComposition: React.FC<AutomatestShortProps> = ({
   presenterVideoSrc,
   masterAudioSrc,
   wordmarkPngSrc,
-  founderLabel = "مهاب محيي · مؤسس Automatest",
+  founderLabel = "Example Creator · Studio Host",
   beats,
 }) => {
   const frame = useCurrentFrame();

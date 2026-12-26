@@ -505,6 +505,43 @@ class TestCaliberBrand(unittest.TestCase):
             _dfs(mod)
         self.assertEqual(cycles, [], f"Import cycles found in shared/scripts: {cycles}")
 
+    def test_inline_style_white_tile_case_insensitive_dark_and_neutral_sapphire(self) -> None:
+        with tempfile.TemporaryDirectory() as td:
+            root = Path(td)
+            _copy_brand_subset(root)
+            inline_svg = root / "docs" / "brand" / "inline-white.svg"
+            inline_svg.write_text(
+                '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" data-geometry="caliber-v1" '
+                'data-product="chaos-cut"><rect width="64" height="64" style="fill:#FFFFFF"/>'
+                '<path d="M 0 0 H 10 Z" fill="#00335C"/></svg>',
+                encoding="utf-8",
+            )
+            css_svg = root / "docs" / "brand" / "css-white.svg"
+            css_svg.write_text(
+                '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" data-geometry="caliber-v1" '
+                'data-product="chaos-cut"><style>.plate{fill:#ffffff}</style>'
+                '<rect width="64" height="64" class="plate"/>'
+                '<path d="M 0 0 H 10 Z" fill="#00335C"/></svg>',
+                encoding="utf-8",
+            )
+            upper_dark = root / "docs" / "brand" / "slab-DARK.svg"
+            upper_dark.write_text(
+                '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100" data-geometry="caliber-v1" '
+                'data-product="chaos-cut"><rect width="100" height="100" fill="#00335C"/>'
+                '<rect x="10" y="10" width="20" height="20" style="fill:#FFF"/></svg>',
+                encoding="utf-8",
+            )
+            bj = root / "shared" / "brand" / "brand.json"
+            data = json.loads(bj.read_text(encoding="utf-8"))
+            data["colors"]["accent"] = "#" + "005596"
+            bj.write_text(json.dumps(data, indent=2), encoding="utf-8")
+
+            findings = caliber_mod.audit_caliber_brand(root)
+            self.assertFalse(any("inline-white.svg: missing #FFFFFF" in f for f in findings), findings)
+            self.assertFalse(any("css-white.svg: missing #FFFFFF" in f for f in findings), findings)
+            self.assertTrue(any("slab-DARK.svg: full dark-mode background slab uses #00335C" in f for f in findings), findings)
+            self.assertTrue(any("shared/brand/brand.json: forbidden Krypton Sapphire" in f for f in findings), findings)
+
 
 if __name__ == "__main__":
     unittest.main()

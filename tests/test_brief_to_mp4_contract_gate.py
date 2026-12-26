@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-# SPDX-License-Identifier: MIT
+# SPDX-License-Identifier: Apache-2.0
 """Unit tests for brief_to_mp4_contract_gate.py."""
 from __future__ import annotations
 
@@ -168,6 +168,10 @@ class TestBriefToMp4ContractGate(unittest.TestCase):
         for issue in ("card_exceeds_7_words", "card_overlap", "too_many_groups"):
             self.assertIn(issue, clutter["issues"])
         self.assertFalse(gate.check_scene_clutter([{"bbox": (300, 400, 100, 440), "text": "inv"}])["ok"])
+        for bad_stage in ((500, 400, 100, 900), (0, 0, float("nan"), 100), (-10, 0, 100, 100), (0, 0, 100), (False, 0, 100, 100)):
+            s_res = gate.check_scene_clutter([{"bbox": (10, 10, 20, 20), "text": "ok"}], stage=bad_stage)  # type: ignore[arg-type]
+            self.assertEqual(s_res, {"ok": False, "issues": ["invalid_stage"], "group_count": 0})
+        self.assertEqual(gate.check_scene_clutter(["not-a-dict"])["issues"], ["invalid_bbox"])  # type: ignore[list-item]
 
         with tempfile.TemporaryDirectory() as td:
             ok_p = Path(td) / "ok.json"

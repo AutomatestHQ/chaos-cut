@@ -30,6 +30,7 @@ import json
 import os
 import re
 import shutil
+import stat
 import subprocess
 import sys
 import threading
@@ -74,13 +75,22 @@ class EpisodeQueueLock:
 
     def __enter__(self) -> "EpisodeQueueLock":
         self.lock_path.parent.mkdir(parents=True, exist_ok=True)
-        fd = os.open(str(self.lock_path), os.O_CREAT | os.O_RDWR, 0o600)
+        if self.lock_path.is_symlink():
+            raise OSError(f"Refusing symlink episode queue lock: {self.lock_path}")
+        open_flags = os.O_CREAT | os.O_RDWR | getattr(os, "O_NOFOLLOW", 0)
+        fd = os.open(str(self.lock_path), open_flags, 0o600)
         flags = fcntl.LOCK_EX | (fcntl.LOCK_NB if self.non_blocking else 0)
         try:
+            st = os.fstat(fd)
+            if not stat.S_ISREG(st.st_mode):
+                raise OSError(f"Refusing non-regular episode queue lock: {self.lock_path}")
             fcntl.flock(fd, flags)
         except BlockingIOError as exc:
             os.close(fd)
             raise RuntimeError(f"Episode queue lock is currently held by another process: {self.lock_path}") from exc
+        except BaseException:
+            os.close(fd)
+            raise
         os.ftruncate(fd, 0)
         os.write(fd, f"pid={os.getpid()} acquired_at={time.time():.3f}\n".encode("utf-8"))
         self._fd = fd
@@ -192,6 +202,23 @@ def _discover_static_backdrop(pack_dir: Path) -> Path | None:
             if imgs:
                 return imgs[0]
     return None
+
+
+def _discover_bgm_candidates(audio_dir: Path) -> list[Path]:
+    """Return sorted complete BGM stems, excluding symlinks and *.part / *.part.<ext> files."""
+    if not audio_dir.is_dir():
+        return []
+    exts = {".wav", ".m4a", ".mp4"}
+    cands: list[Path] = []
+    for p in audio_dir.rglob("*"):
+        if p.is_symlink() or not p.is_file():
+            continue
+        low = p.name.lower()
+        if low.endswith(".part") or p.stem.lower().endswith(".part"):
+            continue
+        if p.suffix.lower() in exts:
+            cands.append(p)
+    return sorted(cands)
 
 
 def _resolve_render_audio_wav(remotion_dir: Path, work_sub: Path) -> Path | None:
@@ -439,25 +466,13 @@ def run_episode_pack(
 
         with contextlib.ExitStack() as lease_stack:
             if gs_bin and not allow_cpu_fallback and not os.environ.get("GPUSCHED_JOB") and not os.environ.get("GPUSCHED_LEASE_ID"):
+                gpuwatch_active = False
                 try:
                     svc = subprocess.run(
                         ["systemctl", "--user", "is-active", "gpuwatch.service"],
                         capture_output=True, text=True, timeout=5, check=False,
                     )
-                    if svc.returncode == 0 and svc.stdout.strip() == "active":
-                        acq = subprocess.run(
-                            [gs_bin, "acquire", "--name", f"episode_dag_{slug}", "--vram", "2560", "--cpu"],
-                            capture_output=True, text=True,
-                            timeout=acq_timeout_s,
-                            check=False,
-                        )
-                        if acq.returncode == 0 and acq.stdout.strip():
-                            parsed_acq = json.loads(acq.stdout.strip().splitlines()[-1])
-                            gpusched_lease_id = parsed_acq.get("lease_id") if isinstance(parsed_acq, dict) else None
-                            if gpusched_lease_id:
-                                lease_stack.push(
-                                    lambda exc_type, _exc, _tb, b=gs_bin, lid=gpusched_lease_id: _release_gpusched_lease(b, lid, exc_type)
-                                )
+                    gpuwatch_active = svc.returncode == 0 and svc.stdout.strip() == "active"
                 except subprocess.TimeoutExpired as exc:
                     err_payload = {
                         "ok": False,
@@ -470,8 +485,54 @@ def run_episode_pack(
                     raise RuntimeError(
                         f"GPU scheduler command timed out after {exc.timeout}s; refusing to run unleased"
                     ) from exc
-                except (OSError, ValueError, subprocess.SubprocessError):
-                    gpusched_lease_id = None
+                except (OSError, subprocess.SubprocessError) as probe_exc:
+                    print(
+                        json.dumps({"ok": False, "warning": "gpuwatch_probe_failed", "detail": str(probe_exc)}),
+                        file=sys.stderr,
+                    )
+                if gpuwatch_active:
+                    try:
+                        acq = subprocess.run(
+                            [gs_bin, "acquire", "--name", f"episode_dag_{slug}", "--vram", "2560", "--cpu"],
+                            capture_output=True, text=True,
+                            timeout=acq_timeout_s,
+                            check=False,
+                        )
+                        if acq.returncode != 0 or not acq.stdout.strip():
+                            raise RuntimeError(
+                                f"gpusched acquire exited {acq.returncode}: {(acq.stderr or '').strip()[:300]}"
+                            )
+                        parsed_acq = json.loads(acq.stdout.strip().splitlines()[-1])
+                        raw_lid = parsed_acq.get("lease_id") if isinstance(parsed_acq, dict) else None
+                        if not isinstance(raw_lid, str) or not raw_lid.strip():
+                            raise ValueError("gpusched acquire output missing non-empty lease_id")
+                        gpusched_lease_id = raw_lid.strip()
+                        lease_stack.push(
+                            lambda exc_type, _exc, _tb, b=gs_bin, lid=gpusched_lease_id: _release_gpusched_lease(b, lid, exc_type)
+                        )
+                    except subprocess.TimeoutExpired as exc:
+                        err_payload = {
+                            "ok": False,
+                            "error": "gpusched_timeout",
+                            "cmd": exc.cmd if isinstance(exc.cmd, (str, list)) else str(exc.cmd),
+                            "timeout_s": exc.timeout,
+                            "hint": "check `gpuwatch status` and release any orphan gpusched lease before retrying",
+                        }
+                        print(json.dumps(err_payload), file=sys.stderr)
+                        raise RuntimeError(
+                            f"GPU scheduler command timed out after {exc.timeout}s; refusing to run unleased"
+                        ) from exc
+                    except (OSError, ValueError, RuntimeError, subprocess.SubprocessError) as acq_exc:
+                        err_payload = {
+                            "ok": False,
+                            "error": "gpusched_acquire_failed",
+                            "detail": str(acq_exc),
+                            "hint": "gpuwatch.service is active; fix gpusched before retrying",
+                        }
+                        print(json.dumps(err_payload), file=sys.stderr)
+                        raise RuntimeError(
+                            f"gpusched acquire failed while gpuwatch.service is active; refusing to run unleased: {acq_exc}"
+                        ) from acq_exc
 
             _rep = _run_episode_pack_body(
                 slug=slug,
@@ -654,7 +715,7 @@ def _run_episode_pack_body(
                 compute_backend="cpu",
             )
             # Carve BGM dynamically against cleaned voice if pack carries a BGM stem
-            bgm_cands = list((staged_pack / "audio").rglob("*.wav")) + list((staged_pack / "audio").rglob("*.m4a")) + list((staged_pack / "audio").rglob("*.mp4")) if (staged_pack / "audio").is_dir() else []
+            bgm_cands = _discover_bgm_candidates(staged_pack / "audio")
             if bgm_cands:
                 _run_sampled(
                     "bgm_vocal_pocket",

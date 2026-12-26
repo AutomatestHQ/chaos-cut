@@ -132,6 +132,71 @@ class TestShiftLeftPreflight(unittest.TestCase):
                 with contextlib.ExitStack() as st:
                     st.push(lambda et, _e, _tb: edr._release_gpusched_lease("/usr/bin/gpusched", "l2", et))
 
+    def test_episode_dag_lock_nofollow_bgm_parts_and_acquire_fail_closed(self) -> None:
+        import subprocess
+        import tempfile
+        from unittest import mock
+        import episode_dag_runner as edr
+
+        with tempfile.TemporaryDirectory() as td:
+            root = Path(td)
+            real_lock = root / "real.lock"
+            real_lock.write_text("", encoding="utf-8")
+            sym_lock = root / "sym.lock"
+            sym_lock.symlink_to(real_lock)
+            with self.assertRaises(OSError):
+                with edr.EpisodeQueueLock(lock_path=sym_lock, non_blocking=True):
+                    pass
+
+            audio_dir = root / "audio"
+            audio_dir.mkdir()
+            good = audio_dir / "bed.wav"
+            good.write_bytes(b"ok")
+            (audio_dir / "incomplete.part.wav").write_bytes(b"partial")
+            (audio_dir / "raw.part").write_bytes(b"partial")
+            (audio_dir / "sym.wav").symlink_to(good)
+            self.assertEqual(edr._discover_bgm_candidates(audio_dir), [good])
+
+            raw = root / "take.mp4"
+            raw.write_bytes(b"fake")
+            pack = root / "pack"
+            pack.mkdir()
+            lock = root / "queue.lock"
+            with mock.patch.object(edr.pack_validator, "validate_pack", return_value={"ok": True, "error_count": 0, "errors": [], "warnings": []}), \
+                 mock.patch.object(edr, "build_dag_spec", return_value={"stages": [], "deliverables": {"finalMp4": str(root / "out.mp4")}}), \
+                 mock.patch.object(edr, "_stage_pack_into_workdir", return_value=pack), \
+                 mock.patch.object(edr.shutil, "which", return_value="/usr/bin/gpusched"):
+                for fake_acq in (
+                    subprocess.CompletedProcess(["gpusched"], 0, stdout="{not-json\n", stderr=""),
+                    subprocess.CompletedProcess(["gpusched"], 1, stdout="", stderr="busy"),
+                    subprocess.CompletedProcess(["gpusched"], 0, stdout='{"lease_id": ""}\n', stderr=""),
+                ):
+                    def _fake_run(cmd, _acq=fake_acq, **kw):
+                        if cmd[0] == "systemctl":
+                            return subprocess.CompletedProcess(cmd, 0, stdout="active\n", stderr="")
+                        return _acq
+
+                    with mock.patch.object(edr.subprocess, "run", side_effect=_fake_run):
+                        with self.assertRaisesRegex(RuntimeError, "refusing to run unleased"):
+                            edr.run_episode_pack(
+                                pack, root / "w_bad", episode_slug="t", raw_take=raw,
+                                lock_path=lock, dry_run=False, skip_rog_preflight=True,
+                            )
+
+                # systemctl probe OSError must log structured warning (never silent swallow) and not crash non-systemd host
+                import io
+                import contextlib
+                stderr_buf = io.StringIO()
+                with mock.patch.object(edr.subprocess, "run", side_effect=FileNotFoundError("no systemctl")), \
+                     mock.patch.object(edr, "_run_episode_pack_body", return_value={"ok": True}), \
+                     contextlib.redirect_stderr(stderr_buf):
+                    res = edr.run_episode_pack(
+                        pack, root / "w_nosys", episode_slug="t", raw_take=raw,
+                        lock_path=lock, dry_run=False, skip_rog_preflight=True,
+                    )
+                self.assertTrue(res["ok"])
+                self.assertIn("gpuwatch_probe_failed", stderr_buf.getvalue())
+
 
 if __name__ == "__main__":
     unittest.main()
