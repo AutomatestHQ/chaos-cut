@@ -8,6 +8,7 @@ import os
 import stat
 import sys
 import tempfile
+import time
 import unittest
 from pathlib import Path
 
@@ -23,51 +24,92 @@ class RenderUndoAndSwarmWorktreeTest(unittest.TestCase):
             store = Path(tmp) / "store"
             st.mkdir()
             (st / "timeline.json").write_text('{"v":1}', "utf-8")
+            os.chmod(st / "timeline.json", 0o644)
             (st / "cap.srt").write_text("1\n00:00:00,000 --> 00:00:01,000\nhi\n", "utf-8")
             (st / "plate.mp4").write_bytes(b"VIDEO")
             (st / ".env").write_text("API_KEY=placeholder", "utf-8")
+            (st / "client_secret.json").write_text("{}", "utf-8")
+            (st / "oauth_token.json").write_text("{}", "utf-8")
             (st / "id_ed25519").write_text("not-a-real-key", "utf-8")
             (st / "secret.pfx").write_bytes(b"PFX")
             snap = mod.snapshot_stage_files(st, store)
             self.assertEqual(sorted(snap.files), ["cap.srt", "timeline.json"])
-            self.assertEqual(sorted(snap.skipped_forbidden), [".env", "id_ed25519", "plate.mp4", "secret.pfx"])
+            self.assertEqual(
+                sorted(snap.skipped_forbidden),
+                [".env", "client_secret.json", "id_ed25519", "oauth_token.json", "plate.mp4", "secret.pfx"],
+            )
             self.assertEqual(stat.S_IMODE(os.stat(snap.manifest_path).st_mode), 0o600)
             (st / "timeline.json").write_text('{"v":99}', "utf-8")
             (st / "cap.srt").unlink()
             (st / "extra.txt").write_text("junk", "utf-8")
-            res = mod.rollback_stage_files(Path(snap.manifest_path))
+            (st / "untracked_secret.json").write_text("{}", "utf-8")
+            res = mod.rollback_stage_files(Path(snap.manifest_path), expected_stage_dir=st)
             self.assertEqual(sorted(res["restored"]), ["cap.srt", "timeline.json"])
             self.assertEqual(res["deleted_untracked"], ["extra.txt"])
             self.assertTrue((st / "plate.mp4").exists() and (st / ".env").exists())
+            self.assertTrue((st / "client_secret.json").exists() and (st / "untracked_secret.json").exists())
             self.assertEqual((st / "timeline.json").read_text("utf-8"), '{"v":1}')
+            self.assertEqual(stat.S_IMODE(os.stat(st / "timeline.json").st_mode), 0o644)
 
-    def test_snapshot_and_rollback_refuse_symlinks_dotgit_and_tampered_manifest(self) -> None:
+    def test_snapshot_and_rollback_refuse_symlinks_dotgit_equal_store_and_tampering(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)
             st = root / "stage"
             store = root / "store"
+            victim = root / "victim"
             outside = root / "outside.txt"
             st.mkdir()
+            victim.mkdir()
+            (victim / "notes.md").write_text("keep", "utf-8")
             outside.write_text("outside", "utf-8")
             (st / "ok.txt").write_text("clean", "utf-8")
             (st / "link.txt").symlink_to(outside)
 
             with self.assertRaises(ValueError):
                 mod.snapshot_stage_files(st, root / ".git" / "undo")
+            with self.assertRaises(ValueError):
+                mod.snapshot_stage_files(st, st)
 
+            # Pre-existing shared store_dir must not have its mode overwritten.
+            store.mkdir(mode=0o755)
+            os.chmod(store, 0o755)
             snap = mod.snapshot_stage_files(st, store)
+            self.assertEqual(stat.S_IMODE(os.stat(store).st_mode), 0o755)
             self.assertEqual(list(snap.files), ["ok.txt"])
 
             # Symlink untracked file must never be unlinked during rollback.
             mod.rollback_stage_files(Path(snap.manifest_path))
             self.assertTrue((st / "link.txt").is_symlink() and outside.exists())
 
-            # Tampered digest traversal must fail closed.
             mpath = Path(snap.manifest_path)
-            data = json.loads(mpath.read_text("utf-8"))
-            data["files"]["ok.txt"] = "../../etc/passwd"
-            mpath.write_text(json.dumps(data), "utf-8")
+            orig = json.loads(mpath.read_text("utf-8"))
+
+            # Tampered stage_dir refused when expected_stage_dir is supplied.
+            tampered_stage = dict(orig, stage_dir=str(victim), files={})
+            mpath.write_text(json.dumps(tampered_stage), "utf-8")
             with self.assertRaises(ValueError):
+                mod.rollback_stage_files(mpath, expected_stage_dir=st)
+            self.assertTrue((victim / "notes.md").exists())
+
+            # Non-canonical manifest key a/./b.txt must fail closed, never delete a/b.txt.
+            (st / "a").mkdir()
+            (st / "a" / "b.txt").write_text("keep", "utf-8")
+            tampered_rel = dict(orig, files={"a/./b.txt": orig["files"]["ok.txt"]})
+            mpath.write_text(json.dumps(tampered_rel), "utf-8")
+            with self.assertRaises(ValueError):
+                mod.rollback_stage_files(mpath)
+            self.assertTrue((st / "a" / "b.txt").exists())
+
+            # Tampered digest traversal must fail closed.
+            tampered_digest = dict(orig, files={"ok.txt": "../../etc/passwd"})
+            mpath.write_text(json.dumps(tampered_digest), "utf-8")
+            with self.assertRaises(ValueError):
+                mod.rollback_stage_files(mpath)
+
+            # Loose manifest permissions must fail closed.
+            mpath.write_text(json.dumps(orig), "utf-8")
+            os.chmod(mpath, 0o644)
+            with self.assertRaises(PermissionError):
                 mod.rollback_stage_files(mpath)
 
             # Symlink checkpoint must fail closed.
@@ -76,15 +118,24 @@ class RenderUndoAndSwarmWorktreeTest(unittest.TestCase):
             with self.assertRaises(PermissionError):
                 mod.load_stage_checkpoint(cp_link, "cloud-cpu")
 
-    def test_snapshot_skips_oversized_text_and_verifies_blob_integrity(self) -> None:
+    def test_snapshot_preserves_oversized_text_skips_fifo_and_verifies_blob(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:
             st = Path(tmp) / "stage"
             store = Path(tmp) / "store"
             st.mkdir()
             (st / "small.txt").write_text("ok", "utf-8")
             (st / "huge.txt").write_bytes(b"x" * (mod.MAX_BLOB_BYTES + 1))
+            has_fifo = hasattr(os, "mkfifo")
+            if has_fifo:
+                os.mkfifo(st / "pipe.txt")
             snap = mod.snapshot_stage_files(st, store)
             self.assertEqual(list(snap.files), ["small.txt"])
+            res = mod.rollback_stage_files(Path(snap.manifest_path))
+            self.assertEqual(res["deleted_untracked"], [])
+            self.assertTrue((st / "huge.txt").exists())
+            if has_fifo:
+                self.assertTrue((st / "pipe.txt").exists())
+
             digest = snap.files["small.txt"]
             blob = Path(snap.manifest_path).parent / "blobs" / digest
             blob.write_bytes(b"corrupted")
@@ -92,23 +143,43 @@ class RenderUndoAndSwarmWorktreeTest(unittest.TestCase):
             with self.assertRaises(ValueError):
                 mod.rollback_stage_files(Path(snap.manifest_path))
 
-    def test_sigint_checkpoint_0600_redacted_gpu_to_cpu(self) -> None:
+    def test_sigint_checkpoint_0600_redacted_linear_and_schema_checked(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:
             cp = Path(tmp) / "stage.ckpt.json"
             fake_key = "-----BEGIN RSA " + "PRIVATE KEY-----\nMIIE\n-----END RSA " + "PRIVATE KEY-----"
+            fake_ghp = "ghp" + "_" + ("a" * 20)
             w = mod.write_stage_checkpoint(
                 cp,
-                stage_name="s4",
+                stage_name="s4 token=abcdef123456",
                 runtime_profile="rog-gpu",
-                completed_steps=["ingest", "dereverb"],
+                completed_steps=["ingest", f"dereverb {fake_ghp}"],
                 exit_code=130,
-                notes=f"Bearer abcd1234efgh5678 API_KEY=supersecret99 {fake_key}",
+                notes=(
+                    f'Bearer abcd1234efgh5678 Basic YWJjZGVmZ2hpamts '
+                    f'{{"api_key": "supersecret99"}} https://alice:pass1234@example.com {fake_key}'
+                ),
             )
             self.assertEqual(w["exit_code"], 130)
-            self.assertNotIn("supersecret99", str(w["notes"]))
-            self.assertNotIn("MIIE", str(w["notes"]))
+            self.assertNotIn("abcdef123456", str(w["stage_name"]))
+            self.assertNotIn(fake_ghp, str(w["completed_steps"]))
+            for leaked in ("supersecret99", "MIIE", "pass1234", "YWJjZGVmZ2hpamts"):
+                self.assertNotIn(leaked, str(w["notes"]))
             self.assertEqual(stat.S_IMODE(os.stat(cp).st_mode), 0o600)
             self.assertEqual(mod.load_stage_checkpoint(cp, "cloud-cpu")["resumed_on"], "cloud-cpu")
+
+            # Linear time on repeated unclosed PEM headers (no ReDoS).
+            t0 = time.monotonic()
+            out = mod.redact_secrets(("-----BEGIN " + "PRIVATE KEY-----") * 2000)
+            self.assertIn("[REDACTED_PRIVATE_KEY]", out)
+            self.assertLess(time.monotonic() - t0, 0.5)
+
+            # Empty/invalid checkpoint schema rejected.
+            bad_cp = Path(tmp) / "bad.ckpt.json"
+            bad_cp.write_text("{}", "utf-8")
+            os.chmod(bad_cp, 0o600)
+            with self.assertRaises(ValueError):
+                mod.load_stage_checkpoint(bad_cp, "cloud-cpu")
+
             os.chmod(cp, 0o644)
             with self.assertRaises(PermissionError):
                 mod.load_stage_checkpoint(cp, "cloud-cpu")
@@ -120,7 +191,7 @@ class RenderUndoAndSwarmWorktreeTest(unittest.TestCase):
                     completed_steps=[],
                 )
 
-    def test_swarm_planner_unique_ro_assets_and_disk_floor(self) -> None:
+    def test_swarm_planner_unique_ro_assets_ref_safety_and_floors(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:
             r = Path(tmp)
             assets = r / "brand"
@@ -131,6 +202,7 @@ class RenderUndoAndSwarmWorktreeTest(unittest.TestCase):
                 ["ar-s", "en-s"],
                 run_id="r26",
                 free_disk_bytes=10**10,
+                max_concurrency=2,
             )
             self.assertNotEqual(plans[0].branch_name, plans[1].branch_name)
             self.assertTrue(
@@ -139,16 +211,52 @@ class RenderUndoAndSwarmWorktreeTest(unittest.TestCase):
                     for p in plans
                 )
             )
+            for bad_branch in (
+                "forge-task-1",
+                "--upload-pack=evil",
+                "-D",
+                "foo.lock",
+                "swarm/a@{0}",
+                "a^b~1",
+                "main",
+                "HEAD",
+                "a:b",
+                "a*b",
+                "foo/",
+                "foo//bar",
+            ):
+                with self.assertRaises(ValueError, msg=bad_branch):
+                    mod.plan_swarm_worktrees(
+                        r / "wt",
+                        assets,
+                        ["v1"],
+                        free_disk_bytes=10**10,
+                        branch_override={"v1": bad_branch},
+                    )
+            for bad_rid in ("", "-exec", "../escape"):
+                with self.assertRaises(ValueError, msg=bad_rid):
+                    mod.plan_swarm_worktrees(r / "wt", assets, ["v1"], run_id=bad_rid, free_disk_bytes=10**10)
+            with self.assertRaises(ValueError):
+                mod.plan_swarm_worktrees(r / "wt", assets, ["a", "A"], run_id="r26", free_disk_bytes=10**10)
             with self.assertRaises(ValueError):
                 mod.plan_swarm_worktrees(
                     r / "wt",
                     assets,
                     ["v1"],
+                    run_id="r26",
                     free_disk_bytes=10**10,
-                    branch_override={"v1": "forge-task-1"},
+                    existing_branches=["swarm/r26/v1"],
                 )
             with self.assertRaises(ValueError):
-                mod.plan_swarm_worktrees(r / "wt", assets, ["v1"], run_id="../escape", free_disk_bytes=10**10)
+                mod.plan_swarm_worktrees(
+                    r / "wt",
+                    assets,
+                    ["v1", "v2", "v3"],
+                    free_disk_bytes=10**10,
+                    max_concurrency=2,
+                )
+            with self.assertRaises(FileNotFoundError):
+                mod.plan_swarm_worktrees(r / "wt", r / "missing", ["v1"], free_disk_bytes=10**10)
             with self.assertRaises(RuntimeError):
                 mod.plan_swarm_worktrees(r / "wt", assets, ["v1"], free_disk_bytes=512, min_free_disk_bytes=4096)
             with self.assertRaises(RuntimeError):
