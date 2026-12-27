@@ -1216,6 +1216,82 @@ def _extract_font_face_blocks(css_clean: str) -> tuple[list[str], str, bool]:
     return bodies, "".join(outside), True
 
 
+def _has_root_mono_jetbrains(outside_css: str) -> bool:
+    """Verify top-level `:root` `--caliber-font-mono` declarations use 'JetBrains Mono'."""
+    i = 0
+    n = len(outside_css)
+    in_quote: str | None = None
+    seg_start = 0
+    mono_vals: list[str] = []
+    while i < n:
+        ch = outside_css[i]
+        if in_quote:
+            if ch == "\\" and i + 1 < n:
+                i += 2
+                continue
+            if ch == in_quote:
+                in_quote = None
+            i += 1
+            continue
+        if ch in ("'", '"'):
+            in_quote = ch
+            i += 1
+            continue
+        if ch == ";":
+            seg_start = i + 1
+            i += 1
+            continue
+        if ch == "}":
+            return False
+        if ch == "{":
+            sel = outside_css[seg_start:i].strip()
+            j = i + 1
+            depth = 1
+            bq: str | None = None
+            nested = False
+            while j < n and depth > 0:
+                c2 = outside_css[j]
+                if bq:
+                    if c2 == "\\" and j + 1 < n:
+                        j += 2
+                        continue
+                    if c2 == bq:
+                        bq = None
+                elif c2 in ("'", '"'):
+                    bq = c2
+                elif c2 == "{":
+                    nested = True
+                    depth += 1
+                elif c2 == "}":
+                    depth -= 1
+                j += 1
+            if depth != 0 or bq is not None:
+                return False
+            sel_parts, sel_ok = _split_css_respecting_quotes(sel, ",")
+            if not sel_ok:
+                return False
+            if any(sp.strip().lower() == ":root" for sp in sel_parts):
+                if nested:
+                    return False
+                parts, ok = _split_css_respecting_quotes(outside_css[i + 1 : j - 1], ";")
+                if not ok:
+                    return False
+                for part in parts:
+                    s = part.strip()
+                    if not s or ":" not in s:
+                        continue
+                    k, v = s.split(":", 1)
+                    if k.strip() == "--caliber-font-mono":
+                        mono_vals.append(v.strip())
+            seg_start = j
+            i = j
+            continue
+        i += 1
+    if in_quote is not None or not mono_vals:
+        return False
+    return all(re.match(r"^['\"]JetBrains Mono['\"](?:\s*,|\s*$)", v) for v in mono_vals)
+
+
 def _svg_inline_props(el: ET.Element) -> dict[str, str]:
     props: dict[str, str] = {}
     for k, v in el.attrib.items():
@@ -1454,16 +1530,20 @@ def _audit_caliber_duo_assets(root: Path) -> list[str]:
                     if not wp.is_file():
                         findings.append(f"missing shared/fonts/caliber-duo/{fname}")
                     else:
-                        raw = wp.read_bytes()
-                        if type(wobj.get("bytes")) is not int or len(raw) != wobj.get("bytes"):
-                            findings.append(f"shared/fonts/caliber-duo/{fname}: bytes={len(raw)}, expected {wobj.get('bytes')}")
-                        got_sha = hashlib.sha256(raw).hexdigest()
-                        if got_sha != wobj.get("sha256"):
-                            findings.append(f"shared/fonts/caliber-duo/{fname}: sha256 mismatch")
-                        woff_err = _woff2_header_ok(raw)
-                        if woff_err:
-                            findings.append(f"shared/fonts/caliber-duo/{fname}: {woff_err}")
-                        expected_faces.add((fam.strip(), raw_weight, f"./{fname}"))
+                        try:
+                            raw = wp.read_bytes()
+                        except OSError as exc:
+                            findings.append(f"shared/fonts/caliber-duo/{fname}: failed to read file: {exc}")
+                        else:
+                            if type(wobj.get("bytes")) is not int or len(raw) != wobj.get("bytes"):
+                                findings.append(f"shared/fonts/caliber-duo/{fname}: bytes={len(raw)}, expected {wobj.get('bytes')}")
+                            got_sha = hashlib.sha256(raw).hexdigest()
+                            if got_sha != wobj.get("sha256"):
+                                findings.append(f"shared/fonts/caliber-duo/{fname}: sha256 mismatch")
+                            woff_err = _woff2_header_ok(raw)
+                            if woff_err:
+                                findings.append(f"shared/fonts/caliber-duo/{fname}: {woff_err}")
+                            expected_faces.add((fam.strip(), raw_weight, f"./{fname}"))
             tobj = fentry.get("ttf")
             if tobj is None:
                 if not pending_present:
@@ -1486,13 +1566,17 @@ def _audit_caliber_duo_assets(root: Path) -> list[str]:
                             if not tp.is_file():
                                 findings.append(f"missing shared/fonts/caliber-duo/{tname}")
                             else:
-                                traw = tp.read_bytes()
-                                if type(tobj.get("bytes")) is not int or len(traw) != tobj.get("bytes"):
-                                    findings.append(f"shared/fonts/caliber-duo/{tname}: bytes={len(traw)}, expected {tobj.get('bytes')}")
-                                if hashlib.sha256(traw).hexdigest() != tobj.get("sha256"):
-                                    findings.append(f"shared/fonts/caliber-duo/{tname}: sha256 mismatch")
-                                if len(traw) < 12 or traw[:4] != b"\x00\x01\x00\x00":
-                                    findings.append(f"shared/fonts/caliber-duo/{tname}: invalid TrueType magic")
+                                try:
+                                    traw = tp.read_bytes()
+                                except OSError as exc:
+                                    findings.append(f"shared/fonts/caliber-duo/{tname}: failed to read file: {exc}")
+                                else:
+                                    if type(tobj.get("bytes")) is not int or len(traw) != tobj.get("bytes"):
+                                        findings.append(f"shared/fonts/caliber-duo/{tname}: bytes={len(traw)}, expected {tobj.get('bytes')}")
+                                    if hashlib.sha256(traw).hexdigest() != tobj.get("sha256"):
+                                        findings.append(f"shared/fonts/caliber-duo/{tname}: sha256 mismatch")
+                                    if len(traw) < 12 or traw[:4] != b"\x00\x01\x00\x00":
+                                        findings.append(f"shared/fonts/caliber-duo/{tname}: invalid TrueType magic")
         if not expected_faces:
             findings.append("caliber-duo manifest declares no verified non-pending WOFF2 faces")
         if not pending_present and len(fonts_list) != 4:
@@ -1538,7 +1622,7 @@ def _audit_caliber_duo_assets(root: Path) -> list[str]:
                 findings.append(f"caliber-duo.css: forbidden URI scheme {bad_css_uri or '//'}")
             if _CALIBER_DUO_URL_RE.search(outside_css):
                 findings.append("caliber-duo.css: unexpected url(...) outside @font-face")
-            if not re.search(r"(?:^|[;{])\s*--caliber-font-mono\s*:\s*['\"]JetBrains Mono['\"]", outside_css, re.M):
+            if not _has_root_mono_jetbrains(outside_css):
                 findings.append("caliber-duo.css: --caliber-font-mono must preserve 'JetBrains Mono'")
             seen_faces: set[tuple[str, int, str]] = set()
             src_re = re.compile(r"^url\(\s*(?:'([^']+)'|\"([^\"]+)\"|([^)\s\"']+))\s*\)\s*format\(\s*(?:'woff2'|\"woff2\")\s*\)$", re.I)

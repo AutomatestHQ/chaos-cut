@@ -10,6 +10,7 @@ import shutil
 import tempfile
 import unittest
 from pathlib import Path
+from unittest import mock
 
 REPO_ROOT = Path(__file__).resolve().parents[1]
 CHECK_PATH = REPO_ROOT / "scripts" / "ci" / "check_caliber_brand.py"
@@ -337,6 +338,96 @@ class TestCaliberDuoFonts(unittest.TestCase):
             )
             f4 = caliber_mod.audit_caliber_brand(root, require_caliber_duo=True)
             self.assertTrue(any("--caliber-font-mono must preserve 'JetBrains Mono'" in f for f in f4), f4)
+
+    def test_rsi_pdca1_oserror_and_mono_declaration_guards(self) -> None:
+        # 1. Fail-closed OSError diagnostics on WOFF2 and TTF read_bytes()
+        with tempfile.TemporaryDirectory() as td:
+            root = Path(td)
+            _copy_duo_subset(root)
+            orig_read_bytes = Path.read_bytes
+
+            def _fail_fonts(self_path: Path) -> bytes:
+                if self_path.name in ("CaliberDisplay-Bold.woff2", "CaliberText-Regular.ttf"):
+                    raise OSError("simulated EIO")
+                return orig_read_bytes(self_path)
+
+            with mock.patch.object(Path, "read_bytes", _fail_fonts):
+                findings = caliber_mod.audit_caliber_brand(root, require_caliber_duo=True)
+            self.assertTrue(
+                any("CaliberDisplay-Bold.woff2: failed to read file: simulated EIO" in f for f in findings),
+                findings,
+            )
+            self.assertTrue(
+                any("CaliberText-Regular.ttf: failed to read file: simulated EIO" in f for f in findings),
+                findings,
+            )
+
+        # 2. Declaration-level :root --caliber-font-mono rejects string spoofs and overrides
+        with tempfile.TemporaryDirectory() as td:
+            root = Path(td)
+            _copy_duo_subset(root)
+            css_p = root / "shared" / "fonts" / "caliber-duo" / "caliber-duo.css"
+            base_css = css_p.read_text(encoding="utf-8")
+            mono_line = "  --caliber-font-mono: 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;"
+            bad_cases = [
+                (
+                    "quoted-spoof-with-override",
+                    base_css.replace(
+                        mono_line,
+                        "  --spoof: \"; --caliber-font-mono: 'JetBrains Mono'\";\n  --caliber-font-mono: 'IBM Plex Mono', monospace;",
+                    ),
+                ),
+                (
+                    "quoted-spoof-missing",
+                    base_css.replace(
+                        mono_line,
+                        "  --spoof: \"; --caliber-font-mono: 'JetBrains Mono'\";",
+                    ),
+                ),
+                (
+                    "non-root-selector",
+                    base_css.replace(mono_line, "") + "\n.fake { --caliber-font-mono: 'JetBrains Mono', monospace; }\n",
+                ),
+                (
+                    "conflicting-override",
+                    base_css.replace(
+                        mono_line,
+                        mono_line + "\n  --caliber-font-mono: 'IBM Plex Mono', monospace;",
+                    ),
+                ),
+                (
+                    "nested-rule-in-root",
+                    base_css.replace(
+                        mono_line,
+                        mono_line + "\n  & .x { --caliber-font-mono: 'IBM Plex Mono', monospace; }",
+                    ),
+                ),
+                (
+                    "wrong-case-prop",
+                    base_css.replace("--caliber-font-mono:", "--CALIBER-FONT-MONO:"),
+                ),
+                (
+                    "trailing-junk",
+                    base_css.replace("'JetBrains Mono',", "'JetBrains Mono' sans-serif,"),
+                ),
+            ]
+            for label, payload in bad_cases:
+                css_p.write_text(payload, encoding="utf-8")
+                findings = caliber_mod.audit_caliber_brand(root, require_caliber_duo=True)
+                self.assertTrue(
+                    any("--caliber-font-mono must preserve 'JetBrains Mono'" in f for f in findings),
+                    (label, findings),
+                )
+
+            # Valid :root with a decoy quoted string still passes
+            css_p.write_text(
+                base_css.replace(
+                    mono_line,
+                    mono_line + "\n  --note: \":root { --caliber-font-mono: 'IBM Plex Mono'; }\";",
+                ),
+                encoding="utf-8",
+            )
+            self.assertEqual(caliber_mod.audit_caliber_brand(root, require_caliber_duo=True), [])
 
 
 if __name__ == "__main__":
