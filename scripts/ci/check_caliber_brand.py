@@ -109,7 +109,19 @@ _CALIBER_DUO_LOCKUPS = {
     "chaos-cut-lockup-light.svg": "#CBD5E1",
     "chaos-cut-lockup-dark.svg": "#334155",
 }
-_CALIBER_DUO_FONT_FILES = frozenset({"CaliberDisplay-SemiBold.woff2", "CaliberText-Medium.woff2", "CaliberText-Regular.woff2"})
+_CALIBER_DUO_WOFF2_FILES = frozenset({
+    "CaliberDisplay-Bold.woff2",
+    "CaliberDisplay-SemiBold.woff2",
+    "CaliberText-Medium.woff2",
+    "CaliberText-Regular.woff2",
+})
+_CALIBER_DUO_TTF_FILES = frozenset({
+    "CaliberDisplay-Bold.ttf",
+    "CaliberDisplay-SemiBold.ttf",
+    "CaliberText-Medium.ttf",
+    "CaliberText-Regular.ttf",
+})
+_CALIBER_DUO_FONT_FILES = _CALIBER_DUO_WOFF2_FILES | _CALIBER_DUO_TTF_FILES
 _CALIBER_DUO_ALLOWED_DIR_FILES = _CALIBER_DUO_FONT_FILES | frozenset({"caliber-duo.css", "caliber-duo-font-manifest.json", "README.md"})
 _CALIBER_DUO_URL_RE = re.compile(r"url\(\s*(?:\"([^\"]*)\"|'([^']*)'|([^)\s\"']+))\s*\)", re.I)
 
@@ -1363,30 +1375,41 @@ def _audit_caliber_duo_assets(root: Path) -> list[str]:
         names = (man.get("namingAndCasingRule") or {}).get("canonicalNames") if isinstance(man.get("namingAndCasingRule"), dict) else {}
         if not isinstance(names, dict) or names.get("chaos-cut") != "Chaos Cut":
             findings.append("caliber-duo manifest canonicalNames['chaos-cut'] must be 'Chaos Cut'")
+        pending_present = "pendingUpstream" in man
         pending = man.get("pendingUpstream")
         corrupt_files: set[str] = set()
         missing_ttfs: set[str] = set()
-        if not isinstance(pending, dict):
-            findings.append("caliber-duo manifest missing or invalid pendingUpstream object")
-        else:
-            raw_corrupt = pending.get("corruptWoff2")
-            if not isinstance(raw_corrupt, list):
-                findings.append("caliber-duo manifest pendingUpstream.corruptWoff2 must be a list of objects")
+        if pending_present:
+            if not isinstance(pending, dict):
+                findings.append("caliber-duo manifest invalid pendingUpstream object")
             else:
-                for item in raw_corrupt:
-                    if not isinstance(item, dict) or not isinstance(item.get("file"), str) or not item["file"].strip():
-                        findings.append("caliber-duo manifest pendingUpstream.corruptWoff2 entry must be object with non-empty 'file'")
+                unknown_pending = sorted(set(pending) - {"sourceFolderId", "corruptWoff2", "missingTtfMasters"})
+                if unknown_pending:
+                    findings.append(f"caliber-duo manifest pendingUpstream has unknown keys: {unknown_pending}")
+                if "sourceFolderId" in pending and (not isinstance(pending["sourceFolderId"], str) or not pending["sourceFolderId"].strip()):
+                    findings.append("caliber-duo manifest pendingUpstream.sourceFolderId must be non-empty string")
+                if "corruptWoff2" in pending:
+                    raw_corrupt = pending.get("corruptWoff2")
+                    if not isinstance(raw_corrupt, list):
+                        findings.append("caliber-duo manifest pendingUpstream.corruptWoff2 must be a list of objects")
                     else:
-                        corrupt_files.add(item["file"].strip())
-            raw_missing = pending.get("missingTtfMasters")
-            if not isinstance(raw_missing, list):
-                findings.append("caliber-duo manifest pendingUpstream.missingTtfMasters must be a list of strings")
-            else:
-                for item in raw_missing:
-                    if not isinstance(item, str) or not item.strip():
-                        findings.append("caliber-duo manifest pendingUpstream.missingTtfMasters entry must be non-empty string")
+                        for item in raw_corrupt:
+                            if not isinstance(item, dict) or not isinstance(item.get("file"), str) or not item["file"].strip():
+                                findings.append("caliber-duo manifest pendingUpstream.corruptWoff2 entry must be object with non-empty 'file'")
+                            else:
+                                corrupt_files.add(item["file"].strip())
+                if "missingTtfMasters" in pending:
+                    raw_missing = pending.get("missingTtfMasters")
+                    if not isinstance(raw_missing, list):
+                        findings.append("caliber-duo manifest pendingUpstream.missingTtfMasters must be a list of strings")
                     else:
-                        missing_ttfs.add(item.strip())
+                        for item in raw_missing:
+                            if not isinstance(item, str) or not item.strip():
+                                findings.append("caliber-duo manifest pendingUpstream.missingTtfMasters entry must be non-empty string")
+                            else:
+                                missing_ttfs.add(item.strip())
+                if not corrupt_files and not missing_ttfs:
+                    findings.append("caliber-duo manifest pendingUpstream must not be empty")
         for bad_name in sorted(corrupt_files | missing_ttfs):
             cand = _safe_contained(fd_dir, bad_name, "caliber-duo pendingUpstream", findings)
             if cand is not None and (cand.exists() or cand.is_symlink()):
@@ -1397,6 +1420,9 @@ def _audit_caliber_duo_assets(root: Path) -> list[str]:
             findings.append("caliber-duo manifest 'fonts' must be a list")
             fonts_list = []
         declared_woff2: set[str] = set()
+        declared_ttf: set[str] = set()
+        seen_woff2_cf: set[str] = set()
+        seen_ttf_cf: set[str] = set()
         for fentry in fonts_list:
             if not isinstance(fentry, dict):
                 findings.append("caliber-duo manifest contains non-object font entry")
@@ -1418,30 +1444,69 @@ def _audit_caliber_duo_assets(root: Path) -> list[str]:
                 findings.append(f"caliber-duo manifest font entry {fam!r} missing woff2.file")
                 continue
             fname = raw_fname.strip()
-            if fname in corrupt_files:
-                continue
-            declared_woff2.add(fname)
-            wp = _safe_contained(fd_dir, fname, f"caliber-duo:{fname}", findings)
-            if wp is None or wp.is_symlink():
-                continue
-            if not wp.is_file():
-                findings.append(f"missing shared/fonts/caliber-duo/{fname}")
-                continue
-            raw = wp.read_bytes()
-            if len(raw) != wobj.get("bytes"):
-                findings.append(f"shared/fonts/caliber-duo/{fname}: bytes={len(raw)}, expected {wobj.get('bytes')}")
-            got_sha = hashlib.sha256(raw).hexdigest()
-            if got_sha != wobj.get("sha256"):
-                findings.append(f"shared/fonts/caliber-duo/{fname}: sha256 mismatch")
-            woff_err = _woff2_header_ok(raw)
-            if woff_err:
-                findings.append(f"shared/fonts/caliber-duo/{fname}: {woff_err}")
-            expected_faces.add((fam.strip(), raw_weight, f"./{fname}"))
+            if fname.casefold() in seen_woff2_cf:
+                findings.append(f"caliber-duo manifest duplicate woff2.file {fname!r}")
+            seen_woff2_cf.add(fname.casefold())
+            if fname not in corrupt_files:
+                declared_woff2.add(fname)
+                wp = _safe_contained(fd_dir, fname, f"caliber-duo:{fname}", findings)
+                if wp is not None and not wp.is_symlink():
+                    if not wp.is_file():
+                        findings.append(f"missing shared/fonts/caliber-duo/{fname}")
+                    else:
+                        raw = wp.read_bytes()
+                        if type(wobj.get("bytes")) is not int or len(raw) != wobj.get("bytes"):
+                            findings.append(f"shared/fonts/caliber-duo/{fname}: bytes={len(raw)}, expected {wobj.get('bytes')}")
+                        got_sha = hashlib.sha256(raw).hexdigest()
+                        if got_sha != wobj.get("sha256"):
+                            findings.append(f"shared/fonts/caliber-duo/{fname}: sha256 mismatch")
+                        woff_err = _woff2_header_ok(raw)
+                        if woff_err:
+                            findings.append(f"shared/fonts/caliber-duo/{fname}: {woff_err}")
+                        expected_faces.add((fam.strip(), raw_weight, f"./{fname}"))
+            tobj = fentry.get("ttf")
+            if tobj is None:
+                if not pending_present:
+                    findings.append(f"caliber-duo manifest font entry {fam!r} ({raw_weight}) missing ttf object")
+            elif not isinstance(tobj, dict):
+                findings.append(f"caliber-duo manifest font entry {fam!r} has invalid ttf object")
+            else:
+                raw_tname = tobj.get("file")
+                if not isinstance(raw_tname, str) or not raw_tname.strip():
+                    findings.append(f"caliber-duo manifest font entry {fam!r} missing ttf.file")
+                else:
+                    tname = raw_tname.strip()
+                    if tname.casefold() in seen_ttf_cf:
+                        findings.append(f"caliber-duo manifest duplicate ttf.file {tname!r}")
+                    seen_ttf_cf.add(tname.casefold())
+                    if tname not in missing_ttfs:
+                        declared_ttf.add(tname)
+                        tp = _safe_contained(fd_dir, tname, f"caliber-duo:{tname}", findings)
+                        if tp is not None and not tp.is_symlink():
+                            if not tp.is_file():
+                                findings.append(f"missing shared/fonts/caliber-duo/{tname}")
+                            else:
+                                traw = tp.read_bytes()
+                                if type(tobj.get("bytes")) is not int or len(traw) != tobj.get("bytes"):
+                                    findings.append(f"shared/fonts/caliber-duo/{tname}: bytes={len(traw)}, expected {tobj.get('bytes')}")
+                                if hashlib.sha256(traw).hexdigest() != tobj.get("sha256"):
+                                    findings.append(f"shared/fonts/caliber-duo/{tname}: sha256 mismatch")
+                                if len(traw) < 12 or traw[:4] != b"\x00\x01\x00\x00":
+                                    findings.append(f"shared/fonts/caliber-duo/{tname}: invalid TrueType magic")
         if not expected_faces:
             findings.append("caliber-duo manifest declares no verified non-pending WOFF2 faces")
+        if not pending_present and len(fonts_list) != 4:
+            findings.append(f"caliber-duo manifest expected 4 font entries, got {len(fonts_list)}")
+        if (declared_woff2 | corrupt_files) != _CALIBER_DUO_WOFF2_FILES:
+            findings.append(f"caliber-duo manifest woff2 coverage {sorted(declared_woff2 | corrupt_files)} != {sorted(_CALIBER_DUO_WOFF2_FILES)}")
+        if (declared_ttf | missing_ttfs) != _CALIBER_DUO_TTF_FILES:
+            findings.append(f"caliber-duo manifest ttf coverage {sorted(declared_ttf | missing_ttfs)} != {sorted(_CALIBER_DUO_TTF_FILES)}")
         for disk_woff in sorted(fd_dir.glob("*.woff2")):
             if not disk_woff.is_symlink() and disk_woff.name not in declared_woff2 and disk_woff.name not in corrupt_files:
                 findings.append(f"shared/fonts/caliber-duo/{disk_woff.name}: undeclared orphan WOFF2 file")
+        for disk_ttf in sorted(fd_dir.glob("*.ttf")):
+            if not disk_ttf.is_symlink() and disk_ttf.name not in declared_ttf and disk_ttf.name not in missing_ttfs:
+                findings.append(f"shared/fonts/caliber-duo/{disk_ttf.name}: undeclared orphan TTF file")
 
     css_p = fd_dir / "caliber-duo.css"
     if css_p.is_symlink():
@@ -1473,6 +1538,8 @@ def _audit_caliber_duo_assets(root: Path) -> list[str]:
                 findings.append(f"caliber-duo.css: forbidden URI scheme {bad_css_uri or '//'}")
             if _CALIBER_DUO_URL_RE.search(outside_css):
                 findings.append("caliber-duo.css: unexpected url(...) outside @font-face")
+            if not re.search(r"(?:^|[;{])\s*--caliber-font-mono\s*:\s*['\"]JetBrains Mono['\"]", outside_css, re.M):
+                findings.append("caliber-duo.css: --caliber-font-mono must preserve 'JetBrains Mono'")
             seen_faces: set[tuple[str, int, str]] = set()
             src_re = re.compile(r"^url\(\s*(?:'([^']+)'|\"([^\"]+)\"|([^)\s\"']+))\s*\)\s*format\(\s*(?:'woff2'|\"woff2\")\s*\)$", re.I)
             fam_re = re.compile(r"^['\"]([^'\"]+)['\"]$")
