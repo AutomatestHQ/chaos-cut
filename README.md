@@ -288,6 +288,7 @@ chaos-cut/
 │   ├── test_astryx_token_bleed_and_motion_spec_gate.py
 │   ├── test_mobile_continuity_av_ingest_gate.py
 │   ├── test_ocr_media_bundle_and_review_gate.py
+│   ├── test_chaos_game_procedural_kit.py
 │   └── test_oss_demo_smoke.py
 ```
 

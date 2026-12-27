@@ -161,6 +161,8 @@ def solve_two_bone_ik(len_a: float, len_b: float, target_dist: float) -> tuple[f
         return (0.0, 0.0)
     scale = max(len_a, len_b)
     la, lb = len_a / scale, len_b / scale
+    if la <= 0.0 or lb <= 0.0:
+        return (0.0, 0.0)
     td = min(la + lb, abs(target_dist) / scale)
     d = max(abs(la - lb) + 1e-6, min(la + lb - 1e-6, td))
     cos_knee = (la * la + lb * lb - d * d) / (2.0 * la * lb)

@@ -67,6 +67,8 @@ class TestChaosGameProceduralKit(unittest.TestCase):
         self.assertEqual(kit.solve_two_bone_ik(True, 1.0, 1.0), (0.0, 0.0))  # type: ignore[arg-type]
         hip3, knee3 = kit.solve_two_bone_ik(1e200, 1e200, 1e200)
         self.assertTrue(math.isfinite(hip3) and math.isfinite(knee3))
+        self.assertEqual(kit.solve_two_bone_ik(1e200, 1e-200, 1e200), (0.0, 0.0))
+        self.assertEqual(kit.solve_two_bone_ik(1e-200, 1e200, 1e200), (0.0, 0.0))
 
     def test_pse_vfx_clamp(self) -> None:
         ok = kit.compile_pse_safe_vfx(2.5, particle_count=256)
