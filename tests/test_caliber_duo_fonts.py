@@ -540,10 +540,125 @@ class TestCaliberDuoFonts(unittest.TestCase):
                 any("chaos-cut-lockup-dark.svg: failed to read file: simulated EIO" in f for f in findings),
                 findings,
             )
+            self.assertEqual(
+                sum("chaos-cut-lockup-dark.svg: failed to read file: simulated EIO" in f for f in findings),
+                1,
+                findings,
+            )
             self.assertTrue(
                 any("caliber-duo.css: failed to read file: simulated EIO" in f for f in findings),
                 findings,
             )
+
+    def test_rsi_pdca3_css_stmt_property_and_oserror_hardening(self) -> None:
+        # 1. _MONO_VAL_RE excludes \r and \n inside quoted fallback branches; _CSS_STMT_AT_RE rejects mismatched quotes
+        self.assertIsNone(caliber_mod._MONO_VAL_RE.match("'JetBrains Mono', 'Foo\nBar'"))
+        self.assertIsNone(caliber_mod._MONO_VAL_RE.match("'JetBrains Mono', \"Foo\rBar\""))
+        self.assertIsNotNone(caliber_mod._MONO_VAL_RE.match("'JetBrains Mono', 'Foo Bar', monospace"))
+        self.assertIsNone(caliber_mod._CSS_STMT_AT_RE.match("@charset 'utf-8\""))
+        self.assertIsNone(caliber_mod._CSS_STMT_AT_RE.match('@namespace foo "bar\nbaz"'))
+        self.assertIsNone(caliber_mod._CSS_STMT_AT_RE.match("@namespace foo bar baz"))
+        self.assertIsNotNone(caliber_mod._CSS_STMT_AT_RE.match('@charset "utf-8"'))
+        self.assertIsNotNone(caliber_mod._CSS_STMT_AT_RE.match('@namespace svg "caliber"'))
+
+        # 2. Tightened _CSS_STMT_AT_RE and stricter @property missing-semicolon checks
+        with tempfile.TemporaryDirectory() as td:
+            root = Path(td)
+            _copy_duo_subset(root)
+            css_p = root / "shared" / "fonts" / "caliber-duo" / "caliber-duo.css"
+            base_css = css_p.read_text(encoding="utf-8")
+            bad_cases = [
+                ("charset-invalid-token", '@charset "utf 8";\n' + base_css),
+                ("namespace-garbage", "@namespace foo bar baz;\n" + base_css),
+                ("namespace-newline", '@namespace foo "bar\nbaz";\n' + base_css),
+                ("layer-leading-dot", "@layer .bad;\n" + base_css),
+                ("layer-trailing-dot", "@layer bad.;\n" + base_css),
+                ("layer-double-dot", "@layer a..b;\n" + base_css),
+                ("nested-charset", '@media all { @charset "utf-8"; }\n' + base_css),
+                (
+                    "property-syntax-missing-semi-hides-initial",
+                    base_css + "\n@property --caliber-font-mono { syntax: '*'\n initial-value: 'IBM Plex Mono'; }\n",
+                ),
+                (
+                    "property-inherits-missing-semi-hides-initial",
+                    base_css + "\n@property --caliber-font-mono { syntax: '*'; inherits: true\n initial-value: 'IBM Plex Mono'; }\n",
+                ),
+                (
+                    "property-syntax-missing-semi-before-inherits",
+                    base_css + "\n@property --caliber-font-mono { syntax: '*' inherits: true; initial-value: 'JetBrains Mono'; }\n",
+                ),
+                (
+                    "property-initial-missing-semi-before-inherits",
+                    base_css + "\n@property --caliber-font-mono { initial-value: 'JetBrains Mono' inherits: true; }\n",
+                ),
+                (
+                    "property-dup-descriptor",
+                    base_css + "\n@property --caliber-font-mono { syntax: '*'; syntax: '*'; inherits: true; }\n",
+                ),
+                (
+                    "property-unknown-descriptor",
+                    base_css + "\n@property --caliber-font-mono { syntax: '*'; bogus: 1; }\n",
+                ),
+                (
+                    "property-invalid-custom-name",
+                    base_css + "\n@property bad-name { syntax: '*'; inherits: true; }\n",
+                ),
+                (
+                    "property-nested-in-media",
+                    base_css + "\n@media all { @property --caliber-font-mono { syntax: '*'; inherits: true; initial-value: 'JetBrains Mono'; } }\n",
+                ),
+                (
+                    "property-other-missing-semi",
+                    base_css + "\n@property --other { syntax: '*'; inherits: true; initial-value: 1px inherits: false; }\n",
+                ),
+            ]
+            for label, payload in bad_cases:
+                css_p.write_text(payload, encoding="utf-8")
+                findings = caliber_mod.audit_caliber_brand(root, require_caliber_duo=True)
+                self.assertTrue(
+                    any("--caliber-font-mono must preserve 'JetBrains Mono'" in f for f in findings),
+                    (label, findings),
+                )
+
+            # Valid top-level @charset, @namespace, @layer, and well-formed @property still pass
+            valid_css = (
+                '@charset "utf-8";\n'
+                '@namespace svg "caliber";\n'
+                "@layer base, theme.dark;\n"
+                + base_css
+                + "\n@property --other { syntax: '<length>'; inherits: false; initial-value: 0px; }\n"
+                + "@property --caliber-font-mono { syntax: '*'; inherits: true; initial-value: 'JetBrains Mono', monospace; }\n"
+            )
+            css_p.write_text(valid_css, encoding="utf-8")
+            self.assertEqual(caliber_mod.audit_caliber_brand(root, require_caliber_duo=True), [])
+
+        # 3. Pre-existing read_text/read_bytes OSError guards across audit_caliber_brand
+        with tempfile.TemporaryDirectory() as td:
+            root = Path(td)
+            _copy_duo_subset(root)
+            orig_read_text = Path.read_text
+            orig_read_bytes = Path.read_bytes
+
+            def _fail_text(self_path: Path, *args, **kwargs) -> str:
+                if self_path.name in ("palette.json", "brand.json"):
+                    raise OSError("simulated text EIO")
+                return orig_read_text(self_path, *args, **kwargs)
+
+            def _fail_bytes(self_path: Path) -> bytes:
+                if self_path.name in ("favicon.svg", "apple-touch-icon.png", "chaos-cut-badge-light.svg"):
+                    raise OSError("simulated bytes EIO")
+                return orig_read_bytes(self_path)
+
+            with mock.patch.object(Path, "read_text", _fail_text), mock.patch.object(Path, "read_bytes", _fail_bytes):
+                findings = caliber_mod.audit_caliber_brand(root, require_caliber_duo=True)
+            for needle in (
+                "docs/brand/palette.json: failed to read file: simulated text EIO",
+                "shared/brand/brand.json: failed to read file: simulated text EIO",
+                "Remotion Studio public/favicon.svg: failed to read file: simulated bytes EIO",
+                "Remotion Studio public/apple-touch-icon.png: failed to read file: simulated bytes EIO",
+                "failed to read file",
+            ):
+                self.assertTrue(any(needle in f for f in findings), (needle, findings))
 
 
 if __name__ == "__main__":

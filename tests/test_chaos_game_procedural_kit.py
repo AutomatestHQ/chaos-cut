@@ -19,9 +19,27 @@ class TestChaosGameProceduralKit(unittest.TestCase):
         self.assertEqual(a, b)
         self.assertNotEqual(a, c)
         self.assertTrue(0.0 <= kit.cellular_2d(0.4, 0.7, seed=7) <= 1.0)
-        for bad_oct in (0, -2, False, 1.5):
+        for bad_oct in (0, -2, False, 1.5, kit.MAX_FBM_OCTAVES + 1, 10**6):
             with self.assertRaises(ValueError):
                 kit.fbm_3d(1.0, 2.0, 3.0, seed=7, octaves=bad_oct)  # type: ignore[arg-type]
+        self.assertTrue(0.0 <= kit.fbm_3d(1.2, 3.4, 5.6, seed=42, octaves=kit.MAX_FBM_OCTAVES) <= 1.0)
+        # Early break when x * freq overflows float64 on higher octaves
+        overflow_fbm = kit.fbm_3d(1e308, 0.0, 0.0, seed=7, octaves=4)
+        self.assertTrue(math.isfinite(overflow_fbm) and 0.0 <= overflow_fbm <= 1.0)
+        for bad_coord in (float("nan"), float("inf"), float("-inf"), 10**400, True):
+            with self.assertRaises(ValueError):
+                kit.value_noise_3d(bad_coord, 1.0, 2.0, seed=7)  # type: ignore[arg-type]
+            with self.assertRaises(ValueError):
+                kit.fbm_3d(bad_coord, 1.0, 2.0, seed=7, octaves=3)  # type: ignore[arg-type]
+            with self.assertRaises(ValueError):
+                kit.cellular_2d(bad_coord, 1.0, seed=7)  # type: ignore[arg-type]
+        for bad_seed in (True, 1.5, "7"):
+            with self.assertRaises(ValueError):
+                kit.value_noise_3d(1.0, 2.0, 3.0, seed=bad_seed)  # type: ignore[arg-type]
+            with self.assertRaises(ValueError):
+                kit.fbm_3d(1.0, 2.0, 3.0, seed=bad_seed)  # type: ignore[arg-type]
+            with self.assertRaises(ValueError):
+                kit.cellular_2d(1.0, 2.0, seed=bad_seed)  # type: ignore[arg-type]
 
     def test_voxel_face_culling_and_ao_bounds(self) -> None:
         # Two adjacent voxels share 1 internal face -> 10 exposed faces total.

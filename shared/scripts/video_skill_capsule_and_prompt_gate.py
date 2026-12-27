@@ -23,8 +23,18 @@ WATERMARK_KEYWORDS: tuple[str, ...] = (
 )
 VALID_RENDER_BACKENDS: frozenset[str] = frozenset({"ROG_NATIVE_GPU", "CLOUD_VM_CPU_FAILOVER"})
 TARGET_LUFS = float(house_standards.get("loudness.integrated_lufs"))
+TARGET_LUFS_TOL = float(house_standards.get("qa_thresholds.loudness_tol_lu"))
 TARGET_DBTP = float(house_standards.get("loudness.true_peak_max_dbtp"))
-_HOME_PATH_RE = re.compile(r"(?:/" + r"home/[^\s]+|/Users/[^\s]+|[A-Za-z]:\\[^\s]+)")
+_BANNED_CHAOS_RGB_RE = re.compile(
+    r"\brgba?\(\s*0+(?:\.0+)?(?:\s*,\s*|\s+)0*85(?:\.0+)?(?:\s*,\s*|\s+)0*150(?:\.0+)?(?:\s*(?:,|/)\s*[^)]*)?\s*\)",
+    re.I,
+)
+_PLUGIN_ROOT_RE = re.compile(r"\$(?:\{CLAUDE_PLUGIN_ROOT\}|CLAUDE_PLUGIN_ROOT\b)[/\\]?")
+_PATH_PREFIX = r"(?:/" + r"home/|/Users/|/root/|~/|[A-Za-z]:[/\\])"
+_PATH_BODY = r"(?:[^\s\"'<>]| (?=[^\s\"'<>]*(?:[/\\]|\.[A-Za-z0-9]{1,8}(?=[\s\"'<>)\],;]|$))))*"
+_HOME_PATH_RE = re.compile(
+    rf'(?:"{_PATH_PREFIX}[^"\r\n]*"|\'{_PATH_PREFIX}[^\'\r\n]*\'|(?<![A-Za-z0-9_~]){_PATH_PREFIX}{_PATH_BODY})'
+)
 
 
 def _is_finite_real(v: object) -> bool:
@@ -40,13 +50,15 @@ def sanitize_cross_model_video_prompt(model: str, prompt: str, *, brand: str = "
     norm_model = model.strip().lower()
     if norm_model not in SUPPORTED_MODELS:
         return {"ok": False, "code": "UNSUPPORTED_MODEL", "model": norm_model}
-    if "\u2014" in prompt:
+    if "\u2014" in prompt or "\u2014" in brand:
         return {"ok": False, "code": "HB5_EM_DASH_FORBIDDEN", "model": norm_model}
     if brand.strip().lower().startswith("chaos"):
         for hx in BANNED_CHAOS_HEX:
             if hx.lower() in prompt.lower():
                 return {"ok": False, "code": "CALIBER_DUO_HEX_FORBIDDEN_ON_CHAOS", "hex": hx}
-    cleaned = re.sub(r"\$\{CLAUDE_PLUGIN_ROOT\}/?", "", prompt)
+        if _BANNED_CHAOS_RGB_RE.search(prompt):
+            return {"ok": False, "code": "CALIBER_DUO_HEX_FORBIDDEN_ON_CHAOS", "hex": "#005596"}
+    cleaned = _PLUGIN_ROOT_RE.sub("", prompt)
     cleaned = _HOME_PATH_RE.sub("<REDACTED_PATH>", cleaned)
     return {"ok": True, "model": norm_model, "brand": brand, "sanitized_prompt": cleaned.strip()}
 
@@ -56,7 +68,7 @@ def check_watermark_row_ingest(rows: Sequence[Mapping[str, Any]]) -> dict[str, A
     accepted: list[str] = []
     for row in rows:
         clip_id = str(row.get("clip_id") or "")
-        notes = str(row.get("notes") or "").lower()
+        notes = " ".join(str(row.get("notes") or "").lower().split())
         has_watermark = bool(row.get("has_third_party_watermark")) or any(k in notes for k in WATERMARK_KEYWORDS)
         static_pan_only = bool(row.get("is_static_pan_filler"))
         if has_watermark:
@@ -79,7 +91,7 @@ def build_honest_delivery_stamp(
         return {"ok": False, "code": "UNKNOWN_RENDER_BACKEND"}
     if not (_is_finite_real(measured_lufs) and _is_finite_real(measured_dbtp)):
         return {"ok": False, "code": "INVALID_LOUDNESS_METRICS", "honest_delivery_verified": False}
-    lufs_ok = abs(measured_lufs - TARGET_LUFS) <= 1.0
+    lufs_ok = abs(measured_lufs - TARGET_LUFS) <= TARGET_LUFS_TOL
     dbtp_ok = measured_dbtp <= TARGET_DBTP
     return {
         "ok": lufs_ok and dbtp_ok,
@@ -88,7 +100,7 @@ def build_honest_delivery_stamp(
         "target_lufs": TARGET_LUFS,
         "measured_dbtp": round(measured_dbtp, 2),
         "target_dbtp_max": TARGET_DBTP,
-        "dereverb_applied": bool(dereverb_applied),
+        "dereverb_applied": dereverb_applied is True,
         "honest_delivery_verified": lufs_ok and dbtp_ok,
     }
 

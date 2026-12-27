@@ -18,6 +18,9 @@ import math
 from typing import Any
 
 
+MAX_FBM_OCTAVES = 32
+
+
 def _hash32(x: int, y: int, z: int, seed: int) -> int:
     n = (x * 374761393 + y * 668265263 + z * 2147483647 + seed * 1442695041) & 0xFFFFFFFF
     n = ((n ^ (n >> 13)) * 1274126177) & 0xFFFFFFFF
@@ -25,19 +28,30 @@ def _hash32(x: int, y: int, z: int, seed: int) -> int:
 
 
 def value_noise_3d(x: float, y: float, z: float, seed: int) -> float:
+    if not (_is_finite_real(x) and _is_finite_real(y) and _is_finite_real(z)):
+        raise ValueError("x, y, z must be finite real numbers")
+    if not _is_int(seed):
+        raise ValueError("seed must be an int")
     xi, yi, zi = math.floor(x), math.floor(y), math.floor(z)
     return _hash32(xi, yi, zi, seed & 0xFFFFFFFF) / 4294967295.0
 
 
 def fbm_3d(x: float, y: float, z: float, seed: int, octaves: int = 3) -> float:
-    if not _is_int(octaves) or octaves < 1:
-        raise ValueError("octaves must be a positive int")
+    if not (_is_finite_real(x) and _is_finite_real(y) and _is_finite_real(z)):
+        raise ValueError("x, y, z must be finite real numbers")
+    if not _is_int(seed):
+        raise ValueError("seed must be an int")
+    if not _is_int(octaves) or octaves < 1 or octaves > MAX_FBM_OCTAVES:
+        raise ValueError(f"octaves must be an int in 1..{MAX_FBM_OCTAVES}")
     total = 0.0
     amp = 0.5
     freq = 1.0
     norm = 0.0
     for o in range(octaves):
-        total += value_noise_3d(x * freq, y * freq, z * freq, seed + o * 97) * amp
+        sx, sy, sz = x * freq, y * freq, z * freq
+        if not (math.isfinite(sx) and math.isfinite(sy) and math.isfinite(sz)) or amp <= 0.0:
+            break
+        total += value_noise_3d(sx, sy, sz, seed + o * 97) * amp
         norm += amp
         amp *= 0.5
         freq *= 2.0
@@ -45,6 +59,10 @@ def fbm_3d(x: float, y: float, z: float, seed: int, octaves: int = 3) -> float:
 
 
 def cellular_2d(x: float, y: float, seed: int) -> float:
+    if not (_is_finite_real(x) and _is_finite_real(y)):
+        raise ValueError("x, y must be finite real numbers")
+    if not _is_int(seed):
+        raise ValueError("seed must be an int")
     xi, yi = math.floor(x), math.floor(y)
     best = 999.0
     for dx in (-1, 0, 1):
