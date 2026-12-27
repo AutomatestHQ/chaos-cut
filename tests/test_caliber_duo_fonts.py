@@ -639,6 +639,46 @@ class TestCaliberDuoFonts(unittest.TestCase):
             css_p.write_text(valid_css, encoding="utf-8")
             self.assertEqual(caliber_mod.audit_caliber_brand(root, require_caliber_duo=True), [])
 
+            # @charset and @namespace after @font-face (before :root) must fail ordering checks
+            root_idx = base_css.index(":root")
+            for label, stmt in (
+                ("charset-after-font-face", '@charset "utf-8";\n'),
+                ("namespace-after-font-face", '@namespace svg "caliber";\n'),
+            ):
+                payload = base_css[:root_idx] + stmt + base_css[root_idx:]
+                css_p.write_text(payload, encoding="utf-8")
+                findings = caliber_mod.audit_caliber_brand(root, require_caliber_duo=True)
+                self.assertTrue(
+                    any("--caliber-font-mono must preserve 'JetBrains Mono'" in f for f in findings),
+                    (label, findings),
+                )
+
+            # Nested or malformed @font-face rejected by _scan_css_mono_decls directly
+            for bad_ff in (
+                "@media all { @font-face { font-family: 'Caliber Display'; } }\n:root { --caliber-font-mono: 'JetBrains Mono'; }",
+                "@font-face { @media all {} }\n:root { --caliber-font-mono: 'JetBrains Mono'; }",
+            ):
+                rm: list[str] = []
+                am: list[str] = []
+                self.assertFalse(caliber_mod._scan_css_mono_decls(bad_ff, is_top=True, root_mono=rm, all_mono=am), bad_ff)
+
+            # Token-glued foo@font-face { must not be extracted as @font-face
+            glued = base_css.replace("@font-face {", "foo@font-face {", 1)
+            bodies, outside, ff_ok = caliber_mod._extract_font_face_blocks(glued)
+            self.assertTrue(ff_ok)
+            self.assertEqual(len(bodies), 3)
+            self.assertIn("foo@font-face", outside)
+            css_p.write_text(glued, encoding="utf-8")
+            glued_findings = caliber_mod.audit_caliber_brand(root, require_caliber_duo=True)
+            self.assertTrue(
+                any("unexpected url(...) outside @font-face" in f for f in glued_findings),
+                glued_findings,
+            )
+            self.assertTrue(
+                any("@font-face set" in f for f in glued_findings),
+                glued_findings,
+            )
+
         # 3. Pre-existing read_text/read_bytes OSError guards across audit_caliber_brand
         with tempfile.TemporaryDirectory() as td:
             root = Path(td)
