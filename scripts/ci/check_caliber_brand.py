@@ -1350,6 +1350,18 @@ def _scan_css_mono_decls(css: str, *, is_top: bool, root_mono: list[str], all_mo
                 if _CSS_FONT_FACE_AT_RE.match(sel):
                     if not is_top or nested:
                         return False
+                    parts, ok = _split_css_respecting_quotes(body, ";")
+                    if not ok:
+                        return False
+                    for part in parts:
+                        s = part.strip()
+                        if not s:
+                            continue
+                        if s.startswith("@") or ":" not in s:
+                            return False
+                        k, _v = s.split(":", 1)
+                        if k.strip() == "--caliber-font-mono":
+                            return False
                 elif _CSS_PROPERTY_AT_RE.match(sel):
                     if not is_top or nested:
                         return False

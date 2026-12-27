@@ -639,13 +639,13 @@ class TestCaliberDuoFonts(unittest.TestCase):
             css_p.write_text(valid_css, encoding="utf-8")
             self.assertEqual(caliber_mod.audit_caliber_brand(root, require_caliber_duo=True), [])
 
-            # @charset and @namespace after @font-face (before :root) must fail ordering checks
+            # @charset/@namespace ordering: after @font-face (before :root) or @charset after @namespace must fail
             root_idx = base_css.index(":root")
-            for label, stmt in (
-                ("charset-after-font-face", '@charset "utf-8";\n'),
-                ("namespace-after-font-face", '@namespace svg "caliber";\n'),
+            for label, payload in (
+                ("charset-after-font-face", base_css[:root_idx] + '@charset "utf-8";\n' + base_css[root_idx:]),
+                ("namespace-after-font-face", base_css[:root_idx] + '@namespace svg "caliber";\n' + base_css[root_idx:]),
+                ("charset-after-namespace", '@namespace svg "caliber";\n@charset "utf-8";\n' + base_css),
             ):
-                payload = base_css[:root_idx] + stmt + base_css[root_idx:]
                 css_p.write_text(payload, encoding="utf-8")
                 findings = caliber_mod.audit_caliber_brand(root, require_caliber_duo=True)
                 self.assertTrue(
@@ -657,6 +657,8 @@ class TestCaliberDuoFonts(unittest.TestCase):
             for bad_ff in (
                 "@media all { @font-face { font-family: 'Caliber Display'; } }\n:root { --caliber-font-mono: 'JetBrains Mono'; }",
                 "@font-face { @media all {} }\n:root { --caliber-font-mono: 'JetBrains Mono'; }",
+                '@font-face { @charset "utf-8"; }\n:root { --caliber-font-mono: \'JetBrains Mono\'; }',
+                "@font-face { --caliber-font-mono: 'IBM Plex Mono'; }\n:root { --caliber-font-mono: 'JetBrains Mono'; }",
             ):
                 rm: list[str] = []
                 am: list[str] = []

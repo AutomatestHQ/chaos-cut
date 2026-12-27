@@ -27,6 +27,7 @@ TARGET_LUFS = float(house_standards.get("loudness.integrated_lufs"))
 TARGET_LUFS_TOL = float(house_standards.get("qa_thresholds.loudness_tol_lu"))
 TARGET_DBTP = float(house_standards.get("loudness.true_peak_max_dbtp"))
 _COLOR_FUNC_START_RE = re.compile(r"\b(rgba?|hsla?)\(", re.I)
+_RELATIVE_COLOR_RE = re.compile(r"^from\s+\S+", re.I)
 _CALC_WRAP_RE = re.compile(r"^calc\((.*)\)\Z", re.I | re.S)
 _CALC_NUM_UNIT_RE = re.compile(
     r"(?:\d+(?:\.\d*)?|\.\d+)(?:[eE][+-]?\d+)?(?:%|deg|grad|rad|turn)?(?![A-Za-z0-9_%])",
@@ -315,8 +316,25 @@ def _split_color_channels(raw: str) -> tuple[list[str], str | None] | None:
     return (parts, alpha) if len(parts) == 3 else None
 
 
-def _iter_color_func_calls(prompt: str) -> list[tuple[str, str, bool, bool]]:
-    calls: list[tuple[str, str, bool, bool]] = []
+def _strip_css_comments_simple(raw: str) -> tuple[str, bool]:
+    out: list[str] = []
+    i = 0
+    n = len(raw)
+    while i < n:
+        idx = raw.find("/*", i)
+        if idx == -1:
+            out.append(raw[i:])
+            break
+        out.append(raw[i:idx])
+        end = raw.find("*/", idx + 2)
+        if end == -1:
+            return "", False
+        out.append(" ")
+        i = end + 2
+    return "".join(out), True
+
+
+def _iter_color_func_calls(prompt: str):
     n = len(prompt)
     for m in _COLOR_FUNC_START_RE.finditer(prompt):
         name = m.group(1).lower()
@@ -324,28 +342,42 @@ def _iter_color_func_calls(prompt: str) -> list[tuple[str, str, bool, bool]]:
         i = start
         depth = 1
         has_nested = False
+        unclosed_comment = False
         while i < n and depth > 0:
             ch = prompt[i]
+            if ch == "/" and i + 1 < n and prompt[i + 1] == "*":
+                cmt_end = prompt.find("*/", i + 2)
+                if cmt_end == -1:
+                    unclosed_comment = True
+                    break
+                i = cmt_end + 2
+                continue
             if ch == "(":
                 has_nested = True
                 depth += 1
             elif ch == ")":
                 depth -= 1
             i += 1
-        if depth == 0:
-            calls.append((name, prompt[start : i - 1], True, has_nested))
+        if unclosed_comment:
+            yield name, "", False, has_nested, True
+        elif depth == 0:
+            yield name, prompt[start : i - 1], True, has_nested, False
         else:
-            calls.append((name, prompt[start:], False, has_nested))
-    return calls
+            yield name, "", False, has_nested, False
 
 
 def _has_banned_chaos_rgb_or_hsl(prompt: str) -> bool:
-    for name, inner, closed, has_nested in _iter_color_func_calls(prompt):
-        if not closed:
-            if has_nested:
+    for name, inner, closed, has_nested, unclosed_comment in _iter_color_func_calls(prompt):
+        if unclosed_comment or not closed:
+            if unclosed_comment or has_nested:
                 return True
             continue
-        parsed = _split_color_channels(inner)
+        clean_inner, cmt_ok = _strip_css_comments_simple(inner)
+        if not cmt_ok:
+            return True
+        if _RELATIVE_COLOR_RE.match(clean_inner.lstrip()):
+            return True
+        parsed = _split_color_channels(clean_inner)
         if not parsed:
             if has_nested:
                 return True
@@ -396,6 +428,13 @@ def _redact_home_paths(text: str) -> str:
         if m.group("uq") is not None:
             tok0 = m.group("uq")
             if not _FILE_EXT_RE.search(tok0):
+                if tok0.endswith((",", ";", "!", "?", ".")):
+                    stripped = tok0.rstrip(".,;!?")
+                    if stripped and _PATH_PREFIX_ONLY_RE.match(stripped):
+                        end = m.start() + len(stripped)
+                    out.append("<REDACTED_PATH>")
+                    pos = end
+                    continue
                 line_end = n
                 for stop_ch in ("\r", "\n", '"', "'", "<", ">"):
                     idx = text.find(stop_ch, end, line_end)
@@ -442,7 +481,7 @@ def _redact_home_paths(text: str) -> str:
                     elif tok_low in _HARD_PROSE_STOPWORDS:
                         break
                     elif bridging:
-                        if _ASPECT_RATIO_RE.match(tok) or any(ch in tok for ch in ",;!?"):
+                        if _ASPECT_RATIO_RE.match(tok) or any(ch in tok for ch in ",;!?") or tok.endswith("."):
                             break
                         bridge_count += 1
                         if bridge_count > _MAX_BRIDGE_TOKENS:
@@ -470,6 +509,8 @@ def _redact_home_paths(text: str) -> str:
                             lower_end = t_end
                             if title_active and _TITLE_OR_COPY_RE.match(tok):
                                 title_end = t_end
+                        elif any(ch in tok for ch in ",;!?"):
+                            break
                         else:
                             title_active = False
                             lower_active = False

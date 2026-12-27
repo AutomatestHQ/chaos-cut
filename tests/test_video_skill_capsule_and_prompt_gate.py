@@ -77,6 +77,9 @@ class TestVideoSkillCapsuleAndPromptGate(unittest.TestCase):
             (f"Trim {HOME_PREFIX}alice/Videos/my dir/Videos fast", "Trim <REDACTED_PATH> fast"),
             ("Trim /Users/Jane Doe/my dir now", "Trim <REDACTED_PATH> now"),
             (f"Trim {HOME_PREFIX}alice/My Project, and foo.mp4", "Trim <REDACTED_PATH>, and foo.mp4"),
+            (f"Trim {HOME_PREFIX}alice/Videos/a and b. Trim next.mp4", "Trim <REDACTED_PATH> and b. Trim next.mp4"),
+            (f"Trim {HOME_PREFIX}alice/Videos/My, and foo.mp4", "Trim <REDACTED_PATH>, and foo.mp4"),
+            (f"Trim {HOME_PREFIX}alice/my dir,foo bar.mp4", "Trim <REDACTED_PATH> dir,foo bar.mp4"),
         ]
         for prompt, expected in exact_cases:
             res = mod.sanitize_cross_model_video_prompt("claude", prompt)
@@ -149,6 +152,30 @@ class TestVideoSkillCapsuleAndPromptGate(unittest.TestCase):
 
         other = mod.sanitize_cross_model_video_prompt("claude", "Use rgb(calc(0), 85, 150)", brand="shaft-engine")
         self.assertTrue(other["ok"])
+
+        for comment_or_rel in (
+            "rgb(0/*x*/, 85, 150)",
+            "rgb(0, /*x*/ 85, 150)",
+            "rgb(0, 85, 150/*x*/)",
+            "rgb(0/*)*/, 85, 150)",
+            "hsl(206/*x*/, 100%, 29.4%)",
+            "rgb(0, /* unclosed 85, 150)",
+            "rgb(from white 0 85 150)",
+            "hsl(from white 206 100% 29.4%)",
+            "rgb(" * 2000,
+        ):
+            res = mod.sanitize_cross_model_video_prompt("claude", f"Use {comment_or_rel}", brand="chaos-cut")
+            self.assertFalse(res["ok"], comment_or_rel[:40])
+            self.assertEqual(res["code"], "CALIBER_DUO_HEX_FORBIDDEN_ON_CHAOS", comment_or_rel[:40])
+
+        ok_comment = mod.sanitize_cross_model_video_prompt("claude", "Use rgb(0/*x*/, 85, 151)", brand="chaos-cut")
+        self.assertTrue(ok_comment["ok"])
+
+        gen = mod._iter_color_func_calls("rgb(" * 2000)
+        first = next(gen)
+        self.assertEqual(first[1], "")
+        self.assertFalse(first[2])
+        self.assertTrue(first[3])
 
     def test_blocks_hb5_em_dash(self):
         res = mod.sanitize_cross_model_video_prompt("muse", "Cut fast \u2014 keep hook")
