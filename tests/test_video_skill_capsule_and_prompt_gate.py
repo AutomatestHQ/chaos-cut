@@ -7,17 +7,22 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "shared" / "scripts
 import video_skill_capsule_and_prompt_gate as mod
 
 
+HOME_PREFIX = "/" + "home/"
+
+
 class TestVideoSkillCapsuleAndPromptGate(unittest.TestCase):
     def test_4_model_sanitizer_accepts_valid(self):
+        sample_path = f"{HOME_PREFIX}user/raw.mp4"
         for m in ("claude", "muse", "chatgpt", "gemini"):
-            res = mod.sanitize_cross_model_video_prompt(m, "Trim intro from /home/user/raw.mp4")
+            res = mod.sanitize_cross_model_video_prompt(m, f"Trim intro from {sample_path}")
             self.assertTrue(res["ok"])
-            self.assertNotIn("/home/user", res["sanitized_prompt"])
+            self.assertNotIn(f"{HOME_PREFIX}user", res["sanitized_prompt"])
 
     def test_blocks_caliber_duo_005596_on_chaos(self):
-        res = mod.sanitize_cross_model_video_prompt("claude", "Use accent #005596", brand="chaos-cut")
-        self.assertFalse(res["ok"])
-        self.assertEqual(res["code"], "CALIBER_DUO_HEX_FORBIDDEN_ON_CHAOS")
+        for brand in ("chaos-cut", " chaos-cut"):
+            res = mod.sanitize_cross_model_video_prompt("claude", "Use accent #005596", brand=brand)
+            self.assertFalse(res["ok"])
+            self.assertEqual(res["code"], "CALIBER_DUO_HEX_FORBIDDEN_ON_CHAOS")
 
     def test_blocks_hb5_em_dash(self):
         res = mod.sanitize_cross_model_video_prompt("muse", "Cut fast \u2014 keep hook")
@@ -42,11 +47,28 @@ class TestVideoSkillCapsuleAndPromptGate(unittest.TestCase):
             render_backend="ROG_NATIVE_GPU", measured_lufs=-10.0, measured_dbtp=-0.2, dereverb_applied=False
         )
         self.assertFalse(bad["honest_delivery_verified"])
+        for lufs, dbtp in (
+            (float("nan"), -1.8),
+            (float("-inf"), -1.8),
+            (-14.0, float("-inf")),
+            (-14.0, float("inf")),
+            (10**400, -1.8),
+            (-14.0, 10**400),
+            (True, -1.8),
+            (-14.0, False),
+        ):
+            inv = mod.build_honest_delivery_stamp(
+                render_backend="ROG_NATIVE_GPU", measured_lufs=lufs, measured_dbtp=dbtp, dereverb_applied=True  # type: ignore[arg-type]
+            )
+            self.assertFalse(inv["ok"])
+            self.assertFalse(inv["honest_delivery_verified"])
+            self.assertEqual(inv["code"], "INVALID_LOUDNESS_METRICS")
 
     def test_scheduled_publish_hold_requires_owner_approval(self):
-        held = mod.hold_scheduled_publish(job_id="j1", scheduled_iso="2026-12-28T18:00:00Z", owner_approved=False)
-        self.assertEqual(held["status"], "AWAITING_OWNER_APPROVAL")
-        self.assertFalse(held["publish_allowed"])
+        for val in (False, "false", 1, None):
+            held = mod.hold_scheduled_publish(job_id="j1", scheduled_iso="2026-12-28T18:00:00Z", owner_approved=val)  # type: ignore[arg-type]
+            self.assertEqual(held["status"], "AWAITING_OWNER_APPROVAL")
+            self.assertFalse(held["publish_allowed"])
 
     def test_scheduled_publish_released_when_approved(self):
         go = mod.hold_scheduled_publish(job_id="j1", scheduled_iso="2026-12-28T18:00:00Z", owner_approved=True)

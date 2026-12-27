@@ -1219,9 +1219,12 @@ def _extract_font_face_blocks(css_clean: str) -> tuple[list[str], str, bool]:
 
 
 _MONO_VAL_RE = re.compile(
-    r"^(['\"])JetBrains Mono\1(?:\s*,\s*(?:'[^'\s][^']*'|\"[^\"\s][^\"]*\"|[^,\s'\";{}]+(?:\s+[^,\s'\";{}]+)*))*$"
+    r"^(['\"])JetBrains Mono\1(?:\s*,\s*(?:'[^'\s][^']*'|\"[^\"\s][^\"]*\"|[A-Za-z0-9_-]+(?:\s+[A-Za-z0-9_-]+)*))*\Z"
 )
-_CSS_STMT_AT_RE = re.compile(r"^@(?:charset|namespace|layer)\b", re.I)
+_CSS_STMT_AT_RE = re.compile(
+    r"^@(?:charset\s+['\"][^'\"]+['\"]|namespace\s+\S.*|layer\s+[A-Za-z0-9_.-]+(?:\s*,\s*[A-Za-z0-9_.-]+)*)\Z",
+    re.I | re.S,
+)
 _CSS_PROPERTY_AT_RE = re.compile(r"^@property(?:\s|$)", re.I)
 
 

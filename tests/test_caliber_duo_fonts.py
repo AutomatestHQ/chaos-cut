@@ -466,6 +466,12 @@ class TestCaliberDuoFonts(unittest.TestCase):
         self.assertIsNone(caliber_mod._MONO_VAL_RE.match("'JetBrains Mono',;"))
         self.assertIsNone(caliber_mod._MONO_VAL_RE.match("'JetBrains Mono',"))
         self.assertIsNone(caliber_mod._MONO_VAL_RE.match("'JetBrains Mono', monospace,"))
+        self.assertIsNone(caliber_mod._MONO_VAL_RE.match("'JetBrains Mono', var(--missing)"))
+        self.assertIsNone(caliber_mod._MONO_VAL_RE.match("'JetBrains Mono', monospace !important"))
+        self.assertIsNone(caliber_mod._MONO_VAL_RE.match("'JetBrains Mono', foo:bar"))
+        self.assertIsNone(caliber_mod._MONO_VAL_RE.match("'JetBrains Mono', a/b"))
+        self.assertIsNone(caliber_mod._MONO_VAL_RE.match("'JetBrains Mono', [foo]"))
+        self.assertIsNone(caliber_mod._MONO_VAL_RE.match("'JetBrains Mono'\n"))
         self.assertIsNotNone(caliber_mod._MONO_VAL_RE.match("'JetBrains Mono'"))
         self.assertIsNotNone(caliber_mod._MONO_VAL_RE.match("'JetBrains Mono', 'Foo, Bar', monospace"))
 
@@ -479,6 +485,10 @@ class TestCaliberDuoFonts(unittest.TestCase):
                 ("trailing-comma", base_css.replace(mono_line, "  --caliber-font-mono: 'JetBrains Mono',;")),
                 ("empty-fallback", base_css.replace(mono_line, "  --caliber-font-mono: 'JetBrains Mono', , monospace;")),
                 ("malformed-prefix-stmt", "foo; " + base_css),
+                ("hyphen-at-stmt", "@layer-evil foo; " + base_css),
+                ("empty-layer-stmt", "@layer ; " + base_css),
+                ("unquoted-charset-stmt", "@charset utf-8; " + base_css),
+                ("var-fallback-mono", base_css.replace(mono_line, "  --caliber-font-mono: 'JetBrains Mono', var(--missing);")),
                 ("stray-semicolon", "; " + base_css),
                 ("trailing-garbage", base_css + "\nfoo"),
                 (

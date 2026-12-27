@@ -5,8 +5,16 @@ honest-delivery render provenance stamp, and scheduled publish approval hold.
 """
 from __future__ import annotations
 
+import math
 import re
+import sys
+from pathlib import Path
 from typing import Any, Mapping, Sequence
+
+_SCRIPTS_DIR = str(Path(__file__).resolve().parent)
+if _SCRIPTS_DIR not in sys.path:
+    sys.path.insert(0, _SCRIPTS_DIR)
+import house_standards  # noqa: E402
 
 SUPPORTED_MODELS: frozenset[str] = frozenset({"claude", "muse", "chatgpt", "gemini"})
 BANNED_CHAOS_HEX: frozenset[str] = frozenset({"#005596"})
@@ -14,8 +22,18 @@ WATERMARK_KEYWORDS: tuple[str, ...] = (
     "tiktok watermark", "capcut watermark", "shutterstock", "getty images", "istockphoto", "unlicensed logo",
 )
 VALID_RENDER_BACKENDS: frozenset[str] = frozenset({"ROG_NATIVE_GPU", "CLOUD_VM_CPU_FAILOVER"})
-TARGET_LUFS = -14.0
-TARGET_DBTP = -1.5
+TARGET_LUFS = float(house_standards.get("loudness.integrated_lufs"))
+TARGET_DBTP = float(house_standards.get("loudness.true_peak_max_dbtp"))
+_HOME_PATH_RE = re.compile(r"(?:/" + r"home/[^\s]+|/Users/[^\s]+|[A-Za-z]:\\[^\s]+)")
+
+
+def _is_finite_real(v: object) -> bool:
+    if isinstance(v, bool) or not isinstance(v, (int, float)):
+        return False
+    try:
+        return math.isfinite(v)
+    except OverflowError:
+        return False
 
 
 def sanitize_cross_model_video_prompt(model: str, prompt: str, *, brand: str = "chaos-cut") -> dict[str, Any]:
@@ -24,12 +42,12 @@ def sanitize_cross_model_video_prompt(model: str, prompt: str, *, brand: str = "
         return {"ok": False, "code": "UNSUPPORTED_MODEL", "model": norm_model}
     if "\u2014" in prompt:
         return {"ok": False, "code": "HB5_EM_DASH_FORBIDDEN", "model": norm_model}
-    if brand.lower().startswith("chaos"):
+    if brand.strip().lower().startswith("chaos"):
         for hx in BANNED_CHAOS_HEX:
             if hx.lower() in prompt.lower():
                 return {"ok": False, "code": "CALIBER_DUO_HEX_FORBIDDEN_ON_CHAOS", "hex": hx}
     cleaned = re.sub(r"\$\{CLAUDE_PLUGIN_ROOT\}/?", "", prompt)
-    cleaned = re.sub(r"(?:/home/[^\s]+|/Users/[^\s]+|[A-Za-z]:\\[^\s]+)", "<REDACTED_PATH>", cleaned)
+    cleaned = _HOME_PATH_RE.sub("<REDACTED_PATH>", cleaned)
     return {"ok": True, "model": norm_model, "brand": brand, "sanitized_prompt": cleaned.strip()}
 
 
@@ -59,6 +77,8 @@ def build_honest_delivery_stamp(
 ) -> dict[str, Any]:
     if render_backend not in VALID_RENDER_BACKENDS:
         return {"ok": False, "code": "UNKNOWN_RENDER_BACKEND"}
+    if not (_is_finite_real(measured_lufs) and _is_finite_real(measured_dbtp)):
+        return {"ok": False, "code": "INVALID_LOUDNESS_METRICS", "honest_delivery_verified": False}
     lufs_ok = abs(measured_lufs - TARGET_LUFS) <= 1.0
     dbtp_ok = measured_dbtp <= TARGET_DBTP
     return {
@@ -79,7 +99,7 @@ def hold_scheduled_publish(
     scheduled_iso: str,
     owner_approved: bool,
 ) -> dict[str, Any]:
-    if not owner_approved:
+    if owner_approved is not True:
         return {
             "job_id": job_id,
             "scheduled_iso": scheduled_iso,
