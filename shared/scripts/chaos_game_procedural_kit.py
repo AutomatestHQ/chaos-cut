@@ -63,14 +63,16 @@ def cellular_2d(x: float, y: float, seed: int) -> float:
         raise ValueError("x, y must be finite real numbers")
     if not _is_int(seed):
         raise ValueError("seed must be an int")
-    xi, yi = math.floor(x), math.floor(y)
+    xf, yf = float(x), float(y)
+    xi, yi = math.floor(xf), math.floor(yf)
+    seed_u32 = seed & 0xFFFFFFFF
     best = 999.0
     for dx in (-1, 0, 1):
         for dy in (-1, 0, 1):
             cx, cy = xi + dx, yi + dy
-            hx = (_hash32(cx, cy, 0, seed) & 0xFFFF) / 65535.0
-            hy = (_hash32(cx, cy, 1, seed) & 0xFFFF) / 65535.0
-            dist = math.hypot((cx + hx) - x, (cy + hy) - y)
+            hx = (_hash32(cx, cy, 0, seed_u32) & 0xFFFF) / 65535.0
+            hy = (_hash32(cx, cy, 1, seed_u32) & 0xFFFF) / 65535.0
+            dist = math.hypot((cx + hx) - xf, (cy + hy) - yf)
             if dist < best:
                 best = dist
     return min(1.0, best)

@@ -551,13 +551,17 @@ class TestCaliberDuoFonts(unittest.TestCase):
             )
 
     def test_rsi_pdca3_css_stmt_property_and_oserror_hardening(self) -> None:
-        # 1. _MONO_VAL_RE excludes \r and \n inside quoted fallback branches; _CSS_STMT_AT_RE rejects mismatched quotes
+        # 1. _MONO_VAL_RE excludes \r, \n, \f inside quoted fallback branches; _CSS_STMT_AT_RE rejects mismatched quotes / bad idents
         self.assertIsNone(caliber_mod._MONO_VAL_RE.match("'JetBrains Mono', 'Foo\nBar'"))
         self.assertIsNone(caliber_mod._MONO_VAL_RE.match("'JetBrains Mono', \"Foo\rBar\""))
+        self.assertIsNone(caliber_mod._MONO_VAL_RE.match("'JetBrains Mono', 'Foo\x0cBar'"))
+        self.assertIsNone(caliber_mod._CSS_PROP_SYNTAX_RE.match("'a\x0cb'"))
         self.assertIsNotNone(caliber_mod._MONO_VAL_RE.match("'JetBrains Mono', 'Foo Bar', monospace"))
         self.assertIsNone(caliber_mod._CSS_STMT_AT_RE.match("@charset 'utf-8\""))
         self.assertIsNone(caliber_mod._CSS_STMT_AT_RE.match('@namespace foo "bar\nbaz"'))
+        self.assertIsNone(caliber_mod._CSS_STMT_AT_RE.match('@namespace foo "bar\x0cbaz"'))
         self.assertIsNone(caliber_mod._CSS_STMT_AT_RE.match("@namespace foo bar baz"))
+        self.assertIsNone(caliber_mod._CSS_STMT_AT_RE.match("@layer -1"))
         self.assertIsNotNone(caliber_mod._CSS_STMT_AT_RE.match('@charset "utf-8"'))
         self.assertIsNotNone(caliber_mod._CSS_STMT_AT_RE.match('@namespace svg "caliber"'))
 
@@ -569,11 +573,14 @@ class TestCaliberDuoFonts(unittest.TestCase):
             base_css = css_p.read_text(encoding="utf-8")
             bad_cases = [
                 ("charset-invalid-token", '@charset "utf 8";\n' + base_css),
+                ("charset-after-rule", base_css + '\n@charset "utf-8";\n'),
+                ("namespace-after-rule", base_css + '\n@namespace svg "caliber";\n'),
                 ("namespace-garbage", "@namespace foo bar baz;\n" + base_css),
                 ("namespace-newline", '@namespace foo "bar\nbaz";\n' + base_css),
                 ("layer-leading-dot", "@layer .bad;\n" + base_css),
                 ("layer-trailing-dot", "@layer bad.;\n" + base_css),
                 ("layer-double-dot", "@layer a..b;\n" + base_css),
+                ("layer-dash-digit", "@layer -1;\n" + base_css),
                 ("nested-charset", '@media all { @charset "utf-8"; }\n' + base_css),
                 (
                     "property-syntax-missing-semi-hides-initial",
@@ -636,16 +643,23 @@ class TestCaliberDuoFonts(unittest.TestCase):
         with tempfile.TemporaryDirectory() as td:
             root = Path(td)
             _copy_duo_subset(root)
+            (root / "shared" / "brand-logos" / "sample.svg").write_text("<svg/>", encoding="utf-8")
+            (root / "shared" / "brand-logos" / "sample.json").write_text("{}", encoding="utf-8")
             orig_read_text = Path.read_text
             orig_read_bytes = Path.read_bytes
 
             def _fail_text(self_path: Path, *args, **kwargs) -> str:
-                if self_path.name in ("palette.json", "brand.json"):
+                if self_path.name in ("palette.json", "brand.json", "sample.svg", "sample.json"):
                     raise OSError("simulated text EIO")
                 return orig_read_text(self_path, *args, **kwargs)
 
             def _fail_bytes(self_path: Path) -> bytes:
-                if self_path.name in ("favicon.svg", "apple-touch-icon.png", "chaos-cut-badge-light.svg"):
+                rel = self_path.as_posix()
+                if (
+                    self_path.name in ("symbol-primary.svg", "apple-touch-icon.png")
+                    or rel.endswith("public/favicon.svg")
+                    or "/first-party/chaoscut/" in rel
+                ):
                     raise OSError("simulated bytes EIO")
                 return orig_read_bytes(self_path)
 
@@ -654,11 +668,28 @@ class TestCaliberDuoFonts(unittest.TestCase):
             for needle in (
                 "docs/brand/palette.json: failed to read file: simulated text EIO",
                 "shared/brand/brand.json: failed to read file: simulated text EIO",
+                "shared/brand-logos/sample.svg: failed to read file: simulated text EIO",
+                "shared/brand-logos/sample.json: failed to read file: simulated text EIO",
+                "brand-manifest:",
+                "failed to read file symbol-primary.svg: simulated bytes EIO",
                 "Remotion Studio public/favicon.svg: failed to read file: simulated bytes EIO",
                 "Remotion Studio public/apple-touch-icon.png: failed to read file: simulated bytes EIO",
-                "failed to read file",
+                "registry:chaoscut.",
             ):
                 self.assertTrue(any(needle in f for f in findings), (needle, findings))
+
+            # Separate pass verifying docs/brand/favicon.svg OSError branch when public/favicon.svg succeeds
+            def _fail_docs_fav(self_path: Path) -> bytes:
+                if self_path.as_posix().endswith("docs/brand/favicon.svg"):
+                    raise OSError("simulated docs-fav EIO")
+                return orig_read_bytes(self_path)
+
+            with mock.patch.object(Path, "read_bytes", _fail_docs_fav):
+                findings_fav = caliber_mod.audit_caliber_brand(root, require_caliber_duo=True)
+            self.assertTrue(
+                any("docs/brand/favicon.svg: failed to read file: simulated docs-fav EIO" in f for f in findings_fav),
+                findings_fav,
+            )
 
 
 if __name__ == "__main__":

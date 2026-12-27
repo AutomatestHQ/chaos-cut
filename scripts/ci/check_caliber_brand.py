@@ -1255,18 +1255,19 @@ def _extract_font_face_blocks(css_clean: str) -> tuple[list[str], str, bool]:
 
 
 _MONO_VAL_RE = re.compile(
-    r"^(['\"])JetBrains Mono\1(?:\s*,\s*(?:'[^'\s][^'\r\n]*'|\"[^\"\s][^\"\r\n]*\"|[A-Za-z0-9_-]+(?:\s+[A-Za-z0-9_-]+)*))*\Z"
+    r"^(['\"])JetBrains Mono\1(?:\s*,\s*(?:'[^'\s][^'\r\n\f]*'|\"[^\"\s][^\"\r\n\f]*\"|[A-Za-z0-9_-]+(?:\s+[A-Za-z0-9_-]+)*))*\Z"
 )
-_CSS_LAYER_NAME = r"[A-Za-z_-][A-Za-z0-9_-]*(?:\.[A-Za-z_-][A-Za-z0-9_-]*)*"
+_CSS_IDENT = r"(?:--|-?[A-Za-z_])[A-Za-z0-9_-]*"
+_CSS_LAYER_NAME = rf"{_CSS_IDENT}(?:\.{_CSS_IDENT})*"
 _CSS_STMT_AT_RE = re.compile(
     rf"^@(?:charset\s+(['\"])[A-Za-z0-9._-]+\1"
-    rf"|namespace\s+(?:[A-Za-z_-][A-Za-z0-9_-]*\s+)?(['\"])[^'\"\r\n]+\2"
+    rf"|namespace\s+(?:{_CSS_IDENT}\s+)?(['\"])[^'\"\r\n\f]+\2"
     rf"|layer\s+{_CSS_LAYER_NAME}(?:\s*,\s*{_CSS_LAYER_NAME})*)\Z",
     re.I,
 )
 _CSS_PROPERTY_AT_RE = re.compile(r"^@property(?:\s|$)", re.I)
 _CSS_CUSTOM_PROP_RE = re.compile(r"^--[A-Za-z0-9_-]+\Z")
-_CSS_PROP_SYNTAX_RE = re.compile(r"^(['\"])[^'\"\r\n]+\1\Z")
+_CSS_PROP_SYNTAX_RE = re.compile(r"^(['\"])[^'\"\r\n\f]+\1\Z")
 
 
 def _scan_css_mono_decls(css: str, *, is_top: bool, root_mono: list[str], all_mono: list[str]) -> bool:
@@ -1274,6 +1275,8 @@ def _scan_css_mono_decls(css: str, *, is_top: bool, root_mono: list[str], all_mo
     n = len(css)
     in_quote: str | None = None
     seg_start = 0
+    seen_non_charset = False
+    seen_rule = False
     while i < n:
         ch = css[i]
         if in_quote:
@@ -1292,14 +1295,26 @@ def _scan_css_mono_decls(css: str, *, is_top: bool, root_mono: list[str], all_mo
             seg = css[seg_start:i].strip()
             if not seg or not _CSS_STMT_AT_RE.match(seg):
                 return False
-            if not is_top and seg.lower().startswith(("@charset", "@namespace")):
-                return False
+            seg_low = seg.lower()
+            if seg_low.startswith("@charset"):
+                if not is_top or seen_non_charset:
+                    return False
+                seen_non_charset = True
+            elif seg_low.startswith("@namespace"):
+                if not is_top or seen_rule:
+                    return False
+                seen_non_charset = True
+            else:
+                seen_non_charset = True
+                seen_rule = True
             seg_start = i + 1
             i += 1
             continue
         if ch == "}":
             return False
         if ch == "{":
+            seen_non_charset = True
+            seen_rule = True
             sel = css[seg_start:i].strip()
             if not sel:
                 return False

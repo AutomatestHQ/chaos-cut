@@ -21,9 +21,15 @@ class TestVideoSkillCapsuleAndPromptGate(unittest.TestCase):
     def test_path_redaction_and_plugin_root_hardening(self):
         samples = [
             (f'Trim "{HOME_PREFIX}alice/My Cool Videos/raw clip.mp4" with 16/9', "alice", "with 16/9"),
+            (f'Trim "{HOME_PREFIX}alice/foo\\"bar/secret.mp4" done', "secret.mp4", "done"),
             (f"Trim {HOME_PREFIX}alice/My Videos/raw clip.mp4 with 16/9", "alice", "with 16/9"),
+            (f"Trim {HOME_PREFIX}alice/Videos/my raw clip.mp4 now", "raw clip.mp4", "now"),
+            (f"Trim {HOME_PREFIX}alice/Videos/raw clip (1).mp4 now", "clip (1).mp4", "now"),
+            (f"Trim {HOME_PREFIX}alice/My Cool Project", "Cool Project", "<REDACTED_PATH>"),
+            (f"Use {HOME_PREFIX}alice/a.mp4 and/or b.mp4", "alice", "and/or b.mp4"),
             ("Trim C:/Users/Jane Doe/Videos/clip.mp4 now", "Jane Doe", "now"),
             ("Trim ~/My Videos/take 1.mov please", "My Videos", "please"),
+            ("Use ~~/secret.mp4 ok", "secret.mp4", "ok"),
             ("Trim /root/secret dir/key.mp4 ok", "/root/", "ok"),
             ('Trim "/root/my big dir/clip.mp4" ok', "my big dir", "ok"),
         ]
@@ -46,8 +52,13 @@ class TestVideoSkillCapsuleAndPromptGate(unittest.TestCase):
                 "Use accent #005596",
                 "Use accent rgb(0,85,150)",
                 "Use accent RGB( 0 , 85 , 150 )",
+                "Use accent rgb(+0, 85, 150)",
+                "Use accent rgb(-0, 85, 150)",
+                "Use accent rgb(0%, 33.33%, 58.82%)",
+                "Use accent rgb(0, 8.5e1, 1.5e2)",
                 "Use accent rgba(0, 85, 150, 0.5)",
                 "Use accent rgb(0 85 150 / 80%)",
+                "Use accent hsl(206, 100%, 29.4%)",
             ):
                 res = mod.sanitize_cross_model_video_prompt("claude", payload, brand=brand)
                 self.assertFalse(res["ok"], (brand, payload))

@@ -26,6 +26,10 @@ class TestChaosGameProceduralKit(unittest.TestCase):
         # Early break when x * freq overflows float64 on higher octaves
         overflow_fbm = kit.fbm_3d(1e308, 0.0, 0.0, seed=7, octaves=4)
         self.assertTrue(math.isfinite(overflow_fbm) and 0.0 <= overflow_fbm <= 1.0)
+        # Boundary int strictly below float64 overflow midpoint must not overflow on cx + 1
+        for edge_int in (2**1024 - 2**970 - 1, -(2**1024 - 2**970 - 1)):
+            c_edge = kit.cellular_2d(edge_int, 0.0, seed=7)
+            self.assertTrue(math.isfinite(c_edge) and 0.0 <= c_edge <= 1.0)
         for bad_coord in (float("nan"), float("inf"), float("-inf"), 10**400, True):
             with self.assertRaises(ValueError):
                 kit.value_noise_3d(bad_coord, 1.0, 2.0, seed=7)  # type: ignore[arg-type]
