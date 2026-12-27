@@ -156,6 +156,7 @@ py-modules = [
   "mobile_continuity_av_ingest_gate",
   "ocr_media_bundle_and_review_gate",
   "chaos_game_procedural_kit",
+  "video_skill_capsule_and_prompt_gate",
 ]
 
 [project.scripts]

@@ -19,6 +19,9 @@ class TestChaosGameProceduralKit(unittest.TestCase):
         self.assertEqual(a, b)
         self.assertNotEqual(a, c)
         self.assertTrue(0.0 <= kit.cellular_2d(0.4, 0.7, seed=7) <= 1.0)
+        for bad_oct in (0, -2, False, 1.5):
+            with self.assertRaises(ValueError):
+                kit.fbm_3d(1.0, 2.0, 3.0, seed=7, octaves=bad_oct)  # type: ignore[arg-type]
 
     def test_voxel_face_culling_and_ao_bounds(self) -> None:
         # Two adjacent voxels share 1 internal face -> 10 exposed faces total.
@@ -54,6 +57,7 @@ class TestChaosGameProceduralKit(unittest.TestCase):
             (True, "CC0-1.0", 0.35),
             (8, "CC0-1.0", float("nan")),
             (8, "CC0-1.0", float("inf")),
+            (8, "CC0-1.0", 10**400),
         ):
             with self.assertRaises(ValueError):
                 kit.generate_cc0_sdf_tile(*bad_args)  # type: ignore[arg-type]
@@ -69,6 +73,9 @@ class TestChaosGameProceduralKit(unittest.TestCase):
         self.assertTrue(math.isfinite(hip3) and math.isfinite(knee3))
         self.assertEqual(kit.solve_two_bone_ik(1e200, 1e-200, 1e200), (0.0, 0.0))
         self.assertEqual(kit.solve_two_bone_ik(1e-200, 1e200, 1e200), (0.0, 0.0))
+        self.assertEqual(kit.solve_two_bone_ik(10**400, 1.0, 1.0), (0.0, 0.0))
+        self.assertEqual(kit.solve_two_bone_ik(1.0, 10**400, 1.0), (0.0, 0.0))
+        self.assertEqual(kit.solve_two_bone_ik(1.0, 1.0, 10**400), (0.0, 0.0))
 
     def test_pse_vfx_clamp(self) -> None:
         ok = kit.compile_pse_safe_vfx(2.5, particle_count=256)
@@ -76,6 +83,7 @@ class TestChaosGameProceduralKit(unittest.TestCase):
         for bad_hz, bad_n in (
             (3.5, 256),
             (float("nan"), 256),
+            (10**400, 256),
             (True, 256),
             (1.0, True),
             (1.0, 10.7),

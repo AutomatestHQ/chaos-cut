@@ -607,6 +607,8 @@ def _audit_svg_tree(
         text = svg.read_text(encoding="utf-8")
     except UnicodeDecodeError as exc:
         return [f"{rel}: invalid UTF-8: {exc}"]
+    except OSError as exc:
+        return [f"{rel}: failed to read file: {exc}"]
     try:
         tree = ET.fromstring(text)  # nosec B314 - repository brand SVGs only
     except ET.ParseError as exc:
@@ -1216,7 +1218,11 @@ def _extract_font_face_blocks(css_clean: str) -> tuple[list[str], str, bool]:
     return bodies, "".join(outside), True
 
 
-_MONO_VAL_RE = re.compile(r"^(['\"])JetBrains Mono\1(?:\s*,|\s*$)")
+_MONO_VAL_RE = re.compile(
+    r"^(['\"])JetBrains Mono\1(?:\s*,\s*(?:'[^'\s][^']*'|\"[^\"\s][^\"]*\"|[^,\s'\";{}]+(?:\s+[^,\s'\";{}]+)*))*$"
+)
+_CSS_STMT_AT_RE = re.compile(r"^@(?:charset|namespace|layer)\b", re.I)
+_CSS_PROPERTY_AT_RE = re.compile(r"^@property(?:\s|$)", re.I)
 
 
 def _scan_css_mono_decls(css: str, *, is_top: bool, root_mono: list[str], all_mono: list[str]) -> bool:
@@ -1239,6 +1245,9 @@ def _scan_css_mono_decls(css: str, *, is_top: bool, root_mono: list[str], all_mo
             i += 1
             continue
         if ch == ";":
+            seg = css[seg_start:i].strip()
+            if not seg or not _CSS_STMT_AT_RE.match(seg):
+                return False
             seg_start = i + 1
             i += 1
             continue
@@ -1272,7 +1281,26 @@ def _scan_css_mono_decls(css: str, *, is_top: bool, root_mono: list[str], all_mo
                 return False
             body = css[i + 1 : j - 1]
             if sel.startswith("@"):
-                if not _scan_css_mono_decls(body, is_top=False, root_mono=root_mono, all_mono=all_mono):
+                if _CSS_PROPERTY_AT_RE.match(sel):
+                    if nested:
+                        return False
+                    tokens = sel.split()
+                    if len(tokens) != 2:
+                        return False
+                    if tokens[1] == "--caliber-font-mono":
+                        parts, ok = _split_css_respecting_quotes(body, ";")
+                        if not ok:
+                            return False
+                        for part in parts:
+                            s = part.strip()
+                            if not s:
+                                continue
+                            if ":" not in s:
+                                return False
+                            k, v = s.split(":", 1)
+                            if k.strip().lower() == "initial-value":
+                                all_mono.append(v.strip())
+                elif not _scan_css_mono_decls(body, is_top=False, root_mono=root_mono, all_mono=all_mono):
                     return False
             else:
                 if nested:
@@ -1298,7 +1326,7 @@ def _scan_css_mono_decls(css: str, *, is_top: bool, root_mono: list[str], all_mo
             i = j
             continue
         i += 1
-    return in_quote is None
+    return in_quote is None and not css[seg_start:].strip()
 
 
 def _has_root_mono_jetbrains(outside_css: str) -> bool:
@@ -1419,6 +1447,9 @@ def _audit_caliber_duo_assets(root: Path) -> list[str]:
             try:
                 tree = ET.fromstring(svg_p.read_text(encoding="utf-8"))  # nosec B314
             except (UnicodeDecodeError, ET.ParseError):
+                continue
+            except OSError as exc:
+                findings.append(f"{rel_p}: failed to read file: {exc}")
                 continue
             if tree.attrib.get("viewBox") != "0 0 876.8 240":
                 findings.append(f"{rel_p}: viewBox={tree.attrib.get('viewBox')!r}, expected '0 0 876.8 240'")
@@ -1620,6 +1651,9 @@ def _audit_caliber_duo_assets(root: Path) -> list[str]:
             css_raw = css_p.read_text(encoding="utf-8")
         except UnicodeDecodeError as exc:
             findings.append(f"caliber-duo.css: invalid UTF-8: {exc}")
+            return findings
+        except OSError as exc:
+            findings.append(f"caliber-duo.css: failed to read file: {exc}")
             return findings
         if "SPDX-License-Identifier: MIT OR OFL-1.1" not in css_raw:
             findings.append("caliber-duo.css: missing SPDX-License-Identifier: MIT OR OFL-1.1")

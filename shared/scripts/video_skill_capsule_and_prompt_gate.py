@@ -1,0 +1,94 @@
+#!/usr/bin/env python3
+# SPDX-License-Identifier: Apache-2.0
+"""Cross-model video prompt-skill sanitizer, watermark-row ingest guard,
+honest-delivery render provenance stamp, and scheduled publish approval hold.
+"""
+from __future__ import annotations
+
+import re
+from typing import Any, Mapping, Sequence
+
+SUPPORTED_MODELS: frozenset[str] = frozenset({"claude", "muse", "chatgpt", "gemini"})
+BANNED_CHAOS_HEX: frozenset[str] = frozenset({"#005596"})
+WATERMARK_KEYWORDS: tuple[str, ...] = (
+    "tiktok watermark", "capcut watermark", "shutterstock", "getty images", "istockphoto", "unlicensed logo",
+)
+VALID_RENDER_BACKENDS: frozenset[str] = frozenset({"ROG_NATIVE_GPU", "CLOUD_VM_CPU_FAILOVER"})
+TARGET_LUFS = -14.0
+TARGET_DBTP = -1.5
+
+
+def sanitize_cross_model_video_prompt(model: str, prompt: str, *, brand: str = "chaos-cut") -> dict[str, Any]:
+    norm_model = model.strip().lower()
+    if norm_model not in SUPPORTED_MODELS:
+        return {"ok": False, "code": "UNSUPPORTED_MODEL", "model": norm_model}
+    if "\u2014" in prompt:
+        return {"ok": False, "code": "HB5_EM_DASH_FORBIDDEN", "model": norm_model}
+    if brand.lower().startswith("chaos"):
+        for hx in BANNED_CHAOS_HEX:
+            if hx.lower() in prompt.lower():
+                return {"ok": False, "code": "CALIBER_DUO_HEX_FORBIDDEN_ON_CHAOS", "hex": hx}
+    cleaned = re.sub(r"\$\{CLAUDE_PLUGIN_ROOT\}/?", "", prompt)
+    cleaned = re.sub(r"(?:/home/[^\s]+|/Users/[^\s]+|[A-Za-z]:\\[^\s]+)", "<REDACTED_PATH>", cleaned)
+    return {"ok": True, "model": norm_model, "brand": brand, "sanitized_prompt": cleaned.strip()}
+
+
+def check_watermark_row_ingest(rows: Sequence[Mapping[str, Any]]) -> dict[str, Any]:
+    rejected: list[dict[str, str]] = []
+    accepted: list[str] = []
+    for row in rows:
+        clip_id = str(row.get("clip_id") or "")
+        notes = str(row.get("notes") or "").lower()
+        has_watermark = bool(row.get("has_third_party_watermark")) or any(k in notes for k in WATERMARK_KEYWORDS)
+        static_pan_only = bool(row.get("is_static_pan_filler"))
+        if has_watermark:
+            rejected.append({"clip_id": clip_id, "reason": "THIRD_PARTY_WATERMARK_REJECTED"})
+        elif static_pan_only:
+            rejected.append({"clip_id": clip_id, "reason": "STATIC_PAN_FILLER_REJECTED"})
+        else:
+            accepted.append(clip_id)
+    return {"accepted": accepted, "rejected": rejected, "all_clean": len(rejected) == 0}
+
+
+def build_honest_delivery_stamp(
+    *,
+    render_backend: str,
+    measured_lufs: float,
+    measured_dbtp: float,
+    dereverb_applied: bool,
+) -> dict[str, Any]:
+    if render_backend not in VALID_RENDER_BACKENDS:
+        return {"ok": False, "code": "UNKNOWN_RENDER_BACKEND"}
+    lufs_ok = abs(measured_lufs - TARGET_LUFS) <= 1.0
+    dbtp_ok = measured_dbtp <= TARGET_DBTP
+    return {
+        "ok": lufs_ok and dbtp_ok,
+        "render_backend": render_backend,
+        "measured_lufs": round(measured_lufs, 2),
+        "target_lufs": TARGET_LUFS,
+        "measured_dbtp": round(measured_dbtp, 2),
+        "target_dbtp_max": TARGET_DBTP,
+        "dereverb_applied": bool(dereverb_applied),
+        "honest_delivery_verified": lufs_ok and dbtp_ok,
+    }
+
+
+def hold_scheduled_publish(
+    *,
+    job_id: str,
+    scheduled_iso: str,
+    owner_approved: bool,
+) -> dict[str, Any]:
+    if not owner_approved:
+        return {
+            "job_id": job_id,
+            "scheduled_iso": scheduled_iso,
+            "status": "AWAITING_OWNER_APPROVAL",
+            "publish_allowed": False,
+        }
+    return {
+        "job_id": job_id,
+        "scheduled_iso": scheduled_iso,
+        "status": "APPROVED_FOR_PUBLISH",
+        "publish_allowed": True,
+    }
