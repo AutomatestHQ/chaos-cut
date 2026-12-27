@@ -461,6 +461,90 @@ class TestCaliberDuoFonts(unittest.TestCase):
             )
             self.assertEqual(caliber_mod.audit_caliber_brand(root, require_caliber_duo=True), [])
 
+    def test_rsi_pdca2_css_and_oserror_edge_cases(self) -> None:
+        # 1. Trailing comma, stray foo; before :root, trailing text, and @property initial-value
+        self.assertIsNone(caliber_mod._MONO_VAL_RE.match("'JetBrains Mono',;"))
+        self.assertIsNone(caliber_mod._MONO_VAL_RE.match("'JetBrains Mono',"))
+        self.assertIsNone(caliber_mod._MONO_VAL_RE.match("'JetBrains Mono', monospace,"))
+        self.assertIsNone(caliber_mod._MONO_VAL_RE.match("'JetBrains Mono', var(--missing)"))
+        self.assertIsNone(caliber_mod._MONO_VAL_RE.match("'JetBrains Mono', monospace !important"))
+        self.assertIsNone(caliber_mod._MONO_VAL_RE.match("'JetBrains Mono', foo:bar"))
+        self.assertIsNone(caliber_mod._MONO_VAL_RE.match("'JetBrains Mono', a/b"))
+        self.assertIsNone(caliber_mod._MONO_VAL_RE.match("'JetBrains Mono', [foo]"))
+        self.assertIsNone(caliber_mod._MONO_VAL_RE.match("'JetBrains Mono'\n"))
+        self.assertIsNotNone(caliber_mod._MONO_VAL_RE.match("'JetBrains Mono'"))
+        self.assertIsNotNone(caliber_mod._MONO_VAL_RE.match("'JetBrains Mono', 'Foo, Bar', monospace"))
+
+        with tempfile.TemporaryDirectory() as td:
+            root = Path(td)
+            _copy_duo_subset(root)
+            css_p = root / "shared" / "fonts" / "caliber-duo" / "caliber-duo.css"
+            base_css = css_p.read_text(encoding="utf-8")
+            mono_line = "  --caliber-font-mono: 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;"
+            bad_cases = [
+                ("trailing-comma", base_css.replace(mono_line, "  --caliber-font-mono: 'JetBrains Mono',;")),
+                ("empty-fallback", base_css.replace(mono_line, "  --caliber-font-mono: 'JetBrains Mono', , monospace;")),
+                ("malformed-prefix-stmt", "foo; " + base_css),
+                ("hyphen-at-stmt", "@layer-evil foo; " + base_css),
+                ("empty-layer-stmt", "@layer ; " + base_css),
+                ("unquoted-charset-stmt", "@charset utf-8; " + base_css),
+                ("var-fallback-mono", base_css.replace(mono_line, "  --caliber-font-mono: 'JetBrains Mono', var(--missing);")),
+                ("stray-semicolon", "; " + base_css),
+                ("trailing-garbage", base_css + "\nfoo"),
+                (
+                    "property-initial-value-override",
+                    base_css + "\n@property --caliber-font-mono { syntax: '*'; inherits: true; initial-value: 'IBM Plex Mono', monospace; }\n",
+                ),
+                (
+                    "property-initial-value-trailing-comma",
+                    base_css + "\n@property --caliber-font-mono { syntax: '*'; inherits: true; initial-value: 'JetBrains Mono',; }\n",
+                ),
+                (
+                    "property-malformed-prelude",
+                    base_css + "\n@property --caliber-font-mono extra { syntax: '*'; inherits: true; }\n",
+                ),
+                (
+                    "property-malformed-body",
+                    base_css + "\n@property --caliber-font-mono { syntax }\n",
+                ),
+            ]
+            for label, payload in bad_cases:
+                css_p.write_text(payload, encoding="utf-8")
+                findings = caliber_mod.audit_caliber_brand(root, require_caliber_duo=True)
+                self.assertTrue(
+                    any("--caliber-font-mono must preserve 'JetBrains Mono'" in f for f in findings),
+                    (label, findings),
+                )
+
+            # Valid @property matching JetBrains Mono still passes
+            css_p.write_text(
+                base_css + "\n@property --caliber-font-mono { syntax: '*'; inherits: true; initial-value: 'JetBrains Mono', monospace; }\n",
+                encoding="utf-8",
+            )
+            self.assertEqual(caliber_mod.audit_caliber_brand(root, require_caliber_duo=True), [])
+
+        # 2. Fail-closed OSError diagnostics on svg_p and css_p read_text()
+        with tempfile.TemporaryDirectory() as td:
+            root = Path(td)
+            _copy_duo_subset(root)
+            orig_read_text = Path.read_text
+
+            def _fail_svg_css(self_path: Path, *args, **kwargs) -> str:
+                if self_path.name in ("chaos-cut-lockup-dark.svg", "caliber-duo.css"):
+                    raise OSError("simulated EIO")
+                return orig_read_text(self_path, *args, **kwargs)
+
+            with mock.patch.object(Path, "read_text", _fail_svg_css):
+                findings = caliber_mod.audit_caliber_brand(root, require_caliber_duo=True)
+            self.assertTrue(
+                any("chaos-cut-lockup-dark.svg: failed to read file: simulated EIO" in f for f in findings),
+                findings,
+            )
+            self.assertTrue(
+                any("caliber-duo.css: failed to read file: simulated EIO" in f for f in findings),
+                findings,
+            )
+
 
 if __name__ == "__main__":
     unittest.main()

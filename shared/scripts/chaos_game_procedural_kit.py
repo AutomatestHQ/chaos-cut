@@ -4,7 +4,7 @@
 Pure-stdlib deterministic generators inspired by MIT/Zlib architectural principles
 (zero copied upstream lines):
   1. Seeded 32-bit 2D/3D FBM & cellular noise (FastNoiseLite v1.1.1-inspired).
-  2. Face-culled greedy blocky voxel mesher with 4-corner 0..3 vertex AO (godot_voxel v1.7-inspired).
+  2. Per-voxel face-culled blocky voxel mesher with 4-corner 0..3 vertex AO (godot_voxel v1.7-inspired).
   3. Post-transform FIFO vertex-cache ACMR/ATVR scorer (meshoptimizer v1.3-inspired).
   4. Headless CPU CC0-only SDF/PBR tile generator (rejects CC-BY-SA).
   5. NaN-safe two-bone IK solver (w == 0 guard from ozz-animation 0.17.0).
@@ -30,11 +30,13 @@ def value_noise_3d(x: float, y: float, z: float, seed: int) -> float:
 
 
 def fbm_3d(x: float, y: float, z: float, seed: int, octaves: int = 3) -> float:
+    if not _is_int(octaves) or octaves < 1:
+        raise ValueError("octaves must be a positive int")
     total = 0.0
     amp = 0.5
     freq = 1.0
     norm = 0.0
-    for o in range(max(1, octaves)):
+    for o in range(octaves):
         total += value_noise_3d(x * freq, y * freq, z * freq, seed + o * 97) * amp
         norm += amp
         amp *= 0.5
@@ -112,6 +114,15 @@ def _is_real(v: object) -> bool:
     return isinstance(v, (int, float)) and not isinstance(v, bool)
 
 
+def _is_finite_real(v: object) -> bool:
+    if not _is_real(v):
+        return False
+    try:
+        return math.isfinite(v)
+    except OverflowError:
+        return False
+
+
 def score_vertex_cache(indices: list[int], cache_size: int = 32) -> dict[str, float]:
     """Compute post-transform FIFO vertex-cache ACMR and ATVR."""
     if not _is_int(cache_size) or cache_size < 1:
@@ -138,7 +149,7 @@ def generate_cc0_sdf_tile(size: int, spdx: str = "CC0-1.0", radius: float = 0.35
         raise ValueError(f"Only CC0-1.0 procedural SDF tiles allowed, got {spdx!r}")
     if not _is_int(size) or size <= 0 or size > 128:
         raise ValueError("size must be in 1..128")
-    if not _is_real(radius) or not math.isfinite(radius) or radius < 0.0:
+    if not _is_finite_real(radius) or radius < 0.0:
         raise ValueError("radius must be a finite non-negative number")
     grid: list[list[float]] = []
     for y in range(size):
@@ -153,9 +164,7 @@ def generate_cc0_sdf_tile(size: int, spdx: str = "CC0-1.0", radius: float = 0.35
 
 def solve_two_bone_ik(len_a: float, len_b: float, target_dist: float) -> tuple[float, float]:
     """NaN-safe law-of-cosines two-bone IK with zero-length/collinear guards."""
-    if not (_is_real(len_a) and _is_real(len_b) and _is_real(target_dist)):
-        return (0.0, 0.0)
-    if not (math.isfinite(len_a) and math.isfinite(len_b) and math.isfinite(target_dist)):
+    if not (_is_finite_real(len_a) and _is_finite_real(len_b) and _is_finite_real(target_dist)):
         return (0.0, 0.0)
     if len_a <= 0.0 or len_b <= 0.0:
         return (0.0, 0.0)
@@ -173,7 +182,7 @@ def solve_two_bone_ik(len_a: float, len_b: float, target_dist: float) -> tuple[f
 
 
 def compile_pse_safe_vfx(flash_hz: float, particle_count: int = 128) -> dict[str, Any]:
-    if not _is_real(flash_hz) or not math.isfinite(flash_hz) or flash_hz > 3.0 or flash_hz < 0.0:
+    if not _is_finite_real(flash_hz) or flash_hz > 3.0 or flash_hz < 0.0:
         raise ValueError(f"WCAG 2.3.1 violation: flash_hz={flash_hz} must be within 0.0..3.0 Hz")
     if not _is_int(particle_count) or particle_count <= 0 or particle_count > 2048:
         raise ValueError(f"particle_count={particle_count} exceeds WebGL2 budget 1..2048")
