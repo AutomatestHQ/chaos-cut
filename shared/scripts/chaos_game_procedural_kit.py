@@ -104,13 +104,25 @@ def mesh_voxels_with_ao(voxels: set[tuple[int, int, int]]) -> list[VoxelQuad]:
     return quads
 
 
+def _is_int(v: object) -> bool:
+    return isinstance(v, int) and not isinstance(v, bool)
+
+
+def _is_real(v: object) -> bool:
+    return isinstance(v, (int, float)) and not isinstance(v, bool)
+
+
 def score_vertex_cache(indices: list[int], cache_size: int = 32) -> dict[str, float]:
     """Compute post-transform FIFO vertex-cache ACMR and ATVR."""
+    if not _is_int(cache_size) or cache_size < 1:
+        raise ValueError("cache_size must be a positive int")
     if not indices or len(indices) % 3 != 0:
         raise ValueError("indices must be a non-empty multiple of 3")
+    if any(not _is_int(idx) or idx < 0 for idx in indices):
+        raise ValueError("indices must contain non-negative ints")
     tri_count = len(indices) // 3
     unique_verts = len(set(indices))
-    fifo: deque[int] = deque(maxlen=max(1, cache_size))
+    fifo: deque[int] = deque(maxlen=cache_size)
     misses = 0
     for idx in indices:
         if idx not in fifo:
@@ -122,10 +134,12 @@ def score_vertex_cache(indices: list[int], cache_size: int = 32) -> dict[str, fl
 
 
 def generate_cc0_sdf_tile(size: int, spdx: str = "CC0-1.0", radius: float = 0.35) -> list[list[float]]:
-    if "CC-BY-SA" in spdx.upper() or spdx != "CC0-1.0":
+    if not isinstance(spdx, str) or "CC-BY-SA" in spdx.upper() or spdx != "CC0-1.0":
         raise ValueError(f"Only CC0-1.0 procedural SDF tiles allowed, got {spdx!r}")
-    if size <= 0 or size > 128:
+    if not _is_int(size) or size <= 0 or size > 128:
         raise ValueError("size must be in 1..128")
+    if not _is_real(radius) or not math.isfinite(radius) or radius < 0.0:
+        raise ValueError("radius must be a finite non-negative number")
     grid: list[list[float]] = []
     for y in range(size):
         row: list[float] = []
@@ -139,21 +153,26 @@ def generate_cc0_sdf_tile(size: int, spdx: str = "CC0-1.0", radius: float = 0.35
 
 def solve_two_bone_ik(len_a: float, len_b: float, target_dist: float) -> tuple[float, float]:
     """NaN-safe law-of-cosines two-bone IK with zero-length/collinear guards."""
+    if not (_is_real(len_a) and _is_real(len_b) and _is_real(target_dist)):
+        return (0.0, 0.0)
     if not (math.isfinite(len_a) and math.isfinite(len_b) and math.isfinite(target_dist)):
         return (0.0, 0.0)
     if len_a <= 0.0 or len_b <= 0.0:
         return (0.0, 0.0)
-    d = max(abs(len_a - len_b) + 1e-6, min(len_a + len_b - 1e-6, abs(target_dist)))
-    cos_knee = (len_a * len_a + len_b * len_b - d * d) / (2.0 * len_a * len_b)
+    scale = max(len_a, len_b)
+    la, lb = len_a / scale, len_b / scale
+    td = min(la + lb, abs(target_dist) / scale)
+    d = max(abs(la - lb) + 1e-6, min(la + lb - 1e-6, td))
+    cos_knee = (la * la + lb * lb - d * d) / (2.0 * la * lb)
     cos_knee = max(-1.0, min(1.0, cos_knee))
-    cos_hip = (len_a * len_a + d * d - len_b * len_b) / (2.0 * len_a * d)
+    cos_hip = (la * la + d * d - lb * lb) / (2.0 * la * d)
     cos_hip = max(-1.0, min(1.0, cos_hip))
     return (math.acos(cos_hip), math.pi - math.acos(cos_knee))
 
 
 def compile_pse_safe_vfx(flash_hz: float, particle_count: int = 128) -> dict[str, Any]:
-    if not math.isfinite(flash_hz) or flash_hz > 3.0 or flash_hz < 0.0:
+    if not _is_real(flash_hz) or not math.isfinite(flash_hz) or flash_hz > 3.0 or flash_hz < 0.0:
         raise ValueError(f"WCAG 2.3.1 violation: flash_hz={flash_hz} must be within 0.0..3.0 Hz")
-    if particle_count <= 0 or particle_count > 2048:
+    if not _is_int(particle_count) or particle_count <= 0 or particle_count > 2048:
         raise ValueError(f"particle_count={particle_count} exceeds WebGL2 budget 1..2048")
     return {"flash_hz": float(flash_hz), "particle_count": int(particle_count), "wcag_231_safe": True}

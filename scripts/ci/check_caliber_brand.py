@@ -1216,15 +1216,16 @@ def _extract_font_face_blocks(css_clean: str) -> tuple[list[str], str, bool]:
     return bodies, "".join(outside), True
 
 
-def _has_root_mono_jetbrains(outside_css: str) -> bool:
-    """Verify top-level `:root` `--caliber-font-mono` declarations use 'JetBrains Mono'."""
+_MONO_VAL_RE = re.compile(r"^(['\"])JetBrains Mono\1(?:\s*,|\s*$)")
+
+
+def _scan_css_mono_decls(css: str, *, is_top: bool, root_mono: list[str], all_mono: list[str]) -> bool:
     i = 0
-    n = len(outside_css)
+    n = len(css)
     in_quote: str | None = None
     seg_start = 0
-    mono_vals: list[str] = []
     while i < n:
-        ch = outside_css[i]
+        ch = css[i]
         if in_quote:
             if ch == "\\" and i + 1 < n:
                 i += 2
@@ -1244,13 +1245,15 @@ def _has_root_mono_jetbrains(outside_css: str) -> bool:
         if ch == "}":
             return False
         if ch == "{":
-            sel = outside_css[seg_start:i].strip()
+            sel = css[seg_start:i].strip()
+            if not sel:
+                return False
             j = i + 1
             depth = 1
             bq: str | None = None
             nested = False
             while j < n and depth > 0:
-                c2 = outside_css[j]
+                c2 = css[j]
                 if bq:
                     if c2 == "\\" and j + 1 < n:
                         j += 2
@@ -1267,13 +1270,18 @@ def _has_root_mono_jetbrains(outside_css: str) -> bool:
                 j += 1
             if depth != 0 or bq is not None:
                 return False
-            sel_parts, sel_ok = _split_css_respecting_quotes(sel, ",")
-            if not sel_ok:
-                return False
-            if any(sp.strip().lower() == ":root" for sp in sel_parts):
+            body = css[i + 1 : j - 1]
+            if sel.startswith("@"):
+                if not _scan_css_mono_decls(body, is_top=False, root_mono=root_mono, all_mono=all_mono):
+                    return False
+            else:
                 if nested:
                     return False
-                parts, ok = _split_css_respecting_quotes(outside_css[i + 1 : j - 1], ";")
+                sel_parts, sel_ok = _split_css_respecting_quotes(sel, ",")
+                if not sel_ok or any(not sp.strip() for sp in sel_parts):
+                    return False
+                is_root = is_top and any(sp.strip().lower() == ":root" for sp in sel_parts)
+                parts, ok = _split_css_respecting_quotes(body, ";")
                 if not ok:
                     return False
                 for part in parts:
@@ -1282,14 +1290,24 @@ def _has_root_mono_jetbrains(outside_css: str) -> bool:
                         continue
                     k, v = s.split(":", 1)
                     if k.strip() == "--caliber-font-mono":
-                        mono_vals.append(v.strip())
+                        val = v.strip()
+                        all_mono.append(val)
+                        if is_root:
+                            root_mono.append(val)
             seg_start = j
             i = j
             continue
         i += 1
-    if in_quote is not None or not mono_vals:
+    return in_quote is None
+
+
+def _has_root_mono_jetbrains(outside_css: str) -> bool:
+    """Verify top-level `:root` sets `--caliber-font-mono` and no rule overrides it."""
+    root_mono: list[str] = []
+    all_mono: list[str] = []
+    if not _scan_css_mono_decls(outside_css, is_top=True, root_mono=root_mono, all_mono=all_mono):
         return False
-    return all(re.match(r"^['\"]JetBrains Mono['\"](?:\s*,|\s*$)", v) for v in mono_vals)
+    return bool(root_mono) and all(_MONO_VAL_RE.match(v) for v in all_mono)
 
 
 def _svg_inline_props(el: ET.Element) -> dict[str, str]:

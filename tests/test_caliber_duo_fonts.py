@@ -410,6 +410,38 @@ class TestCaliberDuoFonts(unittest.TestCase):
                     "trailing-junk",
                     base_css.replace("'JetBrains Mono',", "'JetBrains Mono' sans-serif,"),
                 ),
+                (
+                    "mismatched-quotes",
+                    base_css.replace(mono_line, "  --caliber-font-mono: 'JetBrains Mono\", \"x';"),
+                ),
+                (
+                    "media-override",
+                    base_css + "\n@media all { :root { --caliber-font-mono: 'IBM Plex Mono', monospace; } }\n",
+                ),
+                (
+                    "supports-override",
+                    base_css + "\n@supports (--a: 0) { :root { --caliber-font-mono: 'IBM Plex Mono', monospace; } }\n",
+                ),
+                (
+                    "layer-override",
+                    base_css + "\n@layer ov { :root { --caliber-font-mono: 'IBM Plex Mono', monospace; } }\n",
+                ),
+                (
+                    "html-override",
+                    base_css + "\nhtml { --caliber-font-mono: 'IBM Plex Mono', monospace; }\n",
+                ),
+                (
+                    "root-attr-override",
+                    base_css + "\n:root[lang] { --caliber-font-mono: 'IBM Plex Mono', monospace; }\n",
+                ),
+                (
+                    "is-root-override",
+                    base_css + "\n:is(:root) { --caliber-font-mono: 'IBM Plex Mono', monospace; }\n",
+                ),
+                (
+                    "empty-selector-part",
+                    base_css.replace(":root {", ", :root {"),
+                ),
             ]
             for label, payload in bad_cases:
                 css_p.write_text(payload, encoding="utf-8")
@@ -419,11 +451,11 @@ class TestCaliberDuoFonts(unittest.TestCase):
                     (label, findings),
                 )
 
-            # Valid :root with a decoy quoted string still passes
+            # Valid :root with a decoy quoted string (including fake @media override) still passes
             css_p.write_text(
                 base_css.replace(
                     mono_line,
-                    mono_line + "\n  --note: \":root { --caliber-font-mono: 'IBM Plex Mono'; }\";",
+                    mono_line + "\n  --note: \"@media all { :root { --caliber-font-mono: 'IBM Plex Mono'; } }\";",
                 ),
                 encoding="utf-8",
             )
