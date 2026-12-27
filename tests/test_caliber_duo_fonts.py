@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 # SPDX-License-Identifier: Apache-2.0
-"""Tests for CAL-FONT-CUT-E1: Caliber Duo v1.0.0 verified subset and wide-header lockups (Related to #61)."""
+"""Tests for CAL-FONT-CUT-E1: complete Caliber Duo v1.0.0 suite and wide-header lockups (Closes #61)."""
 from __future__ import annotations
 
 import hashlib
@@ -51,35 +51,41 @@ class TestCaliberDuoFonts(unittest.TestCase):
         self.assertIn("assets/brand/chaos-cut-lockup-light.svg", readme)
         self.assertIn("# Chaos Cut ", readme)
 
-    def test_manifest_woff2_css_and_pending_upstream(self) -> None:
+    def test_manifest_woff2_ttf_and_css_complete(self) -> None:
         fd = REPO_ROOT / "shared" / "fonts" / "caliber-duo"
         man = json.loads((fd / "caliber-duo-font-manifest.json").read_text(encoding="utf-8"))
         self.assertEqual(man["schema"], "caliber-font-manifest/v1")
         self.assertEqual(man["license"], "MIT OR OFL-1.1")
         self.assertEqual(man["namingAndCasingRule"]["canonicalNames"]["chaos-cut"], "Chaos Cut")
-        corrupt = man["pendingUpstream"]["corruptWoff2"]
-        self.assertEqual(corrupt[0]["file"], "CaliberDisplay-Bold.woff2")
-        self.assertEqual(corrupt[0]["driveFileId"], "1L1TP2_GBbolctWyJ8m7n-CFrv9ADqkaK")
-        self.assertFalse((fd / "CaliberDisplay-Bold.woff2").exists())
-        for ttf in man["pendingUpstream"]["missingTtfMasters"]:
-            self.assertFalse((fd / ttf).exists(), f"Unexpected missing TTF master: {ttf}")
+        self.assertNotIn("pendingUpstream", man)
         expected_woff2 = {
+            "CaliberDisplay-Bold.woff2": (3504, "d3b3cecc85144a915fd491552df144804591939157b4354d8febcc92c3b3ce31"),
             "CaliberDisplay-SemiBold.woff2": (3480, "83b6920ba5acbdad10f682b60ff8e4a8c27f4c7cea34f96962f5195db43547ec"),
             "CaliberText-Medium.woff2": (3952, "17bac170c7a0a3197c4520844452e5ae56e72536401a2b5cd0e386385f67b350"),
             "CaliberText-Regular.woff2": (4832, "6f0f5df375a4bb02c858ca0442a0f302f4a0cb47788824372b03003c928bdbe5"),
+        }
+        expected_ttf = {
+            "CaliberDisplay-Bold.ttf": (8076, "d2bb192e105cab655f994dc8d05ffd6c05692679c4cf8ea3a56c7c1ff9d10103"),
+            "CaliberDisplay-SemiBold.ttf": (8152, "c7505163ccbb416bfc1d366fe00483146a7d4f8127d4315f1409f775fc848871"),
+            "CaliberText-Medium.ttf": (9404, "e6764964dd36e892f7decf14a3fcdc3b09761014796e950bb8c7bd76226e63d6"),
+            "CaliberText-Regular.ttf": (10464, "a090ddf5f2051a67bf31ba1a3b27a580e80c64980e3b3d00f3855a20ad346891"),
         }
         for fname, (size, sha) in expected_woff2.items():
             raw = (fd / fname).read_bytes()
             self.assertEqual(len(raw), size, fname)
             self.assertEqual(hashlib.sha256(raw).hexdigest(), sha, fname)
             self.assertIsNone(caliber_mod._woff2_header_ok(raw), fname)
+        for fname, (size, sha) in expected_ttf.items():
+            raw = (fd / fname).read_bytes()
+            self.assertEqual(len(raw), size, fname)
+            self.assertEqual(hashlib.sha256(raw).hexdigest(), sha, fname)
+            self.assertEqual(raw[:4], b"\x00\x01\x00\x00", fname)
         css_raw = (fd / "caliber-duo.css").read_text(encoding="utf-8")
         css_clean, ok = caliber_mod._strip_css_comments(css_raw)
         self.assertTrue(ok)
-        self.assertNotIn("CaliberDisplay-Bold.woff2", css_clean)
-        self.assertIn("CaliberDisplay-SemiBold.woff2", css_clean)
-        self.assertIn("CaliberText-Medium.woff2", css_clean)
-        self.assertIn("CaliberText-Regular.woff2", css_clean)
+        for fname in expected_woff2:
+            self.assertIn(fname, css_clean)
+        self.assertIn("'JetBrains Mono'", css_clean)
 
     def test_existing_arabic_and_pixel_fonts_preserved_and_brand_neutral(self) -> None:
         fonts_dir = REPO_ROOT / "shared" / "fonts"
@@ -102,12 +108,17 @@ class TestCaliberDuoFonts(unittest.TestCase):
         self.assertIs(manifest["rerender_locked_episodes"], False)
 
     def test_negative_mutations_fail_audit(self) -> None:
-        # 1. Corrupt WOFF2 + reintroduced pending Bold + bad CSS remote URL
+        # 1. Corrupt WOFF2, tampered TTF, reintroduced pending Bold + bad CSS remote URL
         with tempfile.TemporaryDirectory() as td:
             root = Path(td)
             _copy_duo_subset(root)
             fd = root / "shared" / "fonts" / "caliber-duo"
+            man_p = fd / "caliber-duo-font-manifest.json"
+            man = json.loads(man_p.read_text(encoding="utf-8"))
+            man["pendingUpstream"] = {"corruptWoff2": [{"file": "CaliberDisplay-Bold.woff2"}], "missingTtfMasters": []}
+            man_p.write_text(json.dumps(man), encoding="utf-8")
             (fd / "CaliberText-Medium.woff2").write_bytes(b"wOF2bad")
+            (fd / "CaliberText-Medium.ttf").write_bytes(b"BAD!")
             (fd / "CaliberDisplay-Bold.woff2").write_bytes(b"corrupt")
             (fd / "extra.woff2").write_bytes(b"x")
             css = fd / "caliber-duo.css"
@@ -118,6 +129,7 @@ class TestCaliberDuoFonts(unittest.TestCase):
             )
             findings = caliber_mod.audit_caliber_brand(root, require_caliber_duo=True)
             self.assertTrue(any("CaliberText-Medium.woff2" in f for f in findings), findings)
+            self.assertTrue(any("CaliberText-Medium.ttf" in f and "invalid TrueType magic" in f for f in findings), findings)
             self.assertTrue(any("CaliberDisplay-Bold.woff2" in f and "pendingUpstream" in f for f in findings), findings)
             self.assertTrue(any("extra.woff2" in f for f in findings), findings)
             self.assertTrue(any("forbidden URI scheme https://" in f for f in findings), findings)
@@ -205,7 +217,7 @@ class TestCaliberDuoFonts(unittest.TestCase):
             fd = root / "shared" / "fonts" / "caliber-duo"
             man_p = fd / "caliber-duo-font-manifest.json"
             man = json.loads(man_p.read_text(encoding="utf-8"))
-            man["pendingUpstream"]["corruptWoff2"] = ["CaliberDisplay-Bold.woff2"]
+            man["pendingUpstream"] = {"corruptWoff2": ["CaliberDisplay-Bold.woff2"], "missingTtfMasters": []}
             man["fonts"].append({"family": "", "weight": 9999})
             man_p.write_text(json.dumps(man), encoding="utf-8")
             findings = caliber_mod.audit_caliber_brand(root, require_caliber_duo=True)
@@ -291,6 +303,40 @@ class TestCaliberDuoFonts(unittest.TestCase):
             )
             findings = caliber_mod.audit_caliber_brand(root, require_caliber_duo=True)
             self.assertTrue(any("CaliberText-Regular.woff2: undeclared orphan WOFF2" in f for f in findings), findings)
+
+        # 5. Adv R1 regression guards: empty/null pendingUpstream, omitted ttf, comment-only JetBrains Mono
+        with tempfile.TemporaryDirectory() as td:
+            root = Path(td)
+            _copy_duo_subset(root)
+            fd = root / "shared" / "fonts" / "caliber-duo"
+            man_p = fd / "caliber-duo-font-manifest.json"
+            base_man = json.loads(man_p.read_text(encoding="utf-8"))
+            m_empty = dict(base_man, pendingUpstream={})
+            man_p.write_text(json.dumps(m_empty), encoding="utf-8")
+            f1 = caliber_mod.audit_caliber_brand(root, require_caliber_duo=True)
+            self.assertTrue(any("pendingUpstream must not be empty" in f for f in f1), f1)
+
+            m_null = dict(base_man, pendingUpstream=None)
+            man_p.write_text(json.dumps(m_null), encoding="utf-8")
+            f2 = caliber_mod.audit_caliber_brand(root, require_caliber_duo=True)
+            self.assertTrue(any("invalid pendingUpstream object" in f for f in f2), f2)
+
+            m_no_ttf = json.loads(json.dumps(base_man))
+            for ent in m_no_ttf["fonts"]:
+                ent.pop("ttf", None)
+            man_p.write_text(json.dumps(m_no_ttf), encoding="utf-8")
+            f3 = caliber_mod.audit_caliber_brand(root, require_caliber_duo=True)
+            self.assertTrue(any("missing ttf object" in f for f in f3), f3)
+            self.assertTrue(any("ttf coverage" in f for f in f3), f3)
+
+            man_p.write_text(json.dumps(base_man), encoding="utf-8")
+            css_p = fd / "caliber-duo.css"
+            css_p.write_text(
+                "/* 'JetBrains Mono' */\n" + css_p.read_text(encoding="utf-8").replace("'JetBrains Mono'", "'IBM Plex Mono'"),
+                encoding="utf-8",
+            )
+            f4 = caliber_mod.audit_caliber_brand(root, require_caliber_duo=True)
+            self.assertTrue(any("--caliber-font-mono must preserve 'JetBrains Mono'" in f for f in f4), f4)
 
 
 if __name__ == "__main__":
