@@ -1214,7 +1214,11 @@ def _extract_font_face_blocks(css_clean: str) -> tuple[list[str], str, bool]:
             outside.append(ch)
             i += 1
             continue
-        m = at_ff_re.match(css_clean, i)
+        m = (
+            at_ff_re.match(css_clean, i)
+            if i == 0 or not (css_clean[i - 1].isalnum() or css_clean[i - 1] in "_-")
+            else None
+        )
         if m:
             if outer_depth != 0:
                 return [], "", False
@@ -1265,6 +1269,7 @@ _CSS_STMT_AT_RE = re.compile(
     rf"|layer\s+{_CSS_LAYER_NAME}(?:\s*,\s*{_CSS_LAYER_NAME})*)\Z",
     re.I,
 )
+_CSS_FONT_FACE_AT_RE = re.compile(r"^@font-face\Z", re.I)
 _CSS_PROPERTY_AT_RE = re.compile(r"^@property(?:\s|$)", re.I)
 _CSS_CUSTOM_PROP_RE = re.compile(r"^--[A-Za-z0-9_-]+\Z")
 _CSS_PROP_SYNTAX_RE = re.compile(r"^(['\"])[^'\"\r\n\f]+\1\Z")
@@ -1342,7 +1347,22 @@ def _scan_css_mono_decls(css: str, *, is_top: bool, root_mono: list[str], all_mo
                 return False
             body = css[i + 1 : j - 1]
             if sel.startswith("@"):
-                if _CSS_PROPERTY_AT_RE.match(sel):
+                if _CSS_FONT_FACE_AT_RE.match(sel):
+                    if not is_top or nested:
+                        return False
+                    parts, ok = _split_css_respecting_quotes(body, ";")
+                    if not ok:
+                        return False
+                    for part in parts:
+                        s = part.strip()
+                        if not s:
+                            continue
+                        if s.startswith("@") or ":" not in s:
+                            return False
+                        k, _v = s.split(":", 1)
+                        if k.strip() == "--caliber-font-mono":
+                            return False
+                elif _CSS_PROPERTY_AT_RE.match(sel):
                     if not is_top or nested:
                         return False
                     tokens = sel.split()
@@ -1751,7 +1771,7 @@ def _audit_caliber_duo_assets(root: Path) -> list[str]:
                 findings.append(f"caliber-duo.css: forbidden URI scheme {bad_css_uri or '//'}")
             if _CALIBER_DUO_URL_RE.search(outside_css):
                 findings.append("caliber-duo.css: unexpected url(...) outside @font-face")
-            if not _has_root_mono_jetbrains(outside_css):
+            if not _has_root_mono_jetbrains(css_clean):
                 findings.append("caliber-duo.css: --caliber-font-mono must preserve 'JetBrains Mono'")
             seen_faces: set[tuple[str, int, str]] = set()
             src_re = re.compile(r"^url\(\s*(?:'([^']+)'|\"([^\"]+)\"|([^)\s\"']+))\s*\)\s*format\(\s*(?:'woff2'|\"woff2\")\s*\)$", re.I)
