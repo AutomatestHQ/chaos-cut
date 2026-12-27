@@ -720,6 +720,9 @@ def _read_json_dict(path: Path, label: str, findings: list[str]) -> dict | None:
         return None
     try:
         data = json.loads(path.read_text(encoding="utf-8"))
+    except OSError as exc:
+        findings.append(f"{label}: failed to read file: {exc}")
+        return None
     except (ValueError, RecursionError) as exc:
         findings.append(f"{label}: invalid JSON: {exc}")
         return None
@@ -799,7 +802,11 @@ def audit_caliber_brand(root: Path = ROOT, *, require_caliber_duo: bool | None =
             if not target.is_file():
                 findings.append(f"brand-manifest:{label}: missing docs/brand/{rel_p}")
                 continue
-            raw = target.read_bytes()
+            try:
+                raw = target.read_bytes()
+            except OSError as exc:
+                findings.append(f"brand-manifest:{label}: failed to read file {rel_p}: {exc}")
+                continue
             sha = hashlib.sha256(raw).hexdigest()
             if sha != entry.get("sha256"):
                 findings.append(f"brand-manifest:{label}: sha256 mismatch for {rel_p}")
@@ -823,11 +830,21 @@ def audit_caliber_brand(root: Path = ROOT, *, require_caliber_duo: bool | None =
             elif not fav_path.is_file():
                 findings.append(f"missing Remotion Studio favicon: {fav_entry.get('path')}")
             else:
-                fav_bytes = fav_path.read_bytes()
-                if hashlib.sha256(fav_bytes).hexdigest() != fav_entry.get("sha256"):
-                    findings.append("Remotion Studio public/favicon.svg sha256 mismatch")
-                if docs_fav.is_file() and not docs_fav.is_symlink() and fav_bytes != docs_fav.read_bytes():
-                    findings.append("Remotion Studio public/favicon.svg does not match docs/brand/favicon.svg")
+                try:
+                    fav_bytes = fav_path.read_bytes()
+                except OSError as exc:
+                    findings.append(f"Remotion Studio public/favicon.svg: failed to read file: {exc}")
+                else:
+                    if hashlib.sha256(fav_bytes).hexdigest() != fav_entry.get("sha256"):
+                        findings.append("Remotion Studio public/favicon.svg sha256 mismatch")
+                    if docs_fav.is_file() and not docs_fav.is_symlink():
+                        try:
+                            docs_fav_bytes = docs_fav.read_bytes()
+                        except OSError as exc:
+                            findings.append(f"docs/brand/favicon.svg: failed to read file: {exc}")
+                        else:
+                            if fav_bytes != docs_fav_bytes:
+                                findings.append("Remotion Studio public/favicon.svg does not match docs/brand/favicon.svg")
 
         apple_entry = rem.get("apple_touch_icon_png") if isinstance(rem.get("apple_touch_icon_png"), dict) else {}
         apple_path = _safe_contained(
@@ -842,11 +859,15 @@ def audit_caliber_brand(root: Path = ROOT, *, require_caliber_duo: bool | None =
             elif not apple_path.is_file():
                 findings.append(f"missing Remotion Studio apple-touch-icon.png: {apple_entry.get('path')}")
             else:
-                apple_bytes = apple_path.read_bytes()
-                if hashlib.sha256(apple_bytes).hexdigest() != apple_entry.get("sha256"):
-                    findings.append("Remotion Studio public/apple-touch-icon.png sha256 mismatch")
-                if _png_dimensions(apple_bytes) != (180, 180):
-                    findings.append(f"Remotion Studio apple-touch-icon.png expected 180x180, got {_png_dimensions(apple_bytes)}")
+                try:
+                    apple_bytes = apple_path.read_bytes()
+                except OSError as exc:
+                    findings.append(f"Remotion Studio public/apple-touch-icon.png: failed to read file: {exc}")
+                else:
+                    if hashlib.sha256(apple_bytes).hexdigest() != apple_entry.get("sha256"):
+                        findings.append("Remotion Studio public/apple-touch-icon.png sha256 mismatch")
+                    if _png_dimensions(apple_bytes) != (180, 180):
+                        findings.append(f"Remotion Studio apple-touch-icon.png expected 180x180, got {_png_dimensions(apple_bytes)}")
 
     # 4. shared/brand-logos/registry.json & first-party Caliber v2.0 SVGs
     audited_first_party_svgs: set[Path] = set()
@@ -885,7 +906,12 @@ def audit_caliber_brand(root: Path = ROOT, *, require_caliber_duo: bool | None =
                 if not target.is_file():
                     findings.append(f"registry:{brand_key}.{vkey}: missing {vinfo['file']}")
                     continue
-                got_sha = hashlib.sha256(target.read_bytes()).hexdigest()
+                try:
+                    target_bytes = target.read_bytes()
+                except OSError as exc:
+                    findings.append(f"registry:{brand_key}.{vkey}: failed to read file {vinfo['file']}: {exc}")
+                    continue
+                got_sha = hashlib.sha256(target_bytes).hexdigest()
                 if got_sha != vinfo["sha256"]:
                     findings.append(f"registry:{brand_key}.{vkey}: sha256 mismatch for {vinfo['file']}")
                 if target.suffix.lower() == ".svg":
@@ -929,6 +955,9 @@ def audit_caliber_brand(root: Path = ROOT, *, require_caliber_duo: bool | None =
     else:
         try:
             neutral = json.loads(neutral_path.read_text(encoding="utf-8"))
+        except OSError as exc:
+            findings.append(f"shared/brand/brand.json: failed to read file: {exc}")
+            neutral = None
         except (ValueError, RecursionError) as exc:
             findings.append(f"shared/brand/brand.json: invalid JSON: {exc}")
             neutral = None
@@ -990,8 +1019,15 @@ def audit_caliber_brand(root: Path = ROOT, *, require_caliber_duo: bool | None =
                 except UnicodeDecodeError as exc:
                     findings.append(f"{rel_p}: invalid UTF-8 in SVG: {exc}")
                     continue
+                except OSError as exc:
+                    findings.append(f"{rel_p}: failed to read file: {exc}")
+                    continue
             else:
-                text = fpath.read_text(encoding="utf-8", errors="ignore")
+                try:
+                    text = fpath.read_text(encoding="utf-8", errors="ignore")
+                except OSError as exc:
+                    findings.append(f"{rel_p}: failed to read file: {exc}")
+                    continue
             extracted_colors = _extract_colors(text)
             if fpath.suffix.lower() == ".json":
                 try:
@@ -1219,13 +1255,19 @@ def _extract_font_face_blocks(css_clean: str) -> tuple[list[str], str, bool]:
 
 
 _MONO_VAL_RE = re.compile(
-    r"^(['\"])JetBrains Mono\1(?:\s*,\s*(?:'[^'\s][^']*'|\"[^\"\s][^\"]*\"|[A-Za-z0-9_-]+(?:\s+[A-Za-z0-9_-]+)*))*\Z"
+    r"^(['\"])JetBrains Mono\1(?:\s*,\s*(?:'[^'\s][^'\r\n\f]*'|\"[^\"\s][^\"\r\n\f]*\"|[A-Za-z0-9_-]+(?:\s+[A-Za-z0-9_-]+)*))*\Z"
 )
+_CSS_IDENT = r"(?:--|-?[A-Za-z_])[A-Za-z0-9_-]*"
+_CSS_LAYER_NAME = rf"{_CSS_IDENT}(?:\.{_CSS_IDENT})*"
 _CSS_STMT_AT_RE = re.compile(
-    r"^@(?:charset\s+['\"][^'\"]+['\"]|namespace\s+\S.*|layer\s+[A-Za-z0-9_.-]+(?:\s*,\s*[A-Za-z0-9_.-]+)*)\Z",
-    re.I | re.S,
+    rf"^@(?:charset\s+(['\"])[A-Za-z0-9._-]+\1"
+    rf"|namespace\s+(?:{_CSS_IDENT}\s+)?(['\"])[^'\"\r\n\f]+\2"
+    rf"|layer\s+{_CSS_LAYER_NAME}(?:\s*,\s*{_CSS_LAYER_NAME})*)\Z",
+    re.I,
 )
 _CSS_PROPERTY_AT_RE = re.compile(r"^@property(?:\s|$)", re.I)
+_CSS_CUSTOM_PROP_RE = re.compile(r"^--[A-Za-z0-9_-]+\Z")
+_CSS_PROP_SYNTAX_RE = re.compile(r"^(['\"])[^'\"\r\n\f]+\1\Z")
 
 
 def _scan_css_mono_decls(css: str, *, is_top: bool, root_mono: list[str], all_mono: list[str]) -> bool:
@@ -1233,6 +1275,8 @@ def _scan_css_mono_decls(css: str, *, is_top: bool, root_mono: list[str], all_mo
     n = len(css)
     in_quote: str | None = None
     seg_start = 0
+    seen_non_charset = False
+    seen_rule = False
     while i < n:
         ch = css[i]
         if in_quote:
@@ -1251,12 +1295,26 @@ def _scan_css_mono_decls(css: str, *, is_top: bool, root_mono: list[str], all_mo
             seg = css[seg_start:i].strip()
             if not seg or not _CSS_STMT_AT_RE.match(seg):
                 return False
+            seg_low = seg.lower()
+            if seg_low.startswith("@charset"):
+                if not is_top or seen_non_charset:
+                    return False
+                seen_non_charset = True
+            elif seg_low.startswith("@namespace"):
+                if not is_top or seen_rule:
+                    return False
+                seen_non_charset = True
+            else:
+                seen_non_charset = True
+                seen_rule = True
             seg_start = i + 1
             i += 1
             continue
         if ch == "}":
             return False
         if ch == "{":
+            seen_non_charset = True
+            seen_rule = True
             sel = css[seg_start:i].strip()
             if not sel:
                 return False
@@ -1285,24 +1343,39 @@ def _scan_css_mono_decls(css: str, *, is_top: bool, root_mono: list[str], all_mo
             body = css[i + 1 : j - 1]
             if sel.startswith("@"):
                 if _CSS_PROPERTY_AT_RE.match(sel):
-                    if nested:
+                    if not is_top or nested:
                         return False
                     tokens = sel.split()
-                    if len(tokens) != 2:
+                    if len(tokens) != 2 or not _CSS_CUSTOM_PROP_RE.match(tokens[1]):
                         return False
-                    if tokens[1] == "--caliber-font-mono":
-                        parts, ok = _split_css_respecting_quotes(body, ";")
-                        if not ok:
+                    parts, ok = _split_css_respecting_quotes(body, ";")
+                    if not ok:
+                        return False
+                    seen_desc: set[str] = set()
+                    for part in parts:
+                        s = part.strip()
+                        if not s:
+                            continue
+                        if ":" not in s:
                             return False
-                        for part in parts:
-                            s = part.strip()
-                            if not s:
-                                continue
-                            if ":" not in s:
+                        k, v = s.split(":", 1)
+                        key = k.strip().lower()
+                        val = v.strip()
+                        if key not in ("syntax", "inherits", "initial-value") or key in seen_desc:
+                            return False
+                        seen_desc.add(key)
+                        if key == "syntax":
+                            if not _CSS_PROP_SYNTAX_RE.match(val):
                                 return False
-                            k, v = s.split(":", 1)
-                            if k.strip().lower() == "initial-value":
-                                all_mono.append(v.strip())
+                        elif key == "inherits":
+                            if val.lower() not in ("true", "false"):
+                                return False
+                        elif tokens[1] == "--caliber-font-mono":
+                            all_mono.append(val)
+                        else:
+                            colon_parts, cok = _split_css_respecting_quotes(val, ":")
+                            if not val or not cok or len(colon_parts) > 1:
+                                return False
                 elif not _scan_css_mono_decls(body, is_top=False, root_mono=root_mono, all_mono=all_mono):
                     return False
             else:
@@ -1437,16 +1510,17 @@ def _audit_caliber_duo_assets(root: Path) -> list[str]:
             if not svg_p.is_file():
                 findings.append(f"missing {rel_p}")
                 continue
-            findings.extend(
-                _audit_svg_tree(
-                    svg_p,
-                    root,
-                    is_shaft=False,
-                    expected_product=None,
-                    require_white_tile=True,
-                    require_dual_region_lockup=False,
-                )
+            svg_findings = _audit_svg_tree(
+                svg_p,
+                root,
+                is_shaft=False,
+                expected_product=None,
+                require_white_tile=True,
+                require_dual_region_lockup=False,
             )
+            findings.extend(svg_findings)
+            if any(f.startswith(f"{rel_p}: failed to read file:") for f in svg_findings):
+                continue
             try:
                 tree = ET.fromstring(svg_p.read_text(encoding="utf-8"))  # nosec B314
             except (UnicodeDecodeError, ET.ParseError):
