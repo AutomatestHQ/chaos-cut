@@ -155,6 +155,7 @@ py-modules = [
   "astryx_token_bleed_and_motion_spec_gate",
   "mobile_continuity_av_ingest_gate",
   "ocr_media_bundle_and_review_gate",
+  "chaos_game_procedural_kit",
 ]
 
 [project.scripts]
