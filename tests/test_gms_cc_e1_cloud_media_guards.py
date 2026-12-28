@@ -253,7 +253,7 @@ class RepoGuardTests(unittest.TestCase):
             if "node_modules" in path.parts:
                 continue
             blob += path.read_text(encoding="utf-8")
-        self.assertIn("4.0.550", blob)
+        self.assertIn("4.0.551", blob)
         hits = []
         for path in (ROOT / "shared/scripts").glob("*.py"):
             text = path.read_text(encoding="utf-8")

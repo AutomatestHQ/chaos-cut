@@ -1,0 +1,60 @@
+{
+ "id": "ctranslate2-4.9.5-2026-12-28",
+ "candidate": {
+  "id": "ctranslate2",
+  "pin": {
+   "version": "4.9.5"
+  }
+ },
+ "incumbent": {
+  "id": "ctranslate2",
+  "pin": {
+   "version": "4.9.4"
+  }
+ },
+ "date": "2026-12-28",
+ "method": "benchmark_regression",
+ "blind": false,
+ "metrics": {
+  "candidate": {
+   "version": "4.9.5",
+   "faster_whisper": "1.2.1",
+   "cpu_compute_types": [
+    "float32",
+    "int8",
+    "int8_float32"
+   ],
+   "en_words_fp32": 33,
+   "ar_words_fp32": 22,
+   "wer_vs_incumbent_fp32_en": 0.0,
+   "wer_vs_incumbent_fp32_ar": 0.0,
+   "max_word_onset_drift_ms_fp32": 0.0,
+   "max_word_offset_drift_ms_fp32": 0.0,
+   "wall_s_fp32_en": 28.09,
+   "wall_s_fp32_ar": 33.03
+  },
+  "incumbent": {
+   "version": "4.9.4",
+   "faster_whisper": "1.2.1",
+   "cpu_compute_types": [
+    "float32",
+    "int8",
+    "int8_float32"
+   ],
+   "en_words_fp32": 33,
+   "ar_words_fp32": 22,
+   "wall_s_fp32_en": 28.29,
+   "wall_s_fp32_ar": 32.21
+  },
+  "notes": "Isolated CPython 3.12.3 venvs constrained by requirements-lock.txt (only ctranslate2 differed: 4.9.4 vs 4.9.5; faster-whisper 1.2.1, av 19.0.2, numpy 2.5.5, onnxruntime 1.32.0). Locked Systran/faster-whisper-large-v3 (rev edaa852) on CPU float32 (cpu_threads=4, beam_size=5, temperature=0.0, condition_on_previous_text=False, word_timestamps=True), 10 s EN + 10 s AR clips: bit-identical transcripts (WER 0.0) and 0.0 ms max word onset/offset drift."
+ },
+ "result": "pass",
+ "approver": {
+  "name": "ChaosEngine (Dependabot #107/#108 consolidation)",
+  "role": "agent"
+ },
+ "evidence_files": [
+  "requirements-lock.txt",
+  "pyproject.toml"
+ ]
+}
