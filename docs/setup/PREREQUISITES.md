@@ -11,25 +11,25 @@ Install: [INSTALL.md](INSTALL.md). Check: `python3 scripts/setup/doctor.py --pro
 
 | Item | Version / pin | Verified | Licence | Profiles | Install | Used by | Source |
 |-|-|-|-|-|-|-|-|
-| `ffmpeg` (req) | >=6.1 (box 7.1.6 Debian 13, ROG 6.1.1 Ubuntu 24.04) | verified 2026-12-12 | GPL-2.0+ build (libx264, librubberband enabled) | minimal, gpu | apt: ffmpeg; brew: ffmpeg; other: https://johnvansickle.com/ffmpeg/ (static) on other Linux | video-qa-gate, loudness-mastering, remotion-vertical-short, aroll-edit-conform, broll-fair-use-sourcing, voice-cleanup-loudness, all render scripts | https://ffmpeg.org / distro package |
+| `ffmpeg` (req) | >=6.1 (box 7.1.6 Debian 13, workstation 6.1.1 Ubuntu 24.04) | verified 2026-12-12 | GPL-2.0+ build (libx264, librubberband enabled) | minimal, gpu | apt: ffmpeg; brew: ffmpeg; other: https://johnvansickle.com/ffmpeg/ (static) on other Linux | video-qa-gate, loudness-mastering, remotion-vertical-short, aroll-edit-conform, broll-fair-use-sourcing, voice-cleanup-loudness, all render scripts | https://ffmpeg.org / distro package |
 | `git` (req) | >=2.40 | verified 2026-12-12 | GPL-2.0 | minimal, gpu | apt: git; brew: git | all (tests use git ls-files) | https://git-scm.com |
 | `python3` (req) | 3.12 core (3.10+ works); 3.11 for the DFN3 venv; 3.13 for the Nano venv | verified 2026-12-12 | PSF-2.0 | minimal, gpu | apt: python3 python3-venv; brew: python@3.12; other: uv python install 3.11 3.12 3.13 | all scripts | https://www.python.org / uv python install |
-| `uv` (req) | 0.13.x (box 0.13.13, ROG 0.13.14) | verified 2026-12-12 | MIT OR Apache-2.0 | minimal, gpu | other: curl -LsSf https://astral.sh/uv/install.sh \| sh  (user-local, no sudo); brew: uv | bootstrap venvs, 00_bootstrap_rog_linux_mint.sh, patch_ditto_liveportrait_mediapipe.sh | https://github.com/astral-sh/uv |
+| `uv` (req) | 0.13.x (box 0.13.13, workstation 0.13.14) | verified 2026-12-12 | MIT OR Apache-2.0 | minimal, gpu | other: curl -LsSf https://astral.sh/uv/install.sh \| sh  (user-local, no sudo); brew: uv | bootstrap venvs, 00_bootstrap_workstation_linux_mint.sh, patch_ditto_liveportrait_mediapipe.sh | https://github.com/astral-sh/uv |
 | `jq` (req) | >=1.6 | verified 2026-12-12 | MIT | minimal, gpu | apt: jq; brew: jq | video-qa-gate scripts | https://jqlang.org |
 | `curl` (req) | any | verified 2026-12-12 | curl | minimal, gpu | apt: curl; brew: curl | gpu_session.sh health check, fetch scripts | https://curl.se |
-| `util-linux` (req) | any (flock, setsid) | verified 2026-12-12 | GPL-2.0 | minimal, gpu | apt: util-linux | remotion-vertical-short render lock, rog-fan-control | distro |
+| `util-linux` (req) | any (flock, setsid) | verified 2026-12-12 | GPL-2.0 | minimal, gpu | apt: util-linux | remotion-vertical-short render lock, workstation-fan-control | distro |
 | `fontconfig` (req) | any | verified 2026-12-12 | MIT-style | minimal, gpu | apt: fontconfig; brew: fontconfig | doctor font checks, Remotion/Chrome font lookup, ffmpeg drawtext | https://www.freedesktop.org/wiki/Software/fontconfig/ |
 | `cairo-pango` | distro | **unverified** (pinned 2026-12-12) | LGPL-2.1 / MPL-1.1 | extras | apt: libcairo2 libpango-1.0-0 libpangocairo-1.0-0; brew: cairo pango | Chrome headless text shaping | https://www.cairographics.org / https://pango.org |
 | `sox` | >=14.4 | **unverified** (pinned 2026-12-12) | GPL-2.0 | extras | apt: sox libsox-fmt-all; brew: sox | manual audio inspection (docs only; no script calls it today) | https://sourceforge.net/projects/sox/ |
 | `rubberband-cli` | >=3.1 | **unverified** (pinned 2026-12-12) | GPL-2.0 | extras | apt: rubberband-cli; brew: rubberband | dub line fitting by time-stretch (house rule prefers rephrasing; ffmpeg's rubberband filter covers scripts) | https://breakfastquay.com/rubberband/ |
 | `bc` | any | **unverified** (pinned 2026-12-12) | GPL-3.0 | extras | apt: bc; brew: bc | episode shell helpers (optional) | GNU |
-| `yt-dlp` | >=2024.04.09 (ROG); run latest via uvx | verified 2026-12-12 | Unlicense | extras | other: uvx --from yt-dlp yt-dlp (no install) or uv tool install yt-dlp | broll-fair-use-sourcing, episodes/*/fetch scripts | https://github.com/yt-dlp/yt-dlp |
+| `yt-dlp` | >=2024.04.09 (workstation); run latest via uvx | verified 2026-12-12 | Unlicense | extras | other: uvx --from yt-dlp yt-dlp (no install) or uv tool install yt-dlp | broll-fair-use-sourcing, episodes/*/fetch scripts | https://github.com/yt-dlp/yt-dlp |
 | `gh` | >=2.100 | verified 2026-12-12 | MIT | minimal, gpu | apt: gh (from cli.github.com apt repo); brew: gh | repo clone/PRs (HTTPS auth when no SSH key) | https://cli.github.com |
-| `rclone` | >=1.60 (ROG 1.60.1) | verified 2026-12-12 | MIT | extras | apt: rclone; brew: rclone; other: curl https://rclone.org/install.sh \| sudo bash | video-delivery-drive-and-publish, pulling raw takes from Drive | https://rclone.org |
+| `rclone` | >=1.60 (workstation 1.60.1) | verified 2026-12-12 | MIT | extras | apt: rclone; brew: rclone; other: curl https://rclone.org/install.sh \| sudo bash | video-delivery-drive-and-publish, pulling raw takes from Drive | https://rclone.org |
 | `gitleaks` | 8.30.1 | verified 2026-12-14 | MIT | extras | other: CI downloads and checksum-verifies it; locally: download the release tarball into ~/.local/bin | CI secret-scan | https://github.com/gitleaks/gitleaks/releases/tag/v8.30.1 |
 | `docker` | optional | **unverified** (pinned 2026-12-12) | Apache-2.0 | extras | other: not needed by the pipeline; video_producer_ctl only names it in generated text | none (mentioned as a tech term in topic text) | https://docs.docker.com |
 | `pytest` | optional | **unverified** (pinned 2026-12-12) | MIT | extras | other: pip install pytest (tests run with python -m unittest) | none required; mentioned in generated text | https://pytest.org |
-| `kdenlive` | 26.12.0 (Flatpak org.kde.kdenlive; melt 7.43.0 on the ROG, MLT >= 7.42.0) | verified 2026-12-21 | GPL-3.0-only subprocess; not vendored | extras | other: flatpak install --user flathub org.kde.kdenlive | shared/scripts/nle_timeline_bridge.py | https://flathub.org/apps/org.kde.kdenlive |
+| `kdenlive` | 26.12.0 (Flatpak org.kde.kdenlive; melt 7.43.0 on the GPU workstation, MLT >= 7.42.0) | verified 2026-12-21 | GPL-3.0-only subprocess; not vendored | extras | other: flatpak install --user flathub org.kde.kdenlive | shared/scripts/nle_timeline_bridge.py | https://flathub.org/apps/org.kde.kdenlive |
 
 ## Python packages (36)
 
@@ -53,16 +53,16 @@ Install: [INSTALL.md](INSTALL.md). Check: `python3 scripts/setup/doctor.py --pro
 | `transformers` | 5.27.1 (media-gpu and nano venvs) (media-gpu and Nano on 5.27.1 under passing A/B records (2026-12-14); chatterbox transformers==5.2.0 pin overridden (--no-deps)) | verified 2026-12-14 | Apache-2.0 | gpu | pip: transformers==5.27.1 (media-gpu; nano via scripts/setup/requirements/nano.txt) | stream_matte (BiRefNet, ViTMatte), ctc_align Arabic | https://pypi.org/project/transformers/ |
 | `demucs` | 4.1.0 (version seen in the box tools-py; julius 0.2.8 and einops 0.8.2 come with it) | **unverified** (pinned 2026-12-12) | MIT | extras | pip: demucs==4.1.0 | voice-cleanup-loudness demucs_vocals.py | https://pypi.org/project/demucs/ |
 | `julius` | 0.2.8 | **unverified** (pinned 2026-12-12) | MIT | extras | pip: julius==0.2.8 (comes with demucs) | voice-cleanup-loudness demucs_vocals.py | https://pypi.org/project/julius/ |
-| `matplotlib` | 3.11.2 (pinned to ROG video-ai & digital-twin venvs (3.11.2, 2026-12-20)) | **unverified** (pinned 2026-12-20) | PSF-based (matplotlib licence) | extras | pip: matplotlib==3.11.2 | anime-portrait-talking-rig qa.py (QA plots) | https://pypi.org/project/matplotlib/ |
+| `matplotlib` | 3.11.2 (pinned to workstation video-ai & digital-twin venvs (3.11.2, 2026-12-20)) | **unverified** (pinned 2026-12-20) | PSF-based (matplotlib licence) | extras | pip: matplotlib==3.11.2 | anime-portrait-talking-rig qa.py (QA plots) | https://pypi.org/project/matplotlib/ |
 | `mediapipe` | >=0.10.14 (floor only (as in the patch script); no exact pin recorded) | **unverified** (pinned 2026-12-12) | Apache-2.0 | extras | pip: mediapipe==>=0.10.14 | mediapipe_insightface_swap.py, patch_ditto_liveportrait_mediapipe.sh | https://pypi.org/project/mediapipe/ |
-| `clearvoice` | 0.1.2 (pinned to ROG video-ai venv; SPDX-audited 2026-12-19) | **unverified** (pinned 2026-12-12) | Apache-2.0 | extras | pip: clearvoice==0.1.2 | podcast_voice_isolator stage 2 (MossFormer2_SE_48K) | https://pypi.org/project/clearvoice/ |
-| `speechbrain` | optional (not installed) (OPTIONAL: absent from all ROG venvs (video-ai, digital-twin, vp-epic-venv, system python); voice_metrics.py handles ImportError cleanly (#166)) | **unverified** (pinned 2026-12-20) | Apache-2.0 | extras | pip: speechbrain (optional; install in isolated venv if ECAPA screening is needed) | tts-voice-clone-ab-tuning voice_metrics.py (optional ECAPA metric; gracefully skipped when absent) | https://pypi.org/project/speechbrain/ |
+| `clearvoice` | 0.1.2 (pinned to workstation video-ai venv; SPDX-audited 2026-12-19) | **unverified** (pinned 2026-12-12) | Apache-2.0 | extras | pip: clearvoice==0.1.2 | podcast_voice_isolator stage 2 (MossFormer2_SE_48K) | https://pypi.org/project/clearvoice/ |
+| `speechbrain` | optional (not installed) (OPTIONAL: absent from all workstation venvs (video-ai, digital-twin, vp-epic-venv, system python); voice_metrics.py handles ImportError cleanly (#166)) | **unverified** (pinned 2026-12-20) | Apache-2.0 | extras | pip: speechbrain (optional; install in isolated venv if ECAPA screening is needed) | tts-voice-clone-ab-tuning voice_metrics.py (optional ECAPA metric; gracefully skipped when absent) | https://pypi.org/project/speechbrain/ |
 | `deepfilternet` | 0.5.6 | verified 2026-12-12 | MIT OR Apache-2.0 | gpu | pip: -r scripts/setup/requirements/dfn3.txt (Python 3.11) | voice-cleanup-loudness dfn_denoise.py, english dub dfn.py | https://pypi.org/project/deepfilternet/ |
 | `chatterbox-tts` | git ab55923c27757c90cfcc407baa57dc25a7d25217 | verified 2026-12-12 | MIT | gpu | pip: git clone + git checkout ab55923c27757c90cfcc407baa57dc25a7d25217 && uv pip install -r scripts/setup/requirements/nano.txt && uv pip install --no-deps -e src/chatterbox (--no-deps: its pyproject pins torch==2.6.0, torchaudio==2.6.0, transformers==5.2.0, safetensors==0.5.3 and gradio==6.8.0, which nano.txt overrides or omits; the Nano render path needs none of gradio) | english dub chain nano_render.py | https://github.com/resemble-ai/chatterbox |
 | `resemble-perth` | git ff1c8ac55a976971245cdd53c18d6131ca00d993 | verified 2026-12-12 | MIT | gpu | pip: resemble-perth==git ff1c8ac55a976971245cdd53c18d6131ca00d993 | Nano watermark (keep ON) | https://github.com/resemble-ai/Perth |
 | `nvidia-ml-py` | 13.620.70 (13.620.70 measured 2026-12-14) | verified 2026-12-14 | BSD-3-Clause | extras | pip: nvidia-ml-py==13.620.70 (skills/gpu-watch/requirements-optional.txt) | optional: own tooling; gpuwatch itself does not need it | https://pypi.org/project/pynvml / nvidia-ml-py/ |
-| `jsonschema` | optional (not installed; built-in fallback) (OPTIONAL: absent from all ROG venvs (2026-12-20); validators have built-in fallback (#166)) | **unverified** (pinned 2026-12-20) | MIT | extras | pip: jsonschema (optional; validators use built-in checker when absent) | anime-character-package / ambient-background-package validators (ChaosEngine/anime-pkg-spec) | https://pypi.org/project/jsonschema/ |
-| `cairosvg` | optional (not used in repo) (OPTIONAL/UNUSED: absent from all ROG venvs (2026-12-20); anime packages render with fframes (#166)) | **unverified** (pinned 2026-12-20) | LGPL-3.0 | extras | pip: cairosvg (optional; unused research entry, anime packages render with fframes) | anime cairo compositor (research; not in repo yet) | https://pypi.org/project/cairosvg/ |
+| `jsonschema` | optional (not installed; built-in fallback) (OPTIONAL: absent from all workstation venvs (2026-12-20); validators have built-in fallback (#166)) | **unverified** (pinned 2026-12-20) | MIT | extras | pip: jsonschema (optional; validators use built-in checker when absent) | anime-character-package / ambient-background-package validators (ChaosEngine/anime-pkg-spec) | https://pypi.org/project/jsonschema/ |
+| `cairosvg` | optional (not used in repo) (OPTIONAL/UNUSED: absent from all workstation venvs (2026-12-20); anime packages render with fframes (#166)) | **unverified** (pinned 2026-12-20) | LGPL-3.0 | extras | pip: cairosvg (optional; unused research entry, anime packages render with fframes) | anime cairo compositor (research; not in repo yet) | https://pypi.org/project/cairosvg/ |
 | `fonttools` (req) | 4.69.1 | verified 2026-12-14 | MIT | minimal, gpu | pip: fonttools==4.69.1 | brand-kit-manifest/scripts/brand_typography_check.py, video-qa-gate/scripts/caption_typography_check.py | https://pypi.org/project/fonttools/ |
 | `earshot` | 1.0.0 (tag v1.0.0, commit 7a7f7c5c70d4a763a1eca4b3666af7c77e313f97) | verified 2026-12-14 | MIT | extras | other: bash skills/earshot-sfx/scripts/install_earshot.sh (pins the commit; installed from git, not PyPI) | earshot-sfx (realistic foley, UI, whoosh and impact sounds rendered by code; MIT, output is ours) | https://github.com/Leonxlnx/earshot |
 | `c2pa-python` | 0.39.1 | verified 2026-12-14 | MIT OR Apache-2.0 | extras | pip: c2pa-python==0.39.1 | publish-gate and automatest-launch-video hidden provenance markers (skills/publish-gate/scripts/hidden_markers.py) | https://pypi.org/project/c2pa-python/ |
@@ -70,13 +70,13 @@ Install: [INSTALL.md](INSTALL.md). Check: `python3 scripts/setup/doctor.py --pro
 | `PyWavelets` | 1.10.0 | verified 2026-12-14 | MIT | extras | pip: PyWavelets==1.10.0 | publish-gate and automatest-launch-video hidden provenance markers (skills/publish-gate/scripts/hidden_markers.py) | https://pypi.org/project/PyWavelets/ |
 | `arabic-reshaper` | 3.1.0 | **unverified** (pinned 2026-12-15) | MIT | extras | pip: arabic-reshaper==3.1.0 | automatest-video-from-drive make_thumbnail.py (optional fallback when Pillow lacks raqm) | https://pypi.org/project/arabic-reshaper/ |
 | `python-bidi` | 0.6.12 | **unverified** (pinned 2026-12-15) | LGPL-3.0 | extras | pip: python-bidi==0.6.12 | automatest-video-from-drive make_thumbnail.py (optional fallback when Pillow lacks raqm) | https://pypi.org/project/python-bidi/ |
-| `spandrel` | 0.4.2 (OPTIONAL: installed in ROG video-ai venv (2026-12-21); opt-in for CC0 PBRify DAT2 V1 retro B-roll pre-pass (#189)) | verified 2026-12-21 | MIT | extras | pip: spandrel==0.4.2 | broll-fair-use-sourcing (broll_conform.py --upscale-retro neural-cc0) | https://pypi.org/project/spandrel/ |
+| `spandrel` | 0.4.2 (OPTIONAL: installed in workstation video-ai venv (2026-12-21); opt-in for CC0 PBRify DAT2 V1 retro B-roll pre-pass (#189)) | verified 2026-12-21 | MIT | extras | pip: spandrel==0.4.2 | broll-fair-use-sourcing (broll_conform.py --upscale-retro neural-cc0) | https://pypi.org/project/spandrel/ |
 
 ## Node / Remotion (3)
 
 | Item | Version / pin | Verified | Licence | Profiles | Install | Used by | Source |
 |-|-|-|-|-|-|-|-|
-| `nodejs` (req) | 24.x LTS (CI 24, box 24.22.3; ROG 26.14.0 also works) | verified 2026-12-12 | MIT | minimal, gpu | other: nvm install 24 or NodeSource apt repo; brew: node@24 | remotion-vertical-short, caption bidi test, export_overlays.ts | https://nodejs.org |
+| `nodejs` (req) | 24.x LTS (CI 24, box 24.22.3; workstation 26.14.0 also works) | verified 2026-12-12 | MIT | minimal, gpu | other: nvm install 24 or NodeSource apt repo; brew: node@24 | remotion-vertical-short, caption bidi test, export_overlays.ts | https://nodejs.org |
 | `remotion` (req) | 4.0.550 (@remotion/cli 4.0.550, react 19.3.1, react-dom 19.3.1, typescript 7.1.2, @types/react 19.3.4) | verified 2026-12-21 | Remotion License: free for individuals and companies with up to 3 employees; otherwise a company licence is required (https://remotion.dev/license) | minimal, gpu | npm: cd <project>/remotion && npm install (versions pinned in skills/remotion-vertical-short/templates/package.json) | remotion-vertical-short, shared/remotion, shared/remotion-template | https://www.remotion.dev |
 | `chrome-headless` (req) | Remotion-managed chrome-headless-shell (npx remotion browser ensure) or system Chrome/Chromium | **unverified** (pinned 2026-12-12) | BSD-3-Clause (Chromium) | minimal, gpu | npm: npx remotion browser ensure; apt: chromium (Debian) / google-chrome-stable; other: Linux deps for headless Chrome: libnss3 libatk-bridge2.0-0 libgbm1 libxkbcommon0 libasound2 (see INSTALL.md) | remotion-vertical-short render_short.sh, 03_render_and_qc_sheet.sh | https://www.remotion.dev/docs/miscellaneous/chrome-headless-shell |
 
@@ -93,14 +93,14 @@ Install: [INSTALL.md](INSTALL.md). Check: `python3 scripts/setup/doctor.py --pro
 
 | Item | Version / pin | Verified | Licence | Profiles | Install | Used by | Source |
 |-|-|-|-|-|-|-|-|
-| `nvidia-driver` | >=550 (ROG: 595.112.07 open kernel module, CUDA 13.2 capable); RTX 3060 Laptop 6 GB | verified 2026-12-12 | NVIDIA proprietary (open kernel module MIT/GPL) | gpu | apt: ubuntu-drivers install (Ubuntu/Mint) or nvidia-driver (Debian non-free) | gpu-job-on-shared-workstation, rog-gpu-session, ASR auto device pick, render_short.sh | https://www.nvidia.com/drivers / distro driver manager |
+| `nvidia-driver` | >=550 (workstation: 595.112.07 open kernel module, CUDA 13.2 capable); RTX 3060 Laptop 6 GB | verified 2026-12-12 | NVIDIA proprietary (open kernel module MIT/GPL) | gpu | apt: ubuntu-drivers install (Ubuntu/Mint) or nvidia-driver (Debian non-free) | gpu-job-on-shared-workstation, workstation-gpu-session, ASR auto device pick, render_short.sh | https://www.nvidia.com/drivers / distro driver manager |
 | `cuda-runtime` | 13.2 via torch 2.15.0 PyPI wheels in the media-gpu .venv and the Nano venv (nvidia-*-cu13, cuDNN 9.26.0.51; NVIDIA driver >= 580) | verified 2026-12-14 | NVIDIA CUDA EULA (redistributable wheels) | gpu | pip: torch==2.15.0 from PyPI (CUDA 13.2 wheels, NVIDIA driver >= 580) in media-gpu and nano; no extra index | Nano venv, media-gpu venv, faster-whisper int8_float16 | https://pypi.org/project/torch/ |
-| `lm-sensors` | any | **unverified** (pinned 2026-12-12) | GPL-2.0 | gpu | apt: lm-sensors | thermal_watch.sh, rog-fan-control | https://github.com/lm-sensors/lm-sensors |
-| `power-profiles-daemon` | any | **unverified** (pinned 2026-12-12) | GPL-3.0 | gpu | apt: power-profiles-daemon | rog-fan-control fan_session.sh / fan_bench.sh | https://gitlab.freedesktop.org/upower/power-profiles-daemon |
+| `lm-sensors` | any | **unverified** (pinned 2026-12-12) | GPL-2.0 | gpu | apt: lm-sensors | thermal_watch.sh, workstation-fan-control | https://github.com/lm-sensors/lm-sensors |
+| `power-profiles-daemon` | any | **unverified** (pinned 2026-12-12) | GPL-3.0 | gpu | apt: power-profiles-daemon | workstation-fan-control fan_session.sh / fan_bench.sh | https://gitlab.freedesktop.org/upower/power-profiles-daemon |
 | `systemd-user` | systemd >= 249 | **unverified** (pinned 2026-12-12) | LGPL-2.1 | gpu | other: present on Ubuntu/Debian/Mint desktops | gpu_session.sh stop/restore of a resident service | https://systemd.io |
-| `asus-fan-tools` | optional: asusctl/supergfxctl (asus-linux.org) or the kernel asus_custom_fan_curve hwmon | **unverified** (pinned 2026-12-12) | MPL-2.0 | extras | other: see skills/rog-fan-control; ROG Mint uses the kernel hwmon interface (asusctl not installed) | rog-fan-control | https://asus-linux.org |
-| `fans-during-jobs` | in-repo skills/rog-fan-control/scripts/fans-during-jobs | **unverified** (pinned 2026-12-12) | repo | extras | other: owner only, sudo: sudo bash skills/rog-fan-control/scripts/install-fans-during-jobs.sh (root-owned /usr/local/sbin/fans-during-jobs + one passwordless sudoers line); ASUS GA401 only | fan presets for gpu-watch governor and fan_session.sh | in-repo |
-| `gpu-watcher` | skills/gpu-watch (branch ChaosEngine/rog-gpu-watch, pending merge): Python 3.8+ stdlib only; NVML via ctypes (libnvidia-ml.so.1), nvidia-smi fallback | **unverified** (pinned 2026-12-12) | repo (Apache-2.0) | gpu | other: bash skills/gpu-watch/scripts/install.sh (steps and rollback: skills/gpu-watch/INSTALL.md; optional --with-pynvml) | GPU/thermal watcher, VRAM-lease scheduler, fan/power governor, asr_profile.py device pick | in-repo skills/gpu-watch |
+| `asus-fan-tools` | optional: asusctl/supergfxctl (asus-linux.org) or the kernel asus_custom_fan_curve hwmon | **unverified** (pinned 2026-12-12) | MPL-2.0 | extras | other: see skills/workstation-fan-control; workstation Mint uses the kernel hwmon interface (asusctl not installed) | workstation-fan-control | https://asus-linux.org |
+| `fans-during-jobs` | in-repo skills/workstation-fan-control/scripts/fans-during-jobs | **unverified** (pinned 2026-12-12) | repo | extras | other: owner only, sudo: sudo bash skills/workstation-fan-control/scripts/install-fans-during-jobs.sh (root-owned /usr/local/sbin/fans-during-jobs + one passwordless sudoers line); asus-wmi workstation only | fan presets for gpu-watch governor and fan_session.sh | in-repo |
+| `gpu-watcher` | skills/gpu-watch (branch ChaosEngine/gpu-watch, pending merge): Python 3.8+ stdlib only; NVML via ctypes (libnvidia-ml.so.1), nvidia-smi fallback | **unverified** (pinned 2026-12-12) | repo (Apache-2.0) | gpu | other: bash skills/gpu-watch/scripts/install.sh (steps and rollback: skills/gpu-watch/INSTALL.md; optional --with-pynvml) | GPU/thermal watcher, VRAM-lease scheduler, fan/power governor, asr_profile.py device pick | in-repo skills/gpu-watch |
 
 ## Agent harness (1)
 
@@ -108,7 +108,7 @@ Install: [INSTALL.md](INSTALL.md). Check: `python3 scripts/setup/doctor.py --pro
 |-|-|-|-|-|-|-|-|
 | `chaosengine-harness` | user-level payload c8b8938d3db9bcca5933159f7862a17dd5d5743f (version 1.20261211.5) | **unverified** (pinned 2026-12-12) | MIT | extras | other: python3 <payload>/install.py install --scope user ... (owner's yes); agents only | agent workflow (AGENTS.md); not needed to run the pipeline by hand | private harness repo (owner access); install docs in its references/bot-entry.md |
 
-## Environment variables (names only, never values) (43)
+## Environment variables (names only, never values) (42)
 
 | Name | Purpose | Secret | Used by |
 |-|-|-|-|
@@ -127,10 +127,10 @@ Install: [INSTALL.md](INSTALL.md). Check: `python3 scripts/setup/doctor.py --pro
 | `REMOTION_GL` | Remotion --gl backend (e.g. angle, swangle) | no | 03_render_and_qc_sheet.sh |
 | `VIDEO_AI_PY` | python of the media venv | no | 00_auth_gdrive_once.sh |
 | `VIDEO_AI_PYTHON` | python of the media venv (alias) | no | shared scripts |
-| `DIGITAL_TWIN_VENV` | digital-twin venv path | no | 00_bootstrap_rog_linux_mint.sh |
+| `DIGITAL_TWIN_VENV` | digital-twin venv path | no | 00_bootstrap_workstation_linux_mint.sh |
 | `DITTO_DIR` | Ditto checkout (owner-override only; NC components blocked) | no | patch_ditto_liveportrait_mediapipe.sh |
 | `LIVEPORTRAIT_DIR` | LivePortrait checkout (owner-override only) | no | patch_ditto_liveportrait_mediapipe.sh |
-| `PYTHON_VERSION` | python version for uv venvs | no | 00_bootstrap_rog_linux_mint.sh |
+| `PYTHON_VERSION` | python version for uv venvs | no | 00_bootstrap_workstation_linux_mint.sh |
 | `UV_ENV_ROOT` | uv venv root | no | bootstrap scripts |
 | `YTDLP_BIN` | yt-dlp command override | no | broll fetch scripts |
 | `YTDLP_EXTRA` | extra yt-dlp args | no | broll fetch scripts |
@@ -142,9 +142,8 @@ Install: [INSTALL.md](INSTALL.md). Check: `python3 scripts/setup/doctor.py --pro
 | `SOURCE_VIDEO` | source take for QA | no | video-qa-gate |
 | `THERMAL_WATCH` | enable the thermal watcher in gpu sessions | no | gpu-job-on-shared-workstation |
 | `SMI_CMD` | nvidia-smi override (tests/mocks) | no | gpu-job-on-shared-workstation |
-| `SENSORS_CMD` | sensors override (tests/mocks) | no | rog-fan-control |
+| `SENSORS_CMD` | sensors override (tests/mocks) | no | workstation-fan-control |
 | `MIX_BED_DFN` | DFN on the mix bed toggle | no | meaning-first-dub-localization mix_bed.py |
-| `GEMINI_API_KEY` | Gemini API key for opencode/agents (ROG). Value never in the repo | yes: never commit a value | agent tooling only |
 | `GH_TOKEN` | GitHub token if gh is not logged in interactively. Value never in the repo | yes: never commit a value | gh |
 | `ENDUB_ROOT` | English dub chain install root (ChaosEngine/english-dub-chain) | no | shared/scripts/english_dub_chain |
 | `ENDUB_NANO_PYTHON` | python of the Nano venv (bootstrap: ~/.local/share/video-producer/venvs/nano/bin/python) (ChaosEngine/english-dub-chain) | no | shared/scripts/english_dub_chain |
@@ -250,7 +249,7 @@ Exact pins: `requirements-lock.txt` (core), `scripts/setup/requirements/dfn3.txt
 | rust | 4 |
 | gpu | 8 |
 | harness | 1 |
-| env | 43 |
+| env | 42 |
 | models | 23 |
 | binaries | 1 |
 | fonts | 13 |

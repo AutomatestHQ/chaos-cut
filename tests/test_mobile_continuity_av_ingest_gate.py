@@ -37,7 +37,7 @@ class TestMobileContinuityAvIngestGate(unittest.TestCase):
             measured_lufs=-14.0,
             measured_true_peak_dbtp=-1.5,
             alimiter_level_disabled=True,
-            runtime_profile="rog_gpu",
+            runtime_profile="workstation_gpu",
         )
         self.assertTrue(res.ok)
         self.assertTrue(res.loudness_ready)

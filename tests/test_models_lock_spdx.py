@@ -432,8 +432,8 @@ class TestModelsLockSpdx(unittest.TestCase):
             self.assertEqual(list(root.glob(".model.safetensors.*.tmp")), [])
             self.assertTrue(all(wo is True and ml == "cpu" for _, ml, wo in torch_calls))
 
-    def test_rog_gpu_job_prefs_yield_and_guard_227(self) -> None:
-        helper = REPO_ROOT / "shared/scripts/rog_gpu_job.sh"
+    def test_workstation_gpu_job_prefs_yield_and_guard_227(self) -> None:
+        helper = REPO_ROOT / "shared/scripts/workstation_gpu_job.sh"
         th = json.loads(subprocess.check_output(["bash", str(helper), "thresholds"], text=True))
         self.assertEqual(th["gpu_backend_pref"], "cuda,vulkan")
         self.assertEqual(th["cpu_pause_c"], 90)
@@ -453,9 +453,9 @@ class TestModelsLockSpdx(unittest.TestCase):
             tw.chmod(0o755)
             env = {
                 **os.environ,
-                "ROG_GPU_JOB_NO_QUEUE": "1",
-                "ROG_GPU_JOB_FAN_SESSION": str(fan),
-                "ROG_GPU_JOB_THERMAL_WATCH": str(tw),
+                "WORKSTATION_GPU_JOB_NO_QUEUE": "1",
+                "WORKSTATION_GPU_JOB_FAN_SESSION": str(fan),
+                "WORKSTATION_GPU_JOB_THERMAL_WATCH": str(tw),
                 "OMP_NUM_THREADS": "16",
             }
             for bad_ms in ("-1", "1.5", "abc"):

@@ -1,6 +1,6 @@
 # Dependency update A/B evidence (2026-12-14)
 
-Owner ask (pt176u): update every entry the weekly report flagged and keep the repo in sync. All runs on the ROG (RTX 3060 Laptop 6 GB, driver 595.112.07) through gpusched, fans at 100 % during jobs. New venvs and node_modules only; the old ones stay as the A side and as rollback. Raw logs and outputs: `~/ai/deps-update-2026-12-14/` on the ROG (`logs/`, `ab/`, `remotion-*/`, `gitleaks/`).
+Owner ask (pt176u): update every entry the weekly report flagged and keep the repo in sync. All runs on the GPU workstation (RTX 3060 Laptop 6 GB, driver 595.112.07) through gpusched, fans at 100 % during jobs. New venvs and node_modules only; the old ones stay as the A side and as rollback. Raw logs and outputs: `~/ai/deps-update-2026-12-14/` on the GPU workstation (`logs/`, `ab/`, `remotion-*/`, `gitleaks/`).
 
 | Entry | Old | New | Test | Result |
 |-|-|-|-|-|

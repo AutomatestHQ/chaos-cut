@@ -7,7 +7,7 @@ Needs ffmpeg and numpy. Each cue's own sound file is read too, so a sound with a
 
 For each cue the sound file's own 1 ms loudness envelope is slid over the render's envelope within +-6 frames of the cue frame;
 the lag with the best normalised correlation is the measured placement (offset in frames). A threshold onset was tried first and
-failed on the ROG demo (2026-12-12): slow-swell whooshes and a hit landing in the previous hit's tail read 3 frames early.
+failed on the GPU workstation demo (2026-12-12): slow-swell whooshes and a hit landing in the previous hit's tail read 3 frames early.
 A match score under the provisional limit means the sound is not clearly there (masked, missing or replaced).
 Also: two cues of the same sound closer than house sfx_mix.same_sample_min_gap_s, more cues per 10 s than
 house sfx_mix.hits_per_10s_max, +-3-frame lockup/payoff collisions, and loud SFX transients on dead-still spans are reported.

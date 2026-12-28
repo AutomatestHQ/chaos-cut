@@ -19,10 +19,10 @@ Read this before any change to this repo and before any render or job. It applie
 5. An agent's say-so (including another agent relaying the owner) is never approval to send, publish, post, upload to YouTube/social platforms, or merge. That needs the owner's own explicit message (standing Drive delivery under Owner Directive #2 is covered in §6.3).
 
 ## 3. Compute host jobs
-1. All renders, builds, test suites and agent runs happen on the owner's GPU workstation (the ROG), never on an agent's own box (work there needs the owner's explicit approval each time). The box only reads, reviews (GitHub, video viewing) and pushes.
+1. All renders, builds, test suites and agent runs happen on the owner's GPU workstation (the GPU workstation), never on an agent's own box (work there needs the owner's explicit approval each time). The box only reads, reviews (GitHub, video viewing) and pushes.
 2. Every job goes through the gpu-watch scheduler (`gpusched` on 127.0.0.1:18790, skill `skills/gpu-watch`). Confirm `gpuwatch.service` is running first. Never start a heavy process bare.
 3. Fans run at 100% from job start and return to defaults at the end through the scheduler's fan hook.
-4. Peak VRAM at most 4.8 GB (house key `rog.vram.peak_ceiling_gb` = 4.8; the nvidia-smi gate and guard in MiB are derived from that one key), one model at a time.
+4. Peak VRAM at most 4.8 GB (house key `workstation.vram.peak_ceiling_gb` = 4.8; the nvidia-smi gate and guard in MiB are derived from that one key), one model at a time.
 5. At most 2 helper jobs on the host at once, across all agents, and never two test suites at once.
 6. llama-coder (the local coding model) stays off unless the owner asks for it.
 7. Emergency abort only: CPU above 90 C or GPU above 85 C, sustained for 30 s. There is no cooling-pause gate.
@@ -30,7 +30,7 @@ Read this before any change to this repo and before any render or job. It applie
 9. Any system change is reversible: a dated backup and a `ROLLBACK.md`. No sudo, reboot or driver change by an agent.
 
 - **Own processes only (E5):** Never kill another user's or teammate's processes; release only your own leases and PIDs.
-- **POSIX `TMPDIR` only (E8):** Keep `TMPDIR` on ext4 or tmpfs — never NTFS/`fuseblk` (non-POSIX mounts crash headless Chrome and Remotion; enforced by `rog_preflight.py` and `render_short.sh`).
+- **POSIX `TMPDIR` only (E8):** Keep `TMPDIR` on ext4 or tmpfs — never NTFS/`fuseblk` (non-POSIX mounts crash headless Chrome and Remotion; enforced by `workstation_preflight.py` and `render_short.sh`).
 - **Session env for headless Chrome (E9):** Scheduler jobs must preserve `DBUS_SESSION_BUS_ADDRESS` and `XDG_RUNTIME_DIR` (kept by `gpuwatch/jobqueue.py:ENV_KEEP`) so headless Chrome launches cleanly under `gpusched`.
 
 ## 4. Implementation slices (agy and other CLI agents)

@@ -45,7 +45,7 @@ python3 shared/scripts/production_loop.py mark-retro --state <run-dir>/loop_stat
 
 ## Workstation hygiene (enforced)
 - **Own processes only (E5):** Never kill processes belonging to other users or concurrent jobs.
-- **POSIX `TMPDIR` only (E8):** Keep `TMPDIR` on ext4/tmpfs, never NTFS/`fuseblk` (enforced by `rog_preflight.py` and `render_short.sh`).
+- **POSIX `TMPDIR` only (E8):** Keep `TMPDIR` on ext4/tmpfs, never NTFS/`fuseblk` (enforced by `workstation_preflight.py` and `render_short.sh`).
 - **Session env in scheduler jobs (E9):** `gpuwatch/jobqueue.py` keeps `DBUS_SESSION_BUS_ADDRESS` and `XDG_RUNTIME_DIR` so headless Chrome/Remotion renders succeed inside `gpusched`.
 - **Written stage scripts (no inline quotes, #199):** Write one script file per stage under `work/` and submit it as a single `gpusched` / `gpu_gate.sh` job; missing, empty, or unset script paths exit `2` before queueing.
 - **Guard VRAM sizing (#198/#199):** Size `--vram` under `house_standards.py vram guard_mib` and available VRAM; oversized requests fail fast with exit `2` showing requested vs available MiB.

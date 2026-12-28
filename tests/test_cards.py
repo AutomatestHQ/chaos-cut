@@ -61,7 +61,7 @@ NUMBER_PATTERNS = {
     "picture.temporal_denoise_vf": r"fftdnoiz=sigma=3",
     "framing.split_headroom.panel_pct_min": r"headroom[^.\n|]{0,40}(>=|≥|about|at least)\s*4\s*%",
     "bgm.long_dialogue.bgm_stem_lufs": r"-32\.5\s*LUFS",
-    "rog.thermal.pause_c": r"\b89\s*°?\s*C\b",
+    "workstation.thermal.pause_c": r"\b89\s*°?\s*C\b",
     "captions.sync.pause_min_ms": r"(?:silences?|pauses?)[^.\n]{0,40}\b450\s*ms\b",
 }
 
@@ -183,7 +183,7 @@ class TestCards(unittest.TestCase):
 
     def test_level3_skills_point_to_their_cards_and_old_names_redirect(self) -> None:
         for sk, card in {"loudness-mastering": "loudness-mastering", "voice-cleanup-loudness": "voice-cleanup", "presenter-matting": "matting-cutout",
-                         "video-qa-gate": "qa-gate", "remotion-vertical-short": "encoding-delivery", "rog-fan-control": "thermal-gpu-session"}.items():
+                         "video-qa-gate": "qa-gate", "remotion-vertical-short": "encoding-delivery", "workstation-fan-control": "thermal-gpu-session"}.items():
             self.assertIn(f"cards/aspects/{card}.md", (ROOT / "skills" / sk / "SKILL.md").read_text(encoding="utf-8"), sk)
         self.assertFalse((ROOT / "skills/ai-video-restore-relight").exists())
         self.assertTrue((ROOT / "skills/presenter-plate-cleanup/SKILL.md").is_file())
@@ -194,10 +194,10 @@ class TestCards(unittest.TestCase):
             ["automatest-shorts", "automatest-launch-video"],
         )
 
-    def test_thermal_card_has_fan_control_section_and_owns_rog_fan(self) -> None:
+    def test_thermal_card_has_fan_control_section_and_owns_workstation_fan(self) -> None:
         card = (ROOT / "cards/aspects/thermal-gpu-session.md").read_text(encoding="utf-8")
         self.assertIn("\n## Fan control during renders\n", card)
-        self.assertEqual([c.stem for c in owner_of("rog.fan")], ["thermal-gpu-session"])
+        self.assertEqual([c.stem for c in owner_of("workstation.fan")], ["thermal-gpu-session"])
 
     def test_asr_and_video_denoise_decisions_live_in_their_cards(self) -> None:
         self.assertEqual([c.stem for c in owner_of("asr")], ["captions-ar-en"])

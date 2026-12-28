@@ -172,7 +172,7 @@ class RenderUndoAndSwarmWorktreeTest(unittest.TestCase):
             w = mod.write_stage_checkpoint(
                 cp,
                 stage_name=f"s4 {fake_tok}={'dummy' + 'val1234'}",
-                runtime_profile="rog-gpu",
+                runtime_profile="workstation-gpu",
                 completed_steps=["task-description-long-name", "disk-usage-checkpoint-step", f"step {fake_ghp}"],
                 exit_code=130,
                 notes=(
@@ -204,7 +204,7 @@ class RenderUndoAndSwarmWorktreeTest(unittest.TestCase):
             with self.assertRaises(ValueError):
                 mod.load_stage_checkpoint(bad_cp, "cloud-cpu")
             bad_cp.write_text(
-                json.dumps({"stage_name": "s", "runtime_profile": "rog-gpu", "completed_steps": [], "exit_code": 130.0}),
+                json.dumps({"stage_name": "s", "runtime_profile": "workstation-gpu", "completed_steps": [], "exit_code": 130.0}),
                 "utf-8",
             )
             with self.assertRaises(ValueError):

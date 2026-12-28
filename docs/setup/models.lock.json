@@ -70,9 +70,9 @@
    "verification": "verified",
    "verified_at": "2026-12-12",
    "verified_by": "Shorts Director (measured)",
-   "verified_on": "rog-g14-ga401qm (RTX 3060 Laptop 6 GB, Linux Mint 22.3)",
+   "verified_on": "linux-gpu-workstation (RTX 3060 Laptop 6 GB, Linux Mint 22.3)",
    "evidence": "shared/house-standards.json#asr; references/house/agy-anime-lessons.md",
-   "note": "int8_float16 peak 2743 MiB measured on the ROG"
+   "note": "int8_float16 peak 2743 MiB measured on the GPU workstation"
   },
   {
    "id": "faster-whisper-medium",
@@ -232,7 +232,7 @@
    "verification": "verified",
    "verified_at": "2026-12-12",
    "verified_by": "Shorts Director (measured)",
-   "verified_on": "rog-g14-ga401qm (RTX 3060 Laptop 6 GB, Linux Mint 22.3)",
+   "verified_on": "linux-gpu-workstation (RTX 3060 Laptop 6 GB, Linux Mint 22.3)",
    "evidence": "references/house/agy-anime-lessons.md",
    "note": "Arabic CTC onsets median 23 ms vs Whisper 280 ms"
   },
@@ -310,7 +310,7 @@
    "verification": "verified",
    "verified_at": "2026-12-11",
    "verified_by": "Shorts Director (measured)",
-   "verified_on": "rog-g14-ga401qm (RTX 3060 Laptop 6 GB, Linux Mint 22.3)",
+   "verified_on": "linux-gpu-workstation (RTX 3060 Laptop 6 GB, Linux Mint 22.3)",
    "evidence": "references/house/revamp-quality-findings.md",
    "note": "BiRefNet fp16 1024 px 150 frames: 51.9 s, edge shimmer 6.82; ViTMatte refine"
   },
@@ -367,7 +367,7 @@
    "verification": "verified",
    "verified_at": "2026-12-11",
    "verified_by": "Shorts Director (measured)",
-   "verified_on": "rog-g14-ga401qm (RTX 3060 Laptop 6 GB, Linux Mint 22.3)",
+   "verified_on": "linux-gpu-workstation (RTX 3060 Laptop 6 GB, Linux Mint 22.3)",
    "evidence": "references/house/revamp-quality-findings.md",
    "note": "BiRefNet fp16 1024 px 150 frames: 51.9 s, edge shimmer 6.82; ViTMatte refine"
   },
@@ -455,9 +455,9 @@
    "size": 2998584368,
    "verification": "verified",
    "verified_at": "2026-12-12",
-   "verified_by": "the owner (blind ear picks) + Course Producer (ROG acceptance)",
-   "verified_on": "rog-g14-ga401qm (RTX 3060 Laptop 6 GB, Linux Mint 22.3)",
-   "evidence": "skills/tts-voice-clone-ab-tuning/references/chatterbox-nano-default-voice.md; owner blind ear picks 2026-12-11 and ROG acceptance run 2026-12-12 (-14.0 LUFS, -1.7 dBTP, parity corr 0.99999999) recorded in the ROG install README (~/ai/voice/english-dub-chain/README.md, not in this repo)"
+   "verified_by": "the owner (blind ear picks) + Course Producer (workstation acceptance)",
+   "verified_on": "linux-gpu-workstation (RTX 3060 Laptop 6 GB, Linux Mint 22.3)",
+   "evidence": "skills/tts-voice-clone-ab-tuning/references/chatterbox-nano-default-voice.md; owner blind ear picks 2026-12-11 and workstation acceptance run 2026-12-12 (-14.0 LUFS, -1.7 dBTP, parity corr 0.99999999) recorded in the GPU workstation install README (~/ai/voice/english-dub-chain/README.md, not in this repo)"
   },
   {
    "id": "ecapa-voxceleb",
@@ -649,8 +649,8 @@
    ],
    "verification": "verified",
    "verified_at": "2026-12-12",
-   "verified_by": "the owner (blind ear picks) + Course Producer (ROG acceptance)",
-   "verified_on": "rog-g14-ga401qm (RTX 3060 Laptop 6 GB, Linux Mint 22.3)",
+   "verified_by": "the owner (blind ear picks) + Course Producer (workstation acceptance)",
+   "verified_on": "linux-gpu-workstation (RTX 3060 Laptop 6 GB, Linux Mint 22.3)",
    "evidence": "references/house/revamp-quality-findings.md; skills/tts-voice-clone-ab-tuning/references/chatterbox-nano-default-voice.md",
    "note": "DFN3 --pf -a 24 measured and approved by ear"
   },
@@ -690,9 +690,9 @@
    "unzip": true,
    "verification": "verified",
    "verified_at": "2026-12-12",
-   "verified_by": "the owner (blind ear picks) + Course Producer (ROG acceptance)",
-   "verified_on": "rog-g14-ga401qm (RTX 3060 Laptop 6 GB, Linux Mint 22.3)",
-   "evidence": "skills/tts-voice-clone-ab-tuning/references/chatterbox-nano-default-voice.md; owner blind ear picks 2026-12-11 and ROG acceptance run 2026-12-12 (-14.0 LUFS, -1.7 dBTP, parity corr 0.99999999) recorded in the ROG install README (~/ai/voice/english-dub-chain/README.md, not in this repo)",
+   "verified_by": "the owner (blind ear picks) + Course Producer (workstation acceptance)",
+   "verified_on": "linux-gpu-workstation (RTX 3060 Laptop 6 GB, Linux Mint 22.3)",
+   "evidence": "skills/tts-voice-clone-ab-tuning/references/chatterbox-nano-default-voice.md; owner blind ear picks 2026-12-11 and workstation acceptance run 2026-12-12 (-14.0 LUFS, -1.7 dBTP, parity corr 0.99999999) recorded in the GPU workstation install README (~/ai/voice/english-dub-chain/README.md, not in this repo)",
    "note": "model_120.ckpt.best matches the approved J mix"
   },
   {
@@ -777,7 +777,7 @@
    "verification": "verified",
    "verified_at": "2026-12-12",
    "verified_by": "Shorts Director (measured)",
-   "verified_on": "rog-g14-ga401qm (RTX 3060 Laptop 6 GB, Linux Mint 22.3)",
+   "verified_on": "linux-gpu-workstation (RTX 3060 Laptop 6 GB, Linux Mint 22.3)",
    "evidence": "references/house/agy-anime-lessons.md",
    "note": "English CTC onsets median 42 ms"
   },
@@ -931,10 +931,10 @@
    "size": 1621665983,
    "verification": "unverified",
    "verified_at": "2026-12-14",
-   "verified_by": "Course Producer (sha256 of the ROG cache copy)",
-   "verified_on": "ROG (Linux Mint, CPU)",
+   "verified_by": "Course Producer (sha256 of the GPU workstation cache copy)",
+   "verified_on": "workstation (Linux Mint, CPU)",
    "evidence": "pinned-from-huggingface-2026-12-14",
-   "note": "Used for the whole-file check of the ChaosEngine announcement; a CPU run of this model was ended by earlyoom once on 2026-12-14 while memory was tight, so prefer faster-whisper-small for smoke checks. sha256 computed read-only on the ROG cache on 2026-12-14; not yet compared with the upstream file hashes"
+   "note": "Used for the whole-file check of the ChaosEngine announcement; a CPU run of this model was ended by earlyoom once on 2026-12-14 while memory was tight, so prefer faster-whisper-small for smoke checks. sha256 computed read-only on the GPU workstation cache on 2026-12-14; not yet compared with the upstream file hashes"
   },
   {
    "id": "fastdvdnet",
@@ -1066,7 +1066,7 @@
    "verification": "verified",
    "verified_at": "2026-12-21",
    "verified_by": "ChaosEngine (SHA-256 fetch + GPU neural-cc0 measurement)",
-   "verified_on": "rog-g14-ga401qm",
+   "verified_on": "linux-gpu-workstation",
    "evidence": "docs/setup/ab-evidence/neural-cc0-2026-12-21.md",
    "note": "Dataset-clean CC0-1.0 optional extras model (#175). 2026-12-21 GPU run: 30 frames, 100.424 s, peak 1269.9 MiB, mean PSNR vs bicubic 25.681 dB. Default --upscale-retro stays off.",
    "revision": "4x-PBRify_UpscalerDAT2_V1"

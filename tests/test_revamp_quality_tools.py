@@ -375,7 +375,7 @@ class RevampQualityTools(unittest.TestCase):
         import asr_profile
         self.assertEqual(asr_profile.pick(cuda=True, free_mib=6000, total_mib=6144), {"model": "large-v3", "compute_type": "int8_float16", "device": "cuda"})
         from unittest import mock
-        # host-independent: pretend there is no nvidia-smi and no gpu-watch snapshot (a ROG has both; CI has neither)
+        # host-independent: pretend there is no nvidia-smi and no gpu-watch snapshot (a workstation has both; CI has neither)
         with mock.patch.object(asr_profile.gpusched, "read_snapshot", return_value=None), \
                 mock.patch.object(asr_profile.subprocess, "run", side_effect=FileNotFoundError("nvidia-smi")):
             self.assertEqual(asr_profile.pick(cuda=True)["device"], "cpu")   # no nvidia-smi: unknown free VRAM -> CPU

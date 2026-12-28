@@ -2,7 +2,7 @@
 """Clean-Room Analytical Damped-Spring, Closed-Path Morph & PCM Peak Extractor (MDS-CUT-E1).
 
 Replaces proprietary/copyleft or unmaintained npm utilities in ChaosCut (AutomatestHQ/chaos-cut)
-with deterministic, pure-stdlib Python primitives maintaining ROG GPU & Cloud-VM CPU parity:
+with deterministic, pure-stdlib Python primitives maintaining workstation GPU & Cloud-VM CPU parity:
   1. Velocity-continuous analytical harmonic oscillator (under/critically/over-damped) retargeting
      (clean-room math replacing greensock/GSAP Webflow license & motiondivision/motion runtime dep).
   2. Arc-length closed-polygon resampling + winding-safe minimum-L2-rotation alignment

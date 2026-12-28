@@ -3,12 +3,12 @@
 """Deterministic Two-Lane CPU+GPU Episode Pack DAG Runner (`produce_unified_episode.py run-pack`, ChaosCut v4.2).
 
 Serializes multi-episode workstation runs via a global `fcntl.flock` queue lock
-(`~/.cache/chaos-cut/episode_queue.lock`) so 11-episode batch loops on the ROG Zephyrus G14
+(`~/.cache/chaos-cut/episode_queue.lock`) so 11-episode batch loops on the Linux GPU workstation
 execute cleanly with zero GPU contention (strictly 1 GPU model in VRAM at a time, `nice -n 10`,
-`<= 7` threads, `<= 4,740 MiB` VRAM ceiling, `rog_preflight.py` thermal guard).
+`<= 7` threads, `<= 4,740 MiB` VRAM ceiling, `workstation_preflight.py` thermal guard).
 
 DAG Structure:
-  - Stage 0 (`preflight_and_unpack`): Extract `.zip` or stage pack directory -> `validate_episode_pack_completeness` -> `rog_preflight`.
+  - Stage 0 (`preflight_and_unpack`): Extract `.zip` or stage pack directory -> `validate_episode_pack_completeness` -> `workstation_preflight`.
   - Lane A (`audio_and_alignment_lane`): Studio `v1_voice_edit` dereverb (`--studio`, WPE off by default per 02b #162) -> CTC/ASR word alignment -> dynamic vocal-pocket BGM bus (`--voice-ref`).
   - Lane B (`gpu_video_lane`, strictly 1 GPU model at a time):
       `face_boxes.py` (cached `work/source_face_boxes.json`) ->
@@ -65,7 +65,7 @@ def build_presenter_4node_grade_vf() -> str:
 
 
 class EpisodeQueueLock:
-    """Process-wide exclusive `flock` serializing multi-episode `run-pack` invocations on shared ROG hardware."""
+    """Process-wide exclusive `flock` serializing multi-episode `run-pack` invocations on shared workstation hardware."""
 
     def __init__(self, lock_path: Path = DEFAULT_QUEUE_LOCK, non_blocking: bool = False) -> None:
         self.lock_path = Path(lock_path)
@@ -268,7 +268,7 @@ def build_dag_spec(
         "lanes": {
             "preflight": [
                 {"id": "validate_pack", "script": str(SCRIPT_DIR / "validate_episode_pack_completeness.py")},
-                {"id": "rog_preflight", "script": str(SCRIPT_DIR / "rog_preflight.py")},
+                {"id": "workstation_preflight", "script": str(SCRIPT_DIR / "workstation_preflight.py")},
             ],
             "lane_a_audio_cpu": [
                 {
@@ -399,7 +399,7 @@ def run_episode_pack(
     birefnet_batch: int = 4,
     birefnet_stride: int = 1,
     comp_id: str = "Short",
-    skip_rog_preflight: bool = False,
+    skip_workstation_preflight: bool = False,
     allow_cpu_fallback: bool = False,
     dry_run: bool = False,
     retro_yaml: Path | None = None,
@@ -444,10 +444,10 @@ def run_episode_pack(
                 "durationSec": round(time.monotonic() - t0, 3),
             }
 
-        if not skip_rog_preflight:
-            subprocess.run([sys.executable, str(SCRIPT_DIR / "rog_preflight.py")], check=True, timeout=120)
+        if not skip_workstation_preflight:
+            subprocess.run([sys.executable, str(SCRIPT_DIR / "workstation_preflight.py")], check=True, timeout=120)
         else:
-            print("WARN [NON-DELIVERABLE]: skip_rog_preflight=True bypassed rog_preflight.py", file=sys.stderr)
+            print("WARN [NON-DELIVERABLE]: skip_workstation_preflight=True bypassed workstation_preflight.py", file=sys.stderr)
 
         if discovered_raw is None or not discovered_raw.is_file():
             raise FileNotFoundError(
@@ -563,7 +563,7 @@ def run_episode_pack(
                 gpusched_lease_id=gpusched_lease_id,
                 t0=t0,
             )
-            _rep["non_deliverable_rog_preflight_skipped"] = bool(skip_rog_preflight)
+            _rep["non_deliverable_workstation_preflight_skipped"] = bool(skip_workstation_preflight)
             return _rep
 
 

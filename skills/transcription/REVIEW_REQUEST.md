@@ -56,7 +56,7 @@ Not re-run: the orchestrator's 43-mutant harness (it is in his scratch folder); 
 ## Test evidence
 - Full suite, `python3 -m unittest discover -s tests`, run on the tree of the fix commit: **298 tests, OK, 3 skipped** (the two optional smoke tests and the older skip). Round 1 was 245 tests with 1 FAIL (the box-path test), not "245 OK". Skill tests: 102 in `tests/test_transcription.py` (49 before). Logs under `.chaos-engine-state/logs/`: `transcription-r2-full-tests.log` (first run, 2 FAIL, both the box path in this file), `transcription-r3-final-tests.log` (the 298).
 - Optional real-model smoke (`VP_ASR_SMOKE=1`, passes `--allow-unpinned`): tone mode (wiring) and real-clip mode (`VP_ASR_SMOKE_AUDIO=<local clip>`: nonzero words and `asr_qa.py` exit 0) both ran OK on the cloud box in round 2 (no GPU, faster-whisper 1.2.1, ctranslate2 4.8.4, CPU, `small`, a 20 s real Arabic clip, 12 s; log `transcription-r3-smoke.log`). With the engine check this box cannot produce a delivered transcription: ctranslate2 4.8.4 is not the pin.
-- NOT verified: a real large-v3 run on the ROG GPU through the gate and the pinned engine; the model downloads (hashes came from the Hugging Face API and from hashing the files once); the real watcher on a machine with a GPU (only the no-GPU answer was seen); the new WER/CER/deviation limits (first guesses, `asr.qa.unmeasured`).
+- NOT verified: a real large-v3 run on the GPU workstation GPU through the gate and the pinned engine; the model downloads (hashes came from the Hugging Face API and from hashing the files once); the real watcher on a machine with a GPU (only the no-GPU answer was seen); the new WER/CER/deviation limits (first guesses, `asr.qa.unmeasured`).
 
 ## What the skill contains (unchanged layout)
 `skills/transcription/{SKILL.md, MANIFEST-ENTRY.md, INSTALL.md, models.lock.json, qa.yaml}`, `scripts/{transcribe, gpu_gate, normalize_words, asr_qa, words_schema, fetch_asr_models}.py`, `references/`, `templates/`; house keys under `asr` in `shared/house-standards.json`; fixes to `spoken_vs_script.py` and `ctc_align.py`; card `captions-ar-en`, router row, README test list. Not touched: `asr_profile.py`, `transcribe_words.py`, the vp-revamp clone, the skill-tree, setup and watcher branches.
@@ -82,6 +82,6 @@ Not re-run: the orchestrator's 43-mutant harness (it is in his scratch folder); 
 ## Open decisions for the owner
 1. Retire the legacy auto-CPU path (`transcribe_words.py` + `asr_profile.py`) or keep it for old episodes? Recommended: keep until the next episode, then make it a thin wrapper over this skill.
 2. `anime-portrait-talking-rig/scripts/words.py` (CPU float32, `small.en`) bypasses the GPU gate. Move it to the gate?
-3. CTC alignment needs torch, torchaudio and transformers, which no lock file pins. Pin them in the setup branch once versions are measured on the ROG.
+3. CTC alignment needs torch, torchaudio and transformers, which no lock file pins. Pin them in the setup branch once versions are measured on the GPU workstation.
 4. Merge the ASR entries of `models.lock.json` into the setup branch's lock when that lands, or keep this skill-local lock (the setup branch already scans skill-local locks).
 (Decision 3 of round 1, the `asr.alignment` wording, and decision 6, the watcher CLI, are closed.)

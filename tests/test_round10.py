@@ -52,7 +52,7 @@ class HouseKeysRound10(unittest.TestCase):
             txt = (ROOT / f).read_text(encoding="utf-8")
             self.assertTrue("rate-cap" in txt or "final-encode-args" in txt, f)
         self.assertIn("-maxrate", hs.resolve_final_encode_args(30, allow_cpu_fallback=True, force_cpu=True))
-        for f in ("shared/scripts/rog_digital_twin_runner.py", "shared/scripts/produce_unified_episode.py"):
+        for f in ("shared/scripts/digital_twin_runner.py", "shared/scripts/produce_unified_episode.py"):
             self.assertIn("encode_rate_cap", (ROOT / f).read_text(encoding="utf-8"), f)
 
     def test_qa_gate_runs_the_new_checks(self) -> None:

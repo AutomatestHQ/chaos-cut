@@ -1,13 +1,13 @@
 """Fan and power controllers plus the governor that drives them from the watcher loop.
 Controllers come from the device profile (kind fans-during-jobs / powerprofilesctl / asusctl / none); kind none means "report and skip",
 never an error, so the watcher runs on machines without any fan or power control.
-Governor policy (numbers in rog.watch.fan and rog.watch.power):
+Governor policy (numbers in workstation.watch.fan and workstation.watch.power):
 - A lease that loads the machine (GPU, split, or a CPU lease that is not thermal_cost low) starts governing: the original
   power profile is recorded once, the profile goes to power.gpu_job_profile, fans go to render (on AC only; never on battery).
 - hottest >= fan.full_at_c -> full speed; back to render only below full_at_c - fan.hysteresis_c.
 - No loading lease for fan.idle_hold_s AND hottest <= fan.relax_below_c -> stock fans and the original profile restored.
 - Profiles listed in power.never_auto are never set automatically. balanced replaces gpu_job_profile only when the measured
-  render-preset peak (rog.fan_measured.render_peak_c) exists and is <= power.balanced_peak_c_max.
+  render-preset peak (workstation.fan_measured.render_peak_c) exists and is <= power.balanced_peak_c_max.
 - The daemon restores on SIGTERM. fans-during-jobs's own root dead-man restores stock if everything dies."""
 from __future__ import annotations
 
@@ -64,7 +64,7 @@ class PowerCtl:
     def set(self, profile: str, restore: bool = False):
         """restore=True puts back the owner's own original profile, which may be one the governor never picks itself."""
         if not restore and profile in house.watch("power.never_auto", self.data):
-            return False, f"refused: {profile} is never set automatically (rog.watch.power.never_auto)"
+            return False, f"refused: {profile} is never set automatically (workstation.watch.power.never_auto)"
         if self.kind == "powerprofilesctl":
             return _run(["powerprofilesctl", "set", profile], self.run)
         if self.kind == "asusctl":
@@ -94,7 +94,7 @@ class Governor:
 
     def _target_profile(self):
         P = lambda k: house.watch("power." + k, self.data)  # noqa: E731
-        peak = house.get("rog.fan_measured.render_peak_c", default=-1, data=self.data)
+        peak = house.get("workstation.fan_measured.render_peak_c", default=-1, data=self.data)
         if 0 <= peak <= P("balanced_peak_c_max"):
             return "balanced"
         return P("gpu_job_profile")

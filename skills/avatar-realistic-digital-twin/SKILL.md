@@ -17,21 +17,21 @@ description: Use when real presenter footage or a photoreal still must speak new
 
 ## Inputs
 - Real presenter plates (8 to 12 loops of 10 to 15 s) or one front-facing photo; the voice WAV (for Automatest course work: the fallback clone "V" (the default English dub voice is Chatterbox Nano), passed as `--tts precomputed-wav`).
-- The owner's yes for this route and for GPU time on the ROG.
+- The owner's yes for this route and for GPU time on the GPU workstation.
 
 ## Outputs
 - A lip-synced MP4 per plate plus the per-pass VRAM log; a blind side-by-side against the original for the owner.
 
 ## Steps
 1. Get the owner's explicit choice of this route; record it in the episode notes.
-2. Licence audit: `python3 shared/scripts/rog_digital_twin_runner.py audit-licenses musetalk-1.5 ditto-talkinghead-mediapipe` (stock InsightFace stays blocked; use `shared/scripts/mediapipe_insightface_swap.py`).
-3. Bake 12-stage studio plates once: `rog_digital_twin_runner.py bake-plates ... --dry-run` first, then without `--dry-run`. MuseTalk latent caching stays off by default (`skills/avatar-realistic-musetalk-rejected`); pass `--include-musetalk-latents` only with explicit owner re-approval.
-4. Plan the 4 passes: `rog_digital_twin_runner.py run-twin --mode musetalk|ditto --source ... --script-text ... --voice-ref ... --out ... --tts precomputed-wav --dry-run`. Read the printed plan. Note: `--mode musetalk` is not live (MuseTalk off until the owner decides) and exits 2 unless `--owner-override` is passed with the owner's explicit yes; use `--mode ditto` (not for anime characters, owner 2026-12-12).
-5. Run each pass in its own process inside a ROG GPU session (`skills/rog-gpu-session`): one model at a time, measured peak under the 4768 MiB gate.
+2. Licence audit: `python3 shared/scripts/digital_twin_runner.py audit-licenses musetalk-1.5 ditto-talkinghead-mediapipe` (stock InsightFace stays blocked; use `shared/scripts/mediapipe_insightface_swap.py`).
+3. Bake 12-stage studio plates once: `digital_twin_runner.py bake-plates ... --dry-run` first, then without `--dry-run`. MuseTalk latent caching stays off by default (`skills/avatar-realistic-musetalk-rejected`); pass `--include-musetalk-latents` only with explicit owner re-approval.
+4. Plan the 4 passes: `digital_twin_runner.py run-twin --mode musetalk|ditto --source ... --script-text ... --voice-ref ... --out ... --tts precomputed-wav --dry-run`. Read the printed plan. Note: `--mode musetalk` is not live (MuseTalk off until the owner decides) and exits 2 unless `--owner-override` is passed with the owner's explicit yes; use `--mode ditto` (not for anime characters, owner 2026-12-12).
+5. Run each pass in its own process inside a workstation GPU session (`skills/workstation-gpu-session`): one model at a time, measured peak under the 4768 MiB gate.
 6. QA on 2x mouth crops (bilabial closure, teeth, jaw seam) and show the owner a blind A/B against the untouched plate. The owner's ear and eye decide.
 
 ## Detail references
-`references/digital-twin-cinema-and-presets.md`, `references/rog-workstation-preflight-and-twin-bootstrap.md`, `skills/presenter-plate-cleanup/references/digital-twin-lipsync-and-cinema-optics.md`, `references/commercial-license-matrix.md`, `skills/avatar-realistic-musetalk-rejected`.
+`references/digital-twin-cinema-and-presets.md`, `references/workstation-preflight-and-twin-bootstrap.md`, `skills/presenter-plate-cleanup/references/digital-twin-lipsync-and-cinema-optics.md`, `references/commercial-license-matrix.md`, `skills/avatar-realistic-musetalk-rejected`.
 
 ## The three avatar families
 | Family | Skill | Use for |

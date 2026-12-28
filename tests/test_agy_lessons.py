@@ -39,12 +39,12 @@ def run(*args, **kw):
 class TestHouseKeysAndCards(unittest.TestCase):
     def test_new_keys_exist_and_have_owners(self):
         for path in ("captions.text_source", "captions.forced_alignment.ar", "captions.sync.pause_min_ms", "bgm.long_dialogue.under_voice_lu",
-                     "rog.thermal.pause_c", "encode.rawvideo_pipe.reader", "qa_review.preview_stills.gate", "motion.seamless_loop.phase",
+                     "workstation.thermal.pause_c", "encode.rawvideo_pipe.reader", "qa_review.preview_stills.gate", "motion.seamless_loop.phase",
                      "motion.loop_seam_max_ratio", "anime.cue_coverage_pct_min"):
             node = HOUSE
             for part in path.split("."):
                 node = node[part]
-        t = HOUSE["rog"]["thermal"]
+        t = HOUSE["workstation"]["thermal"]
         self.assertGreater(t["abort_c"], t["pause_c"]); self.assertGreater(t["pause_c"], t["resume_c"]); self.assertLess(t["abort_c"], 95)
         self.assertTrue((ROOT / "cards/aspects/character-animation.md").is_file())
 
@@ -221,7 +221,7 @@ class TestThermalGuard(unittest.TestCase):
         shutil.rmtree(d, ignore_errors=True)
 
     def test_pause_whole_tree_then_resume(self):
-        t = HOUSE["rog"]["thermal"]
+        t = HOUSE["workstation"]["thermal"]
         job, w, seen, d = self._run([60, t["pause_c"] + 1, t["resume_c"] - 1])
         try:
             self.assertEqual(seen[0], seen[1], "worker child kept running while hot (only the launcher was stopped?)")
@@ -230,7 +230,7 @@ class TestThermalGuard(unittest.TestCase):
             self._cleanup(job, w, d)
 
     def test_abort_kills_the_tree(self):
-        t = HOUSE["rog"]["thermal"]
+        t = HOUSE["workstation"]["thermal"]
         job, w, seen, d = self._run([60, t["abort_c"] + 1])
         try:
             self.assertEqual(w.wait(timeout=10), 95)

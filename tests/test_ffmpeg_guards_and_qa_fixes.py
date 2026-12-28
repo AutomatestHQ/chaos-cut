@@ -603,7 +603,7 @@ class TestDirective3CodecDefaultsAndNostdin(unittest.TestCase):
             "shared/scripts/trim_clean_broll_no_logos.py",
             "shared/scripts/stream_matte.py",
             "shared/scripts/podcast_voice_isolator.py",
-            "shared/scripts/rog_digital_twin_runner.py",
+            "shared/scripts/digital_twin_runner.py",
             "skills/temporal-denoise/scripts/character_video_denoise.py",
         )
         for rel in scripts:

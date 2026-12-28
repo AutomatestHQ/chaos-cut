@@ -28,7 +28,7 @@ def _fact(
     fact_id: str,
     node_type: str = "cut:StageChange",
     stage: str = "studio-dereverb",
-    compute_profile: str = "rog-native-gpu",
+    compute_profile: str = "workstation-native-gpu",
     occurred_ms: int = 1000,
     ingested_ms: int = 1100,
     available_ms: int = 1200,
@@ -163,7 +163,7 @@ class TestRenderPipelineOntologyRca(unittest.TestCase):
                 "sig_lufs",
                 node_type="cut:QaSignal",
                 stage="loudness-master",
-                compute_profile="rog-native-gpu",
+                compute_profile="workstation-native-gpu",
                 occurred_ms=t0 - 3_600_000,
                 ingested_ms=t0 - 3_500_000,
                 available_ms=t0 - 3_400_000,
@@ -186,7 +186,7 @@ class TestRenderPipelineOntologyRca(unittest.TestCase):
                 occurred_ms=t0 - 120_000,
                 ingested_ms=t0 - 100_000,
                 available_ms=t0 - 90_000,
-                summary="Failover from rog-native-gpu to cloud-vm-cpu",
+                summary="Failover from workstation-native-gpu to cloud-vm-cpu",
             )
         )
         report = g.analyze_qa_failure(
@@ -207,7 +207,7 @@ class TestRenderPipelineOntologyRca(unittest.TestCase):
             verify_evidence_ids([{}], {"a"})  # type: ignore[list-item]
 
     def test_explainer_beats_bdi_isolation_xss_escape_and_contiguous_index(self) -> None:
-        self.assertIn("&lt;script&gt;", isolate_ltr_tokens('<script>"q" rog-native-gpu'))
+        self.assertIn("&lt;script&gt;", isolate_ltr_tokens('<script>"q" workstation-native-gpu'))
         self.assertIn("&quot;q&quot;", isolate_ltr_tokens('"q"'))
         self.assertEqual(isolate_ltr_tokens("100ms_delay"), '<bdi dir="ltr">100ms_delay</bdi>')
         self.assertEqual(isolate_ltr_tokens("5seconds"), "5seconds")
@@ -231,7 +231,7 @@ class TestRenderPipelineOntologyRca(unittest.TestCase):
                 occurred_ms=t0 - 60_000,
                 ingested_ms=t0 - 50_000,
                 available_ms=t0 - 40_000,
-                summary="تم تطبيق alimiter level=0 على rog-native-gpu",
+                summary="تم تطبيق alimiter level=0 على workstation-native-gpu",
             )
         )
         g.add_fact(
@@ -252,7 +252,7 @@ class TestRenderPipelineOntologyRca(unittest.TestCase):
         self.assertEqual([b["beat_index"] for b in beats], [0, 1])
         self.assertEqual(beats[0]["anchor_xy"], (540, 960))
         self.assertIn('<bdi dir="ltr">alimiter level=0</bdi>', beats[0]["text_html"])
-        self.assertIn('<bdi dir="ltr">rog-native-gpu</bdi>', beats[0]["text_html"])
+        self.assertIn('<bdi dir="ltr">workstation-native-gpu</bdi>', beats[0]["text_html"])
         self.assertIn('<bdi dir="ltr">z=40.0</bdi>', beats[1]["text_html"])
         with self.assertRaises(EvidenceLeakError):
             g.compile_explainer_beats(report, ["chg_1", "hallucinated_id"])

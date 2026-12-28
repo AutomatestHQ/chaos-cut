@@ -30,7 +30,7 @@ Owner approval pt175u (2026-12-13): set up earshot as a skill. Research and verd
 Base install only: no listening add-on, no torch, no model download (about 400 MB in its own uv venv). Pin: tag `v1.0.0`, commit `7a7f7c5c70d4a763a1eca4b3666af7c77e313f97` (also in `docs/setup/dependencies.json`, id `earshot`).
 
 ```bash
-# ROG: always through the queue (cpu lane), never directly
+# workstation: always through the queue (cpu lane), never directly
 gpusched submit --name earshot-install --device cpu --mem 1500 --threads 1 -- bash skills/earshot-sfx/scripts/install_earshot.sh
 # any other machine
 bash skills/earshot-sfx/scripts/install_earshot.sh          # ~/ai/tools/earshot/venv ; EARSHOT_HOME overrides the folder
@@ -41,7 +41,7 @@ uv pip install --no-cache --python ~/ai/tools/earshot/venv/bin/python "earshot @
 Smoke test (renders a whoosh, a click, an impact and a notification, then checks every WAV with the house checks and ffmpeg astats): `gpusched submit --name earshot-smoke --device cpu --mem 1500 --threads 2 -- bash skills/earshot-sfx/scripts/smoke_test.sh`. Remove it: [`ROLLBACK.md`](ROLLBACK.md). Upgrading the pin needs a passing A/B record first (repo hard rule on verified pins).
 
 ## List, search, render
-All through `scripts/earshot_sfx.py` (run it with the earshot venv python, or any python with numpy and soundfile; it finds the binary through `EARSHOT_BIN`, `EARSHOT_HOME` or `~/ai/tools/earshot`). On the ROG every render is a short cpu job: `gpusched submit --name sfx-<id> --device cpu --mem 1500 --threads 2 -- <command>`.
+All through `scripts/earshot_sfx.py` (run it with the earshot venv python, or any python with numpy and soundfile; it finds the binary through `EARSHOT_BIN`, `EARSHOT_HOME` or `~/ai/tools/earshot`). On the GPU workstation every render is a short cpu job: `gpusched submit --name sfx-<id> --device cpu --mem 1500 --threads 2 -- <command>`.
 
 ```bash
 S="$HOME/ai/tools/earshot/venv/bin/python skills/earshot-sfx/scripts/earshot_sfx.py"

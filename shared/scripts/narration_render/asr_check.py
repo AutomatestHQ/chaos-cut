@@ -3,11 +3,11 @@
 """ASR check of rendered takes against the script text (faster-whisper, temperature 0, beam 5).
 
 Audio is decoded by ffmpeg to 16 kHz float32 numpy (narr_common.load16) and handed to faster-whisper as an array. PyAV is NOT used
-for decoding: on the ROG the installed av version clashed with faster-whisper and broke file decoding (2026-12-13).
+for decoding: on the GPU workstation the installed av version clashed with faster-whisper and broke file decoding (2026-12-13).
 
 usage: asr_check.py --jobs jobs.json --set full --takes takes --out asr/round1.json --model PATH_OR_NAME
                     [--files F02_s1234.wav,F10_s2024.wav] [--device cpu|cuda] [--compute-type float32] [--threads 4] [--lexicon FILE]
-Run it with the ASR venv python (NARR_ASR_PYTHON; the ROG one has faster-whisper 1.2.1). Compute type: CPU float32 or GPU
+Run it with the ASR venv python (NARR_ASR_PYTHON; the GPU workstation one has faster-whisper 1.2.1). Compute type: CPU float32 or GPU
 int8_float16 are the repo's rule (see house key asr); CPU int8 is faster but can silently drop phrases, so treat an int8 miss as
 "listen again", not as proof. ASR screens takes; the owner's ear decides (skills/tts-voice-clone-ab-tuning).
 Output JSON: {take.wav: {chunk, wer, errors, words, hyp}}.

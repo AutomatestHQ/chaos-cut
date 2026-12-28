@@ -28,7 +28,7 @@ items:
     evidence: slot table
 - id: meaning-first-dub-localization.chain_as_approved
   title: English dub chain is the approved chain
-  description: Chatterbox Nano, room tone, DFN3 and house loudness, run through the shared ROG GPU-job helper.
+  description: Chatterbox Nano, room tone, DFN3 and house loudness, run through the shared workstation GPU-job helper.
   kind: manual
   severity: blocker
   stage: voice

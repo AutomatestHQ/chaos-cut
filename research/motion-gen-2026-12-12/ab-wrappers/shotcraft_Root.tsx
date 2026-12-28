@@ -1,4 +1,4 @@
-// Scratch wrapper used for the A/B (not a skill file). Sits next to a copy of video-shotcraft/demos (Apache-2.0) on the ROG.
+// Scratch wrapper used for the A/B (not a skill file). Sits next to a copy of video-shotcraft/demos (Apache-2.0) on the GPU workstation.
 // Wrapper (ours): Video ShotCraft's MarkerUnderlineTitle is a 1920x1080 composition; it is shown inside a 1080x1920 frame at 0.5625 scale (full width, letterboxed) so it can sit next to our vertical opener.
 import React from "react";
 import { AbsoluteFill, Composition } from "remotion";

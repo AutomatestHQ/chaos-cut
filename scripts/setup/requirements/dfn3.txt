@@ -1,4 +1,4 @@
-# DeepFilterNet3 Python venv (Python 3.11: deepfilterlib 0.5.6 has no cp312 wheel). Resolved freeze from the approved ROG install (2026-12-12).
+# DeepFilterNet3 Python venv (Python 3.11: deepfilterlib 0.5.6 has no cp312 wheel). Resolved freeze from the approved workstation install (2026-12-12).
 # Install: uv pip install --index-strategy unsafe-best-match --extra-index-url https://download.pytorch.org/whl/cpu -r scripts/setup/requirements/dfn3.txt
 appdirs==1.4.4
 certifi==2026.11.20

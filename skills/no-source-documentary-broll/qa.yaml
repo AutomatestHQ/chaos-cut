@@ -148,7 +148,7 @@ items:
     evidence: the licence log rows
 - id: no-source-documentary-broll.gpu_queue
   title: Test renders went through the watcher queue
-  description: Probe and draft renders ran as gpusched jobs on the ROG, one at a time, gpuwatch active, llama-coder off.
+  description: Probe and draft renders ran as gpusched jobs on the GPU workstation, one at a time, gpuwatch active, llama-coder off.
   kind: manual
   severity: major
   stage: render

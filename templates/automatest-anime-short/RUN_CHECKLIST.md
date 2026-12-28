@@ -14,7 +14,7 @@ Set once: `export VP=$PWD` (checkout), `EP=<episode workspace outside the repo>`
 
 ## 2. Voice
 - [ ] English chain: `skills/tts-voice-clone-ab-tuning` and `skills/tts-voice-clone-ab-tuning/SKILL.md`; TODO-link `skills/english-dub-chain`. Best of N takes: `skills/tts-best-of-n-take-selection`. Fit lines by rephrasing: `skills/meaning-first-dub-localization`.
-- [ ] GPU steps only inside a session: `skills/rog-gpu-session`, `skills/gpu-job-on-shared-workstation`, fan preset `skills/rog-fan-control`; llama-coder stays off; watch the temperature.
+- [ ] GPU steps only inside a session: `skills/workstation-gpu-session`, `skills/gpu-job-on-shared-workstation`, fan preset `skills/workstation-fan-control`; llama-coder stays off; watch the temperature.
 - [ ] Clean and level the voice: `skills/voice-cleanup-loudness`. Owner listens before the voice is called final (`skills/avatar-likeness-voice-acceptance`).
 - [ ] AI disclosure text drafted and the Perth watermark on.
 

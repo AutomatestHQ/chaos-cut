@@ -13,7 +13,7 @@
 - You only need loudness numbers: use `loudness-mastering`.
 
 
-Run it on every draft (cheap, shows problems early) and again on the final. Output goes in `renders/qa_<tag>/`. Related existing skills: `video-production` (storyboard gate, privacy rescan), `captions-subtitles`, `voice-qc`. `qa_gate.sh` computes `presenter_track.py` once (`alpha_track.json`), runs single-pass frame decode in `caption_contrast.py`/`text_alignment.py`, ROI dilation in `edge_halo.py`, bounded `QA_WORKERS<=3` ROG-safe parallelism with deterministic output ordering, and optional studio voice dereverb/SNR/lag gating (`VOICE_RAW` + `VOICE_STEM` -> `voiceqa.py --check-studio`).
+Run it on every draft (cheap, shows problems early) and again on the final. Output goes in `renders/qa_<tag>/`. Related existing skills: `video-production` (storyboard gate, privacy rescan), `captions-subtitles`, `voice-qc`. `qa_gate.sh` computes `presenter_track.py` once (`alpha_track.json`), runs single-pass frame decode in `caption_contrast.py`/`text_alignment.py`, ROI dilation in `edge_halo.py`, bounded `QA_WORKERS<=3` workstation-safe parallelism with deterministic output ordering, and optional studio voice dereverb/SNR/lag gating (`VOICE_RAW` + `VOICE_STEM` -> `voiceqa.py --check-studio`).
 
 ## 1 - Mechanical gate (exit 1 on any FAIL)
 ```bash

@@ -120,7 +120,7 @@ class TestEpisodeDagAudioWavAndStrictGpu(unittest.TestCase):
                     raw_take=raw_take,
                     lock_path=lock_file,
                     two_lane=False,
-                    skip_rog_preflight=True,
+                    skip_workstation_preflight=True,
                 )
 
             self.assertTrue(rep["ok"])
@@ -153,7 +153,7 @@ class TestEpisodeDagAudioWavAndStrictGpu(unittest.TestCase):
                     raw_take=raw2,
                     lock_path=lock_file,
                     two_lane=False,
-                    skip_rog_preflight=True,
+                    skip_workstation_preflight=True,
                 )
             expected_bus = str((root / "w2/pack/remotion/public/audio_bus_48k.wav").resolve())
             self.assertEqual(rep2["audioWav"], expected_bus)

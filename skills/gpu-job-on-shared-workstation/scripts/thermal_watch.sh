@@ -2,12 +2,12 @@
 # Watch CPU and GPU temperature while a job runs; pause (SIGSTOP) the WHOLE job above HOT_C and resume (SIGCONT) below COOL_C.
 # REVAMP: signals the job's process group (ffmpeg, torch workers and other children included), not only the parent PID,
 # and always resumes the job on exit so it is never left stopped.
-# Thresholds come from house keys rog.thermal.* (pause, resume, abort); env HOT_C / COOL_C / ABORT_C override (tests, owner tuning).
+# Thresholds come from house keys workstation.thermal.* (pause, resume, abort); env HOT_C / COOL_C / ABORT_C override (tests, owner tuning).
 # Above ABORT_C the whole job tree is killed (a hot laptop reboots at 95-96 C). `thermal_watch.sh --preflight` blocks until the box is below the pause point (exit 95 if already at the abort point).
 # Usage: thermal_watch.sh PID      (start the job with `setsid` so it has its own process group)
 set -u
 HS="$(dirname "$0")/../../../shared/scripts/house_standards.py"
-hk(){ python3 "$HS" get "rog.thermal.$1" 2>/dev/null; }
+hk(){ python3 "$HS" get "workstation.thermal.$1" 2>/dev/null; }
 ARG=${1:?pid or --preflight}; P=$ARG; HOT=${HOT_C:-$(hk pause_c)}; COOL=${COOL_C:-$(hk resume_c)}; ABORT=${ABORT_C:-$(hk abort_c)}; STOPPED=0
 PG=$(ps -o pgid= -p "$P" 2>/dev/null | tr -d ' '); MYPG=$(ps -o pgid= -p $$ | tr -d ' ')
 tree(){ local p=$1; echo "$p"; for c in $(pgrep -P "$p" 2>/dev/null); do tree "$c"; done; }

@@ -35,7 +35,7 @@ SKILLS = (
     "voice-clone-lora-training",
     "tts-best-of-n-take-selection",
     "tts-blind-ab-test",
-    "rog-gpu-session",
+    "workstation-gpu-session",
 )
 AVATAR_FAMILIES = ("avatar-realistic-digital-twin", "anime-portrait-talking-rig", "avatar-pixel-companion")
 

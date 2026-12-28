@@ -275,7 +275,7 @@ class TestProductionLoopStage3(unittest.TestCase):
             self.assertEqual(out["next_action"], "FIX_AND_RERENDER")
             self.assertEqual(out["abort_category"], "vram_or_thermal")
             self.assertIn("gpusched", out["operator_hint"])
-            self.assertIn("rog_preflight.py", out["operator_hint"])
+            self.assertIn("workstation_preflight.py", out["operator_hint"])
             cp_txt = Path(out["checkpoint_file"]).read_text(encoding="utf-8")
             self.assertIn("vram_or_thermal", cp_txt)
 
@@ -285,7 +285,7 @@ class TestProductionLoopStage3(unittest.TestCase):
             self.assertEqual(r2.returncode, 1)
             self.assertIsNone(json.loads(r2.stdout)["abort_category"])
 
-            # Verify rog_preflight.py errors[] list, operator boundary temp >= 89, overheating, fan failure, and non-matching words
+            # Verify workstation_preflight.py errors[] list, operator boundary temp >= 89, overheating, fan failure, and non-matching words
             for msg in ("temp >= 89 C on GPU", "CPU overheating", "fan failure detected", "gpuwatch paused job"):
                 pf_e = d / "pf_err.json"
                 pf_e.write_text(json.dumps({"ok": False, "errors": [msg]}), encoding="utf-8")

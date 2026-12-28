@@ -18,7 +18,7 @@
     "animation": "Anime characters, ambient backgrounds, pixel sprites",
     "avatars": "Realistic twin family and avatar acceptance",
     "qa": "Mechanical gates, review triage",
-    "hardware": "ROG GPU, thermal and fan management",
+    "hardware": "workstation GPU, thermal and fan management",
     "brands": "Brand playbooks and brand kits (retro, Automatest)",
     "delivery": "Drive hand-off and publish metadata preflight",
     "governance": "Provenance, licences, and the box-level governance skills"
@@ -481,7 +481,7 @@
         "avatar-pixel-companion",
         "avatar-realistic-musetalk-rejected",
         "presenter-plate-cleanup",
-        "rog-gpu-session"
+        "workstation-gpu-session"
       ],
       "brand_leaks": [
         "automatest-training"
@@ -491,7 +491,7 @@
       ],
       "uses_shared": [
         "shared/scripts/mediapipe_insightface_swap.py",
-        "shared/scripts/rog_digital_twin_runner.py"
+        "shared/scripts/digital_twin_runner.py"
       ],
       "files": 2,
       "scripts": 0,
@@ -594,7 +594,7 @@
         "anime-portrait-talking-rig",
         "avatar-realistic-digital-twin",
         "avatar-realistic-musetalk-rejected",
-        "rog-gpu-session"
+        "workstation-gpu-session"
       ],
       "brand_leaks": [],
       "uses_cards": [],
@@ -935,7 +935,7 @@
         "ROLLBACK"
       ],
       "depends_on": [
-        "rog-gpu-session"
+        "workstation-gpu-session"
       ],
       "brand_leaks": [],
       "uses_cards": [
@@ -943,7 +943,7 @@
       ],
       "uses_shared": [
         "shared/scripts/house_standards.py",
-        "shared/scripts/rog_digital_twin_runner.py"
+        "shared/scripts/digital_twin_runner.py"
       ],
       "files": 6,
       "scripts": 3,
@@ -1156,7 +1156,7 @@
         "matting-cutout"
       ],
       "uses_shared": [
-        "shared/scripts/rog_digital_twin_runner.py",
+        "shared/scripts/digital_twin_runner.py",
         "shared/scripts/stream_matte.py"
       ],
       "files": 5,
@@ -1350,9 +1350,9 @@
       }
     },
     {
-      "name": "rog-fan-control",
-      "path": "skills/rog-fan-control",
-      "target_path": "skills/hardware/rog-fan-control",
+      "name": "workstation-fan-control",
+      "path": "skills/workstation-fan-control",
+      "target_path": "skills/hardware/workstation-fan-control",
       "category": "hardware",
       "stages": [
         "x"
@@ -1361,7 +1361,7 @@
         "generic"
       ],
       "status": "stub-to-card",
-      "purpose": "Render fan curve and Balanced-profile handling on the ROG (stub; card holds rules)",
+      "purpose": "Render fan curve and Balanced-profile handling on the GPU workstation (stub; card holds rules)",
       "triggers": [
         "fans",
         "thermals",
@@ -1383,9 +1383,9 @@
       }
     },
     {
-      "name": "rog-gpu-session",
-      "path": "skills/rog-gpu-session",
-      "target_path": "skills/hardware/rog-gpu-session",
+      "name": "workstation-gpu-session",
+      "path": "skills/workstation-gpu-session",
+      "target_path": "skills/hardware/workstation-gpu-session",
       "category": "hardware",
       "stages": [
         "x"
@@ -1394,23 +1394,23 @@
         "generic"
       ],
       "status": "existing",
-      "purpose": "One GPU job on the ROG next to llama-coder: gate, run, restore, log",
+      "purpose": "One GPU job on the GPU workstation next to llama-coder: gate, run, restore, log",
       "triggers": [
-        "GPU job on ROG",
+        "GPU job on workstation",
         "TTS",
         "ASR",
         "upscale"
       ],
       "depends_on": [
         "gpu-job-on-shared-workstation",
-        "rog-fan-control"
+        "workstation-fan-control"
       ],
       "brand_leaks": [],
       "uses_cards": [
         "thermal-gpu-session"
       ],
       "uses_shared": [
-        "shared/scripts/00_bootstrap_rog_linux_mint.sh",
+        "shared/scripts/00_bootstrap_workstation_linux_mint.sh",
         "shared/scripts/gdrive_episode_lifecycle.py"
       ],
       "files": 2,
@@ -1734,7 +1734,7 @@
       ],
       "uses_cards": [],
       "uses_shared": [
-        "shared/scripts/rog_digital_twin_runner.py"
+        "shared/scripts/digital_twin_runner.py"
       ],
       "files": 10,
       "scripts": 4,
@@ -1874,7 +1874,7 @@
         "Qwen3-TTS"
       ],
       "depends_on": [
-        "rog-gpu-session",
+        "workstation-gpu-session",
         "tts-blind-ab-test",
         "tts-voice-clone-ab-tuning"
       ],
@@ -1983,7 +1983,7 @@
       "brands": [
         "automatest"
       ],
-      "purpose": "Approved English voice chain: Chatterbox Nano clone, room tone, DFN3, loudness, on the ROG GPU",
+      "purpose": "Approved English voice chain: Chatterbox Nano clone, room tone, DFN3, loudness, on the GPU workstation GPU",
       "triggers": [
         "English voice",
         "English dub",
@@ -2015,7 +2015,7 @@
       "intended_paths": "shared/scripts/text_layout.py; skills/video-qa-gate/scripts/text_alignment.py; references/house/text-alignment-symmetry.md"
     },
     {
-      "name": "rog-gpu-watch",
+      "name": "gpu-watch",
       "category": "hardware",
       "stages": [
         "x"
@@ -2023,15 +2023,15 @@
       "brands": [
         "generic"
       ],
-      "purpose": "GPU and thermal watcher and scheduler on the ROG: GPU first, CPU as a parallel lane, fans and power mode",
+      "purpose": "GPU and thermal watcher and scheduler on the GPU workstation: GPU first, CPU as a parallel lane, fans and power mode",
       "triggers": [
         "schedule GPU jobs",
         "thermal watch",
         "CPU lane"
       ],
       "status": "pending-TODO-link",
-      "branch": "ChaosEngine/rog-gpu-watch",
-      "intended_paths": "skills/rog-gpu-watch/SKILL.md"
+      "branch": "ChaosEngine/gpu-watch",
+      "intended_paths": "skills/gpu-watch/SKILL.md"
     },
     {
       "name": "pixel-sprite-motion-rule",
@@ -2292,11 +2292,11 @@
       "path": "cards/aspects/thermal-gpu-session.md",
       "kind": "aspects",
       "owns": [
-        "rog"
+        "workstation"
       ],
       "links_skills": [
         "gpu-job-on-shared-workstation",
-        "rog-fan-control"
+        "workstation-fan-control"
       ]
     },
     {

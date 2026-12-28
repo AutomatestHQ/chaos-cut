@@ -6,7 +6,7 @@ description: Use when fine-tuning a local TTS model into a single-speaker LoRA a
 
 ## Inputs
 - The speaker's own clean recordings in the target language (about 2 min worked; more expressive speech is the next lever), the script they read.
-- Qwen3-TTS 1.7B (Apache-2.0) + PEFT (Apache-2.0); a ROG GPU session (`skills/rog-gpu-session`).
+- Qwen3-TTS 1.7B (Apache-2.0) + PEFT (Apache-2.0); a workstation GPU session (`skills/workstation-gpu-session`).
 
 ## Outputs
 - An adapter per epoch, a training log, the chosen epoch with its evidence, a frozen preset JSON (`skills/tts-voice-clone-ab-tuning/templates/preset.example.json`).
@@ -27,5 +27,5 @@ Owner's fallback course voice (V; the default is Chatterbox Nano since 2026-12-1
 Shared invariants for every mode: [references/house/standard-way-of-working.md](../../references/house/standard-way-of-working.md). House numbers: [shared/house-standards.json](../../shared/house-standards.json).
 
 ## Bilingual & Dialect Code-Switched Training (3-Architecture 6 GB Playbook)
-- Full empirical playbook (`4.0-11.5 s` silence-snapped clauses, dual-ASR bilingual transcript hygiene, 3 commercial-safe architectures within `rog.vram.peak_ceiling_gb` derived guard, Gate-0 sanity checks, and the 11-pair blind King-of-the-Hill tournament): [references/bilingual-3arch-training-and-tournament.md](references/bilingual-3arch-training-and-tournament.md).
+- Full empirical playbook (`4.0-11.5 s` silence-snapped clauses, dual-ASR bilingual transcript hygiene, 3 commercial-safe architectures within `workstation.vram.peak_ceiling_gb` derived guard, Gate-0 sanity checks, and the 11-pair blind King-of-the-Hill tournament): [references/bilingual-3arch-training-and-tournament.md](references/bilingual-3arch-training-and-tournament.md).
 - Clause & transcript validator: `python3 skills/voice-clone-lora-training/scripts/curate_bilingual_corpus.py --help`.

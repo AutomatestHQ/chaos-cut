@@ -22,7 +22,7 @@ BANNED_CHAOS_HEX: frozenset[str] = frozenset({"#005596"})
 WATERMARK_KEYWORDS: tuple[str, ...] = (
     "tiktok watermark", "capcut watermark", "shutterstock", "getty images", "istockphoto", "unlicensed logo",
 )
-VALID_RENDER_BACKENDS: frozenset[str] = frozenset({"ROG_NATIVE_GPU", "CLOUD_VM_CPU_FAILOVER"})
+VALID_RENDER_BACKENDS: frozenset[str] = frozenset({"WORKSTATION_NATIVE_GPU", "CLOUD_VM_CPU_FAILOVER"})
 TARGET_LUFS = float(house_standards.get("loudness.integrated_lufs"))
 TARGET_LUFS_TOL = float(house_standards.get("qa_thresholds.loudness_tol_lu"))
 TARGET_DBTP = float(house_standards.get("loudness.true_peak_max_dbtp"))

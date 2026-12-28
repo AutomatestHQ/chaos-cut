@@ -80,7 +80,7 @@ class GpuGate(unittest.TestCase):
         self.assertEqual((d["decision"], d["source"]), ("hold", "builtin")); self.assertIn("VRAM", d["reason"]); self.assertGreater(d["retry_after_s"], 0)
 
     def test_builtin_hold_when_hot(self):
-        d = gpu_gate.builtin_gate(smi(5500, 6144, 70), cpu_temp=lambda: house_standards.get("rog.thermal.pause_c") + 1.0)
+        d = gpu_gate.builtin_gate(smi(5500, 6144, 70), cpu_temp=lambda: house_standards.get("workstation.thermal.pause_c") + 1.0)
         self.assertEqual(d["decision"], "hold"); self.assertIn("hot", d["reason"])
 
     def test_missing_nvidia_smi_is_no_gpu_never_cpu(self):
@@ -139,7 +139,7 @@ class GpuGate(unittest.TestCase):
         self.assertEqual(gpu_gate.find_watcher({"VP_GPU_WATCH_CMD": "python3 /x/gate.py"}, ROOT), ["python3", "/x/gate.py"])
         self.assertIsNone(gpu_gate.find_watcher({}, ROOT / "no-such-dir"))
         with tempfile.TemporaryDirectory() as t:
-            p = Path(t) / "skills/rog-gpu-watch/scripts"; p.mkdir(parents=True); (p / "gate.py").write_text("")
+            p = Path(t) / "skills/gpu-watch/scripts"; p.mkdir(parents=True); (p / "gate.py").write_text("")
             self.assertEqual(gpu_gate.find_watcher({}, Path(t))[1], str(p / "gate.py"))
 
     def test_decide_uses_watcher_when_present_else_builtin(self):

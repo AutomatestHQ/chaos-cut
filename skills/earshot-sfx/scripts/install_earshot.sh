@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Install the earshot BASE (no listening add-on, no torch) into its own uv venv, pinned to one commit. Idempotent.
 #   bash skills/earshot-sfx/scripts/install_earshot.sh            # default home: ~/ai/tools/earshot (override: EARSHOT_HOME)
-# On the ROG run it as a gpusched job (cpu queue), never directly:
+# On the GPU workstation run it as a gpusched job (cpu queue), never directly:
 #   gpusched submit --name earshot-install --device cpu --mem 1500 --threads 1 -- bash skills/earshot-sfx/scripts/install_earshot.sh
 # Size: about 400 MB (numpy, scipy, numba, llvmlite, soundfile, soxr). Rollback: skills/earshot-sfx/ROLLBACK.md
 set -euo pipefail

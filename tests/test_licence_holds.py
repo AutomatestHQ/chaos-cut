@@ -16,7 +16,7 @@ sys.path.insert(0, str(REPO_ROOT / "scripts" / "setup"))
 import check_updates  # noqa: E402
 import doctor  # noqa: E402
 import house_standards  # noqa: E402
-import rog_digital_twin_runner as twin  # noqa: E402
+import digital_twin_runner as twin  # noqa: E402
 import validate_licences as vl  # noqa: E402
 
 

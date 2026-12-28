@@ -26,4 +26,4 @@ Strict SPDX audit covering both **source code** and **pretrained weights** for c
 - **Blocked / Rejected Upscaler & SR Entries (`#227`, `RPX-CC-S4`):**
   - `Phhofm` scrapes (`4xBHI_dat2_real`, `4xNomosWebPhoto`, `1xDeJPG`): **BLOCKED / REJECTED** (third-party model scrapes with unstated/unverified weights redistribution rights and dataset provenance; `UNSTATED` `weights_licence` never inherits code licence).
   - `2x_Text2HD`: **BLOCKED / REJECTED** (`CC-BY-SA-4.0` copyleft/share-alike licence incompatible with clean commercial packaging + confirmed dark/less-red tint bug).
-  - `Kandinsky ImageSR 2.0`: **BLOCKED / REJECTED** (`4,774 MiB` process / `5,551 MiB` whole-card tile-1 autotune spike exceeding ROG's `4,740 MiB` VRAM guard + undisclosed training dataset).
+  - `Kandinsky ImageSR 2.0`: **BLOCKED / REJECTED** (`4,774 MiB` process / `5,551 MiB` whole-card tile-1 autotune spike exceeding workstation's `4,740 MiB` VRAM guard + undisclosed training dataset).

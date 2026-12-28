@@ -160,7 +160,7 @@ Not testable with our data: the "voice at frame 0" hook rule that every repo sta
 
 ## Addendum (2026-12-20): `FHD81/media-enhancement` (`#175`) - REJECT
 - **Pinned source:** `https://github.com/FHD81/media-enhancement` @ `2f4524b5458458474bdd9bcd3ae26231980d94b0` (`v1.8.12`, `NOASSERTION` closed-source freeware).
-- **Verdict:** **REJECT** for `chaos-cut` on Linux ROG RTX 3060 6 GB.
+- **Verdict:** **REJECT** for `chaos-cut` on Linux workstation RTX 3060 6 GB.
   - Ships closed-source Windows binaries (`NOASSERTION`) plus restricted NVIDIA VideoFX `1.3.0`; Linux NGX reports `VSR_Available=0`.
   - Depends on RTX 40/50 VFG lock and AI frame interpolation (banned; `broll_conform.py` uses frame duplication only).
 - **Newly blocked traps audited alongside `#175` / `#176`:**

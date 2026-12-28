@@ -2,7 +2,7 @@
 # SPDX-License-Identifier: Apache-2.0
 """
 10-Stage Commercial-Safe Vocal Isolation, Spectral Late-Reverb Suppression & Broadcast Remaster Engine (package v4.0.0; engine rev 4.1.0)
-Peak VRAM: <= 2.4 GB on RTX 3060 6 GB (strictly <= the house rog.vram ceiling).
+Peak VRAM: <= 2.4 GB on RTX 3060 6 GB (strictly <= the house workstation.vram ceiling).
 SPDX-verified dependencies ONLY:
   - Stage 1a: Spatial 2-channel `NARA-WPE` ONLY when true multi-channel spatial diversity exists (`L != R`);
               1-channel mono/duplicated phone audio NEVER runs 1-ch WPE (avoids metallic comb-filtering per house `denoise.drop`).

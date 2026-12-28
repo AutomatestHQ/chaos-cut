@@ -40,4 +40,4 @@ None exists in the shared retro Drive folder: all 18 videos were checked by dura
 
 ## Graded composite (A0 grade, no added light) and checks on the Drive original
 A blind two-way pack (original vs simulated WhatsApp copy) was built and then dropped by the owner (2026-12-12). Checks on the Drive-original composite over the retro background: matte gates and fog gate pass (edge 1.74 / p95 3.43, 0 flash frames, holes 0.012 percent, fog 0); face luma ratio composite/source 0.981 (min frame 0.972, gate >= 0.97, so the A0 grade darkens the face by about 1.9 percent); matte-induced face light jitter 0.064 percent; head-top high-pass jitter p95 2.5 px (limit 6); the tracked face box starts at y=158 px, inside the top 180 px keep-out (presenter framing of this take, not a matte property).
-ROG: peak CPU 87 C, peak GPU 48 C over all jobs; abort rule (90 C / 85 C for 30 s) never fired.
+workstation: peak CPU 87 C, peak GPU 48 C over all jobs; abort rule (90 C / 85 C for 30 s) never fired.

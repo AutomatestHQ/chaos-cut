@@ -32,7 +32,7 @@
  },
  "result": "pass",
  "approver": {
-  "name": "Shorts Director (measured on the ROG)",
+  "name": "Shorts Director (measured on the GPU workstation)",
   "role": "agent",
   "authorized_by": "the owner, pt176u: update all and synchronize with the repo"
  },

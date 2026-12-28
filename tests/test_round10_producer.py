@@ -18,7 +18,7 @@ import house_standards  # noqa: E402
 
 
 class FakeTime:
-    """Fake clock for the scheduler's unknown-telemetry wait (rog.watch.unknown_wait_s) so tests do not sleep."""
+    """Fake clock for the scheduler's unknown-telemetry wait (workstation.watch.unknown_wait_s) so tests do not sleep."""
     def __init__(self):
         self.t, self.sleeps = 1000.0, 0
 
@@ -36,14 +36,14 @@ def pick_fast(**kw):
 
 class AsrFallsBackToCpuWhenVramUnknown(unittest.TestCase):
     """Unknown VRAM never keeps the GPU (Course Producer P1). Since t80u the pick asks the gpu-watch scheduler: transient failures are
-    retried for rog.watch.unknown_wait_s, then the CPU lane is chosen with the reason; a missing nvidia-smi is not retried."""
+    retried for workstation.watch.unknown_wait_s, then the CPU lane is chosen with the reason; a missing nvidia-smi is not retried."""
 
     def test_query_returning_none_picks_cpu(self) -> None:
         with mock.patch.object(ap, "vram_mib", return_value=None):
             out, ft = pick_fast(cuda=True)
         self.assertEqual((out["device"], out["model"]), ("cpu", "medium"), out)
         self.assertIn("unknown", out["reason"])
-        self.assertGreaterEqual(ft.t - 1000.0, house_standards.get("rog.watch.unknown_wait_s"))   # waited the window first
+        self.assertGreaterEqual(ft.t - 1000.0, house_standards.get("workstation.watch.unknown_wait_s"))   # waited the window first
 
     def test_transient_failure_then_reading_prefers_gpu(self) -> None:
         total = 6144
@@ -54,7 +54,7 @@ class AsrFallsBackToCpuWhenVramUnknown(unittest.TestCase):
         self.assertGreaterEqual(ft.sleeps, 2)
 
     def test_watcher_snapshot_drives_the_pick(self) -> None:
-        lim = house_standards.vram_limits(); th = house_standards.get("rog.thermal")
+        lim = house_standards.vram_limits(); th = house_standards.get("workstation.thermal")
         def snap(used, hot=50):
             return {"ts": 0, "state": "ok", "gpu": {"state": "ok", "vram_used_mib": used, "vram_total_mib": 6144, "vram_free_mib": 6144 - used, "util_pct": 0, "procs": []},
                     "cpu": {}, "thermal": {"hottest_c": hot}, "limits": {"guard_mib": lim["guard_mib"], "pause_c": th["pause_c"], "resume_c": th["resume_c"], "abort_c": th["abort_c"], "workers_when_shared": 3}}
@@ -62,7 +62,7 @@ class AsrFallsBackToCpuWhenVramUnknown(unittest.TestCase):
         self.assertEqual(out["device"], "cuda")
         out, ft = pick_fast(cuda=True, snap_reader=lambda: snap(lim["guard_mib"] - 100))
         self.assertEqual(out["device"], "cpu"); self.assertIn("VRAM", out["reason"])
-        self.assertGreaterEqual(ft.t - 1000.0, house_standards.get("rog.watch.gpu_wait_s"))   # GPU preferred: waited before the CPU lane
+        self.assertGreaterEqual(ft.t - 1000.0, house_standards.get("workstation.watch.gpu_wait_s"))   # GPU preferred: waited before the CPU lane
 
     def test_no_nvidia_smi_picks_cpu(self) -> None:
         with mock.patch.object(ap.subprocess, "run", side_effect=FileNotFoundError("nvidia-smi")):

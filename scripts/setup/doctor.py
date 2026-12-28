@@ -603,9 +603,9 @@ def check_gpu():
     limits = _vram_limits()
     guard_mib = int(limits["guard_mib"])
     if total_mib < guard_mib:
-        row("FAIL", "gpu-vram-budget", f"total VRAM {total_mib} MiB < derived guard {guard_mib} MiB", "use a GPU meeting rog.vram.peak_ceiling_gb")
+        row("FAIL", "gpu-vram-budget", f"total VRAM {total_mib} MiB < derived guard {guard_mib} MiB", "use a GPU meeting workstation.vram.peak_ceiling_gb")
     elif free_mib < guard_mib:
-        row("WARN", "gpu-vram-budget", f"free VRAM {free_mib}/{total_mib} MiB < derived guard {guard_mib} MiB", "stop resident GPU services (rog-gpu-session) before GPU renders")
+        row("WARN", "gpu-vram-budget", f"free VRAM {free_mib}/{total_mib} MiB < derived guard {guard_mib} MiB", "stop resident GPU services (workstation-gpu-session) before GPU renders")
     else:
         row("PASS", "gpu-vram-budget", f"free {free_mib}/{total_mib} MiB >= derived guard {guard_mib} MiB")
 

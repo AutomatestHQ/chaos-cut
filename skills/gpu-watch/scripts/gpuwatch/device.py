@@ -184,7 +184,7 @@ def resolve(profile: dict, caps: dict, data: dict | None = None) -> dict:
     elif "reserve_frac_from_house" in v and total:
         frac = float(house.get(v["reserve_frac_from_house"], data=data))
         gate = int(total * (1 - frac))
-        vram = {"gate_mib": gate, "guard_mib": gate - int(house.get("rog.vram.guard_margin_mib", data=data))}
+        vram = {"gate_mib": gate, "guard_mib": gate - int(house.get("workstation.vram.guard_margin_mib", data=data))}
     elif "gate_mib" in v:
         vram = {"gate_mib": int(v["gate_mib"]), "guard_mib": int(v["guard_mib"])}
     if vram is not None:

@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 # SPDX-License-Identifier: Apache-2.0
-"""gate.py: the one run-or-hold answer for any GPU job (ASR, TTS chain via rog_gpu_job.sh, presenter render passes, ...).
+"""gate.py: the one run-or-hold answer for any GPU job (ASR, TTS chain via workstation_gpu_job.sh, presenter render passes, ...).
 Implements skills/transcription/references/gpu-gate-contract.md (branch ChaosEngine/transcription 82c3a09):
   gate.py --job NAME --vram-mib N [--json] [--lease --pid PID] [--mem-mib M] [--threads T] [--priority P] [--thermal-cost low|med|high]
   stdout (last line): {"decision": "run"|"hold"|"no_gpu", "reason": str, "retry_after_s": int, "source": "gpu-watch", ...}
@@ -84,14 +84,14 @@ def main(argv=None) -> int:
     ap = argparse.ArgumentParser(description="run-or-hold gate for one GPU job (gpu-gate contract)")
     ap.add_argument("--job", default="gpu-job"); ap.add_argument("--vram-mib", type=int, default=0); ap.add_argument("--json", action="store_true")
     ap.add_argument("--lease", action="store_true", help="reserve the VRAM for --pid on run"); ap.add_argument("--pid", type=int, default=os.getppid())
-    ap.add_argument("--mem-mib", type=int, help="RAM the job needs (default rog.watch.protect.admission.default_job_mem_mib)"); ap.add_argument("--threads", type=int)
+    ap.add_argument("--mem-mib", type=int, help="RAM the job needs (default workstation.watch.protect.admission.default_job_mem_mib)"); ap.add_argument("--threads", type=int)
     ap.add_argument("--priority", type=int, default=5); ap.add_argument("--thermal-cost", choices=("low", "med", "high"), default="med")
     a = ap.parse_args(argv)
     try:
         from gpuwatch import house, protect
         bad = protect.unknown_vp_env()
         if bad:   # a mistyped override must never silently fall back to a default
-            known = ", ".join(house.get("rog.watch.protect.known_env"))
+            known = ", ".join(house.get("workstation.watch.protect.known_env"))
             print(f"gate.py: unknown environment variable {', '.join(bad)} (known VP_GPU_* variables: {known}); holding", file=sys.stderr)
             d = {"decision": "hold", "reason": f"config_error: unknown environment variable {', '.join(bad)}", "retry_after_s": int(house.watch("gate_retry_after_s")), "source": "gpu-watch"}
         else:

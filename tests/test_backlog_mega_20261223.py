@@ -129,7 +129,7 @@ class TestIssue21And23OSSReadiness(unittest.TestCase):
             self.assertEqual((rep["width"], rep["height"], rep["fps"]), (1080, 1920, 30))
 
 
-class TestIssue27RogFixes(unittest.TestCase):
+class TestIssue27WorkstationFixes(unittest.TestCase):
     def test_detect_chrome_prefers_bundled_headless_shell_on_linux(self) -> None:
         with tempfile.TemporaryDirectory() as td:
             rdir = Path(td) / "remotion"

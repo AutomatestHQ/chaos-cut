@@ -58,10 +58,10 @@ Columns: purpose and triggers are curated (one line each). Deps are text-detecte
 | `avatar-hyperframes-character-eval` | Evaluation record: 2D character explainer rendered from HTML (HyperFrames) | HyperFrames; HTML character explainer | anime-portrait-talking-rig, avatar-likeness-voice-acceptance, avatar-pixel-companion | generic [retro 0, PA 0, AT 0, RM 0] | 2 files, 0 scripts, SKILL.md 23 lines | - |
 | `avatar-likeness-voice-acceptance` | Blind likeness and voice acceptance of a twin, avatar or cloned voice | accept avatar; accept voice; likeness | anime-portrait-talking-rig, avatar-pixel-companion, avatar-realistic-digital-twin | generic [retro 0, PA 0, AT 1, RM 0] | 2 files, 0 scripts, SKILL.md 34 lines | in dependency cycle; box mirror: 1 differ |
 | `avatar-pixel-companion` | Pixel sprite of the presenter (pixel companion, pixel companion) beside the speaker | pixel sprite; mascot; pixel companion; pixel companion | anime-portrait-talking-rig, automatest-shorts, avatar-realistic-digital-twin, retro-shorts, shorts-producer | retro/automatest [retro 3, PA 5, AT 4, RM 6] | 2 files, 0 scripts, SKILL.md 40 lines | generic->brand dep: automatest-shorts, retro-shorts; in dependency cycle |
-| `avatar-realistic-digital-twin` | Photoreal twin on real footage, owner's explicit choice only | digital twin; Ditto; LivePortrait | anime-portrait-talking-rig, automatest-training, avatar-pixel-companion, avatar-realistic-musetalk-rejected, presenter-plate-cleanup, rog-gpu-session | generic [retro 0, PA 1, AT 2, RM 1] | 2 files, 0 scripts, SKILL.md 45 lines | generic->brand dep: automatest-training; in dependency cycle |
+| `avatar-realistic-digital-twin` | Photoreal twin on real footage, owner's explicit choice only | digital twin; Ditto; LivePortrait | anime-portrait-talking-rig, automatest-training, avatar-pixel-companion, avatar-realistic-musetalk-rejected, presenter-plate-cleanup, workstation-gpu-session | generic [retro 0, PA 1, AT 2, RM 1] | 2 files, 0 scripts, SKILL.md 45 lines | generic->brand dep: automatest-training; in dependency cycle |
 | `avatar-realistic-heygen-free-tier` | Hosted HeyGen twin or dub: limits, consent, licence checks | HeyGen; hosted avatar | anime-portrait-talking-rig, avatar-likeness-voice-acceptance, avatar-realistic-digital-twin | generic [retro 0, PA 0, AT 0, RM 0] | 2 files, 0 scripts, SKILL.md 33 lines | in dependency cycle |
 | `avatar-realistic-musetalk-rejected` | Record of rejected mouth-repaint lip-sync tools (do not use) | MuseTalk (rejected route); Wav2Lip; SadTalker proposed | anime-portrait-talking-rig, avatar-realistic-digital-twin, avatar-realistic-heygen-free-tier, avatar-realistic-synthetic-still, presenter-plate-cleanup | generic [retro 0, PA 0, AT 0, RM 0] | 2 files, 0 scripts, SKILL.md 30 lines | in dependency cycle |
-| `avatar-realistic-synthetic-still` | Photoreal still of a fictional presenter from local models | synthetic presenter still; Z-Image | anime-portrait-talking-rig, avatar-realistic-digital-twin, avatar-realistic-musetalk-rejected, rog-gpu-session | generic [retro 0, PA 0, AT 0, RM 0] | 2 files, 0 scripts, SKILL.md 32 lines | in dependency cycle |
+| `avatar-realistic-synthetic-still` | Photoreal still of a fictional presenter from local models | synthetic presenter still; Z-Image | anime-portrait-talking-rig, avatar-realistic-digital-twin, avatar-realistic-musetalk-rejected, workstation-gpu-session | generic [retro 0, PA 0, AT 0, RM 0] | 2 files, 0 scripts, SKILL.md 32 lines | in dependency cycle |
 | `bgm-vocal-pocket-mix` | Mix music under the voice with a vocal-pocket EQ, ducks and fades | music under voice; ducking; bed level | - | generic [retro 0, PA 0, AT 0, RM 0] | 3 files, 1 scripts, SKILL.md 38 lines | - |
 | `brand-kit-manifest` | Create or check the brand kit manifest before any stage reads it | brand kit; style pack; colours, fonts, assets, rights | retro-shorts | generic [retro 2, PA 0, AT 2, RM 0] | 4 files, 1 scripts, SKILL.md 35 lines | generic->brand dep: retro-shorts; in dependency cycle |
 | `brand-video-pipeline` | Stage order and gates for a branded vertical Short, naming the skill for each stage | plan a whole Short; which stage next; gates | - | generic [retro 1, PA 0, AT 0, RM 0] | 3 files, 1 scripts, SKILL.md 84 lines | box mirror: 1 differ, 1 only in repo |
@@ -71,7 +71,7 @@ Columns: purpose and triggers are curated (one line each). Deps are text-detecte
 | `end-card-stinger` | End card or outro plate placed after voice and video end | end card; outro; stinger; credit line | - | generic [retro 0, PA 0, AT 0, RM 0] | 4 files, 1 scripts, SKILL.md 34 lines | - |
 | `expressive-voice-recording-script` | Write an expressive recording script for a flat clone or more training data | flat voice; recording script; more training data | automatest-training | generic [retro 0, PA 0, AT 2, RM 0] | 5 files, 0 scripts, SKILL.md 43 lines | generic->brand dep: automatest-training; box mirror: 1 differ, 3 only in repo |
 | `external-review-triage` | Decide what is true in outside review feedback before changing anything | reviewer notes; fix pack; feedback | - | generic [retro 0, PA 0, AT 0, RM 0] | 3 files, 0 scripts, SKILL.md 71 lines | box mirror: 1 differ, 1 only in repo |
-| `gpu-job-on-shared-workstation` | VRAM gate, one model at a time, thermal watch, rollback for jobs on a shared GPU | VRAM guard; shared workstation; ROLLBACK | rog-gpu-session | generic [retro 0, PA 0, AT 1, RM 0] | 6 files, 3 scripts, SKILL.md 68 lines | in dependency cycle; box mirror: 1 differ, 4 only in repo |
+| `gpu-job-on-shared-workstation` | VRAM gate, one model at a time, thermal watch, rollback for jobs on a shared GPU | VRAM guard; shared workstation; ROLLBACK | workstation-gpu-session | generic [retro 0, PA 0, AT 1, RM 0] | 6 files, 3 scripts, SKILL.md 68 lines | in dependency cycle; box mirror: 1 differ, 4 only in repo |
 | `loudness-mastering` | Master to house loudness and true peak; measure loudness per section | master audio; LUFS; true peak; limiter | - | generic [retro 0, PA 0, AT 0, RM 0] | 7 files, 5 scripts, SKILL.md 64 lines | - |
 | `matte-temporal-smoothing` | Stop matte edge shimmer: motion-gated EMA, feather, light wrap | shimmer; crawling edges; alpha smoothing | - | generic [retro 0, PA 0, AT 0, RM 0] | 5 files, 3 scripts, SKILL.md 9 lines | 3 dead ref |
 | `meaning-first-dub-localization` | Meaning-first dub text, sentence timing, no speed-up of speech | dub; translate speech; localisation | loudness-mastering, tts-best-of-n-take-selection | generic [retro 0, PA 0, AT 1, RM 0] | 6 files, 3 scripts, SKILL.md 67 lines | in dependency cycle; box mirror: 1 differ, 4 only in repo |
@@ -84,8 +84,8 @@ Columns: purpose and triggers are curated (one line each). Deps are text-detecte
 | `remotion-vertical-short` | Build and render a 1080x1920 Remotion Short from A-roll, B-roll, captions, audio | Remotion; compose; render a Short; templates | end-card-stinger, loudness-mastering, presenter-framing-vertical, short-cold-open | generic [retro 0, PA 0, AT 0, RM 0] | 17 files, 1 scripts, SKILL.md 102 lines | box mirror: 1 differ, 15 only in repo |
 | `retro-bgm-sfx` | Self-synthesise an original chiptune background loop | chiptune loop; royalty-free music; BGM | - | generic [retro 0, PA 0, AT 0, RM 0] | 3 files, 1 scripts, SKILL.md 44 lines | box mirror: 1 differ, 1 only in repo |
 | `retro-sfx-synth` | Self-synthesise a small original 8-bit SFX kit | 8-bit SFX; blip; whoosh; stinger | - | generic [retro 0, PA 0, AT 0, RM 0] | 3 files, 1 scripts, SKILL.md 33 lines | - |
-| `rog-fan-control` | Render fan curve and Balanced-profile handling on the ROG (stub; card holds rules) | fans; thermals; heavy render | - | generic [retro 0, PA 0, AT 0, RM 0] | 8 files, 6 scripts, SKILL.md 8 lines | stub-to-card |
-| `rog-gpu-session` | One GPU job on the ROG next to llama-coder: gate, run, restore, log | GPU job on ROG; TTS; ASR; upscale | gpu-job-on-shared-workstation, rog-fan-control | generic [retro 0, PA 0, AT 0, RM 0] | 2 files, 0 scripts, SKILL.md 34 lines | in dependency cycle |
+| `workstation-fan-control` | Render fan curve and Balanced-profile handling on the GPU workstation (stub; card holds rules) | fans; thermals; heavy render | - | generic [retro 0, PA 0, AT 0, RM 0] | 8 files, 6 scripts, SKILL.md 8 lines | stub-to-card |
+| `workstation-gpu-session` | One GPU job on the GPU workstation next to llama-coder: gate, run, restore, log | GPU job on workstation; TTS; ASR; upscale | gpu-job-on-shared-workstation, workstation-fan-control | generic [retro 0, PA 0, AT 0, RM 0] | 2 files, 0 scripts, SKILL.md 34 lines | in dependency cycle |
 | `short-cold-open` | Animated title or episode card before the presenter speaks | cold open; title card; frame 0 | - | generic [retro 0, PA 0, AT 0, RM 0] | 3 files, 0 scripts, SKILL.md 34 lines | - |
 | `short-ending-freeze` | Freeze or fade on the last clean frame before the presenter looks away | ending; look-down; freeze frame | - | generic [retro 0, PA 0, AT 0, RM 0] | 4 files, 2 scripts, SKILL.md 35 lines | - |
 | `shorts-producer` | Shared 9:16 Short engine: timeline phases, retention arc, QC list | any vertical Short or TikTok; beat plan; retention arc | avatar-realistic-musetalk-rejected, retro-shorts | generic [retro 3, PA 1, AT 2, RM 1] | 3 files, 0 scripts, SKILL.md 52 lines | generic->brand dep: retro-shorts; in dependency cycle |
@@ -97,10 +97,10 @@ Columns: purpose and triggers are curated (one line each). Deps are text-detecte
 | `tts-english-clone-english-recipe` | English narration in the owner's cloned voice with the English-clone TTS; benchmark anchor | English-clone; English narration recipe | tts-best-of-n-take-selection, tts-blind-ab-test, tts-voice-clone-ab-tuning | generic [retro 0, PA 0, AT 0, RM 0] | 2 files, 0 scripts, SKILL.md 41 lines | - |
 | `tts-voice-clone-ab-tuning` | Clone or improve a real person's voice with local TTS, blind A/B per variable; holds the approved English chain notes | clone voice; Chatterbox; LoRA; English voice | automatest-training, meaning-first-dub-localization, tts-best-of-n-take-selection, tts-blind-ab-test, voice-cleanup-loudness, voice-clone-lora-training | generic [retro 0, PA 0, AT 4, RM 0] | 10 files, 4 scripts, SKILL.md 70 lines | generic->brand dep: automatest-training; in dependency cycle; box mirror: 1 differ, 8 only in repo |
 | `video-delivery-drive-and-publish` | Hand a finished video to the owner through a Drive folder and link | deliver; Drive link; hand off | - | generic [retro 0, PA 0, AT 0, RM 0] | 2 files, 0 scripts, SKILL.md 52 lines | box mirror: 1 differ |
-| `video-producer` | Legacy 3-mode router and ROG engine notes; superseded by the root entry and the media cards | old name video-producer; 3-mode router; digital twin plan; restoration engine notes | avatar-realistic-musetalk-rejected | generic [retro 2, PA 1, AT 1, RM 1] | 5 files, 0 scripts, SKILL.md 36 lines | redirect-target; in dependency cycle |
+| `video-producer` | Legacy 3-mode router and workstation engine notes; superseded by the root entry and the media cards | old name video-producer; 3-mode router; digital twin plan; restoration engine notes | avatar-realistic-musetalk-rejected | generic [retro 2, PA 1, AT 1, RM 1] | 5 files, 0 scripts, SKILL.md 36 lines | redirect-target; in dependency cycle |
 | `video-qa-gate` | QA pack and mechanical gate before showing or delivering any render | before showing a render; QA; gate; contact sheet | external-review-triage, loudness-mastering | generic [retro 0, PA 0, AT 0, RM 0] | 26 files, 24 scripts, SKILL.md 79 lines | box mirror: 1 differ, 24 only in repo |
 | `voice-cleanup-loudness` | Clean a recorded presenter voice (room noise, music bleed) and level it | noisy voice; clean voice; DeepFilterNet | loudness-mastering, tts-voice-clone-ab-tuning | generic [retro 0, PA 0, AT 0, RM 0] | 5 files, 3 scripts, SKILL.md 73 lines | 1 dead ref; in dependency cycle; box mirror: 1 differ, 3 only in repo |
-| `voice-clone-lora-training` | Fine-tune a local TTS into a single-speaker LoRA on a 6 GB GPU | LoRA voice training; Qwen3-TTS | rog-gpu-session, tts-blind-ab-test, tts-voice-clone-ab-tuning | generic [retro 0, PA 0, AT 0, RM 0] | 2 files, 0 scripts, SKILL.md 27 lines | in dependency cycle |
+| `voice-clone-lora-training` | Fine-tune a local TTS into a single-speaker LoRA on a 6 GB GPU | LoRA voice training; Qwen3-TTS | workstation-gpu-session, tts-blind-ab-test, tts-voice-clone-ab-tuning | generic [retro 0, PA 0, AT 0, RM 0] | 2 files, 0 scripts, SKILL.md 27 lines | in dependency cycle |
 | `word-captions-arabic-english` | Word-synced burned-in Arabic/English captions with inline LTR terms | captions; subtitles burned in; word timing; RTL | meaning-first-dub-localization, subtitle-asr-draft | generic [retro 0, PA 0, AT 0, RM 0] | 9 files, 7 scripts, SKILL.md 82 lines | in dependency cycle; box mirror: 1 differ, 7 only in repo |
 <!-- SKILLMAP:SKILLS:END -->
 
@@ -199,8 +199,8 @@ Columns: purpose and triggers are curated (one line each). Deps are text-detecte
 | `skills/remotion-vertical-short/templates/tsconfig.json` | template |  |
 | `skills/retro-bgm-sfx/qa.yaml` | other | Skill QA declaration. Schema: docs/skill-map/QA_SCHEMA.md. Thresholds name house keys onl... |
 | `skills/retro-sfx-synth/qa.yaml` | other | Skill QA declaration. Schema: docs/skill-map/QA_SCHEMA.md. Thresholds name house keys onl... |
-| `skills/rog-fan-control/qa.yaml` | other | Skill QA declaration. Schema: docs/skill-map/QA_SCHEMA.md. Thresholds name house keys onl... |
-| `skills/rog-gpu-session/qa.yaml` | other | Skill QA declaration. Schema: docs/skill-map/QA_SCHEMA.md. Thresholds name house keys onl... |
+| `skills/workstation-fan-control/qa.yaml` | other | Skill QA declaration. Schema: docs/skill-map/QA_SCHEMA.md. Thresholds name house keys onl... |
+| `skills/workstation-gpu-session/qa.yaml` | other | Skill QA declaration. Schema: docs/skill-map/QA_SCHEMA.md. Thresholds name house keys onl... |
 | `skills/short-cold-open/qa.yaml` | other | Skill QA declaration. Schema: docs/skill-map/QA_SCHEMA.md. Thresholds name house keys onl... |
 | `skills/short-cold-open/templates/ColdOpen.tsx` | template | Cold open BEFORE the voice: at least house minimum (cold_open.min_s) total = quick build-... |
 | `skills/short-ending-freeze/qa.yaml` | other | Skill QA declaration. Schema: docs/skill-map/QA_SCHEMA.md. Thresholds name house keys onl... |
@@ -270,12 +270,12 @@ Columns: purpose and triggers are curated (one line each). Deps are text-detecte
 | `skills/remotion-vertical-short/scripts/render_short.sh` | remotion-vertical-short | Render the Remotion composition (raw: house encode.remotion_raw), conform in ON... |
 | `skills/retro-bgm-sfx/scripts/synth_chiptune.py` | retro-bgm-sfx | Synthesize an ORIGINAL chiptune BGM loop from oscillators (no samples => no lic... |
 | `skills/retro-sfx-synth/scripts/synth_sfx.py` | retro-sfx-synth | Tiny 8-bit SFX kit (own work, no samples). Usage: synth_sfx.py OUTDIR [--only b... |
-| `skills/rog-fan-control/scripts/fan_bench.sh` | rog-fan-control | fan_bench.sh [-d SECONDS=240] [-p power-saver/balanced] [-m "stock render full... |
-| `skills/rog-fan-control/scripts/fan_session.sh` | rog-fan-control | fan_session.sh [--fan render/full/stock] [--profile power-saver/balanced] [--ho... |
-| `skills/rog-fan-control/scripts/fanlog.sh` | rog-fan-control | fanlog.sh OUT.csv [INTERVAL_S=2] [STOP_C=92] : read-only sampler (no sudo). Exi... |
-| `skills/rog-fan-control/scripts/install-fans-during-jobs.sh` | rog-fan-control | ONE-TIME, run by the owner (needs his sudo password; agents never see it): |
-| `skills/rog-fan-control/scripts/load_gpu.py` | rog-fan-control | GPU load for fan benchmarks: fp16 matmul loop for D seconds, prints iterations.... |
-| `skills/rog-fan-control/scripts/fans-during-jobs` | rog-fan-control | fans-during-jobs: ROOT helper for the ASUS ROG Zephyrus G14 GA401 fans (asus-wmi hwmon).... |
+| `skills/workstation-fan-control/scripts/fan_bench.sh` | workstation-fan-control | fan_bench.sh [-d SECONDS=240] [-p power-saver/balanced] [-m "stock render full... |
+| `skills/workstation-fan-control/scripts/fan_session.sh` | workstation-fan-control | fan_session.sh [--fan render/full/stock] [--profile power-saver/balanced] [--ho... |
+| `skills/workstation-fan-control/scripts/fanlog.sh` | workstation-fan-control | fanlog.sh OUT.csv [INTERVAL_S=2] [STOP_C=92] : read-only sampler (no sudo). Exi... |
+| `skills/workstation-fan-control/scripts/install-fans-during-jobs.sh` | workstation-fan-control | ONE-TIME, run by the owner (needs his sudo password; agents never see it): |
+| `skills/workstation-fan-control/scripts/load_gpu.py` | workstation-fan-control | GPU load for fan benchmarks: fp16 matmul loop for D seconds, prints iterations.... |
+| `skills/workstation-fan-control/scripts/fans-during-jobs` | workstation-fan-control | fans-during-jobs: ROOT helper for the asus-wmi Linux laptop workstation fans (asus-wmi hwmon).... |
 | `skills/short-ending-freeze/scripts/lookaway_detect.py` | short-ending-freeze | Find the exact frame where a presenter stops performing (looks down / away, rea... |
 | `skills/short-ending-freeze/scripts/map_edit_frames.py` | short-ending-freeze | Map edited A-roll frames back to SOURCE frames (MAE in a small search window). |
 | `skills/tts-voice-clone-ab-tuning/scripts/blind_pair.py` | tts-voice-clone-ab-tuning | Make a blind A/B pair: mux two audio tracks onto the same video under neutral l... |
@@ -342,7 +342,7 @@ Columns: purpose and triggers are curated (one line each). Deps are text-detecte
 | `cards/aspects/retention-editing.md` | aspects | cold_open.min_s, cold_open.house_s, cold_open.voice_from_frame0, retention | video-qa-gate |
 | `cards/aspects/shorts-formula.md` | aspects | shorts_formula | - |
 | `cards/aspects/subtitles.md` | aspects | - | - |
-| `cards/aspects/thermal-gpu-session.md` | aspects | rog | gpu-job-on-shared-workstation, rog-fan-control |
+| `cards/aspects/thermal-gpu-session.md` | aspects | workstation | gpu-job-on-shared-workstation, workstation-fan-control |
 | `cards/aspects/upscaling-resize.md` | aspects | picture.upscale, picture.sharpen_last_vf, picture.sharpen_max | - |
 | `cards/aspects/voice-cleanup.md` | aspects | denoise.deepfilternet_cmd, denoise.deepfilternet_atten_lim_db, denoise.drop, denoise.podcast_atten_lim_db, denoise.scope | video-qa-gate |
 | `cards/media-types/long-form-explainer.md` | media-types | - | automatest-training |
@@ -372,7 +372,7 @@ Columns: purpose and triggers are curated (one line each). Deps are text-detecte
 | `references/house/router.md` | Full Task Router (Level 2 index) |
 | `references/house/standard-way-of-working.md` | Unified Standard Way of Working (`v3.0.0` - Canonical 7-Stage Dual-Stack DAG) |
 | `references/restoration-and-3pt-re*.md` | Restoration (stub; the old 3-point stage is gone) |
-| `references/rog-workstation-preflight-and-twin-bootstrap.md` | ROG Workstation Pre-Flight, Thermals, Media Pull & Digital-Twin Bootstrap Spec |
+| `references/workstation-preflight-and-twin-bootstrap.md` | workstation Workstation Pre-Flight, Thermals, Media Pull & Digital-Twin Bootstrap Spec |
 | `shared/brand/brand.json` |  |
 | `shared/house-standards.json` |  |
 | `shared/models-manifest.json` |  |
@@ -388,7 +388,7 @@ Columns: purpose and triggers are curated (one line each). Deps are text-detecte
 | `shared/remotion/AutomatestShortComposition.tsx` |  |
 | `shared/remotion/AutomatestTrainingComposition.tsx` |  |
 | `shared/scripts/00_auth_gdrive_once.sh` | Formula v9.1 Private-Git-First Bootstrap (native ffmpeg + Remotion stack): |
-| `shared/scripts/00_bootstrap_rog_linux_mint.sh` | Bootstrap ROG Linux Mint RTX 3060 (6 GB VRAM) workstation for video-producer v4.0.0+. |
+| `shared/scripts/00_bootstrap_workstation_linux_mint.sh` | Bootstrap Linux Mint GPU workstation RTX 3060 (6 GB VRAM) workstation for video-producer v4.0.0+. |
 | `<brand-overlay>/scripts/fetch-intro-stinger.sh` |  |
 | `shared/scripts/02_local_matting_and_audio.sh` | Formula v3.0.0 - 10-Stage Commercial-Safe 48 kHz Podcast Voice Isolation & De-Reverb + -26.5 L... |
 | `shared/scripts/03_render_and_qc_sheet.sh` | Remotion-UI Render (CRF 16 yuv420p) + one final BT.709 x264 encode (house encode.final: slow,... |
@@ -406,7 +406,7 @@ Columns: purpose and triggers are curated (one line each). Deps are text-detecte
 | `shared/scripts/prepare_presenter_matte_v3.py` | Zero-Glow, Halo-Free Presenter Matting, Variational Color Decontamination & BBox Geometry Prob... |
 | `shared/scripts/produce_unified_episode.py` | Unified Single-Entrypoint Studio Video Producer (native stack only) (... |
 | `shared/scripts/restore_and_relight_presenter.py` | Commercial-safe 12-Stage ffmpeg/OpenCV + Open-Source AI Presenter Restoration Planner. |
-| `shared/scripts/rog_digital_twin_runner.py` | ROG 6 GB VRAM Commercial-Safe Digital Twin, Lip-Sync, Cinema Studio Optics & Active-Pill Runne... |
+| `shared/scripts/digital_twin_runner.py` | workstation 6 GB VRAM Commercial-Safe Digital Twin, Lip-Sync, Cinema Studio Optics & Active-Pill Runne... |
 | `shared/scripts/stage_done.sh` | Atomic stage output with a done marker (house key encode.done_marker; agy Retrospective Sessio... |
 | `shared/scripts/stream_matte.py` | Streaming presenter matting worker (native stack): BiRefNet (coarse) then ViTMatte-Small (refi... |
 | `shared/scripts/trim_clean_broll_no_logos.py` | retro Formula v6 — B-Roll Logo & Trailer Bumper Sanitizer: |
@@ -433,8 +433,8 @@ Columns: purpose and triggers are curated (one line each). Deps are text-detecte
 | `tests/test_repo_hygiene.py` | Repo-wide hygiene gates: compilation, secret/private-path scanning, JSON manifest validity, packagi... |
 | `tests/test_revamp_quality_tools.py` | REVAMP quality tools: decided house values, QA metric CLIs, matte smoothing (synthetic clips, CPU,... |
 | `tests/test_review_round6.py` | Round 6 (Orchestrator + Course Producer review of e03ed08): caption bidi order, render wiring, no fallback numbers, h... |
-| `tests/test_rog_bootstrap.py` | Regression tests for ROG Linux Mint bootstrap, uv-pip fallback, and pre-flight specs. |
-| `tests/test_rog_digital_twin.py` | Unit tests for SPDX commercial license firewall, 4-pass <=4.8 GB Digital Twin, 6x6 Cinema compiler... |
+| `tests/test_workstation_bootstrap.py` | Regression tests for Linux Mint GPU workstation bootstrap, uv-pip fallback, and pre-flight specs. |
+| `tests/test_digital_twin_runner.py` | Unit tests for SPDX commercial license firewall, 4-pass <=4.8 GB Digital Twin, 6x6 Cinema compiler... |
 | `tests/test_round10.py` | Round 10: house standards (b) headroom band + golden-ratio eye line, (d) final encode rate cap, (f)... |
 | `tests/test_round10_producer.py` | the course producer's re-review of e79c51c: ASR VRAM query failure -> CPU (P1), peak-aware free-VRAM requirement (... |
 | `tests/test_round8.py` | Round 8 (PR #20 open review items): exported QA inputs, edge-halo wiring, new QA checks, the course producer's re-... |
@@ -451,9 +451,9 @@ Tests that a reorganisation must keep green or deliberately update: `test_skill_
 
 1. **Same-basename reference copies that drifted** (no two are byte-identical): `commercial-license-matrix.md` in `references/` (21 lines), `skills/video-producer/references/` (21 lines) and `skills/presenter-plate-cleanup/references/` (48 lines); `digital-twin-cinema-and-presets.md` in `references/` (32 lines) and `skills/video-producer/references/` (80 lines); `restoration-and-3pt-relighting.md` in the same two places (6 lines each). `test_no_duplicate_assets` does not catch them because it checks only code suffixes.
 2. **Four routers.** Root SKILL.md (media cards), AGENTS.md section 1 and README (3-mode), `references/house/router.md` (per skill), `skills/video-producer` (legacy 3-mode). Four copies of the "21 field skills" list (section 2).
-3. **One dependency knot.** 27 skills form one strongly connected component through text mentions: all six `anime-*` steps, the five `avatar-realistic-*` and pixel/likeness skills, the TTS family, `word-captions-arabic-english`, `subtitle-asr-draft`, `presenter-matting`, `shorts-producer`, `video-producer`, `brand-kit-manifest` and the three brand skills. Two further pairs: `presenter-plate-cleanup` and `ai-video-restore-relight`, `rog-gpu-session` and `gpu-job-on-shared-workstation`.
+3. **One dependency knot.** 27 skills form one strongly connected component through text mentions: all six `anime-*` steps, the five `avatar-realistic-*` and pixel/likeness skills, the TTS family, `word-captions-arabic-english`, `subtitle-asr-draft`, `presenter-matting`, `shorts-producer`, `video-producer`, `brand-kit-manifest` and the three brand skills. Two further pairs: `presenter-plate-cleanup` and `ai-video-restore-relight`, `workstation-gpu-session` and `gpu-job-on-shared-workstation`.
 4. **Generic skills that depend on a brand skill** (breaks "brand specifics live in brand kits"): `anime-portrait-talking-rig` and `avatar-pixel-companion` to `automatest-shorts` (and to `retro-shorts` for the pixel companion), `avatar-realistic-digital-twin`, `expressive-voice-recording-script` and `tts-voice-clone-ab-tuning` to `automatest-training`, `brand-kit-manifest`, `presenter-matting` and `shorts-producer` to `retro-shorts`. Conversely `retro-shorts` names 32 other skills and also `automatest-shorts` and `automatest-training` (a cross-brand mention).
-5. **GPU and thermal rules in four places** plus two incoming ones: `rog-gpu-session`, `gpu-job-on-shared-workstation` (scripts `gpu_session.sh`, `thermal_watch.sh`, `vram_guard_run.sh`), `rog-fan-control` (stub with six scripts) and the card `cards/aspects/thermal-gpu-session.md`; incoming `shared/scripts/rog_gpu_job.sh` (branch `ChaosEngine/english-dub-chain`) and `skills/rog-gpu-watch` (branch `ChaosEngine/rog-gpu-watch`).
+5. **GPU and thermal rules in four places** plus two incoming ones: `workstation-gpu-session`, `gpu-job-on-shared-workstation` (scripts `gpu_session.sh`, `thermal_watch.sh`, `vram_guard_run.sh`), `workstation-fan-control` (stub with six scripts) and the card `cards/aspects/thermal-gpu-session.md`; incoming `shared/scripts/workstation_gpu_job.sh` (branch `ChaosEngine/english-dub-chain`) and `skills/gpu-watch` (branch `ChaosEngine/gpu-watch`).
 6. **Anime: one rig skill plus five one-file step skills that restate its steps** (`anime-art-upscale-x4`, `anime-portrait-layer-split`, `anime-viseme-timing`, `anime-drawn-mouth-set`, `anime-motion-expression-timeline`; only the last has a script), and an incoming `anime-character-package` that replaces the single-still route for deliverables.
 7. **Avatar family of five one-file skills** (`avatar-realistic-*` and likeness acceptance), each one a record, not a procedure.
 8. **TTS family**: `tts-voice-clone-ab-tuning` (9 files) plus `tts-best-of-n-take-selection`, `tts-blind-ab-test`, `tts-english-clone-english-recipe`, `voice-clone-lora-training` (one file each) and the approved English chain, which is a reference file today (`chatterbox-nano-default-voice.md`) and a script folder on a branch.
@@ -461,7 +461,7 @@ Tests that a reorganisation must keep green or deliberately update: `test_skill_
 10. **Legacy "Formula" scripts in `shared/scripts`** that overlap newer skills: `enhance_and_matte_presenter.py`, `prepare_presenter_matte_v3.py`, `stream_matte.py` and `restore_and_relight_presenter.py` (presenter matting and plate cleanup), `podcast_voice_isolator.py` and `02_local_matting_and_audio.sh` (voice cleanup), `trim_clean_broll_no_logos.py` (B-roll), `produce_unified_episode.py` and `video_producer_ctl.py` (planning).
 11. **Brand assets inside generic folders**: `shared/brand/`, `shared/luts/omg_studio_hd_haldclut.png`, `shared/overlays/crt_presenter_window_base_1080x1920.png`, `shared/remotion/Automatest*Composition.tsx`, `<brand-overlay>/scripts/fetch-intro-stinger.sh`, and the whole `skills/brand-overlay-loader/SKILL.md` folder (14 files, several of which read as generic: script and retention playbook, Remotion and ffmpeg QC rules, HD restoration, cloud drive lifecycle).
 12. **Oversized skills** (candidates to split): `video-qa-gate` (24 scripts, 91 KB; presenter, audio, caption, sprite and encode gates in one folder), `retro-shorts` (15 files, 76 KB), `anime-portrait-talking-rig` (8 scripts, 82 KB), `remotion-vertical-short` (16 files, 45 KB), `word-captions-arabic-english` (7 scripts, ASR plus alignment plus caption build), `automatest-training` (4 files, 26 KB).
-13. **Reachability.** 37 of the 59 skills are linked from no media card (they are reachable only through `references/house/router.md`), including `video-qa-gate`, `loudness-mastering`, `word-captions-arabic-english`, `remotion-vertical-short` and the three ROG skills. Three tracked files are mentioned nowhere else: `shared/overlays/face_safe_zone_guide_v4_1080x1920.png`, `shared/remotion-template/PixelMosaicOutro.tsx`, `skills/expressive-voice-recording-script/references/take-qc-before-cloning.md`.
+13. **Reachability.** 37 of the 59 skills are linked from no media card (they are reachable only through `references/house/router.md`), including `video-qa-gate`, `loudness-mastering`, `word-captions-arabic-english`, `remotion-vertical-short` and the three workstation skills. Three tracked files are mentioned nowhere else: `shared/overlays/face_safe_zone_guide_v4_1080x1920.png`, `shared/remotion-template/PixelMosaicOutro.tsx`, `skills/expressive-voice-recording-script/references/take-qc-before-cloning.md`.
 14. **Install script is flat**: `shared/scripts/install_local_skill.sh` symlinks `skills/*` (depth 1) into the agent skill folders by basename. A category level needs it changed to a recursive find (names stay unique and frontmatter name equals folder name, both enforced by `test_skill_router`).
 15. **Rewrite cost of a move**: `skills/<name>` strings appear 209 times inside skills, 119 in cards, 90 in tests, 88 in references, 21 in shared, 9 in README.md, 7 in AGENTS.md, 2 in SKILL.md, 1 in the CI workflow (counted at the snapshot).
 
@@ -469,7 +469,7 @@ Tests that a reorganisation must keep green or deliberately update: `test_skill_
 
 <!-- SKILLMAP:CYCLES:START -->
 - ai-video-restore-relight, presenter-plate-cleanup
-- gpu-job-on-shared-workstation, rog-gpu-session
+- gpu-job-on-shared-workstation, workstation-gpu-session
 - 27 skills: anime-art-upscale-x4, anime-drawn-mouth-set, anime-motion-expression-timeline, anime-portrait-layer-split, anime-portrait-talking-rig, anime-viseme-timing, automatest-shorts, automatest-training, avatar-likeness-voice-acceptance, avatar-pixel-companion, avatar-realistic-digital-twin, avatar-realistic-heygen-free-tier, avatar-realistic-musetalk-rejected, avatar-realistic-synthetic-still, brand-kit-manifest, meaning-first-dub-localization, retro-shorts, presenter-matting, shorts-producer, subtitle-asr-draft, tts-best-of-n-take-selection, tts-blind-ab-test, tts-voice-clone-ab-tuning, video-producer, voice-cleanup-loudness, voice-clone-lora-training, word-captions-arabic-english
 <!-- SKILLMAP:CYCLES:END -->
 
@@ -499,7 +499,7 @@ Backticked repo paths and markdown links that resolve nowhere (a path also count
 | `templates/automatest-anime-short/README.md` | path | `skills/pixel-sprite-motion-rule` | TODO-link: pending component pixel-sprite-motion-rule lands from branch ChaosEngine/sprite-motion |
 | `templates/automatest-anime-short/README.md` | path | `skills/text-alignment-gate` | TODO-link: pending component text-alignment-gate lands from branch ChaosEngine/text-align |
 | `templates/automatest-anime-short/README.md` | path | `brands/automatest/kit/brand-kit.json` | TODO-link: lands in phase 2 or with a pending branch (named next to it in the file) |
-| `templates/automatest-anime-short/README.md` | path | `skills/rog-gpu-watch` | TODO-link: pending component rog-gpu-watch lands from branch ChaosEngine/rog-gpu-watch |
+| `templates/automatest-anime-short/README.md` | path | `skills/gpu-watch` | TODO-link: pending component gpu-watch lands from branch ChaosEngine/gpu-watch |
 | `templates/automatest-anime-short/RUN_CHECKLIST.md` | path | `skills/english-dub-chain` | TODO-link: pending component english-dub-chain lands from branch ChaosEngine/english-dub-chain |
 | `templates/automatest-anime-short/RUN_CHECKLIST.md` | path | `skills/anime-character-package` | TODO-link: pending component anime-character-package lands from branch ChaosEngine/anime-pkg-spec |
 | `templates/automatest-anime-short/RUN_CHECKLIST.md` | path | `skills/ambient-background-package` | TODO-link: pending component ambient-background-package lands from branch none yet |
@@ -514,7 +514,7 @@ Backticked repo paths and markdown links that resolve nowhere (a path also count
 | `templates/automatest-anime-short/plan.example.yaml` | path | `scripts/dfn_denoise.py` | script of the skill named on the same line, written without its skill prefix |
 | `templates/automatest-anime-short/plan.example.yaml` | path | `scripts/build_edit.py` | script of the skill named on the same line, written without its skill prefix |
 | `templates/automatest-anime-short/plan.example.yaml` | path | `scripts/lookaway_detect.py` | script of the skill named on the same line, written without its skill prefix |
-| `templates/automatest-anime-short/plan.example.yaml` | path | `skills/rog-gpu-watch` | TODO-link: pending component rog-gpu-watch lands from branch ChaosEngine/rog-gpu-watch |
+| `templates/automatest-anime-short/plan.example.yaml` | path | `skills/gpu-watch` | TODO-link: pending component gpu-watch lands from branch ChaosEngine/gpu-watch |
 | `templates/automatest-anime-short/plan.example.yaml` | path | `scripts/cut_broll.sh` | script of the skill named on the same line, written without its skill prefix |
 | `templates/automatest-anime-short/plan.example.yaml` | path | `skills/video-qa-gate/scripts/text_alignment.py` | TODO-link: lands in phase 2 or with a pending branch (named next to it in the file) |
 | `templates/automatest-anime-short/plan.example.yaml` | path | `scripts/synth_chiptune.py` | script of the skill named on the same line, written without its skill prefix |
@@ -575,8 +575,8 @@ The video pipeline also depends on skills that live on the box, outside this rep
 | --- | --- | --- |
 | Anime character and ambient background package (fframes, never text) | `ChaosEngine/anime-pkg-spec` (local; commits exist) | `skills/anime-character-package/` (SKILL.md, references/SPEC.md, FFRAMES-BUILD.md, schemas, scripts incl. `validate_anime_package.py`, templates, `fframes-template/`), `tests/test_anime_character_package.py`. The ambient background spec has no folder yet: `skills/ambient-background-package/` is TODO-link |
 | Text alignment and symmetry gate | `ChaosEngine/text-align` (pushed) | `shared/scripts/text_layout.py`, `shared/scripts/broadcast_text.py`, `skills/video-qa-gate/scripts/text_alignment.py`, `references/house/text-alignment-symmetry.md` |
-| English dub chain plus GPU session integration | `ChaosEngine/english-dub-chain` (local) | `shared/scripts/english_dub_chain/` (driver `run_english_dub_chain.sh`), `shared/scripts/rog_gpu_job.sh`, `skills/tts-voice-clone-ab-tuning/references/english-dub-chain.md` |
-| ROG GPU and thermal watcher and scheduler | `ChaosEngine/rog-gpu-watch` (no commits yet) | `skills/rog-gpu-watch/` TODO-link |
+| English dub chain plus GPU session integration | `ChaosEngine/english-dub-chain` (local) | `shared/scripts/english_dub_chain/` (driver `run_english_dub_chain.sh`), `shared/scripts/workstation_gpu_job.sh`, `skills/tts-voice-clone-ab-tuning/references/english-dub-chain.md` |
+| workstation GPU and thermal watcher and scheduler | `ChaosEngine/gpu-watch` (no commits yet) | `skills/gpu-watch/` TODO-link |
 | Pixel sprite motion rule (pixel companion required in retro; optional presenter sprite elsewhere; no two-frame loops) | `ChaosEngine/sprite-motion` (no commits yet) | rule text in `skills/avatar-pixel-companion/SKILL.md` plus a gate script, path TODO-link |
 
 ## 9. Gaps the map must fill
@@ -587,4 +587,4 @@ The video pipeline also depends on skills that live on the box, outside this rep
 - No rule keeps a generic skill from depending on a brand skill.
 
 ## QA declarations (dynamic QA checklist)
-All 59 skills now carry a qa.yaml: 45 declare 81 QA items in total, 14 declare none with a reason (orchestrators, decision records, a recording-script writer). Schema: [QA_SCHEMA.md](QA_SCHEMA.md); builder: shared/scripts/build_qa_checklist.py; per-skill status is the qa field of each skills.manifest.json entry. The pending components (anime-character-package, ambient-background-package, english-dub-chain, text-alignment-gate, rog-gpu-watch, pixel-sprite-motion-rule) have no folder here yet and register their qa.yaml when they merge.
+All 59 skills now carry a qa.yaml: 45 declare 81 QA items in total, 14 declare none with a reason (orchestrators, decision records, a recording-script writer). Schema: [QA_SCHEMA.md](QA_SCHEMA.md); builder: shared/scripts/build_qa_checklist.py; per-skill status is the qa field of each skills.manifest.json entry. The pending components (anime-character-package, ambient-background-package, english-dub-chain, text-alignment-gate, gpu-watch, pixel-sprite-motion-rule) have no folder here yet and register their qa.yaml when they merge.

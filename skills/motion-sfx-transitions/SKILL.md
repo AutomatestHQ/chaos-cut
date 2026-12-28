@@ -25,7 +25,7 @@ Never rip a sound from a game, an OS or a brand.
 1. **Fetch** (rights stage). `openverse_fetch.py search "whoosh"`, listen or measure, then `get <id> --id whoosh1 --project <proj>`. A refused licence stops here.
 2. **Cue list** (compose stage). `opener_cues.py lines.json --sounds whoosh=sfx/whoosh1.mp3,hit=sfx/sfx_blip.wav --out public/data/sfx_cues.json` writes cues from the opener's own timing (same stagger maths as `openerMath.ts`, checked by a test), each one house `sfx_mix.first_transient` after its picture event. Run `sfx_align_check.py` placement rules (`placement_findings`: not before the picture, same-sample gap, hits per 10 s) on the list before rendering.
 3. **Place** in Remotion with `templates/SfxTrack.tsx` (one `<Sequence from={frame}>` + `<Audio>` per cue; role gains whoosh, impact, ui).
-4. **Render** the short piece on the ROG through the queue (`skills/motion-title-openers/scripts/rog_example_render.sh motion-sfx-transitions OpenerWithSfxExample`), then `sfx_align_check.py RENDER.mp4 cues.json --sfx-root public`: each onset within the tolerance of its frame.
+4. **Render** the short piece on the GPU workstation through the queue (`skills/motion-title-openers/scripts/workstation_example_render.sh motion-sfx-transitions OpenerWithSfxExample`), then `sfx_align_check.py RENDER.mp4 cues.json --sfx-root public`: each onset within the tolerance of its frame.
 5. **Mix and master** (mix stage). Voice first; SFX under the voice by the house role offsets; then `loudness-mastering/scripts/master_linear.sh` to the house target; then `mix_loudness_check.py FINAL.mp4 [--voice V.wav --sfx S.wav --role whoosh]`.
 6. Log every Openverse row's credit in the episode licence log and the description credits.
 

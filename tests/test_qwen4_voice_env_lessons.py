@@ -49,7 +49,7 @@ def _pink_bed(n: int, sr: int = 24000, db: float = -58.0, seed: int = 20261206) 
 
 class TestQwen4Coexistence(unittest.TestCase):
     def test_house_keys_and_docs_present(self) -> None:
-        lc = house_standards.get("rog.llama_coder")
+        lc = house_standards.get("workstation.llama_coder")
         self.assertEqual(lc["port"], 18080)
         self.assertEqual(lc["reserved_demo_port"], 8080)
         self.assertEqual(lc["ctx"], 65536)
@@ -64,24 +64,24 @@ class TestQwen4Coexistence(unittest.TestCase):
         txt = coex.read_text(encoding="utf-8")
         for needle in ("LLAMA_ARG_CACHE_RAM=2048", "--no-mmap", "--mlock", "StartLimitBurst", "chaosengine-stores.service"):
             self.assertIn(needle, txt)
-        self.assertIn("rog.llama_coder", (REPO_ROOT / "cards/aspects/thermal-gpu-session.md").read_text(encoding="utf-8"))
-        self.assertIn("qwen4-host-coexistence.md", (REPO_ROOT / "skills/rog-gpu-session/SKILL.md").read_text(encoding="utf-8"))
+        self.assertIn("workstation.llama_coder", (REPO_ROOT / "cards/aspects/thermal-gpu-session.md").read_text(encoding="utf-8"))
+        self.assertIn("qwen4-host-coexistence.md", (REPO_ROOT / "skills/workstation-gpu-session/SKILL.md").read_text(encoding="utf-8"))
 
-    def test_rog_focus_desktop_dry_run_and_protection(self) -> None:
-        script = REPO_ROOT / "shared/scripts/rog_focus_desktop.sh"
+    def test_workstation_focus_desktop_dry_run_and_protection(self) -> None:
+        script = REPO_ROOT / "shared/scripts/workstation_focus_desktop.sh"
         subprocess.run(["bash", "-n", str(script)], check=True)
 
         bad = subprocess.run(["bash", str(script), "--bogus"], capture_output=True, text=True)
         self.assertEqual(bad.returncode, 2)
 
         env = os.environ.copy()
-        env["ROG_FOCUS_PIDS"] = "424242"
-        env["ROG_FOCUS_FAKE_CMD"] = "/opt/zoom/zoom"
+        env["WORKSTATION_FOCUS_PIDS"] = "424242"
+        env["WORKSTATION_FOCUS_FAKE_CMD"] = "/opt/zoom/zoom"
         ok = subprocess.run(["bash", str(script), "--dry-run"], env=env, capture_output=True, text=True, check=True)
         self.assertIn("dry-run targeted=1 skipped=0", ok.stdout)
 
         for protected in ("/usr/bin/llama-server --port 18080", "/opt/Grok Bot/grok-bot", "/usr/bin/gpuwatch"):
-            env["ROG_FOCUS_FAKE_CMD"] = protected
+            env["WORKSTATION_FOCUS_FAKE_CMD"] = protected
             sk = subprocess.run(["bash", str(script), "--dry-run"], env=env, capture_output=True, text=True, check=True)
             self.assertIn("dry-run targeted=0 skipped=1", sk.stdout, protected)
 

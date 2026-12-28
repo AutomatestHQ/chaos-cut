@@ -1,15 +1,15 @@
 # gpu-watch policy
 
-All numbers are house keys (`rog.watch.*` in `shared/house-standards.json`) or device-profile values (`limits` in now.json: VRAM gate/guard, pause/resume/abort, CPU worker cap). Nothing below is a literal threshold.
+All numbers are house keys (`workstation.watch.*` in `shared/house-standards.json`) or device-profile values (`limits` in now.json: VRAM gate/guard, pause/resume/abort, CPU worker cap). Nothing below is a literal threshold.
 
 ## Watcher
-- Samples every `rog.watch.interval_s`. GPU through libnvidia-ml (ctypes, about 1 ms) or nvidia-smi; everything else from /proc and /sys (no subprocess per sample).
+- Samples every `workstation.watch.interval_s`. GPU through libnvidia-ml (ctypes, about 1 ms) or nvidia-smi; everything else from /proc and /sys (no subprocess per sample).
 - A GPU in runtime D3 (`power/runtime_status` = suspended) is reported as `suspended` and never woken. After `nvml_release_idle_s` of idle the NVML handle is released so the card can suspend; while released and still awake it is re-read every `idle_poll_s`.
 - A failed GPU read gives `state: "unknown"` with the reason (missing binary, NVML error, non-zero exit, unparsable output). The loop never stops on a bad sample.
 - Overhead budget: `cpu_overhead_max_pct` of one core; `gpuwatch doctor` fails above it; `now.json.self.cpu_pct` reports it live.
 
 ## Protection rules (owner 2026-12-12 10:02)
-All keys under `rog.watch.protect` in `shared/house-standards.json`; the device profile (`protect`) and a `GPUWATCH_OVERRIDES` file may override single keys. `limits.protect` in now.json shows the effective numbers.
+All keys under `workstation.watch.protect` in `shared/house-standards.json`; the device profile (`protect`) and a `GPUWATCH_OVERRIDES` file may override single keys. `limits.protect` in now.json shows the effective numbers.
 | Rule | Level (key) | Effect |
 | --- | --- | --- |
 | Free RAM | `admission.ram_reserve_mib` plus the job's declared `--mem` (default `admission.default_job_mem_mib`) | new job held |
@@ -22,14 +22,14 @@ All keys under `rog.watch.protect` in `shared/house-standards.json`; the device 
 | Fan failure | fan at 0 RPM for `abort.fan_zero_confirm_s` while a temperature it cools is above `abort.fan_zero_temp_c` | abort as above |
 | Unknown sensor | any required sensor not readable | new job held; unknown temperature for `pause.unknown_temp_pause_s`: pause |
 Every transition is one line in decisions.jsonl with the reason (`protect-state`, `protect-pause`, `protect-resume`, `protect-abort-term`, `protect-abort-kill`, `queue-hold`, `job-start`, `job-done`, `job-failed`, `job-cancel`). Paused jobs are always resumed when the watcher stops.
-- earlyoom: the pause line is computed from `/etc/default/earlyoom` (`rog.watch.protect.earlyoom_config`): `-m A,B` means SIGTERM at A % of available RAM, so the effective pause line is max(configured, A % of RAM + margin). Without earlyoom the configured line applies. The watcher never edits earlyoom.
-- Fan failure vs. idle fans: the literal rule "0 RPM while any temperature is above the fan_zero level" is used when the profile has no `sensors.fan_map`; with a map (the ROG profile: cpu_fan cools the CPU, gpu_fan the GPU) a fan is judged only against the sensors it cools, so an idle GPU fan under the stock curve is not a failure.
+- earlyoom: the pause line is computed from `/etc/default/earlyoom` (`workstation.watch.protect.earlyoom_config`): `-m A,B` means SIGTERM at A % of available RAM, so the effective pause line is max(configured, A % of RAM + margin). Without earlyoom the configured line applies. The watcher never edits earlyoom.
+- Fan failure vs. idle fans: the literal rule "0 RPM while any temperature is above the fan_zero level" is used when the profile has no `sensors.fan_map`; with a map (the GPU workstation profile: cpu_fan cools the CPU, gpu_fan the GPU) a fan is judged only against the sensors it cools, so an idle GPU fan under the stock curve is not a failure.
 - Abort at the CPU level equals the laptop's own reboot point; the pause level is the real protection, abort is the last resort before the firmware cuts power.
 
 ## Queues and isolation
 - Two queues from the job's declared device: `gpu` (a GPU slot, VRAM budget, GPU load and temperature rules) and `cpu` (CPU-only). Strict FIFO inside each (the oldest queued job is the only candidate); a head job held by any rule blocks only its own queue, the other queue keeps running.
-- `queue.json` (under the same lock as leases.json) survives a watcher restart and a reboot. A running job whose worker is still alive keeps its lease after a restart (rebuilt if needed); a worker that vanished without a result is recorded as failed ("lost") and the queue moves on. Finished jobs keep exit code and reason (`rog.watch.queue.result_keep` most recent).
-- Isolation: each granted job gets its own worker, a transient `systemd-run --user` unit `gpujob-<id>` (own cgroup; `MemoryMax` = declared RAM x `rog.watch.queue.mem_max_factor` only when `--mem` was declared) or, without systemd, its own session. The worker runs the command in its own process group and writes a result file; stops and pauses address that group only. A failing, crashing or OOM-killed job is recorded with its exit code and a plain reason (exit code, SIGTERM from earlyoom or a protection abort, SIGKILL, OOM in its own cgroup) and nothing else changes.
+- `queue.json` (under the same lock as leases.json) survives a watcher restart and a reboot. A running job whose worker is still alive keeps its lease after a restart (rebuilt if needed); a worker that vanished without a result is recorded as failed ("lost") and the queue moves on. Finished jobs keep exit code and reason (`workstation.watch.queue.result_keep` most recent).
+- Isolation: each granted job gets its own worker, a transient `systemd-run --user` unit `gpujob-<id>` (own cgroup; `MemoryMax` = declared RAM x `workstation.watch.queue.mem_max_factor` only when `--mem` was declared) or, without systemd, its own session. The worker runs the command in its own process group and writes a result file; stops and pauses address that group only. A failing, crashing or OOM-killed job is recorded with its exit code and a plain reason (exit code, SIGTERM from earlyoom or a protection abort, SIGKILL, OOM in its own cgroup) and nothing else changes.
 - Attached jobs (`gpusched run`) queue first, then run as the caller's child in their own session once granted; the caller keeps stdout and the exit code.
 - Cancel: queued = removed; running = SIGTERM to its group (SIGKILL after the grace).
 
@@ -45,8 +45,8 @@ Every transition is one line in decisions.jsonl with the reason (`protect-state`
 - Starts when a loading lease exists (GPU, split, or CPU with thermal cost above low): records the owner's profile once, sets `power.gpu_job_profile`, fans to the render preset (AC only; stock on battery).
 - Hottest at or above `fan.full_at_c`: full speed; back to render only below `full_at_c - hysteresis_c`.
 - No loading lease for `fan.idle_hold_s` and hottest at or below `fan.relax_below_c`: stock fans, owner's profile restored. Also on watcher stop (SIGTERM). fans-during-jobs's root dead-man (`fan.dead_man_ttl_s`, renewed at half) restores stock if everything dies.
-- Profiles in `power.never_auto` are never chosen (balanced measured hotter than the reboot margin allows, `rog.measured`); balanced replaces `gpu_job_profile` only if `rog.fan_measured.render_peak_c` exists and is at most `power.balanced_peak_c_max` (the `rog.fan` rule). Restoring the owner's own original profile is always allowed.
+- Profiles in `power.never_auto` are never chosen (balanced measured hotter than the reboot margin allows, `workstation.measured`); balanced replaces `gpu_job_profile` only if `workstation.fan_measured.render_peak_c` exists and is at most `power.balanced_peak_c_max` (the `workstation.fan` rule). Restoring the owner's own original profile is always allowed.
 - Without a fan or power controller the governor reports `none` with the reason and skips; jobs still run.
 
 ## Push-back recorded
-The brief suggested "performance + high fan above X C". On the ROG, a higher profile raised the CPU peak to 94.6 C (reboot point 95-96 C) for a 20 % gain (`rog.measured`), so the governor cools with fans and keeps power-saver under load; performance stays manual.
+The brief suggested "performance + high fan above X C". On the GPU workstation, a higher profile raised the CPU peak to 94.6 C (reboot point 95-96 C) for a 20 % gain (`workstation.measured`), so the governor cools with fans and keeps power-saver under load; performance stays manual.

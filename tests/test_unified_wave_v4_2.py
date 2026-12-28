@@ -363,7 +363,7 @@ class TestUnifiedWaveV42(unittest.TestCase):
         self.assertEqual(p_metrics["lookaheadMs"], 15.0)
 
     def test_item8_gdrive_agent_doc_guard_sonic_pack_and_run_pack_flock(self) -> None:
-        for blocked in ("AGENTS.md", "AGENTS", "PROMPT.md", "ROG_IMPLEMENTATION_PROMPT.md", "retro - Pac-Man.debug_report.md"):
+        for blocked in ("AGENTS.md", "AGENTS", "PROMPT.md", "WORKSTATION_IMPLEMENTATION_PROMPT.md", "retro - Pac-Man.debug_report.md"):
             self.assertTrue(gdl.is_non_script_agent_or_prompt_doc(blocked), msg=blocked)
         for allowed_script in ("سكريبت حلقة باك مان", "script_ar", "Episode Script"):
             self.assertFalse(gdl.is_non_script_agent_or_prompt_doc(allowed_script), msg=allowed_script)
@@ -451,7 +451,7 @@ class TestUnifiedWaveV42(unittest.TestCase):
                 with self.assertRaisesRegex(RuntimeError, "boom-dag"):
                     episode_dag_runner.run_episode_pack(
                         pack, d / "work", episode_slug="ep-lease", raw_take=raw_mp4,
-                        lock_path=d / "eq.lock", skip_rog_preflight=True, allow_cpu_fallback=False,
+                        lock_path=d / "eq.lock", skip_workstation_preflight=True, allow_cpu_fallback=False,
                     )
             self.assertTrue(any(c == ["/usr/bin/gpusched", "release", "L-dag-1"] for c in calls), calls)
 

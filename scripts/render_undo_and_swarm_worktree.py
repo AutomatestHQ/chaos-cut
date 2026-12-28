@@ -18,7 +18,7 @@ from typing import Any, Callable, Iterable, Mapping, Sequence
 
 SIGINT_EXIT_CODE = 130
 MAX_BLOB_BYTES = 8 * 1024 * 1024
-ALLOWED_RUNTIMES = frozenset({"rog-gpu", "cloud-cpu"})
+ALLOWED_RUNTIMES = frozenset({"workstation-gpu", "cloud-cpu"})
 TEXT_EXTS = frozenset({".json", ".srt", ".vtt", ".edl", ".txt", ".md", ".yaml", ".yml", ".csv", ".ass"})
 BAD_EXTS = frozenset({".mp4", ".mov", ".wav", ".mkv", ".webm", ".flac", ".m4a", ".env", ".pem", ".key", ".p12", ".pfx", ".jks"})
 SECRET_NAME_GLOBS = (
@@ -498,7 +498,7 @@ def write_stage_checkpoint(
     exit_code: int = SIGINT_EXIT_CODE,
     notes: str = "",
 ) -> dict[str, object]:
-    """Atomically persist 0600 redacted checkpoint for SIGINT(130) ROG-GPU / Cloud-CPU resume."""
+    """Atomically persist 0600 redacted checkpoint for SIGINT(130) workstation-GPU / Cloud-CPU resume."""
     if runtime_profile not in ALLOWED_RUNTIMES:
         raise ValueError(f"bad runtime: {runtime_profile}")
     if not _valid_exit_code(exit_code):
@@ -515,7 +515,7 @@ def write_stage_checkpoint(
 
 
 def load_stage_checkpoint(cp: Path, target_runtime: str) -> dict[str, object]:
-    """Load and validate a 0600 non-symlink owned checkpoint for ROG-GPU / Cloud-CPU resume."""
+    """Load and validate a 0600 non-symlink owned checkpoint for workstation-GPU / Cloud-CPU resume."""
     if target_runtime not in ALLOWED_RUNTIMES:
         raise ValueError(f"bad runtime: {target_runtime}")
     raw, err, mode, uid = _read_regular_nofollow(cp, MAX_BLOB_BYTES)

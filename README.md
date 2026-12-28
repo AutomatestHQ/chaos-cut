@@ -56,7 +56,7 @@ chaos-cut/
 │   ├── tts-voice-clone-ab-tuning/                     # Shared: voice clone blind A/B, default Chatterbox Nano, fallback "V"
 │   ├── meaning-first-dub-localization/                # Shared: meaning-first dub text, atempo 1.0
 │   ├── expressive-voice-recording-script/             # Shared: expressive training-speech scripts
-│   ├── gpu-job-on-shared-workstation/                 # Shared: ROG VRAM gate, pause/restore, rollback
+│   ├── gpu-job-on-shared-workstation/                 # Shared: workstation VRAM gate, pause/restore, rollback
 │   ├── ai-generated-asset-provenance/                 # Shared: C2PA, terms, hidden provenance markers
 │   ├── avatar-likeness-voice-acceptance/              # Shared: blind likeness and voice acceptance
 │   ├── avatar-realistic-digital-twin/                 # Avatar family (a): photoreal twin, owner's choice only
@@ -71,7 +71,7 @@ chaos-cut/
 │   ├── anime-drawn-mouth-set/ anime-motion-expression-timeline/   # Granular steps of family (b)
 │   ├── voice-clone-lora-training/ tts-best-of-n-take-selection/ tts-blind-ab-test/  # Granular voice steps
 │   ├── gpu-watch/                                     # GPU/thermal watcher, VRAM-lease scheduler, fan/power governor (any device)
-│   └── rog-gpu-session/                               # One GPU job on the ROG next to llama-coder
+│   └── workstation-gpu-session/                               # One GPU job on the GPU workstation next to llama-coder
 ├── shared/
 │   ├── fonts/caliber-duo/                             # Verified Caliber Duo v1.0.0 subset (MIT OR OFL-1.1)
 │   ├── luts/identity_hald_8.png                       # 512x512 Level-8 identity HaldCLUT base
@@ -80,7 +80,7 @@ chaos-cut/
 │   │   ├── AutomatestShortComposition.tsx
 │   │   └── AutomatestTrainingComposition.tsx
 │   ├── scripts/
-│   │   ├── 00_bootstrap_rog_linux_mint.sh
+│   │   ├── 00_bootstrap_workstation_linux_mint.sh
 │   │   ├── build_continuous_audio_bus.py
 │   │   ├── enhance_and_matte_presenter.py
 │   │   ├── episode_dag_runner.py
@@ -92,7 +92,7 @@ chaos-cut/
 │   │   ├── prepare_presenter_matte_v3.py
 │   │   ├── produce_unified_episode.py
 │   │   ├── restore_and_relight_presenter.py
-│   │   ├── rog_digital_twin_runner.py
+│   │   ├── digital_twin_runner.py
 │   │   ├── trim_clean_broll_no_logos.py
 │   │   └── video_producer_ctl.py
 │   └── templates/
@@ -141,8 +141,8 @@ chaos-cut/
 │   ├── test_qa_checklist.py
 │   ├── test_revamp_quality_tools.py
 │   ├── test_review_round6.py
-│   ├── test_rog_bootstrap.py
-│   ├── test_rog_digital_twin.py
+│   ├── test_workstation_bootstrap.py
+│   ├── test_digital_twin_runner.py
 │   ├── test_round8.py
 │   ├── test_round9.py
 │   ├── test_round9_orchestrator.py
@@ -299,7 +299,7 @@ chaos-cut/
 
 ## Which Skill To Load
 
-Script and audio in the owner's own voice ("draft a script in my voice and speaking style, then generate the audio with my approved voice clone"): `skills/brand-overlay-loader/SKILL.md`; the render scripts and the exact ROG command sequence are in `shared/scripts/narration_render/README.md`.
+Script and audio in the owner's own voice ("draft a script in my voice and speaking style, then generate the audio with my approved voice clone"): `skills/brand-overlay-loader/SKILL.md`; the render scripts and the exact workstation command sequence are in `shared/scripts/narration_render/README.md`.
 
 The Task Router table in the top-level `SKILL.md` maps every task type to the skill(s) to load and covers every `skills/*/SKILL.md` (checked by `tests/test_skill_router.py`).
 
@@ -329,7 +329,7 @@ python3 shared/scripts/video_producer_ctl.py audit-logos --transcript "النه�
 python3 shared/scripts/video_producer_ctl.py validate-bidi --html '<span>أهم خطوة في الـ <bdi dir="ltr">test automation</bdi> السليم</span>'
 
 # 7. Run SPDX commercial license audit & unit test suite
-python3 shared/scripts/rog_digital_twin_runner.py audit-licenses
+python3 shared/scripts/digital_twin_runner.py audit-licenses
 python3 -m unittest discover -s tests -v
 ```
 

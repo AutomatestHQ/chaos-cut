@@ -1,7 +1,7 @@
 import sys, os, json, time, subprocess, signal
 from pathlib import Path
 # Live protection check (pause, resume, abort) against a running-style watcher, in its OWN state dir.
-# GPUWATCH_PREFIX = the gpu-watch install prefix (the ROG uses ~/ai/rog-watch; default ~/.local/share/gpuwatch).
+# GPUWATCH_PREFIX = the gpu-watch install prefix (the GPU workstation uses ~/ai/gpu-watch; default ~/.local/share/gpuwatch).
 # GPUWATCH_LIVETEST_DIR = where this check keeps its overrides and state (default: <prefix>/livetest). Production state is untouched.
 base = Path(os.environ.get("GPUWATCH_PREFIX") or Path.home() / ".local/share/gpuwatch")
 sys.path.insert(0, str(base / "lib"))

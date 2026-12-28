@@ -455,7 +455,7 @@ class TestIssue120CliErgonomicsDriveRenameAndRetroWiring(unittest.TestCase):
             with self.assertRaises(FileNotFoundError):
                 edr.run_episode_pack(
                     pack, d / "work", episode_slug="nonexistent",
-                    dry_run=True, skip_rog_preflight=True, allow_cpu_fallback=True,
+                    dry_run=True, skip_workstation_preflight=True, allow_cpu_fallback=True,
                     retro_yaml=d / "does_not_exist.yaml", require_retro=False,
                 )
             self.assertTrue(pl["retrospectiveGate"]["checkScript"].endswith("retro_check.py"))

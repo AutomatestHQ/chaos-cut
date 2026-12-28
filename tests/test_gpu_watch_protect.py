@@ -16,7 +16,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import test_gpu_watch as base  # noqa: E402  (sets GPUWATCH_STATE, the earlyoom fixture and sys.path)
-from test_gpu_watch import OK_SENSORS, snap_ok, write_stat, warm, fake_machine, rog_device, FakeBackend, Clock  # noqa: E402
+from test_gpu_watch import OK_SENSORS, snap_ok, write_stat, warm, fake_machine, workstation_device, FakeBackend, Clock  # noqa: E402
 from gpuwatch import house, jobqueue, probe, protect, sched, watcher  # noqa: E402
 
 SK = base.SK
@@ -260,7 +260,7 @@ class WatcherProtection(unittest.TestCase):
 
     def test_pause_resume_and_snapshot_fields(self):
         with tempfile.TemporaryDirectory() as d, tempfile.TemporaryDirectory() as m:
-            root = fake_machine(Path(m)); dev = rog_device(root)
+            root = fake_machine(Path(m)); dev = workstation_device(root)
             dev["fan_control"] = {"kind": "none"}; dev["power_control"] = {"kind": "none"}
             child = subprocess.Popen(["sleep", "60"])
             try:
@@ -295,7 +295,7 @@ class WatcherProtection(unittest.TestCase):
 
     def test_a_dead_sampler_stage_never_stops_the_loop(self):
         with tempfile.TemporaryDirectory() as d, tempfile.TemporaryDirectory() as m:
-            root = fake_machine(Path(m)); dev = rog_device(root)
+            root = fake_machine(Path(m)); dev = workstation_device(root)
             dev["fan_control"] = {"kind": "none"}; dev["power_control"] = {"kind": "none"}
             w = watcher.Watcher(dev, Path(d), sampler=probe.Sampler(dev, root=str(root), backend=FakeBackend(), clock=Clock()))
             w.dispatcher.step = lambda *a, **k: (_ for _ in ()).throw(RuntimeError("boom"))

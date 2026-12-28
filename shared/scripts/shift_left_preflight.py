@@ -3,7 +3,7 @@
 """Fast shift-left consistency, conflict, and hygiene preflight (<2s, zero heavy deps).
 
 Catches conflicts, banned/removed tool regressions, global tempfile.tempdir leaks,
-Gemini-only lookup_skills syntax, stale CRF 19 / FilmCraft / Real-ESRGAN-on-face
+host-specific lookup_skills syntax, stale CRF 19 / FilmCraft / Real-ESRGAN-on-face
 recommendations, and house-standards / PREREQUISITES drift before long CI jobs run.
 """
 from __future__ import annotations
@@ -134,7 +134,7 @@ def run_preflight() -> list[str]:
         if re.search(r"^\s*tempfile\.tempdir\s*=", txt, re.M):
             errors.append(f"{p.relative_to(REPO_ROOT)}: mutates global tempfile.tempdir")
 
-    # 2. No Gemini-only lookup_skills(...) syntax or duplicate Pixel sprite block in 16:9 training skill
+    # 2. No host-specific lookup_skills(...) syntax or duplicate Pixel sprite block in 16:9 training skill
     vp_name_matches: list[str] = []
     for p in _git_ls_files("SKILL.md", "skills/*/SKILL.md"):
         rel = p.relative_to(REPO_ROOT).as_posix()
@@ -142,7 +142,7 @@ def run_preflight() -> list[str]:
         if re.search(r"^name:\s*video-producer\s*$", txt, re.M):
             vp_name_matches.append(rel)
         if "lookup_skills(" in txt:
-            errors.append(f"{rel}: uses non-portable Gemini lookup_skills() syntax")
+            errors.append(f"{rel}: uses non-portable host-specific lookup_skills() syntax")
         if rel == "skills/brand-overlay-loader/SKILL.md" and "## Pixel presenter sprite" in txt:
             errors.append(f"{rel}: contains contradictory vertical Pixel presenter sprite block")
     if vp_name_matches != ["SKILL.md"]:

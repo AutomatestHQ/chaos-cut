@@ -54,7 +54,7 @@
  },
  "result": "pass",
  "approver": {
-  "name": "Sage (measured on the ROG)",
+  "name": "Sage (measured on the GPU workstation)",
   "role": "agent",
   "authorized_by": "the owner: Update shift left version locks to accept the new updates, pull request 258"
  },

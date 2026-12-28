@@ -18,7 +18,7 @@ Top-level **ChaosCut** (by **[Automatest](https://www.automatest.org/)**) entry 
 
 - Unified 3-Mode Controller: `shared/scripts/video_producer_ctl.py` (`list-modes`, `compose-music-prompt`, `plan-beats`, `plan-training`, `audit-logos`, `validate-bidi`, `compile-sprite-spec`)
 - 12-Stage Linear Restoration planner (legacy name kept; no relight stage, no coloured rim): `shared/scripts/restore_and_relight_presenter.py` + `shared/luts/identity_hald_8.png`
-- 6 GB VRAM Digital Twin, SPDX Firewall and Cinema Studio Compiler: `shared/scripts/rog_digital_twin_runner.py`
+- 6 GB VRAM Digital Twin, SPDX Firewall and Cinema Studio Compiler: `shared/scripts/digital_twin_runner.py`
 - Apache-2.0 CPU MediaPipe Drop-In Swap for InsightFace: `shared/scripts/mediapipe_insightface_swap.py` + `shared/scripts/patch_ditto_liveportrait_mediapipe.sh`
 - Remotion Compositions: `shared/remotion/ActivePillCaption.tsx`, `shared/remotion/AutomatestShortComposition.tsx`, `shared/remotion/AutomatestTrainingComposition.tsx`
 - Production config schema: `shared/templates/production_config.schema.json`
@@ -26,7 +26,7 @@ Top-level **ChaosCut** (by **[Automatest](https://www.automatest.org/)**) entry 
 ## Dispatch Workflow
 
 1. **Select Mode and Enforce SPDX Commercial Firewall:**
-   - Run `python3 shared/scripts/rog_digital_twin_runner.py audit-licenses` before model execution. All 25 approved models carry permissive `MIT`, `Apache-2.0`, `BSD-3-Clause`, or `LGPL-2.1+` licenses; all 23 non-commercial, viral copyleft, or academic-dataset-tainted traps (`wav2lip`, `v-express`, `insightface-buffalo_l`, `codeformer`, `gfpgan`, `rmbg-1.4`, `rmbg-2.0`, `rvm`, `ultralytics-yolo`, `realesrgan-x4v3`, `realesrgan-x4plus-anime-6b`, etc.) are hard-blocked.
+   - Run `python3 shared/scripts/digital_twin_runner.py audit-licenses` before model execution. All 25 approved models carry permissive `MIT`, `Apache-2.0`, `BSD-3-Clause`, or `LGPL-2.1+` licenses; all 23 non-commercial, viral copyleft, or academic-dataset-tainted traps (`wav2lip`, `v-express`, `insightface-buffalo_l`, `codeformer`, `gfpgan`, `rmbg-1.4`, `rmbg-2.0`, `rvm`, `ultralytics-yolo`, `realesrgan-x4v3`, `realesrgan-x4plus-anime-6b`, etc.) are hard-blocked.
 2. **Master Presenter Video and Studio Voice Once:**
    - Process presenter A-roll, `50/50` top splits, `16:9` keynote plates and the PiP presenter feed through the presenter chain in the aspect cards (no relight rig, no coloured rim), with DeepFilterNet3 `deep-filter --pf -a 24` (house key denoise.deepfilternet_cmd) on the presenter voice, mastered to -14 LUFS (house key loudness.integrated_lufs) and true peak at or below -1.5 dBTP (house key loudness.true_peak_max_dbtp).
 3. **Execute Mode-Specific Storyboard, Framing, Captions and 17-Point QC:**

@@ -18,7 +18,7 @@ __all__ = [
     "compile_untainted_subagent_prompt",
 ]
 
-USER_AGENT_POLICY = "Google-Agent"
+USER_AGENT_POLICY = "ChaosCut-Agent"
 WIKIMEDIA_API_ENDPOINT = "https://commons.wikimedia.org/w/api.php"
 ARCHIVE_SEARCH_ENDPOINT = "https://archive.org/advancedsearch.php"
 DARK_PREVIEW_BG_HEX = "#090D16"

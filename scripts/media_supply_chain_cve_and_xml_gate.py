@@ -3,7 +3,7 @@
 """Media & Remotion toolchain supply-chain CVE/KEV gate + XML/SVG/XMP firewall.
 
 Pure Python stdlib (+0 B L1 budget). Reuses shared/scripts/xml_safe.py.
-Supports ROG native-gpu and Cloud-VM CPU failover parity.
+Supports workstation native-gpu and Cloud-VM CPU failover parity.
 """
 
 from __future__ import annotations

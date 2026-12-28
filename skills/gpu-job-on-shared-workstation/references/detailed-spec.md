@@ -10,12 +10,12 @@ The owner's OK, the job, a workdir under `~/` (ext4) plus `<large-data-root>/<pa
 ## Outputs
 The job output, peak VRAM and downtime logs, a ROLLBACK.md.
 
-Short per-job checklist: `skills/rog-gpu-session`.
+Short per-job checklist: `skills/workstation-gpu-session`.
 
 The machine is the owner's daily computer. It may run a resident GPU service (for example a local LLM server) that other agents depend on. GPU use needs the owner's approval; downtime windows are agreed in advance.
 
 ## Steps
-Work through the sections below in order: before the first job, VRAM gate, resident service, thermals, after the job. Per-job checklist: `skills/rog-gpu-session`.
+Work through the sections below in order: before the first job, VRAM gate, resident service, thermals, after the job. Per-job checklist: `skills/workstation-gpu-session`.
 
 ## Before the first job
 - **Approval and scope.** Get the owner's OK for GPU use and for the resident service's downtime (how long, how often). Note reserved ports and services you must not touch.
@@ -40,7 +40,7 @@ Work through the sections below in order: before the first job, VRAM gate, resid
 
 ## Thermals and desktop headroom
 - A compile pushed the CPU to 95-96 C and the machine rebooted. Keep jobs light: `nice`, threads capped at cores minus 1, no parallel heavy jobs, no load tests, no long compiles without a plan.
-- **Power profile (REVAMP, measured 2026-12-11 on the ROG, BiRefNet + ViTMatte 90 frames):** power-saver 71.2 s, CPU peak 87.8 C, GPU 57 C; balanced 57.1 s (-20 %), CPU peak 94.6 C (1 C under the reboot point), GPU unchanged (~60 W, 1800 MHz in both). Run GPU jobs on power-saver; the only automatic switch is the `skills/gpu-watch` governor (owner t80u; keeps power-saver under load, never performance, restores when idle); if a profile is ever switched by hand, restore it in `trap 'powerprofilesctl set "$ORIG"' EXIT`.
+- **Power profile (REVAMP, measured 2026-12-11 on the GPU workstation, BiRefNet + ViTMatte 90 frames):** power-saver 71.2 s, CPU peak 87.8 C, GPU 57 C; balanced 57.1 s (-20 %), CPU peak 94.6 C (1 C under the reboot point), GPU unchanged (~60 W, 1800 MHz in both). Run GPU jobs on power-saver; the only automatic switch is the `skills/gpu-watch` governor (owner t80u; keeps power-saver under load, never performance, restores when idle); if a profile is ever switched by hand, restore it in `trap 'powerprofilesctl set "$ORIG"' EXIT`.
 - Watch temperatures during long runs (`sensors`, `nvidia-smi --query-gpu=temperature.gpu`). `scripts/thermal_watch.sh PID` pauses a job above a threshold and resumes it when cool. It is a new helper and has not yet been run on the reference machine; test it on a short job first.
 
 ## After the job
@@ -62,16 +62,16 @@ Work through the sections below in order: before the first job, VRAM gate, resid
 - Names in backticks such as `video-qa-gate`, `voice-cleanup-loudness`, `word-captions-arabic-english` and `presenter-matting` refer to the general QA, loudness, caption and matting references maintained in this repo by Shorts Director. Loudness target everywhere: -14 LUFS (house key loudness.integrated_lufs) (see the loudness reference).
 - Licences: check every new tool against `references/commercial-license-matrix.md` and `references/avatar-voice-dub-license-addendum.md`.
 - GPU workstation facts (RTX 3060 Laptop 6 GB): gate 4768 MiB total `nvidia-smi` (guard 4740 MiB), consistent with this repo's `<= 4.8 GB` pass ceiling. The resident service is `llama-coder` (llama.cpp, user unit) on `127.0.0.1:18080` at `-t 7`; port 8080 is reserved for the course demo app. Stop it with `systemctl --user` only for the GPU window, log downtime, confirm `/health` after restore.
-- Thermals: a heavy CPU compile drove the CPU to 95-96 C and the laptop rebooted, and `asus_custom_fan_curve` factory points cap fans near 55-57% even at 98 C. Switch `powerprofilesctl set power-saver` before heavy CPU/FFmpeg work, resolve `asus` / `asus_custom_fan_curve` hwmon nodes dynamically by `name` (owner runs `sudo` fan updates), watch temperatures with `scripts/thermal_watch.sh`, and keep one core free (`nice -n 10`, `-threads 7`). Full ROG field spec: `references/rog-workstation-preflight-and-twin-bootstrap.md`.
-- Split code, venvs, and git checkouts on ext4 `~/` from large models, caches, and outputs on `<large-data-root>/<path-relative-to-home>`, with a ROLLBACK.md. Never change agy, Grok or GEMINI_API_KEY config; no reboot, driver change or sudo without the owner (the owner runs sudo steps himself).
-- The 4-pass Digital Twin runner (`shared/scripts/rog_digital_twin_runner.py`) already runs one model per process; wrap each real pass in `scripts/vram_guard_run.sh` and `scripts/gpu_session.sh` so the peak is measured, not only planned.
+- Thermals: a heavy CPU compile drove the CPU to 95-96 C and the laptop rebooted, and `asus_custom_fan_curve` factory points cap fans near 55-57% even at 98 C. Switch `powerprofilesctl set power-saver` before heavy CPU/FFmpeg work, resolve `asus` / `asus_custom_fan_curve` hwmon nodes dynamically by `name` (owner runs `sudo` fan updates), watch temperatures with `scripts/thermal_watch.sh`, and keep one core free (`nice -n 10`, `-threads 7`). Full workstation field spec: `references/workstation-preflight-and-twin-bootstrap.md`.
+- Split code, venvs, and git checkouts on ext4 `~/` from large models, caches, and outputs on `<large-data-root>/<path-relative-to-home>`, with a ROLLBACK.md. Never change external agent-harness configs or API key env vars; no reboot, driver change or sudo without the owner (the owner runs sudo steps himself).
+- The 4-pass Digital Twin runner (`shared/scripts/digital_twin_runner.py`) already runs one model per process; wrap each real pass in `scripts/vram_guard_run.sh` and `scripts/gpu_session.sh` so the peak is measured, not only planned.
 
 ## Standard way of working
 
 Shared invariants for every mode: [references/house/standard-way-of-working.md](../../../references/house/standard-way-of-working.md). House numbers: [shared/house-standards.json](../../../shared/house-standards.json).
 
-## English dub chain on the ROG (2026-12-12)
-The approved English voice chain (`shared/scripts/english_dub_chain/run_english_dub_chain.sh`, reference `skills/tts-voice-clone-ab-tuning/references/english-dub-chain.md`) opens and closes its ROG work through the shared helper `shared/scripts/rog_gpu_job.sh`: thermal preflight and the house `rog.thermal` guard from `thermal_watch.sh`, the render fan preset from `skills/rog-fan-control/scripts/fan_session.sh`, the VRAM guard at the house guard limit on cuda, and a llama-coder state and health log. Unlike step 2 above, the helper never stops or starts llama-coder: the current owner rule keeps llama-coder stopped, and the chain prefers the GPU, and `--device cpu` is a deliberate parallel lane, not a fallback.
+## English dub chain on the GPU workstation (2026-12-12)
+The approved English voice chain (`shared/scripts/english_dub_chain/run_english_dub_chain.sh`, reference `skills/tts-voice-clone-ab-tuning/references/english-dub-chain.md`) opens and closes its workstation work through the shared helper `shared/scripts/workstation_gpu_job.sh`: thermal preflight and the house `workstation.thermal` guard from `thermal_watch.sh`, the render fan preset from `skills/workstation-fan-control/scripts/fan_session.sh`, the VRAM guard at the house guard limit on cuda, and a llama-coder state and health log. Unlike step 2 above, the helper never stops or starts llama-coder: the current owner rule keeps llama-coder stopped, and the chain prefers the GPU, and `--device cpu` is a deliberate parallel lane, not a fallback.
 
 ## CPU headroom, loopback ports, and flag-drift verification
 - **CPU & active-machine boundaries:** Cap CPU threads at `cores - 1` to leave headroom for the desktop. Never run load tests on a workstation the owner is actively using.
@@ -80,10 +80,10 @@ The approved English voice chain (`shared/scripts/english_dub_chain/run_english_
 
 ## Written stage scripts, VRAM sizing, and session entry records
 - **One written script file per stage under `work/`:** Write each GPU/ML stage to its own script file under `work/` (for example `work/stage_matte.sh` or `work/stage_transcribe.py`) and submit that file as one `gpusched submit` / `gpusched run` / `gpu_gate.sh run` job instead of inline quoted command strings. Missing, empty (0-byte), or unset script paths are rejected with exit `2` before queueing.
-- **Guard VRAM sizing (`rog.vram.peak_ceiling_gb`):** Size `--vram` from `python3 shared/scripts/house_standards.py vram guard_mib` (never hardcode conflicting limits). Requests exceeding the guard limit or unleased available VRAM fail fast with exit `2` showing requested vs available MiB instead of queueing indefinitely.
+- **Guard VRAM sizing (`workstation.vram.peak_ceiling_gb`):** Size `--vram` from `python3 shared/scripts/house_standards.py vram guard_mib` (never hardcode conflicting limits). Requests exceeding the guard limit or unleased available VRAM fail fast with exit `2` showing requested vs available MiB instead of queueing indefinitely.
 - **Session-level ChaosEngine entry check record:** Record the initial ChaosEngine entry check once per session in run/session state (for example `work/.chaos_entry_ok` with timestamp and commit SHA) so stage reruns inside the same session skip redundant cold entry checks.
 
 ## RAM-offload between takes and opt-in resident GGUF subprocess policy (Owner Directive #3)
 - **One-model-at-a-time RAM offload:** Between sequential takes or engine switches, keep at most one heavy model resident in VRAM. Offload weights to CPU RAM or exit the worker process before loading the next engine, and validate requested knobs first (`shared/scripts/narration_render/tts_knob_gate.py:validate_engine_knobs`) so invalid requests fail with HTTP `400` before `evict()` runs and never trigger wasted unload/reload cycles.
 - **Opt-in resident GGUF subprocess pattern:** The default remains stopped / one-model-at-a-time. Only when explicitly opted in by the owner for multi-take batching, launch the GGUF runner in an isolated loopback subprocess (`127.0.0.1`, non-reserved port) with bounded `timeout=` on every subprocess call and guaranteed termination on exit.
-- **Peak VRAM ceiling:** Both RAM-offload and opt-in resident GGUF modes must keep total `nvidia-smi` peak VRAM `<= 4,740 MiB` guard kill limit, derived from 4.8 GB (house key rog.vram.peak_ceiling_gb) via `python3 shared/scripts/house_standards.py vram guard_mib`. No silent CPU fallback when GPU execution is requested.
+- **Peak VRAM ceiling:** Both RAM-offload and opt-in resident GGUF modes must keep total `nvidia-smi` peak VRAM `<= 4,740 MiB` guard kill limit, derived from 4.8 GB (house key workstation.vram.peak_ceiling_gb) via `python3 shared/scripts/house_standards.py vram guard_mib`. No silent CPU fallback when GPU execution is requested.

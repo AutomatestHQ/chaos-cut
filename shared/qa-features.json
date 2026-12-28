@@ -150,7 +150,7 @@
       ]
     },
     "gpu": {
-      "description": "A GPU job runs on the shared ROG workstation",
+      "description": "A GPU job runs on the shared GPU workstation",
       "derive_any": [
         {
           "path": "gpu.session",

@@ -17,7 +17,7 @@ Decided 2026-12-11 (Africa/Cairo) by the owner's ear in a blind A/B. Metrics onl
 - numpy 2 fix: `norm_loudness` promotes float32 to float64; cast the result back to float32 (same maths) or the model call fails.
 - Best-of-6: seeds 1234, 2024, 3141, 4096, 7777, 9999, seeded immediately before each generate; pick with `skills/tts-best-of-n-take-selection` (hard filters, then WER, then ECAPA vs held-out real clips, then F0-contour correlation). ASR for WER at temperature 0.0 (the default temperature fallback hallucinated on a busy CPU).
 - Mix: room tone, 6 ms in / 15 ms out fades, highpass 60 Hz, linear gain plus limiter to -14 LUFS (house key loudness.integrated_lufs) (measure the final file), atempo 1.0.
-- Runs on the ROG GPU path by the owner's decision (2026-12-12): the approved chain is installed on the ROG and verified there ([english-dub-chain.md](english-dub-chain.md), scripts `shared/scripts/english_dub_chain/`). CPU-only is a last resort and runs under the shared ROG thermal guard (house keys rog.thermal); a CPU-only run reached 88 C within about 40 s. The earlier box CPU timing was about 3 to 5 s per take.
+- Runs on the GPU workstation GPU path by the owner's decision (2026-12-12): the approved chain is installed on the GPU workstation and verified there ([english-dub-chain.md](english-dub-chain.md), scripts `shared/scripts/english_dub_chain/`). CPU-only is a last resort and runs under the shared workstation thermal guard (house keys workstation.thermal); a CPU-only run reached 88 C within about 40 s. The earlier box CPU timing was about 3 to 5 s per take.
 - Reproducibility: reproduce the approved baseline file bit-for-bit before changing any variable.
 
 ## Pins and caveats (record these in every course delivery)

@@ -348,7 +348,7 @@ def check_automatest(plan: dict, r: Report) -> None:
     if gpu.get("llama_coder") not in ("off", False):   # YAML 1.1 reads an unquoted off as false
         r.err("gpu.llama_coder must be off (stopped, never restarted after GPU jobs)")
     if not gpu.get("session"):
-        r.err("gpu.session is required (rog-gpu-session) for any GPU job")
+        r.err("gpu.session is required (workstation-gpu-session) for any GPU job")
     check_sprite(plan, r, "Automatest")
     check_common(plan, r)
 

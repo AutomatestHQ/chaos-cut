@@ -46,7 +46,7 @@ Single entry point: find the task type, load the listed skill(s) by path. Each s
 | Prepare a machine: download tools, weights and fonts, then check the setup | `skills/environment-preparation` | shared |
 <!-- ROUTER:CORE:END -->
 
-<!-- ROUTER:PRODUCER:START (avatar, voice clone, dub, ROG GPU, provenance; added 2026-12-11) -->
+<!-- ROUTER:PRODUCER:START (avatar, voice clone, dub, workstation GPU, provenance; added 2026-12-11) -->
 | Task type | Load | Owner |
 | :--- | :--- | :--- |
 | Choose an avatar family (realistic twin vs anime vs pixel) | `skills/avatar-realistic-digital-twin` / `skills/anime-portrait-talking-rig` / `skills/avatar-pixel-companion` (each opens with Use when / Don't use when) | shared |
@@ -66,15 +66,15 @@ Single entry point: find the task type, load the listed skill(s) by path. Each s
 | Compare two variants for the owner (blind A/B) | `skills/tts-blind-ab-test` | shared |
 | Load an optional private brand overlay (brand kit, logos, brand skills) or fall back to the neutral defaults | `skills/brand-overlay-loader` | shared |
 | Translate or dub speech (meaning-first, atempo 1.0) | `skills/meaning-first-dub-localization` | shared |
-| Automatest voice generation and English dub rendering (approved chain: Chatterbox Nano -> room-tone mix -> DeepFilterNet3 on the final mix -> house loudness; ROG GPU; fallback V) | `shared/scripts/english_dub_chain/run_english_dub_chain.sh` (reference `skills/tts-voice-clone-ab-tuning/references/english-dub-chain.md`) | shared |
+| Automatest voice generation and English dub rendering (approved chain: Chatterbox Nano -> room-tone mix -> DeepFilterNet3 on the final mix -> house loudness; workstation GPU; fallback V) | `shared/scripts/english_dub_chain/run_english_dub_chain.sh` (reference `skills/tts-voice-clone-ab-tuning/references/english-dub-chain.md`) | shared |
 | Write an expressive voice recording script | `skills/expressive-voice-recording-script` | shared |
-| Run one GPU job on the ROG next to llama-coder | `skills/rog-gpu-session` | shared |
+| Run one GPU job on the GPU workstation next to llama-coder | `skills/workstation-gpu-session` | shared |
 | Decide GPU now / CPU lane / wait, watch GPU and thermals, fans and energy mode, install the watcher on any device | `skills/gpu-watch` | shared |
-| Run a heavy render on the ROG with a render fan curve, or judge max fans / Balanced | `skills/rog-fan-control` (stub; card `cards/aspects/thermal-gpu-session.md`, section Fan control during renders) | shared |
+| Run a heavy render on the GPU workstation with a render fan curve, or judge max fans / Balanced | `skills/workstation-fan-control` (stub; card `cards/aspects/thermal-gpu-session.md`, section Fan control during renders) | shared |
 | Background rules for GPU work on the shared workstation | `skills/gpu-job-on-shared-workstation` | shared |
 | Licence, provenance and credit of an AI-generated asset | `skills/ai-generated-asset-provenance` | shared |
 | Write a script, announcement or narration in the owner's voice and speaking style (traits, structure, credit rules, confirm list) | `skills/brand-overlay-loader/SKILL.md` | Course Producer |
-| Generate long narration or an announcement in his approved cloned voice on the ROG (chunk, best-of-N, ASR check, assemble, level; the prompt "draft a script in my voice, then generate the audio"; voice-asset backup) | `skills/brand-overlay-loader/SKILL.md` (scripts `shared/scripts/narration_render/run_narration.sh`) | Course Producer |
+| Generate long narration or an announcement in his approved cloned voice on the GPU workstation (chunk, best-of-N, ASR check, assemble, level; the prompt "draft a script in my voice, then generate the audio"; voice-asset backup) | `skills/brand-overlay-loader/SKILL.md` (scripts `shared/scripts/narration_render/run_narration.sh`) | Course Producer |
 | "Produce this Automatest video" from a Drive folder: the single entry point and locked 2026-12-15 formula (also horizontal Shorts) | `skills/brand-overlay-loader/SKILL.md` | Course Producer |
 | "Generate a voiceover using my voice to this script": English clone, real reference, gpusched, Drive upload | `skills/brand-overlay-loader/SKILL.md` | Course Producer |
 <!-- ROUTER:PRODUCER:END -->

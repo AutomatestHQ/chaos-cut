@@ -211,7 +211,7 @@ if [[ -n "${LAYOUT_FACE_BOXES:-}" ]]; then
   PREFLIGHT_EXTRA_ARGS+=(--face-boxes "$LAYOUT_FACE_BOXES")
 fi
 if [[ "$PREFLIGHT_ONLY" -eq 1 ]]; then
-  "$VP_PY" "$HERE/../../../shared/scripts/rog_preflight.py" || exit 1
+  "$VP_PY" "$HERE/../../../shared/scripts/workstation_preflight.py" || exit 1
   mkdir -p "$PREFLIGHT_DIR"
   set +e
   "$VP_PY" "$HERE/../../video-qa-gate/scripts/preflight_render.py" --remotion-dir "$REMOTION_DIR" --comp "$COMP" --out-dir "$PREFLIGHT_DIR" "${PREFLIGHT_EXTRA_ARGS[@]}" --json | tee "$PREFLIGHT_DIR/preflight_report.json"
@@ -251,8 +251,8 @@ if [[ "$AUDIO_REMUX" -eq 0 && "$CONFORM_ONLY" -eq 0 && "$SKIP_PREFLIGHT" -eq 0 ]
       exit 2
     }
   fi
-  "$VP_PY" "$HERE/../../../shared/scripts/rog_preflight.py" || {
-    echo "render_short: ROG thermal/scheduler preflight FAILED; fix before running render" >&2
+  "$VP_PY" "$HERE/../../../shared/scripts/workstation_preflight.py" || {
+    echo "render_short: workstation thermal/scheduler preflight FAILED; fix before running render" >&2
     exit 1
   }
   PLAN_CHECK_PATH="${PLAN_YAML:-$EP_ROOT/plan/plan.yaml}"

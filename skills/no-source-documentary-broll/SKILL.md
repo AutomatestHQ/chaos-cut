@@ -47,18 +47,18 @@ Its engine is Python + Skia, 16:9, Latin-only text and its own fonts; it has no 
 | `templates/example/` | composition `CameraBoardExample` (generated placeholder cards, no licence needed) |
 | `THIRD_PARTY.md` | read, not copied |
 
-Shared helpers it uses from other skills: `skills/motion-title-openers/templates/brandFont.ts` (the brand kit's title font) and `skills/motion-title-openers/scripts/rog_example_render.sh` (one canonical copy each).
+Shared helpers it uses from other skills: `skills/motion-title-openers/templates/brandFont.ts` (the brand kit's title font) and `skills/motion-title-openers/scripts/workstation_example_render.sh` (one canonical copy each).
 
 ## Steps (shift-left)
 1. `script.json` + `photos.json` stub, then `python3 scripts/beat_table_lint.py script.json --target-s <seconds> --out beats.md`. Fix every finding. **Gate: the owner approves beats.md, facts included.**
 2. Images one at a time: `fetch_commons.py search`, look at the candidate, `get`. After each: `python3 scripts/licence_log_check.py <project>`.
 3. Voice (the real one, or the scratch voice to time the film), then `words.json`; derive hit frames from it.
-4. Write the board and the camera keys. Render a 5-second probe of the move (ROG, queue) and run `camera_move_check.py`.
+4. Write the board and the camera keys. Render a 5-second probe of the move (workstation, queue) and run `camera_move_check.py`.
 5. 30-second draft. **Gate: the owner watches it.**
 6. Final voice, re-derive the hits, SFX and music, captions, full render, `video-qa-gate`. `licence_log_check.py --write-credits` and hand `credits.md` over with the film. Nothing is published without the owner's yes.
 
 ## Test renders
-Always on the ROG through the watcher queue, one job at a time (`bash skills/motion-title-openers/scripts/rog_example_render.sh no-source-documentary-broll CameraBoardExample`); never heavy renders on the agent box.
+Always on the GPU workstation through the watcher queue, one job at a time (`bash skills/motion-title-openers/scripts/workstation_example_render.sh no-source-documentary-broll CameraBoardExample`); never heavy renders on the agent box.
 
 ## Known limits
 - Limits in `camera_move_check.py` are provisional until pinned by an A/B.

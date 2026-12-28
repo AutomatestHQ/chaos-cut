@@ -10,7 +10,7 @@
 | `presenter-reel-9x16` | `1080x1920`, `30 fps` | Tech / business Reels, TikToks & Shorts with Digital Twin presenter + Cinema B-roll | -14 LUFS (house key loudness.integrated_lufs), `LRA 3.0-4.5 LU`, `ActivePillCaption.tsx` frosted `#FFD54F` active-word pill |
 | `retro-short-9x16` | `1080x1920`, `30 fps` | Stylized 8-bit/16-bit studio Shorts (pair with `retro-shorts` for retro channel rules) | `-13.9 LUFS`, -25 LUFS (house key bgm.under_voice_lufs) `2.4 kHz`-notched BGM bus, stepped pixel captions |
 
-## 2. Four-Pass `<= 4.8 GB` Digital Twin & Lip-Sync Pipeline (`rog_digital_twin_runner.py`)
+## 2. Four-Pass `<= 4.8 GB` Digital Twin & Lip-Sync Pipeline (`digital_twin_runner.py`)
 
 1. **Pre-Bake Studio Base Plates Once (`bake-plates`):** Record 8 to 12 clean `10-15s` loops (`neutral-front`, `explain-left`, `emphasis-nod`, `listening-loop`, `closing-cta`), run the ffmpeg presenter chain once (no relight rig); no MuseTalk latents (MuseTalk off until owner decides).
 2. **Pass 1 - Voice & Dry Visemes (`0-3.5 GB` VRAM):** `Chatterbox Nano` (CPU `0 GB`; Turbo rejected by ear 2026-12-11) or `Qwen3-TTS` (`Apache-2.0`) -> process exit -> DeepFilterNet3 `deep-filter --pf -a 24` (house key denoise.deepfilternet_cmd) into a new file outputs dry `16 kHz` mono viseme WAV + `85/15` `48 kHz` broadcast stem.
@@ -25,7 +25,7 @@
 
 ## 4. Remotion Frosted Active-Pill Subtitle Template (`ActivePillCaption.tsx`)
 
-Mount directly in Remotion compositions fed by `rog_digital_twin_runner.py emit-active-pill-captions`:
+Mount directly in Remotion compositions fed by `digital_twin_runner.py emit-active-pill-captions`:
 
 ```tsx
 import React from "react";

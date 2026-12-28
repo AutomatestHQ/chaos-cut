@@ -2,7 +2,7 @@
 
 Chatterbox Nano voice clone of the owner's real English reference -> room-tone mix -> DeepFilterNet3 on the final mix (attenuation limit 24 dB, house key denoise.deepfilternet_atten_lim_db) -> -14 LUFS (house key loudness.integrated_lufs) / -1.5 dBTP (house key loudness.true_peak_max_dbtp).
 V (Qwen3-TTS LoRA) is the fallback. Chatterbox Turbo was tested and rejected by ear (not installed here, not copied).
-Moved from the shared box to this ROG on 2026-12-12 (Africa/Cairo). Docs of record: the upstream repository, skills/tts-voice-clone-ab-tuning/references/chatterbox-nano-default-voice.md.
+Moved from the shared box to this workstation on 2026-12-12 (Africa/Cairo). Docs of record: the upstream repository, skills/tts-voice-clone-ab-tuning/references/chatterbox-nano-default-voice.md.
 
 ## Run it
     cd ~/ai/voice/english-dub-chain
@@ -13,9 +13,9 @@ Options: --seed (default 9999; the approved best-of-6 seeds were 1234 2024 3141 
 Text over 400 characters is split on sentence boundaries and joined with 0.25 s gaps. This tool renders ONE seed; the approved box flow rendered 6 seeds per line and picked the best (skills/tts-best-of-n-take-selection). For best-of-6 call it once per seed and pick by ear/WER.
 Exit code 3 = loudness gate failed (outside -14 +-0.5 LUFS (house key loudness.integrated_lufs) or true peak above -1.5 dBTP (house key loudness.true_peak_max_dbtp)).
 
-## Safety built in (ROG rules)
+## Safety built in (workstation rules)
 - GPU only when used + 3000 MiB <= 4768 MiB (peak-VRAM ceiling 4.74 GB) and nothing listens on 127.0.0.1:18080 (llama-coder); otherwise CPU. It never stops llama-coder or any other process. One model at a time (Nano, then DFN3 on CPU).
-- Samples Tctl and GPU memory every second; pauses its own job (SIGSTOP) when hot and resumes when cool. (ROG install copy behaviour; the repo copy instead runs inside `shared/scripts/rog_gpu_job.sh` with the house `rog.thermal` thresholds.) CPU Nano with 4 threads reached 88 C within ~40 s in testing, so prefer the GPU path (peak 72 C).
+- Samples Tctl and GPU memory every second; pauses its own job (SIGSTOP) when hot and resumes when cool. (workstation install copy behaviour; the repo copy instead runs inside `shared/scripts/workstation_gpu_job.sh` with the house `workstation.thermal` thresholds.) CPU Nano with 4 threads reached 88 C within ~40 s in testing, so prefer the GPU path (peak 72 C).
 - nice 10, 4 threads, port 8080 untouched, no sudo, nothing outside ~/.
 
 ## Layout
@@ -33,7 +33,7 @@ Code ab55923c27757c90cfcc407baa57dc25a7d25217 (resemble-ai/chatterbox, MIT). Nan
 ## Deviations from the box (all verified harmless, see Acceptance)
 1. DFN3 venv is Python 3.11, not 3.12: deepfilterlib 0.5.6 has no cp312 wheel on PyPI (the box compiled it with Rust). networkx 3.4.2 instead of 3.7 (3.7 needs Python 3.12+; torch-only dependency).
 2. Nano venv uses the CUDA 13.2 torch 2.15.0 wheel (box: CPU build); the GPU path is optional. chatterbox is installed with --no-deps over nano.txt (blind-listening A/B 2026-12-14).
-3. requirements-nano.resolved.txt is the freeze of the torch 2.15.0 Nano venv (identical to scripts/setup/requirements/nano.txt). Before 2026-12-14 it followed the chatterbox pyproject pins (torch 2.6.0, transformers 5.2.0, safetensors 0.5.3); that venv stays on the ROG as rollback.
+3. requirements-nano.resolved.txt is the freeze of the torch 2.15.0 Nano venv (identical to scripts/setup/requirements/nano.txt). Before 2026-12-14 it followed the chatterbox pyproject pins (torch 2.6.0, transformers 5.2.0, safetensors 0.5.3); that venv stays on the GPU workstation as rollback.
 4. Levelling: the final `level` step iterates on loudness AND measured true peak and lowers the limiter ceiling by the measured inter-sample overshoot (aim = house true-peak gate - 0.1 dB); before 2026-12-14 two of four test lines measured -1.4 dBTP. The gate is unchanged.
 4. Single-line mix adds 0.25 s lead and 0.5 s tail of room tone (the box mix was a 30 s canvas).
 
@@ -47,7 +47,7 @@ Code ab55923c27757c90cfcc407baa57dc25a7d25217 (resemble-ai/chatterbox, MIT). Nan
 The blind-test clips J.mp4, K.mp4, M.mp4, N.mp4 (and G/H) no longer exist on the box or in Drive search. The audio of G and J survives as WAV in archive-from-box/cb-work/denoise/mix (cb_repro.wav = G pre-denoise, J_dfn24_l14.wav = J); K/N audio equals G/Turbo mixes (Turbo was rejected by ear; Turbo takes were not copied).
 
 ## Repo copy (the upstream repository, shared/scripts/english_dub_chain/)
-This README is the ROG install README, kept as the record of the install. The repo copy of the scripts adds:
+This README is the GPU workstation install README, kept as the record of the install. The repo copy of the scripts adds:
 - configurable paths: ENDUB_ROOT (install root, default this folder), ENDUB_NANO_PYTHON, ENDUB_DFN_PYTHON, ENDUB_DFN_MODEL, ENDUB_WORK_DIR, ENDUB_HOUSE_STANDARDS;
 - house values read from shared/house-standards.json through endub_house.py (attenuation limit, loudness, true peak, VRAM gate) instead of literals;
 - --dry-run; auto prefers the GPU (cuda when nvidia-smi exists) and `--device cpu` is a deliberate parallel lane, not a fallback; the driver does no VRAM or thermal checks of its own; intermediates go to a hidden .endub-work.* folder beside --out instead of out/;

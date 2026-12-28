@@ -457,7 +457,7 @@ def snapshot_active_house_settings() -> dict[str, Any]:
         },
         "thermal_and_vram": {
             "vram": house_standards.vram_limits(),
-            "thermal": house_standards.get("rog.thermal"),
+            "thermal": house_standards.get("workstation.thermal"),
         },
     }
 

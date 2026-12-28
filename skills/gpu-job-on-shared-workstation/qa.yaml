@@ -10,10 +10,10 @@ items:
   severity: major
   stage: render
   thresholds:
-  - key: rog.thermal.pause_c
+  - key: workstation.thermal.pause_c
     op: <=
     label: pause temp C
-  - key: rog.thermal.abort_c
+  - key: workstation.thermal.abort_c
     op: <=
     label: abort temp C
   when_any:

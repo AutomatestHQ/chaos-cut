@@ -15,18 +15,18 @@
 # Environment:
 #   ENDUB_ROOT            english-dub-chain install (default ~/ai/voice/english-dub-chain): venv-nano, venv-dfn3, models/, src/chatterbox
 #   ENDUB_NANO_PYTHON / ENDUB_DFN_PYTHON   override the two venv pythons
-#   NARR_ASR_PYTHON       python with faster-whisper (REQUIRED for a real run; on the ROG the existing ASR venv of the voice-env folder works,
+#   NARR_ASR_PYTHON       python with faster-whisper (REQUIRED for a real run; on the GPU workstation the existing ASR venv of the voice-env folder works,
 #                         see README; it is declared in docs/setup/dependencies.json as the "asr" venv)
 #   NARR_ASR_MODEL        faster-whisper model folder or name (REQUIRED for a real run)
 #   NARR_ASR_COMPUTE      float32 (default; CPU) or int8_float16 (GPU)
-#   ENDUB_REPO            video-producer checkout that holds shared/scripts/rog_gpu_job.sh (default: three folders above this script)
-#   ENDUB_SESSION         auto|on|off: run each model stage inside rog_gpu_job.sh (gpusched queue, house thermal and VRAM guards). Default auto.
+#   ENDUB_REPO            video-producer checkout that holds shared/scripts/workstation_gpu_job.sh (default: three folders above this script)
+#   ENDUB_SESSION         auto|on|off: run each model stage inside workstation_gpu_job.sh (gpusched queue, house thermal and VRAM guards). Default auto.
 # Exit codes: 0 done, 2 bad arguments or setup (including a stale workdir), 3 plan or loudness gate failed (GATE FAILED, not deliverable),
 #   4 chunks still failing the ASR check after every seed, 5 the wav passed but the MP3 copy failed the loudness/true-peak gate,
-#   75/95 from rog_gpu_job.sh (not granted in time / thermal preflight). llama-coder is never started or stopped here: stop it first.
+#   75/95 from workstation_gpu_job.sh (not granted in time / thermal preflight). llama-coder is never started or stopped here: stop it first.
 set -uo pipefail
 HERE="$(cd "$(dirname "$0")" && pwd)"
-REPO="${ENDUB_REPO:-$(cd "$HERE/../../.." 2>/dev/null && pwd)}"; SESSION_HELPER="$REPO/shared/scripts/rog_gpu_job.sh"
+REPO="${ENDUB_REPO:-$(cd "$HERE/../../.." 2>/dev/null && pwd)}"; SESSION_HELPER="$REPO/shared/scripts/workstation_gpu_job.sh"
 ROOT="${ENDUB_ROOT:-$HOME/ai/voice/english-dub-chain}"
 NANO_PY="${ENDUB_NANO_PYTHON:-$ROOT/venv-nano/bin/python}"; DFN_PY="${ENDUB_DFN_PYTHON:-$ROOT/venv-dfn3/bin/python}"
 ASR_PY="${NARR_ASR_PYTHON:-}"; ASR_MODEL="${NARR_ASR_MODEL:-}"; ASR_COMPUTE="${NARR_ASR_COMPUTE:-float32}"
@@ -92,7 +92,7 @@ fi
 for p in "$NANO_PY" "$DFN_PY" "$ASR_PY"; do [ -x "$p" ] || { echo "python missing: $p (see shared/scripts/english_dub_chain/README.md and narration_render/README.md)" >&2; exit 2; }; done
 export ENDUB_ROOT="$ROOT" PYTHONNOUSERSITE=1
 
-stage() {   # stage NAME DEVICE cmd...   (inside the ROG GPU session when it is on)
+stage() {   # stage NAME DEVICE cmd...   (inside the GPU workstation GPU session when it is on)
   local n="$1" d="$2"; shift 2
   if [ "$SESSION_STATE" = on ]; then bash "$SESSION_HELPER" run --name "$n" --logd "$LOGD" --device "$d" -- nice -n 10 "$@"; else nice -n 10 "$@"; fi
 }

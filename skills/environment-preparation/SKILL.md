@@ -16,7 +16,7 @@ Any agent can bring a checkout to a working ChaosCut setup from this repo alone.
 | `extras` | Optional routes such as the anime rig, Demucs, and earshot |
 | `all` | Every locked tool, weight, and font |
 
-On the ROG, use `gpu` unless the job also needs an extras route. Then use `all`.
+On the GPU workstation, use `gpu` unless the job also needs an extras route. Then use `all`.
 
 ## Steps
 

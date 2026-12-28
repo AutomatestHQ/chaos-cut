@@ -1,6 +1,6 @@
 # Licence addendum: anime avatar, voice clone and dub tools
 
-Additive to `references/commercial-license-matrix.md` (updated 2026-12-20 per `#176`: stock Real-ESRGAN weights moved to `BLOCKED_MODELS` in `rog_digital_twin_runner.py`). Every row below was used in an owner-approved deliverable or a recorded blind test. Re-check weights licences before each publish.
+Additive to `references/commercial-license-matrix.md` (updated 2026-12-20 per `#176`: stock Real-ESRGAN weights moved to `BLOCKED_MODELS` in `digital_twin_runner.py`). Every row below was used in an owner-approved deliverable or a recorded blind test. Re-check weights licences before each publish.
 
 ## Approved (used, commercial use allowed)
 | Tool / weights | Licence | Where used |

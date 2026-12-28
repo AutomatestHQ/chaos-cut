@@ -7,7 +7,7 @@ owner: Shorts Director
 ---
 # Aspect card: character-animation
 
-The ONLY place this aspect's rules and numbers live. Numbers are read from `shared/house-standards.json` (`python3 shared/scripts/house_standards.py get <key>`); cite the key, do not copy the value. Evidence: `references/house/agy-anime-lessons.md` (agy anime-broadcast job, WWII BBC lesson video, verified against its source on the ROG).
+The ONLY place this aspect's rules and numbers live. Numbers are read from `shared/house-standards.json` (`python3 shared/scripts/house_standards.py get <key>`); cite the key, do not copy the value. Evidence: `references/house/agy-anime-lessons.md` (agy anime-broadcast job, WWII BBC lesson video, verified against its source on the GPU workstation).
 
 ## Inputs
 - Aligned words of what was actually spoken (card `captions-ar-en`, `captions.forced_alignment`)
@@ -68,7 +68,7 @@ The ONLY place this aspect's rules and numbers live. Numbers are read from `shar
 - **Long multi-beat composites** use the sequential raw-video path in `encoding-delivery` (`encode.rawvideo_pipe`); render beats as separate clips first, so one bad beat re-renders alone.
 - **Character packages and the renderer (owner 2026-12-12):** scope is Automatest and school or course projects, never retro channel videos (`anime.scope`). An anime character is a layered resource package (`skills/anime-character-package/references/SPEC.md`: layers, 8 mouth drawings in three sets, manifest, provenance, validator). Mouths are drawings swapped on Rhubarb timing with `anime.mouth_min_hold_frames`, the closing rule `anime.mouth_close_silence_ms` and the offset window `anime.mouth_sync_offset_ms_range`; blinks follow `anime.blink_interval_s`. **fframes (`anime.renderer`) renders the character rig only and never any text; captions and text cards stay on Remotion or cairo and are composited on top.** Build and per-line codegen: `skills/anime-character-package/references/FFRAMES-BUILD.md`. Art comes from AI image tools approved by the owner (`anime.art_source`); a human artist is the secondary route. Live2D automatic audio-to-mouth is an open owner decision (pending, not used).
 - **Ambient backgrounds (owner 2026-12-12):** scope (`ambient.scope`: retro, Automatest and school or course projects, retro added by owner request pt87u; anime characters stay excluded from retro). Real motion only (`ambient.motion_source`), retro pixel profile (`ambient.retro_pixel`), presenter-composite zone (`ambient.presenter`), subtle caps (`ambient.subtle`), optional declared light blur (`ambient.dof_blur`) and the same renderer rule (`ambient.renderer`: fframes never renders text). Depth plates move by `ambient.parallax_depth`, loops close by construction, and the render gate (`ambient.motion_energy_min_per_s`, `ambient.loop_seam_ratio_max`, `ambient.flash_max_per_second`) is `skills/ambient-background-package/scripts/check_ambient_render.py`.
-- **Shared ROG:** several beats at once only with the worker cap in `rog.thermal`, under the thermal guard (`thermal-gpu-session`).
+- **Shared workstation:** several beats at once only with the worker cap in `workstation.thermal`, under the thermal guard (`thermal-gpu-session`).
 
 ## Commands
 ```bash

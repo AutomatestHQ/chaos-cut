@@ -4,7 +4,7 @@ Owner ask pt180u after the owner listened to 4 blind pairs: "My human ears are u
 Primary record: [nano-venv-torch-2.15-blind-2026-12-14.json](../ab-records/nano-venv-torch-2.15-blind-2026-12-14.json) (one record per changed lock entry: nano-torch-2.15.0, nano-torchaudio-2.11.1, nano-transformers-5.27.1, nano-cuda-runtime-cu13, nano-huggingface-hub-2.7.0, same 2026-12-14).
 
 ## Variable
-Only the Nano venv stack. A (incumbent): torch 2.6.0+cu124, torchaudio 2.6.0, transformers 5.2.0, huggingface-hub 1.33.0, safetensors 0.5.3. B (candidate): torch 2.15.0+cu132, torchaudio 2.11.1, transformers 5.27.1, huggingface-hub 2.7.0, safetensors 0.8.0, tokenizers 0.23.3, gradio dropped. chatterbox commit ab55923c, Nano weights 71ccd1d0, reference clip c09.wav, seed 9999, same settings, same mix, DeepFilterNet3 (24 dB) and levelling steps for both sides, run on the ROG GPU through gpusched.
+Only the Nano venv stack. A (incumbent): torch 2.6.0+cu124, torchaudio 2.6.0, transformers 5.2.0, huggingface-hub 1.33.0, safetensors 0.5.3. B (candidate): torch 2.15.0+cu132, torchaudio 2.11.1, transformers 5.27.1, huggingface-hub 2.7.0, safetensors 0.8.0, tokenizers 0.23.3, gradio dropped. chatterbox commit ab55923c, Nano weights 71ccd1d0, reference clip c09.wav, seed 9999, same settings, same mix, DeepFilterNet3 (24 dB) and levelling steps for both sides, run on the GPU workstation GPU through gpusched.
 
 ## Blind test
 4 English lines (8.6-9.8 s) x 2 files (A/B, new side randomised per pair), 48 kHz WAV at the house loudness, uploaded to a private Drive folder. The answer key stayed in a private file until the owner had judged; it is revealed in the record: pairs 1, 2, 4 had the new stack as A; pair 3 had it as B.
@@ -27,4 +27,4 @@ Raw 24 kHz waveform correlation old vs new: 0.9993 / 0.9988 / 0.9996 / 0.9994 (s
 Lines 2 and 3 measured -1.4 dBTP (gate: <= -1.5) on both sides: alimiter limits sample peaks, so inter-sample overshoot reached +0.9 dB over its ceiling. The levelling step now iterates on loudness and the measured true peak and lowers the ceiling by the overshoot (aim: gate - 0.1 dB). Re-rendered through the production driver on the new venv: -1.8 / -1.6 / -1.7 / -1.7 dBTP, house loudness, durations unchanged, same click spots. Gate unchanged. Test: tests.test_english_dub_chain.LevelTruePeakCase.
 
 ## Rollback
-The old torch 2.6.0 venv stays on the ROG (~/ai/voice/english-dub-chain/venv-nano); see shared/scripts/english_dub_chain/ROLLBACK.md.
+The old torch 2.6.0 venv stays on the GPU workstation (~/ai/voice/english-dub-chain/venv-nano); see shared/scripts/english_dub_chain/ROLLBACK.md.

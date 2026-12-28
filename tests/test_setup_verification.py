@@ -78,13 +78,13 @@ class SchemaChecks(unittest.TestCase):
         self.assertTrue(any("not in the repo" in p for p in V.validate_entry("k", e, REPO)))
         e = entry("m1", verified=False, evidence="made up")
         self.assertTrue(V.validate_entry("k", e, REPO))
-        self.assertEqual(V.validate_entry("k", entry("m1", verified=False, evidence="pinned-from-ROG-2026-12-12"), REPO), [])
+        self.assertEqual(V.validate_entry("k", entry("m1", verified=False, evidence="pinned-from-workstation-2026-12-12"), REPO), [])
 
     def test_skill_local_lock_schema_dict_form_conforms(self):
         """skills/transcription/models.lock.json keys models by name; the same five fields go on each entry."""
         doc = {"models": {"whisper-large-v3": {"kind": "hf", "repo": "Systran/faster-whisper-large-v3", "revision": "e" * 40,
                                                "files": [{"file": "model.bin", "sha256": "ab" * 32, "bytes": 5}],
-                                               "verification": "verified", "verified_at": "2026-12-12", "verified_by": "Shorts Director", "verified_on": "rog",
+                                               "verification": "verified", "verified_at": "2026-12-12", "verified_by": "Shorts Director", "verified_on": "linux-gpu-workstation",
                                                "evidence": "shared/house-standards.json#asr"}}}
         with tempfile.TemporaryDirectory(dir=REPO) as t:
             root = Path(t)
@@ -208,6 +208,36 @@ class AbPolicy(unittest.TestCase):
         # adding a package is a new pin, not a replacement
         new2 = {"k": dict(new["k"], sig={"packages": V.req_packages("torch==2.6.0\nnumpy==2.5.5\nscipy==1.0\n")})}
         self.assertEqual(V.evaluate(base, new2, {}, TODAY)[0], [])
+
+    def test_version_note_migration_blocks_all_bypasses_and_allows_only_exact_pairs(self):
+        import hashlib
+        from unittest import mock
+
+        bypasses = [
+            ("1.0 (torch 2.15.0)", "1.0 (torchaudio 2.15.0)"),
+            ("1.0 (CUDA 13.2)", "1.0 (CPU 13.2)"),
+            ("1.0 (commit abcdef)", "1.0 (commit deadbeef)"),
+            ("1.0 (a)\n", "1.0 (b)"),
+            ("1.0 (branch main)", "1.0 (branch nightly)"),
+            ("1.0 (Apache-2.0)", "1.0 (GPL-3.0)"),
+            ("1.0 (stable)", "1.0 (alpha)"),
+            (">=6.1 (box 7.1.6 Debian 13, host-a 6.1.1 Ubuntu 24.04)", ">=6.1 (box 7.1.6 Debian 13, workstation 6.1.1 Ubuntu 24.04)"),
+            (">=6.1 (box 7.1.6 Debian 13, workstation 6.1.1 Ubuntu 24.04)", ">=6.1 (box 7.1.6 Debian 13, workstation 6.1.2 Ubuntu 24.04)"),
+            (">=6.1 (box 7.1.6 Debian 13, workstation 6.1.1 Ubuntu 24.04)", ">=6.2 (box 7.1.6 Debian 13, workstation 6.1.1 Ubuntu 24.04)"),
+        ]
+        for bv, nv in bypasses:
+            self.assertFalse(V._version_note_only_change(bv, nv), f"bypass allowed: {bv!r} -> {nv!r}")
+            f, _, _ = self.ev([entry("pkg", rev="", version=bv)], [entry("pkg", rev="", version=nv)], {})
+            self.assertTrue(any("needs ab_record" in x for x in f), (bv, nv, f))
+
+        old_v, new_v = ">=6.1 (old-host 6.1.1)", ">=6.1 (workstation 6.1.1)"
+        pair = (hashlib.sha256(old_v.encode("utf-8")).hexdigest(), hashlib.sha256(new_v.encode("utf-8")).hexdigest())
+        with mock.patch.object(V, "_WORDING_MIGRATION_PAIR_DIGESTS", frozenset({pair})):
+            self.assertTrue(V._version_note_only_change(old_v, new_v))
+            self.assertFalse(V._version_note_only_change(old_v + "\n", new_v))
+            self.assertFalse(V._version_note_only_change(old_v, new_v + "\n"))
+            f_ok, _, _ = self.ev([entry("ffmpeg", rev="", version=old_v)], [entry("ffmpeg", rev="", version=new_v)], {})
+            self.assertEqual(f_ok, [])
 
 
 class GitIntegration(unittest.TestCase):

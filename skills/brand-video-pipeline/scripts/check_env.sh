@@ -15,9 +15,9 @@ if [ -f "$HERE_CE/../../../scripts/setup/fetch_models.py" ]; then
     no "locked-weight:fastdvdnet (auto-fetches at runtime via fetch_models.py --only fastdvdnet unless CHAOSCUT_NO_AUTO_FETCH=1)"
   fi
 fi
-if [[ "${SKIP_ROG_PREFLIGHT:-0}" -ne 0 ]]; then
-  echo "WARN [NON-DELIVERABLE]: SKIP_ROG_PREFLIGHT=${SKIP_ROG_PREFLIGHT} bypassed shared/scripts/rog_preflight.py (thermal/scheduler preflight skipped)." >&2
-elif [ -f "$HERE_CE/../../../shared/scripts/rog_preflight.py" ]; then
-  python3 "$HERE_CE/../../../shared/scripts/rog_preflight.py" || exit 1
+if [[ "${SKIP_WORKSTATION_PREFLIGHT:-0}" -ne 0 ]]; then
+  echo "WARN [NON-DELIVERABLE]: SKIP_WORKSTATION_PREFLIGHT=${SKIP_WORKSTATION_PREFLIGHT} bypassed shared/scripts/workstation_preflight.py (thermal/scheduler preflight skipped)." >&2
+elif [ -f "$HERE_CE/../../../shared/scripts/workstation_preflight.py" ]; then
+  python3 "$HERE_CE/../../../shared/scripts/workstation_preflight.py" || exit 1
 fi
 echo "Reminder: shared GPU machines need the owner's yes per named job; stop-and-restore any resident service. Cloud spend (HeyGen etc.) needs an explicit yes."

@@ -4,7 +4,7 @@ description: Use when a photoreal still of a fictional presenter is needed from 
 ---
 # Synthetic photoreal still (realistic family)
 
-Family: `skills/avatar-realistic-digital-twin`. Measured 2026-12-07 on a 6 GB laptop GPU (RTX 3060 class, 22 GB RAM). GPU rules: `skills/rog-gpu-session`.
+Family: `skills/avatar-realistic-digital-twin`. Measured 2026-12-07 on a 6 GB laptop GPU (RTX 3060 class, 22 GB RAM). GPU rules: `skills/workstation-gpu-session`.
 
 ## Use when
 - You need a believable fictional presenter image (thumbnail, slide, picture-in-picture plate) and the owner approved GPU use.

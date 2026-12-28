@@ -1,8 +1,8 @@
 """Pick the ASR profile from the house file (key `asr`): GPU large-v3 int8_float16 or the CPU medium fallback.
 GPU is preferred (owner t80u, 2026-12-12). Auto mode asks the gpu-watch scheduler (skills/gpu-watch): a job of
 asr.gpu.vram_mib_measured MiB with the CPU lane allowed. The scheduler reads the watcher snapshot when it is fresh, otherwise one
-direct nvidia-smi reading; a transient failed reading is retried for rog.watch.unknown_wait_s; GPU busy waits rog.watch.gpu_wait_s.
-It picks the GPU when the VRAM fits under the rog.vram guard after other leases (required free = total - guard + model, never
+direct nvidia-smi reading; a transient failed reading is retried for workstation.watch.unknown_wait_s; GPU busy waits workstation.watch.gpu_wait_s.
+It picks the GPU when the VRAM fits under the workstation.vram guard after other leases (required free = total - guard + model, never
 below asr.gpu.free_vram_mib_min) and the box is not hot. Unknown VRAM never keeps the GPU (Course Producer P1): after the wait window the
 scheduler chooses the CPU lane and the reason is returned. An explicit --device cuda bypasses the VRAM check.
 Pure helper (no heavy imports) so it can be tested without faster-whisper. Rules: cards/aspects/captions-ar-en.md."""
@@ -54,7 +54,7 @@ def vram_mib():
 
 
 def required_free_mib(total_mib: int) -> int:
-    """Free MiB needed before loading the GPU model so used + model peak stays <= the guard (rog.vram), at least asr.gpu.free_vram_mib_min."""
+    """Free MiB needed before loading the GPU model so used + model peak stays <= the guard (workstation.vram), at least asr.gpu.free_vram_mib_min."""
     guard = house_standards.vram_limits()["guard_mib"]
     model = int(house_standards.get("asr.gpu.vram_mib_measured"))
     return max(int(house_standards.get("asr.gpu.free_vram_mib_min")), total_mib - guard + model)
@@ -63,7 +63,7 @@ def required_free_mib(total_mib: int) -> int:
 def _direct_snapshot(clock=time.time):
     """Minimal gpuwatch snapshot from one nvidia-smi reading (no watcher installed). gpu.state unknown when unreadable."""
     lim = house_standards.vram_limits()
-    th = house_standards.get("rog.thermal")
+    th = house_standards.get("workstation.thermal")
     base = {"ts": clock(), "state": "ok", "thermal": {"hottest_c": None}, "cpu": {},
             "limits": {"guard_mib": lim["guard_mib"], "gate_mib": lim["gate_mib"], "pause_c": th["pause_c"], "resume_c": th["resume_c"], "abort_c": th["abort_c"],
                        "workers_when_shared": th["workers_when_shared"]}}
@@ -78,7 +78,7 @@ def _direct_snapshot(clock=time.time):
 
 
 def scheduler_pick(model_mib: int, sleep=time.sleep, clock=time.time, snap_reader=None):
-    """Ask gpu-watch: returns (use_gpu, reason, free, total). Waits per rog.watch.unknown_wait_s / gpu_wait_s; no lease is taken."""
+    """Ask gpu-watch: returns (use_gpu, reason, free, total). Waits per workstation.watch.unknown_wait_s / gpu_wait_s; no lease is taken."""
     def reader():
         s = gpusched.read_snapshot()
         if s is None:

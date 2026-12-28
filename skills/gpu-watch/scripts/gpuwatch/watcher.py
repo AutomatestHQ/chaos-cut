@@ -1,6 +1,6 @@
-"""The watcher daemon: every rog.watch.interval_s write STATE/now.json atomically, append a compact line to
-STATE/history.jsonl (rotated at rog.watch.history_max_lines, rog.watch.history_keep_files files), run the governor, and
-optionally serve now/history/leases read-only on 127.0.0.1:rog.watch.api_port (0 = off). Never crashes on a bad sample."""
+"""The watcher daemon: every workstation.watch.interval_s write STATE/now.json atomically, append a compact line to
+STATE/history.jsonl (rotated at workstation.watch.history_max_lines, workstation.watch.history_keep_files files), run the governor, and
+optionally serve now/history/leases read-only on 127.0.0.1:workstation.watch.api_port (0 = off). Never crashes on a bad sample."""
 from __future__ import annotations
 
 import json
@@ -110,10 +110,10 @@ class Watcher:
         sched.log_decision(self.sd, rec, self.data)
 
     def _leased_view(self, snap: dict, leases: list):
-        """Mark GPU processes that belong to a lease and measure each lease's RSS (cheap /proc walk, at most every rog.watch.protect.rss_poll_s)."""
+        """Mark GPU processes that belong to a lease and measure each lease's RSS (cheap /proc walk, at most every workstation.watch.protect.rss_poll_s)."""
         now = snap["ts"]
         trees = {}
-        if leases and (now - self.rss_at >= float(house.get("rog.watch.protect.rss_poll_s", data=self.data)) or set(self.rss) != {l["id"] for l in leases}):
+        if leases and (now - self.rss_at >= float(house.get("workstation.watch.protect.rss_poll_s", data=self.data)) or set(self.rss) != {l["id"] for l in leases}):
             for l in leases:
                 pids = protect.descendants(l["pid"]) if l.get("pid") else []
                 trees[l["id"]] = pids
@@ -135,7 +135,7 @@ class Watcher:
         eff = snap["limits"]["protect"]
         probe_job = sched.Job("probe", vram_mib=0, gpu=True)
         d = self.store.read()
-        holds = protect.admission(snap, probe_job, d["leases"], eff, snap["leases"].get("rss"), r["pause_active"], {"admission": house.get("rog.watch.protect.admission", data=self.data)})
+        holds = protect.admission(snap, probe_job, d["leases"], eff, snap["leases"].get("rss"), r["pause_active"], {"admission": house.get("workstation.watch.protect.admission", data=self.data)})
         snap["protect"].update(pause_active=r["pause_active"], pause_reasons=r["pause"], abort_reasons=r["abort"], unknown_sensors=r["unknown"], hold_reasons=holds,
                                actions=[a["type"] + ": " + a["reason"] for a in r["actions"]], earlyoom_present=eff.get("earlyoom_present"))
 

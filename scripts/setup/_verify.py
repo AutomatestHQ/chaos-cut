@@ -13,6 +13,7 @@ Policy (docs/setup/DEPENDENCY-POLICY.md): a verified entry's pin may change, or 
 A/B record (or a named security exemption, which passes with a warning). New entries need the fields but no A/B.
 """
 import datetime as dt
+import hashlib
 import json
 import re
 import subprocess
@@ -238,6 +239,29 @@ def subset(want, have):
     return want == have
 
 
+# Exact SHA-256 (base_version, new_version) pairs for audited wording-only
+# host-label migrations in docs/setup/dependencies.json where every version
+# constraint and token stayed identical. Prevents any generic prose-stripping bypass.
+_WORDING_MIGRATION_PAIR_DIGESTS: frozenset[tuple[str, str]] = frozenset({
+    ("8a28451fbb58ba7aecefad9eccb06f568fcff972f2d07573eb15ef9cf83384d8", "99aa36666f3c885ad589a249a2774caa90513ceebdbcb9717756f0eb8b2bfb7e"),  # ffmpeg
+    ("257b9ae9b0b8f1a6be8586b32e498b9c9c415a1b4184d7c705456458bea667a8", "3c478761c571beac593ca39275eabca432ceafcf2145655d5187e1cfa0a68c70"),  # uv
+    ("f813dc66268f99b23668e0cd2d7c4a80dc4e35c605a2a25f367fa9c40baddd53", "aae5a0cd36159939868cc1eef25eda2191c7c4eb005efc66775c0301527af9a0"),  # yt-dlp
+    ("af974c3648d805ecaf1f6c85fb2d9598fe17b554c563c86bc9a40b78ddf31b60", "ffa613557e7d5988d553321749ad2ba0cd75d0c51901ddadda435a319f90eec7"),  # rclone
+    ("2d8f64ec875349d48414d8d43840034773f2664ccf5899fc48dcebaebbaaf832", "2d86c25a31d094bec13ee725b316adc4c071d6438efc3120fdd40de0998001ce"),  # nodejs
+    ("1530b1a7d83f2d6f6fdacc62c8165ede02d7db69be81c32471f2134f5e6c2757", "7473f8fe7d4d920a851a4fc74be6f0ea2b10ba6ad30044749e48cfdd32cd56d6"),  # nvidia-driver
+    ("639cdab28819ab2a14031b6667a6fb955cbc5272b11a040b569ffa20e27a1634", "cd591e5b0e2f07a4960893b533829a8c44c9f609ca7154939ed44c2a1aa91916"),  # kdenlive
+})
+
+
+def _version_note_only_change(bv, nv) -> bool:
+    """Return True strictly for exact audited wording-only version-note migrations."""
+    if not isinstance(bv, str) or not isinstance(nv, str):
+        return False
+    bh = hashlib.sha256(bv.encode("utf-8")).hexdigest()
+    nh = hashlib.sha256(nv.encode("utf-8")).hexdigest()
+    return (bh, nh) in _WORDING_MIGRATION_PAIR_DIGESTS
+
+
 def changed_fields(base_sig, new_sig):
     """Pin fields whose existing (non-empty) base value differs or vanished in new."""
     out = []
@@ -255,6 +279,8 @@ def changed_fields(base_sig, new_sig):
                 elif nf != fv:
                     out.append(f"{k}[{fk}] {fv} -> {nf}")
         elif nv != bv:
+            if k == "version" and _version_note_only_change(bv, nv):
+                continue
             out.append(f"{k} {bv} -> {nv}")
     return out
 

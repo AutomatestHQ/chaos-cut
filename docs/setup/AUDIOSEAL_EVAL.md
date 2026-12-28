@@ -31,7 +31,7 @@ AudioSeal fits cleanly under that rule only as an explicit **owner-opt-in flag**
 ## 4. Technical Trade-Offs and Risks
 
 - **Sample rate:** Natively trained and optimized at 16 kHz mono; upstream documentation notes compatibility with 24 kHz, 44.1 kHz, and 48 kHz. ChaosCut deliverables run at 48 kHz after music bed mixing and -14 LUFS (house key loudness.integrated_lufs) loudness mastering, so detectability must be measured after full mastering and AAC encoding.
-- **Hardware/runtime cost:** Adds an extra inference step (GPU or CPU on the ROG workstation) plus PyTorch checkpoint download. Must respect `gpu-watch` leases and never fall back silently to CPU in production GPU paths.
+- **Hardware/runtime cost:** Adds an extra inference step (GPU or CPU on the GPU workstation workstation) plus PyTorch checkpoint download. Must respect `gpu-watch` leases and never fall back silently to CPU in production GPU paths.
 - **Perceptual parity:** Requires a blind owner ear A/B test (`blind_perceptual`, `approver.role = owner`) against un-watermarked Nano+DFN3+Perth output before any adoption.
 - **Existing coverage:** `chatterbox-nano` already embeds Perth on every generated clip, surviving gentle DFN3 denoising (`attenuation_lim_db = 24`). AudioSeal would only add value for non-Nano AI-derived audio tracks or 16-bit localized payload tracing.
 

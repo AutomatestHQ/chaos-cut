@@ -183,7 +183,7 @@
       "source": "references/house/agy-anime-lessons.md (agy anime-broadcast handoff, verified 2026-12-11)"
     }
   },
-  "rog": {
+  "workstation": {
     "gpu_vram_gb": 6,
     "vram": {
       "peak_ceiling_gb": 4.8,
@@ -192,11 +192,11 @@
       "units_note": "Course Producer O13: one source for the VRAM limit. peak_ceiling_gb (4.8 GB, the owner's limit) is the only stored limit. The nvidia-smi gate in MiB = round(peak_ceiling_gb * gate_mib_per_gb) = 4768 MiB; the guard kill limit = gate - guard_margin_mib = 4740 MiB. gate_mib_per_gb is the conversion between the 4.8 GB ceiling and the 4768 MiB gate the skills already use (the ceiling was 4.85 until 2026-12-14, lowered to the owner's 4.8 with the factor adjusted so the MiB gate and guard did not move); it is defined here once and nowhere else. Scripts read these through house_standards.vram_limits() or house_standards.py vram.",
       "decided": "existing repo limits, unified 2026-12-12 (Course Producer O13); no limit changed"
     },
-    "power_profile_during_gpu_jobs": "power-saver; the gpu-watch governor (skills/gpu-watch) may switch to rog.watch.power.gpu_job_profile while a loading lease is active and restores the owner's profile when idle (owner t80u); never performance",
+    "power_profile_during_gpu_jobs": "power-saver; the gpu-watch governor (skills/gpu-watch) may switch to workstation.watch.power.gpu_job_profile while a loading lease is active and restores the owner's profile when idle (owner t80u); never performance",
     "measured": "BiRefNet+ViTMatte 90 frames: power-saver 71.2 s, CPU peak 87.8 C; balanced 57.1 s, CPU peak 94.6 C (reboot point 95-96 C)",
-    "job_rules": "nice -n 10, CPU threads <= 7, thermal guard per rog.thermal, llama-coder stays off unless the owner asks",
+    "job_rules": "nice -n 10, CPU threads <= 7, thermal guard per workstation.thermal, llama-coder stays off unless the owner asks",
     "decided": "owner 2026-12-11 by test",
-    "fan": "skills/rog-fan-control: render fan preset via fan_session.sh (needs the owner's one-time fans-during-jobs install); stock quiet curve for idle; Balanced for renders only if measured peak with the render preset is <= 88 C",
+    "fan": "skills/workstation-fan-control: render fan preset via fan_session.sh (needs the owner's one-time fans-during-jobs install); stock quiet curve for idle; Balanced for renders only if measured peak with the render preset is <= 88 C",
     "thermal": {
       "pause_c": 89,
       "resume_c": 82,
@@ -255,7 +255,7 @@
           "workers_when_shared": 3
         }
       },
-      "decided": "owner t80u 2026-12-12: GPU preferred, a watcher feeds the agent, the agent schedules GPU/CPU lanes and manages fans and energy mode. Interval, history, waits and lease numbers chosen by Shorts Director (defaults, flag to change); fan bands sit under rog.thermal.pause_c; balanced only after a measured render-preset peak (rog.fan rule); performance never automatic (balanced measured 94.6 C CPU, rog.measured).",
+      "decided": "owner t80u 2026-12-12: GPU preferred, a watcher feeds the agent, the agent schedules GPU/CPU lanes and manages fans and energy mode. Interval, history, waits and lease numbers chosen by Shorts Director (defaults, flag to change); fan bands sit under workstation.thermal.pause_c; balanced only after a measured render-preset peak (workstation.fan rule); performance never automatic (balanced measured 94.6 C CPU, workstation.measured).",
       "source": "skills/gpu-watch",
       "protect": {
         "admission": {
@@ -295,7 +295,7 @@
           "VP_GPU_WATCH_CMD"
         ],
         "rss_poll_s": 6,
-        "note": "owner 2026-12-12 10:02 (pt103u): admission, pause, abort and sensor-unknown rules. pause.ram_avail_mib is a floor: the effective pause line is max(it, earlyoom SIGTERM line + earlyoom_margin_mib) so pause always fires before earlyoom (earlyoom -m 8 means 8 % of RAM, about 1874 MiB on the ROG, above 1536). Device profiles and ~/.config/gpuwatch/overrides.json may override any key."
+        "note": "owner 2026-12-12 10:02 (pt103u): admission, pause, abort and sensor-unknown rules. pause.ram_avail_mib is a floor: the effective pause line is max(it, earlyoom SIGTERM line + earlyoom_margin_mib) so pause always fires before earlyoom (earlyoom -m 8 means 8 % of RAM, about 1874 MiB on the GPU workstation, above 1536). Device profiles and ~/.config/gpuwatch/overrides.json may override any key."
       },
       "queue": {
         "mem_max_factor": 1.5,
@@ -618,7 +618,7 @@
       "device": "cuda",
       "vram_mib_measured": 2743,
       "free_vram_mib_min": 4147,
-      "free_vram_note": "free_vram_mib_min is a FLOOR set equal to the formula result on the reference 6144 MiB card (6144 - 4740 guard + 2743 model = 4147), so the stored number and the computed threshold agree there; on a larger card the formula is higher and wins, on a smaller one nothing runs under the floor. (Course Producer P2-9, 2026-12-12.) auto pick uses the GPU only when nvidia-smi can be read AND free VRAM >= max(free_vram_mib_min, total - rog.vram guard + vram_mib_measured), so used + model peak stays under the guard (a fixed 3300 MiB free did not cap the peak: 2844 used + 2743 model = 5587 > 4740 guard). If the query fails (no nvidia-smi, non-zero exit) auto mode picks the CPU. An explicit --device cuda bypasses this check (Course Producer re-review P1/P2, 2026-12-12)"
+      "free_vram_note": "free_vram_mib_min is a FLOOR set equal to the formula result on the reference 6144 MiB card (6144 - 4740 guard + 2743 model = 4147), so the stored number and the computed threshold agree there; on a larger card the formula is higher and wins, on a smaller one nothing runs under the floor. (Course Producer P2-9, 2026-12-12.) auto pick uses the GPU only when nvidia-smi can be read AND free VRAM >= max(free_vram_mib_min, total - workstation.vram guard + vram_mib_measured), so used + model peak stays under the guard (a fixed 3300 MiB free did not cap the peak: 2844 used + 2743 model = 5587 > 4740 guard). If the query fails (no nvidia-smi, non-zero exit) auto mode picks the CPU. An explicit --device cuda bypasses this check (Course Producer re-review P1/P2, 2026-12-12)"
     },
     "cpu_fallback": {
       "model": "medium",
@@ -661,7 +661,7 @@
       "default_retry_after_s": 60,
       "exit_hold": 75,
       "exit_no_gpu": 3,
-      "thermal": "built-in check holds at rog.thermal.pause_c (hottest of GPU and CPU Tctl); an unreadable temperature also holds",
+      "thermal": "built-in check holds at workstation.thermal.pause_c (hottest of GPU and CPU Tctl); an unreadable temperature also holds",
       "cpu_temp_required": true,
       "cpu_temp_note": "true = hold when the CPU temperature (k10temp/coretemp hwmon) cannot be read; set false only on a machine whose CPU sensor has another driver name and has been checked by hand",
       "decided": "owner 2026-12-12 (t80u): GPU is faster and more accurate, do not fall back to CPU; the course producer's earlier auto-CPU fallback in asr_profile.py stays for the legacy transcribe_words.py only"

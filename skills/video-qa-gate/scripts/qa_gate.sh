@@ -158,8 +158,8 @@ TD=$(mktemp -d -t qa_gate_XXXXXX)
 trap 'rm -rf "$TD"' EXIT
 
 _resolve_qa_workers() {
-  local req=${QA_WORKERS:-$(hs rog.thermal.workers_when_shared 2>/dev/null || echo 3)}
-  "$VP_PYTHON" - "$req" "$(hs rog.watch.protect.admission.ram_reserve_mib 2>/dev/null || echo 3072)" "$(hs rog.thermal.pause_c 2>/dev/null || echo 89)" <<'PY'
+  local req=${QA_WORKERS:-$(hs workstation.thermal.workers_when_shared 2>/dev/null || echo 3)}
+  "$VP_PYTHON" - "$req" "$(hs workstation.watch.protect.admission.ram_reserve_mib 2>/dev/null || echo 3072)" "$(hs workstation.thermal.pause_c 2>/dev/null || echo 89)" <<'PY'
 import glob, sys
 req = max(1, min(3, int(float(sys.argv[1]))))
 ram_res_mib = float(sys.argv[2])

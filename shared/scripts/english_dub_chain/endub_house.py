@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """House numbers and install-root paths for the English dub chain scripts (single source: shared/house-standards.json).
 
-The chain folder may live inside this repo (shared/scripts/english_dub_chain) or be copied to the ROG install folder
+The chain folder may live inside this repo (shared/scripts/english_dub_chain) or be copied to the GPU workstation install folder
 (~/ai/voice/english-dub-chain). Lookup order for the house file:
   1. $ENDUB_HOUSE_STANDARDS (a house-standards.json path)
   2. the nearest shared/house-standards.json in a parent folder (repo checkout)
@@ -19,7 +19,7 @@ HERE = Path(__file__).resolve().parent
 
 
 def install_root() -> Path:
-    """Where venvs, models and the reference clip live. Default: this script's folder (the ROG install folder layout)."""
+    """Where venvs, models and the reference clip live. Default: this script's folder (the GPU workstation install folder layout)."""
     return Path(os.environ.get("ENDUB_ROOT") or HERE).expanduser().resolve()
 
 
@@ -52,7 +52,7 @@ def get(key: str):
 
 
 def gate_mib() -> int:
-    v = get("rog.vram")
+    v = get("workstation.vram")
     return int(round(float(v["peak_ceiling_gb"]) * float(v["gate_mib_per_gb"])))
 
 

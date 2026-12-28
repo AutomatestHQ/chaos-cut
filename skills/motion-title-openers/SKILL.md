@@ -35,7 +35,7 @@ Owner request t122u (2026-12-12): "we may use them to generate the initial title
 | `templates/example/` | `Root.tsx` + `index.ts`: composition `HandjetTitleOpenerExample`, 1080x1920, 90 frames, English, Arabic and Arabic with an inline Latin term |
 | `scripts/opener_lint.py` | source lint, runs before any render (per-glyph split, letter-spacing, brand title font, not seek-safe, third-party import); `--brand-kit` |
 | `scripts/opener_frames_check.py` | frame proof on the opener render: safe zone, plate flash, entrance monotonic, hold stable and alive |
-| `scripts/rog_example_render.sh` | builds the example project on the ROG and renders it through the watcher queue (`gpusched`), one job at a time |
+| `scripts/workstation_example_render.sh` | builds the example project on the GPU workstation and renders it through the watcher queue (`gpusched`), one job at a time |
 | `THIRD_PARTY.md` | what was read, what was copied (nothing), licences |
 
 Dependency: `skills/remotion-vertical-short/templates/bidiRuns.ts` (copied next to the component), the brand kit at `public/brand/brand-kit.json` and its font files from `shared/fonts/`. SFX on the opener: `motion-sfx-transitions`.
@@ -45,10 +45,10 @@ Dependency: `skills/remotion-vertical-short/templates/bidiRuns.ts` (copied next 
 2. **Source lint (seconds).** `python3 scripts/opener_lint.py <your opener source> --brand-kit remotion/public/brand/brand-kit.json`. Fix every finding. A third-party effect you want to adopt goes through this lint first: an unguarded per-glyph split or a letter-spacing on Arabic is a reject or a port to per-word.
 3. **Licence gate (seconds).** Copying code from a library: MIT, Apache-2.0, BSD, ISC or CC0 only; GPL, AGPL, no licence file or an unverified licence is blocked. Record it in the episode licence log (`asset-licences-log`) with URL, licence, commit and what was copied. This skill itself copies no third-party code.
 4. **One still (a few seconds).** `remotion still` of the settle frame at the real strings, zoom 2x on the Arabic line: letters joined, one baseline, the Latin term in reading order.
-5. **Opener-only render, on the ROG, through the queue.** `bash scripts/rog_example_render.sh motion-title-openers HandjetTitleOpenerExample` (the same script builds your own composition when you point it at it). Then `python3 scripts/opener_frames_check.py <render.mp4>`. Only a passing opener goes into the full Short.
+5. **Opener-only render, on the GPU workstation, through the queue.** `bash scripts/workstation_example_render.sh motion-title-openers HandjetTitleOpenerExample` (the same script builds your own composition when you point it at it). Then `python3 scripts/opener_frames_check.py <render.mp4>`. Only a passing opener goes into the full Short.
 6. **Full Short** through `remotion-vertical-short` and `video-qa-gate` as usual; the opener adds no audio of its own (a short SFX from `retro-sfx-synth` on the first word is optional).
 
-## Verified on the ROG
+## Verified on the GPU workstation
 The example renders and passes both checks; the report and the exact commands are in `research/motion-gen-2026-12-12/RESEARCH.md` (section "Test render").
 
 ## Known limits

@@ -40,10 +40,10 @@ skills_used:
   - remotion-vertical-short
   - asset-licences-log
   - ai-generated-asset-provenance
-  - rog-gpu-session
-  - rog-gpu-watch
+  - workstation-gpu-session
+  - gpu-watch
   - gpu-job-on-shared-workstation
-  - rog-fan-control
+  - workstation-fan-control
   - publish-metadata-preflight
   - video-delivery-drive-and-publish
   - external-review-triage
@@ -155,7 +155,7 @@ audio:
   loudness: {}
 
 gpu:
-  session: rog-gpu-session
+  session: workstation-gpu-session
   fan: render
   watcher: none
   llama_coder: "off"

@@ -4,12 +4,12 @@
 
 Order of authority
   1. The GPU watcher, when present: command from env VP_GPU_WATCH_CMD, else the first existing of
-     skills/rog-gpu-watch/scripts/gate.py, skills/gpu-watch/scripts/gate.py (run with the current python).
+     skills/gpu-watch/scripts/gate.py, skills/gpu-watch/scripts/gate.py (run with the current python).
      Contract (see references/gpu-gate-contract.md):  <cmd> --job asr --vram-mib N --json
        stdout = one JSON object {"decision": "run"|"hold", "reason": str, "retry_after_s": int?, ...}
        exit 0 = run, exit 75 = hold (EX_TEMPFAIL). Anything else (crash, timeout, bad JSON) = hold ("watcher_error"): fail closed.
   2. No watcher: built-in minimal check, same shape of answer: nvidia-smi free VRAM >= required (house formula) and hottest of
-     GPU / CPU Tctl below house rog.thermal.pause_c.
+     GPU / CPU Tctl below house workstation.thermal.pause_c.
        - nvidia-smi is not installed  -> "no_gpu" (this device has no NVIDIA GPU).
        - nvidia-smi exists but the query fails, times out or is unparsable (driver busy, GPU waking, transient error) -> "hold" so --wait retries.
        - a misspelt watcher setting: any environment variable that starts with VP_GPU_ and is not a known name (asr.gate.env_known) -> "hold"
@@ -34,7 +34,7 @@ sys.path.insert(0, str(REPO / "shared/scripts"))
 import house_standards  # noqa: E402
 
 EXIT_RUN, EXIT_NO_GPU, EXIT_HOLD = 0, 3, 75
-WATCHER_PATHS = ("skills/rog-gpu-watch/scripts/gate.py", "skills/gpu-watch/scripts/gate.py")
+WATCHER_PATHS = ("skills/gpu-watch/scripts/gate.py", "skills/gpu-watch/scripts/gate.py")
 
 
 def gate_cfg() -> dict:
@@ -153,9 +153,9 @@ def builtin_gate(run=subprocess.run, cpu_temp=None) -> dict:
         return {**base, "decision": "hold", "reason": f"temperature unreadable ({' and '.join(unknown)}): not running blind", "retry_after_s": retry}
     hot = max(t for t in (gpu_t, cpu_t) if t is not None)
     base["temp_c"] = hot
-    pause_c = house_standards.get("rog.thermal.pause_c")
+    pause_c = house_standards.get("workstation.thermal.pause_c")
     if hot >= pause_c:
-        return {**base, "decision": "hold", "reason": f"hot: {hot:.0f} C >= rog.thermal.pause_c {pause_c}", "retry_after_s": retry}
+        return {**base, "decision": "hold", "reason": f"hot: {hot:.0f} C >= workstation.thermal.pause_c {pause_c}", "retry_after_s": retry}
     if free < need:
         return {**base, "decision": "hold", "reason": f"only {free} MiB VRAM free, {need} needed to stay under the guard", "retry_after_s": retry}
     return {**base, "decision": "run", "reason": "VRAM and temperature ok"}

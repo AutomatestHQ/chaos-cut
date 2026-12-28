@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 # SPDX-License-Identifier: Apache-2.0
-"""Router completeness, L1 description budget ratchet, L2 splits, chaos:// URIs, and Gemini hub export tests."""
+"""Router completeness, L1 description budget ratchet, L2 splits, chaos:// URIs, and portable hub export tests."""
 from __future__ import annotations
 
 from collections import defaultdict
@@ -29,7 +29,7 @@ SPLIT_13 = (
     "video-matting-flicker-free",
     "publish-gate",
     "transcription",
-    "rog-fan-control",
+    "workstation-fan-control",
 )
 
 
@@ -221,8 +221,8 @@ class TestSkillRouter(unittest.TestCase):
             esc_rep = brand_overlay.verify_skill_links(fake)
             self.assertEqual(esc_rep["counts"]["BROKEN"], 1)
 
-    def test_portable_gemini_exporter_15_bundles_under_88_entries(self) -> None:
-        exporter = REPO_ROOT / "scripts" / "setup" / "export_gemini_skills.py"
+    def test_portable_exporter_15_bundles_under_88_entries(self) -> None:
+        exporter = REPO_ROOT / "scripts" / "setup" / "export_portable_skills.py"
         with tempfile.TemporaryDirectory() as td:
             out_dir = Path(td) / "bundles"
             cp = subprocess.run(

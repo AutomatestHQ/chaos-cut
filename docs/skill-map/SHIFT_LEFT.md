@@ -50,7 +50,7 @@ No item carries an `input`, `smoke` or `metric` layer, because qa.yaml has no `l
 5. **Mechanical rights checks.** The rights and broll stages have only manual items. A licence-log check at ingest and a final one before delivery.
 6. **A plan flag `publish: false` check (static)** so the "no publish without a yes" rule has an early layer.
 7. **The `script` stage has no items.** The approved script is the reference for caption checks; add a check that it exists and is approved.
-8. **11 skills have only render, qa or deliver items** (bgm-vocal-pocket-mix, external-review-triage, gpu-job-on-shared-workstation, gpu-watch, loudness-mastering, publish-metadata-preflight, remotion-vertical-short, retro-sfx-synth, rog-fan-control, rog-gpu-session, video-delivery-drive-and-publish). Most are legitimately late (loudness, delivery). The ones that produce an asset early (bgm, sfx) should check it when made.
+8. **11 skills have only render, qa or deliver items** (bgm-vocal-pocket-mix, external-review-triage, gpu-job-on-shared-workstation, gpu-watch, loudness-mastering, publish-metadata-preflight, remotion-vertical-short, retro-sfx-synth, workstation-fan-control, workstation-gpu-session, video-delivery-drive-and-publish). Most are legitimately late (loudness, delivery). The ones that produce an asset early (bgm, sfx) should check it when made.
 
 ## Steps to adopt
 
