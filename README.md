@@ -294,6 +294,7 @@ chaos-cut/
 │   ├── test_ocr_media_bundle_and_review_gate.py
 │   ├── test_chaos_game_procedural_kit.py
 │   ├── test_video_skill_capsule_and_prompt_gate.py
+│   ├── test_queryable_scene_and_transcript_cut_engine.py
 │   └── test_oss_demo_smoke.py
 ```
 
