@@ -20,6 +20,9 @@ except ImportError:
     sf = None
     _HAS_AUDIO_DEPS = False
 
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from overlay_support import overlay_path  # noqa: E402  private brand overlay fallback
+
 REPO_ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(REPO_ROOT / "shared" / "scripts"))
 sys.path.insert(0, str(REPO_ROOT / "shared" / "scripts" / "english_dub_chain"))
@@ -229,11 +232,20 @@ class TestCourseDubPrepAndDocs(unittest.TestCase):
         self.assertEqual(pick["seed"], 10)
         self.assertTrue(pick["eligible"])
 
-    def test_asr_bakeoff_and_mix_croak_lessons_linked(self) -> None:
-        bakeoff = REPO_ROOT / "skills/subtitle-asr-draft/SKILL.md"
+    def test_asr_bakeoff_evidence_in_overlay(self) -> None:
+        """The bake-off evidence file moved to the private brand overlay; skips only when absent."""
+        bakeoff = overlay_path("skills/subtitle-asr-draft/references/course-dub-asr-bakeoff-2026-12-06.md")
         self.assertTrue(bakeoff.is_file())
-        self.assertIn("Whisper", bakeoff.read_text(encoding="utf-8"))
-        self.assertIn("private brand overlay", (REPO_ROOT / "skills/subtitle-asr-draft/SKILL.md").read_text(encoding="utf-8"))
+        self.assertIn("Seif-Eldeen", bakeoff.read_text(encoding="utf-8"))
+
+    def test_asr_bakeoff_and_mix_croak_lessons_linked(self) -> None:
+        skill = (REPO_ROOT / "skills/subtitle-asr-draft/SKILL.md").read_text(encoding="utf-8")
+        self.assertIn("Whisper", skill)
+        # Link check: the public skill must still point readers at the bake-off notes.
+        self.assertTrue(
+            "course-dub-asr-bakeoff-2026-12-06.md" in skill or "bakeoff notes live in the private brand overlay" in skill,
+            "subtitle-asr-draft/SKILL.md no longer links or points to the ASR bake-off notes",
+        )
         self.assertIn("0.18 s croak", (REPO_ROOT / "skills/tts-voice-clone-ab-tuning/references/english-dub-chain.md").read_text(encoding="utf-8"))
 
 
