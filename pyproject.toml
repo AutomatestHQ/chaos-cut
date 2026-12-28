@@ -157,6 +157,7 @@ py-modules = [
   "ocr_media_bundle_and_review_gate",
   "chaos_game_procedural_kit",
   "video_skill_capsule_and_prompt_gate",
+  "queryable_scene_and_transcript_cut_engine",
 ]
 
 [project.scripts]
