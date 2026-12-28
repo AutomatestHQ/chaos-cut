@@ -158,6 +158,7 @@ py-modules = [
   "chaos_game_procedural_kit",
   "video_skill_capsule_and_prompt_gate",
   "queryable_scene_and_transcript_cut_engine",
+  "grounded_transcript_span_and_hitl_viz",
 ]
 
 [project.scripts]
