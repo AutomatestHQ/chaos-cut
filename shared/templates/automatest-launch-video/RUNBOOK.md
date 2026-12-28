@@ -76,6 +76,15 @@ No visible "Created with Grok" credit anywhere: not on avatar shots, not on the 
 
 There is no rule, gate, threshold or CI step for the stamp. `hidden_markers.py report --video final.mp4` is an informational read-back that always exits 0.
 
+## Owner-gate procedures (#5)
+- **Offline C2PA CA enrollment:** Default stays `publish_gate.hidden_markers.c2pa.signing_mode: "local_dev_ca"` until a real publicly trusted CA certificate is procured offline. Never fabricate certificates, never self-sign as trusted, and never commit keys or certs (`PROVENANCE_KEYS` and `CHAOSCUT_C2PA_CERT_CHAIN` must point to external, non-symlink paths outside git with mode `0o600` or `0o400`). Only after real enrollment, set `signing_mode` to `"public_trust_cert"` and clear `accepted_validation_failure`, then verify fail-closed with:
+  - `python3 shared/scripts/owner_gate_harness.py c2pa-check --cert-chain <pem>` (or set `CHAOSCUT_C2PA_CERT_CHAIN`)
+  - `python3 skills/publish-gate/scripts/publish_gate.py <manifest.json> --final final.mp4 --require-trusted-c2pa` (or `CHAOSCUT_REQUIRE_TRUSTED_C2PA=1`)
+  - `python3 skills/publish-gate/scripts/hidden_markers.py report --video final.mp4 --json --require-trusted-c2pa`
+  - `python3 scripts/setup/check_owner_gates.py --strict-production-ready`
+- **Flash-screen calibration:** Thresholds in `shared/house-standards.json` stay locked until the next real rendered episode is reviewed by the owner. Inspect flagged windows with `python3 skills/publish-gate/scripts/flash_screen.py <final.mp4>` and emit a read-only proposal via `python3 shared/scripts/owner_gate_harness.py flash-calibrate --input <fixture.json> --out <proposal.json>` (never mutates `shared/house-standards.json`).
+- **Provisional threshold promotion (`retro.promote_after_real_uses=2`):** Run `python3 shared/scripts/owner_gate_harness.py provisional-inventory` (or `--strict-zero`) to list `status: "interim"` and provisional keys read-only. Promote or retune a limit only after two real production episode retrospectives with owner confirmation; never promote silently.
+
 ## Compute policy
 - Rendering is CPU/Chrome work; the avatar track is the heavy step. On a shared workstation run heavy steps through the GPU/CPU job scheduler (for example `gpusched`) by setting `RUN_WRAPPER` (for example `RUN_WRAPPER=<scheduler command>`); build_shot.sh and render_passes.sh prefix the heavy commands with it.
 - Keep the local coding-model service (`llama-coder`) stopped while rendering, so it does not compete for RAM/VRAM.

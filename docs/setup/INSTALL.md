@@ -106,6 +106,9 @@ runs-on: ${{ (github.event_name != 'pull_request' || github.event.pull_request.h
 
 - When the repository variable `CHAOSCUT_RUNNER` is unset, jobs run on GitHub-hosted `ubuntu-latest`. Fork PRs always stay isolated on `ubuntu-latest`.
 - If hosted-runner spending limits block CI runs, the repository owner may set repository variable `CHAOSCUT_RUNNER` (for example `self-hosted` for a registered workstation runner such as `workstation-chaoscut`) under **Settings -> Secrets and variables -> Actions -> Variables** to fail over to a self-hosted runner using isolated per-job venvs. Unsetting `CHAOSCUT_RUNNER` reverts immediately to `ubuntu-latest`.
+- Opt-in failover (CLI): `gh variable set CHAOSCUT_RUNNER --repo AutomatestHQ/chaos-cut --body workstation-chaoscut` (neutral example label; replace with your registered runner label, or `self-hosted`). Keep it unset by default so GitHub-hosted `ubuntu-latest` remains the default.
+- Rollback (CLI): `gh variable delete CHAOSCUT_RUNNER --repo AutomatestHQ/chaos-cut`.
+- Note (`#62`): All code items (`tsc --noEmit` on `shared/remotion*`, import-cycle audit, contrast and RGB checks, hardened CLIs, `scripts/__init__.py`) are merged on `main` (PRs `#67`, `#74`, `#110`). The optional 4x oversampled pure-stdlib true-peak estimator beyond `master_linear.sh` is deferred.
 
 ## 9. Cleaning up models and caches
 
