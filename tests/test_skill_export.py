@@ -4,13 +4,18 @@
 from __future__ import annotations
 
 import importlib.util
+import sys
 import shutil
 import tempfile
 import unittest
 import zipfile
 from pathlib import Path
 
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from overlay_support import overlay_path  # noqa: E402  private brand overlay fallback
+
 REPO_ROOT = Path(__file__).resolve().parents[1]
+MOVED_EXPORTED_SKILLS = ("tts-tontaube-english-recipe",)
 MOD_PATH = REPO_ROOT / "scripts/setup/export_gemini_skills.py"
 _SPEC = importlib.util.spec_from_file_location("export_gemini_skills", MOD_PATH)
 export_mod = importlib.util.module_from_spec(_SPEC)
@@ -48,6 +53,32 @@ class TestGeminiSkillExport(unittest.TestCase):
             self.assertFalse((out / "video-producer/skills/video-producer").exists())
             self.assertEqual(list((out / "video-producer/references/house").glob("pr20-*")), [])
             self.assertTrue((out / "video-producer/references/engine/digital-twin-cinema-and-presets.md").is_file())
+
+    def test_skills_covered_floor_75_counts_overlay_skills(self) -> None:
+        """Floor of 75 before PR #2. The 75th skill (tts-tontaube-english-recipe) moved to the
+        private brand overlay, so it is counted through the overlay lookup. Skips only when the
+        private overlay is absent."""
+        with tempfile.TemporaryDirectory() as td:
+            report = export_mod.export_bundles(REPO_ROOT, Path(td) / "export", target="gemini", make_zip=True)
+        moved = [
+            rel for rel in MOVED_EXPORTED_SKILLS
+            if overlay_path(f"skills/{rel}/SKILL.md").is_file()
+        ]
+        self.assertGreaterEqual(report["skills_covered"] + len(moved), 75)
+
+    def test_moved_required_bundles_found_via_overlay(self) -> None:
+        """Bundles required before PR #2 (automatest-video-from-drive, mohab-voiceover-from-script)
+        moved to the private brand overlay. Assert each is still exported, or else found through the
+        overlay lookup. Skips only when the private overlay is absent."""
+        with tempfile.TemporaryDirectory() as td:
+            out = Path(td) / "export"
+            report = export_mod.export_bundles(REPO_ROOT, out, target="gemini", make_zip=True)
+        names = {b["name"]: b for b in report["bundles"]}
+        for required in ("automatest-video-from-drive", "mohab-voiceover-from-script"):
+            if required in names:
+                self.assertTrue((out / f"{required}.zip").is_file())
+            else:
+                self.assertTrue(overlay_path(f"skills/{required}/SKILL.md").is_file(), required)
 
     def test_unmapped_skill_raises(self) -> None:
         with tempfile.TemporaryDirectory() as td:

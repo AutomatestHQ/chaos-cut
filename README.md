@@ -107,6 +107,7 @@ chaos-cut/
 │   ├── test_audio_overprocess_and_dereverb_qa.py
 │   ├── test_audio_scripts_run.py
 │   ├── test_automatest_brand_kit.py
+│   ├── test_automatest_video_from_drive.py   # overlay lookup: skips only when the private overlay is absent
 │   ├── test_avatar_voice_dub_skills.py
 │   ├── test_backlog_mega_2026_12_14.py
 │   ├── test_bgm_zen_48.py
@@ -168,6 +169,7 @@ chaos-cut/
 │   ├── test_drift_fixes_65.py
 │   ├── test_drive_lifecycle_54.py
 │   ├── test_english_dub_chain.py
+│   ├── test_omg_field_skills.py   # field stage skills; OMG cards and b-roll fetchers via overlay lookup
 │   ├── test_narration_render.py   # narration render recipe: chunk plan, lexicon, picks, long-file fallback, docs
 │   ├── test_environment_preparation.py   # setup skill names bootstrap, fetch_models, doctor, FastDVDnet
 │   ├── test_layout_face_boxes.py   # layout auto-fit uses head boxes, not inset matte boxes
@@ -175,6 +177,8 @@ chaos-cut/
 │   ├── test_setup_verification.py    # verified dates, update check, A/B replacement rule
 │   ├── test_skill_export.py
 │   ├── test_skill_router.py
+│   ├── test_sonic_v2_lessons.py
+│   ├── test_sonic_v3_prevention.py
 │   ├── test_sprite_motion.py
 │   ├── test_text_alignment.py
 │   ├── test_transcription.py
