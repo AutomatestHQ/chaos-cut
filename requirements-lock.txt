@@ -12,7 +12,7 @@ click==8.5.1
     # via
     #   huggingface-hub
     #   nara-wpe
-ctranslate2==4.9.4
+ctranslate2==4.9.5
     # via faster-whisper
 fonttools==4.69.1
 faster-whisper==1.2.1
