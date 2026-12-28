@@ -1,0 +1,56 @@
+{
+ "id": "requirements-lock-ctranslate2-4.9.5-2026-12-28",
+ "candidate": {
+  "id": "requirements-lock.txt",
+  "pin": {
+   "packages": {
+    "ctranslate2": "4.9.5"
+   }
+  }
+ },
+ "incumbent": {
+  "id": "requirements-lock.txt",
+  "pin": {
+   "packages": {
+    "ctranslate2": "4.9.4"
+   }
+  }
+ },
+ "date": "2026-12-28",
+ "method": "benchmark_regression",
+ "blind": false,
+ "metrics": {
+  "ctranslate2": {
+   "candidate": {
+    "version": "4.9.5",
+    "en_words_fp32": 33,
+    "ar_words_fp32": 22,
+    "wer_vs_incumbent_fp32_en": 0.0,
+    "wer_vs_incumbent_fp32_ar": 0.0,
+    "max_word_onset_drift_ms_fp32": 0.0,
+    "max_word_offset_drift_ms_fp32": 0.0,
+    "wall_s_fp32_en": 28.09,
+    "wall_s_fp32_ar": 33.03
+   },
+   "incumbent": {
+    "version": "4.9.4",
+    "en_words_fp32": 33,
+    "ar_words_fp32": 22,
+    "wall_s_fp32_en": 28.29,
+    "wall_s_fp32_ar": 32.21
+   },
+   "notes": "Same CPU float32 ASR parity run as ctranslate2-4.9.5-2026-12-28 (faster-whisper 1.2.1, locked large-v3 rev edaa852, 10 s EN + 10 s AR). Bit-identical word text and 0.0 ms timestamp drift."
+  }
+ },
+ "result": "pass",
+ "approver": {
+  "name": "ChaosEngine (Dependabot #107/#108 consolidation)",
+  "role": "agent"
+ },
+ "evidence_files": [
+  "docs/setup/ab-records/ctranslate2-4.9.5-2026-12-28.json",
+  "requirements-lock.txt",
+  "pyproject.toml"
+ ],
+ "notes": "one line changed: ctranslate2 4.9.4 -> 4.9.5 (PR #108)"
+}

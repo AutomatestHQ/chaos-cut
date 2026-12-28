@@ -633,7 +633,7 @@
     "measured": "Arabic WER vs approved transcripts, ep01 / ep02: CPU medium fp32 0.407 / 0.227 in 78 / 115 s; GPU large-v3 int8_float16 0.39 / 0.148 in 3.3 / 5.7 s (2743 MiB)",
     "pins": {
       "faster_whisper": "1.2.1",
-      "ctranslate2": "4.9.4",
+      "ctranslate2": "4.9.5",
       "models_lock": "skills/transcription/models.lock.json",
       "note": "engine versions equal pyproject.toml [media] and requirements-lock.txt; model revisions and SHA256 are in the models lock (fetch_asr_models.py verifies them)"
     },

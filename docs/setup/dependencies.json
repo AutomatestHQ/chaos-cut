@@ -712,7 +712,7 @@
     "minimal",
     "gpu"
    ],
-   "version": "4.0.550 (@remotion/cli 4.0.550, react 19.3.1, react-dom 19.3.1, typescript 7.1.2, @types/react 19.3.4)",
+   "version": "4.0.551 (@remotion/cli 4.0.551, react 19.3.1, react-dom 19.3.1, typescript 7.1.2, @types/react 19.3.4)",
    "source": "https://www.remotion.dev",
    "licence": "Remotion License: free for individuals and companies with up to 3 employees; otherwise a company licence is required (https://remotion.dev/license)",
    "install": {
@@ -727,12 +727,12 @@
     "shared/remotion-template"
    ],
    "verification": "verified",
-   "verified_at": "2026-12-21",
-   "verified_by": "ChaosEngine Mega-PR (benchmark regression)",
-   "verified_on": "linux-gpu-workstation",
-   "evidence": "docs/setup/ab-records/typescript-7.1.2-2026-12-21.json; docs/setup/ab-records/remotion-4.0.550-2026-12-18.json; skills/remotion-vertical-short/templates/package.json",
+   "verified_at": "2026-12-28",
+   "verified_by": "ChaosEngine (measured A/B tsc --noEmit + lint_remotion_templates)",
+   "verified_on": "linux-x86_64 (Node 26.14.0)",
+   "evidence": "docs/setup/ab-records/remotion-4.0.551-2026-12-28.json; docs/setup/ab-records/typescript-7.1.2-2026-12-21.json; skills/remotion-vertical-short/templates/package.json; skills/remotion-vertical-short/scripts/lint_remotion_templates.py",
    "note": "all @remotion/* packages must stay on one version; the real render gate (Orchestrator P1-1) is a separate open item",
-   "ab_record": "typescript-7.1.2-2026-12-21"
+   "ab_record": "remotion-4.0.551-2026-12-28"
   },
   {
    "layer": "node",
@@ -1316,7 +1316,7 @@
   {
    "layer": "python",
    "id": "ctranslate2",
-   "version": "4.9.4",
+   "version": "4.9.5",
    "import_names": [
     "ctranslate2"
    ],
@@ -1324,7 +1324,7 @@
    "licence": "MIT",
    "source": "https://pypi.org/project/ctranslate2/",
    "install": {
-    "pip": "ctranslate2==4.9.4"
+    "pip": "ctranslate2==4.9.5"
    },
    "used_by": [
     "faster-whisper backend"
@@ -1335,11 +1335,11 @@
    ],
    "required": true,
    "verification": "verified",
-   "verified_at": "2026-12-21",
-   "verified_by": "Sage (measured A/B on the GPU workstation through gpusched)",
-   "verified_on": "linux-gpu-workstation (RTX 3060 Laptop 6 GB, Linux Mint 22.3)",
-   "evidence": "docs/setup/ab-records/ctranslate2-4.9.4-2026-12-21.json; docs/setup/ab-evidence/pr258-ctranslate2-tqdm-2026-12-21.md; requirements-lock.txt; .github/workflows/ci.yml",
-   "ab_record": "ctranslate2-4.9.4-2026-12-21"
+   "verified_at": "2026-12-28",
+   "verified_by": "ChaosEngine (measured A/B CPU float32 ASR parity)",
+   "verified_on": "linux-x86_64 (CPython 3.12.3, CPU float32)",
+   "evidence": "docs/setup/ab-records/ctranslate2-4.9.5-2026-12-28.json; requirements-lock.txt; .github/workflows/ci.yml",
+   "ab_record": "ctranslate2-4.9.5-2026-12-28"
   },
   {
    "layer": "python",

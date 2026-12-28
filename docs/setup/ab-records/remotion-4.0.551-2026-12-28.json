@@ -1,0 +1,47 @@
+{
+ "id": "remotion-4.0.551-2026-12-28",
+ "candidate": {
+  "id": "remotion",
+  "pin": {
+   "version": "4.0.551 (@remotion/cli 4.0.551, react 19.3.1, react-dom 19.3.1, typescript 7.1.2, @types/react 19.3.4)"
+  }
+ },
+ "incumbent": {
+  "id": "remotion",
+  "pin": {
+   "version": "4.0.550 (@remotion/cli 4.0.550, react 19.3.1, react-dom 19.3.1, typescript 7.1.2, @types/react 19.3.4)"
+  }
+ },
+ "date": "2026-12-28",
+ "method": "benchmark_regression",
+ "blind": false,
+ "metrics": {
+  "candidate": {
+   "remotion": "4.0.551",
+   "@remotion/cli": "4.0.551",
+   "typescript": "7.1.2",
+   "npm_ci_packages": 242,
+   "tsc_template": "0 errors (./node_modules/.bin/tsc --noEmit -p .)",
+   "lint_remotion_templates": "PASS"
+  },
+  "incumbent": {
+   "remotion": "4.0.550",
+   "@remotion/cli": "4.0.550",
+   "typescript": "7.1.2",
+   "npm_ci_packages": 245,
+   "tsc_template": "0 errors (./node_modules/.bin/tsc --noEmit -p .)",
+   "lint_remotion_templates": "PASS"
+  },
+  "diff": "Patch bump 4.0.550 -> 4.0.551 (PR #107) installs cleanly with npm ci --include=optional --ignore-scripts and passes Remotion Short template tsc --noEmit and lint_remotion_templates.py with 0 errors on Node 26.14.0"
+ },
+ "result": "pass",
+ "approver": {
+  "name": "ChaosEngine (Dependabot #107/#108 consolidation)",
+  "role": "agent"
+ },
+ "evidence_files": [
+  "skills/remotion-vertical-short/templates/package.json",
+  "skills/remotion-vertical-short/templates/package-lock.json",
+  "skills/remotion-vertical-short/scripts/lint_remotion_templates.py"
+ ]
+}

@@ -21,19 +21,19 @@
   },
   "requirements-lock.txt": {
    "verification": "verified",
-   "verified_at": "2026-12-22",
-   "verified_by": "Course Producer (benchmark regression)",
-   "verified_on": "linux-x86_64 (CPython 3.12)",
-   "evidence": "docs/setup/ab-records/requirements-lock-protobuf-7.37.1-2026-12-22.json; docs/setup/ab-records/requirements-lock-ctranslate2-4.9.4-tqdm-4.70.2-2026-12-21.json; docs/setup/ab-evidence/pr258-ctranslate2-tqdm-2026-12-21.md; docs/setup/ab-records/requirements-lock-huggingface-hub-2.8.0-2026-12-21.json",
-   "ab_record": "requirements-lock-protobuf-7.37.1-2026-12-22"
+   "verified_at": "2026-12-28",
+   "verified_by": "ChaosEngine (measured A/B CPU float32 ASR parity)",
+   "verified_on": "linux-x86_64 (CPython 3.12.3, CPU float32)",
+   "evidence": "docs/setup/ab-records/requirements-lock-ctranslate2-4.9.5-2026-12-28.json; docs/setup/ab-records/ctranslate2-4.9.5-2026-12-28.json; docs/setup/ab-records/requirements-lock-protobuf-7.37.1-2026-12-22.json",
+   "ab_record": "requirements-lock-ctranslate2-4.9.5-2026-12-28"
   },
   "skills/remotion-vertical-short/templates/package.json": {
    "verification": "verified",
-   "verified_at": "2026-12-21",
-   "verified_by": "ChaosEngine Mega-PR (benchmark regression)",
-   "verified_on": "linux-gpu-workstation",
-   "evidence": "docs/setup/ab-records/typescript-7.1.2-package-2026-12-21.json; skills/remotion-vertical-short/templates/package.json",
-   "ab_record": "typescript-7.1.2-package-2026-12-21"
+   "verified_at": "2026-12-28",
+   "verified_by": "ChaosEngine (measured A/B tsc --noEmit + lint_remotion_templates)",
+   "verified_on": "linux-x86_64 (Node 26.14.0)",
+   "evidence": "docs/setup/ab-records/remotion-4.0.551-package-2026-12-28.json; skills/remotion-vertical-short/templates/package.json; skills/remotion-vertical-short/scripts/lint_remotion_templates.py",
+   "ab_record": "remotion-4.0.551-package-2026-12-28"
   },
   "shared/templates/automatest-launch-video/mc-launch/package.json": {
    "verification": "verified",
