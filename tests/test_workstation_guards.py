@@ -3,8 +3,10 @@ from __future__ import annotations
 
 import importlib.util
 import os
+import re
 import subprocess
 import sys
+import tempfile
 import unittest
 from pathlib import Path
 
@@ -30,7 +32,7 @@ class TestWorkstationGuards(unittest.TestCase):
         self.assertIn("DBUS_SESSION_BUS_ADDRESS", jobqueue.ENV_KEEP)
         self.assertIn("XDG_RUNTIME_DIR", jobqueue.ENV_KEEP)
 
-    def test_s12_workstation_preflight_fails_closed_when_gpuwatch_inactive_on_rog(self) -> None:
+    def test_s12_workstation_preflight_fails_closed_when_gpuwatch_inactive_on_workstation(self) -> None:
         r = workstation_preflight.check_workstation_preflight(
             mock={
                 "is_workstation_host": True,
@@ -80,6 +82,70 @@ class TestWorkstationGuards(unittest.TestCase):
         )
         self.assertIn("NON-DELIVERABLE", p.stderr)
         self.assertIn("SKIP_WORKSTATION_PREFLIGHT", p.stderr)
+
+    def test_fans_during_jobs_dmi_allowlist_fail_closed(self) -> None:
+        script_path = REPO_ROOT / "skills/workstation-fan-control/scripts/fans-during-jobs"
+        subprocess.run(["bash", "-n", str(script_path)], check=True)
+        src = script_path.read_text(encoding="utf-8")
+        self.assertIn("ALLOW_FILE=/etc/fans-during-jobs/product.allow", src)
+        self.assertIn('verify_dmi_allowlist "$ALLOW_FILE" "$DMI_PRODUCT_FILE"', src)
+        m = re.search(r"verify_dmi_allowlist\(\)\{.*?\n\}", src, re.S)
+        self.assertIsNotNone(m, "verify_dmi_allowlist() helper missing from fans-during-jobs")
+        fn_def = m.group(0)
+
+        def run_check(allow: Path, dmi: Path) -> subprocess.CompletedProcess[str]:
+            cmd = f'say(){{ echo "fans-during-jobs: $*"; }}\n{fn_def}\nverify_dmi_allowlist "$1" "$2"\n'
+            return subprocess.run(["bash", "-c", cmd, "_", str(allow), str(dmi)], capture_output=True, text=True)
+
+        with tempfile.TemporaryDirectory() as td:
+            root = Path(td)
+            dmi = root / "product_name"
+            dmi.write_text("TestWorkstation-14\n", encoding="utf-8")
+            allow_dir = root / "etc"
+            allow_dir.mkdir()
+            allow = allow_dir / "product.allow"
+
+            # 1. Missing allowlist -> exit 2 naming path
+            r = run_check(allow, dmi)
+            self.assertEqual(r.returncode, 2, r.stdout + r.stderr)
+            self.assertIn(str(allow), r.stdout)
+
+            # 2. Symlink allowlist -> exit 2
+            real_target = root / "real.allow"
+            real_target.write_text("TestWorkstation-14\n", encoding="utf-8")
+            allow.symlink_to(real_target)
+            r = run_check(allow, dmi)
+            self.assertEqual(r.returncode, 2, r.stdout + r.stderr)
+            allow.unlink()
+
+            # 3. Symlink parent dir -> exit 2
+            sym_dir = root / "etc-link"
+            sym_dir.symlink_to(allow_dir)
+            allow.write_text("TestWorkstation-14\n", encoding="utf-8")
+            r = run_check(sym_dir / "product.allow", dmi)
+            self.assertEqual(r.returncode, 2, r.stdout + r.stderr)
+
+            # 4. Empty / comment-only allowlist -> exit 2
+            allow.write_text("# comment only\n   \n", encoding="utf-8")
+            r = run_check(allow, dmi)
+            self.assertEqual(r.returncode, 2, r.stdout + r.stderr)
+
+            # 5. Substring-only or mismatched product -> exit 2
+            allow.write_text("TestWorkstation\nOtherModel\n", encoding="utf-8")
+            r = run_check(allow, dmi)
+            self.assertEqual(r.returncode, 2, r.stdout + r.stderr)
+
+            # 6. Empty DMI product_name -> exit 2
+            empty_dmi = root / "empty_dmi"
+            empty_dmi.write_text("   \n", encoding="utf-8")
+            allow.write_text("TestWorkstation-14\n", encoding="utf-8")
+            r = run_check(allow, empty_dmi)
+            self.assertEqual(r.returncode, 2, r.stdout + r.stderr)
+
+            # 7. Exact match (with comments and surrounding whitespace) -> exit 0
+            allow.write_text("# verified host\n  TestWorkstation-14  \n", encoding="utf-8")
+            r = run_check(allow, dmi)
+            self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
 
 
 if __name__ == "__main__":

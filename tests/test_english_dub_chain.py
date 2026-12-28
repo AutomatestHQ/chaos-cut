@@ -192,14 +192,14 @@ class Routing(unittest.TestCase):
         for s in ("ab55923c", "71ccd1d0", "c09.wav", "Fallback: V", "rejected by ear", "Perth", "disclosure", "88 C"):
             self.assertIn(s, t, s)
 
-    def test_default_voice_doc_no_longer_forbids_the_rog(self) -> None:
+    def test_default_voice_doc_no_longer_forbids_the_workstation(self) -> None:
         t = (ROOT / "skills/tts-voice-clone-ab-tuning/references/chatterbox-nano-default-voice.md").read_text(encoding="utf-8")
         self.assertNotIn("Do not use the shared workstation for it", t)
         self.assertNotIn("Runs on the box CPU", t)
         self.assertIn("workstation GPU path", t)
 
 
-class RogGpuSession(ChainCase):
+class WorkstationGpuSession(ChainCase):
     """The chain opens and closes its GPU work through shared/scripts/workstation_gpu_job.sh (workstation-gpu-session, workstation-fan-control, gpu-job-on-shared-workstation)."""
     HELPER = ROOT / "shared/scripts/workstation_gpu_job.sh"
 

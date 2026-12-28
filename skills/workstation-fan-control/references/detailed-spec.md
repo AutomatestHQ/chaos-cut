@@ -22,7 +22,7 @@ The companion only sees jobs that gpusched reports as running or that hold a lea
 ## Files
 | File | Purpose |
 | --- | --- |
-| `scripts/fans-during-jobs` | root helper, presets only: `status`, `stock`, `full`, `render` (`--ttl SEC`). Installed to `/usr/local/sbin/fans-during-jobs`. |
+| `scripts/fans-during-jobs` | root helper, presets only: `status`, `stock`, `full`, `render` (`--ttl SEC`). Installed to `/usr/local/sbin/fans-during-jobs`; fails closed unless `/sys/class/dmi/id/product_name` matches a line in `/etc/fans-during-jobs/product.allow`. |
 | *(not shipped)* | owner, sudo: first install of the root `fans-during-jobs` helper plus the sudoers line is machine-specific and lives in the private setup; see Install step 1 for the generic equivalent. |
 | `scripts/install-fans-during-jobs-update.sh` | owner, sudo: update an installed `fans-during-jobs` to the repo copy with a dated backup and a verify step. `--dry-run` shows what it would do. |
 | `templates/fans-during-jobs.sudoers` | the sudoers line form: `<user> ALL=(root) NOPASSWD: /usr/local/sbin/fans-during-jobs` |
@@ -34,13 +34,16 @@ The companion only sees jobs that gpusched reports as running or that hold a lea
 ## Install
 All sudo steps are run by the owner in a terminal on the laptop. Agents never run sudo and never ask for or store the password.
 
-1. First install of the root helper and sudoers line (owner, sudo): a machine-specific step. The root installer for a personal machine is not shipped in this repository; it lives in the owner's private setup. On a supported ASUS laptop the owner runs that private installer once with sudo. Generic equivalent, from `scripts/`, after `bash -n fans-during-jobs` passes:
+1. First install of the root helper, DMI allowlist, and sudoers line (owner, sudo): a machine-specific step. The root installer for a personal machine is not shipped in this repository; it lives in the owner's private setup. On a supported ASUS laptop the owner runs that private installer once with sudo. Generic equivalent, from `scripts/`, after `bash -n fans-during-jobs` passes:
    ```bash
    sudo install -o root -g root -m 0755 scripts/fans-during-jobs /usr/local/sbin/fans-during-jobs
+   sudo install -d -o root -g root -m 0755 /etc/fans-during-jobs
+   cat /sys/class/dmi/id/product_name | sudo tee /etc/fans-during-jobs/product.allow >/dev/null
+   sudo chmod 0644 /etc/fans-during-jobs/product.allow
    # then write templates/fans-during-jobs.sudoers with <user> replaced, check it with visudo -cf, and install it as
    # /etc/sudoers.d/fans-during-jobs (root:root 0440); verify with: sudo -n fans-during-jobs status
    ```
-   It installs `/usr/local/sbin/fans-during-jobs` (root:root 0755) and `/etc/sudoers.d/fans-during-jobs` (root:root 0440, checked with `visudo -cf`).
+   It installs `/usr/local/sbin/fans-during-jobs` (root:root 0755), `/etc/fans-during-jobs/product.allow` (root:root 0644, non-symlink fail-closed DMI allowlist), and `/etc/sudoers.d/fans-during-jobs` (root:root 0440, checked with `visudo -cf`).
 2. Update an already installed `fans-during-jobs` (owner, sudo), from the repo root. This is the line the owner ran on 2026-12-13, generalised to the repo path with a dated backup:
    ```bash
    P=skills/workstation-fan-control/scripts; B=/usr/local/sbin/fans-during-jobs.bak-$(date +%F); sudo cp -a /usr/local/sbin/fans-during-jobs "$B" && sudo install -m 0755 -o root -g root $P/fans-during-jobs /usr/local/sbin/fans-during-jobs && diff -q /usr/local/sbin/fans-during-jobs $P/fans-during-jobs && echo INSTALLED

@@ -209,17 +209,35 @@ class AbPolicy(unittest.TestCase):
         new2 = {"k": dict(new["k"], sig={"packages": V.req_packages("torch==2.6.0\nnumpy==2.5.5\nscipy==1.0\n")})}
         self.assertEqual(V.evaluate(base, new2, {}, TODAY)[0], [])
 
-    def test_version_parenthetical_prose_only_change_passes_but_numeric_change_fails(self):
-        base = entry("ffmpeg", rev="", version=">=6.1 (box 7.1.6 Debian 13, host-a 6.1.1 Ubuntu 24.04)")
-        same_pins = entry("ffmpeg", rev="", version=">=6.1 (box 7.1.6 Debian 13, workstation 6.1.1 Ubuntu 24.04)")
-        f, _, _ = self.ev([base], [same_pins], {})
-        self.assertEqual(f, [])
-        bumped = entry("ffmpeg", rev="", version=">=6.1 (box 7.1.6 Debian 13, workstation 6.1.2 Ubuntu 24.04)")
-        f2, _, _ = self.ev([base], [bumped], {})
-        self.assertTrue(any("needs ab_record" in x for x in f2), f2)
-        constraint_bumped = entry("ffmpeg", rev="", version=">=6.2 (box 7.1.6 Debian 13, workstation 6.1.1 Ubuntu 24.04)")
-        f3, _, _ = self.ev([base], [constraint_bumped], {})
-        self.assertTrue(any("needs ab_record" in x for x in f3), f3)
+    def test_version_note_migration_blocks_all_bypasses_and_allows_only_exact_pairs(self):
+        import hashlib
+        from unittest import mock
+
+        bypasses = [
+            ("1.0 (torch 2.15.0)", "1.0 (torchaudio 2.15.0)"),
+            ("1.0 (CUDA 13.2)", "1.0 (CPU 13.2)"),
+            ("1.0 (commit abcdef)", "1.0 (commit deadbeef)"),
+            ("1.0 (a)\n", "1.0 (b)"),
+            ("1.0 (branch main)", "1.0 (branch nightly)"),
+            ("1.0 (Apache-2.0)", "1.0 (GPL-3.0)"),
+            ("1.0 (stable)", "1.0 (alpha)"),
+            (">=6.1 (box 7.1.6 Debian 13, host-a 6.1.1 Ubuntu 24.04)", ">=6.1 (box 7.1.6 Debian 13, workstation 6.1.1 Ubuntu 24.04)"),
+            (">=6.1 (box 7.1.6 Debian 13, workstation 6.1.1 Ubuntu 24.04)", ">=6.1 (box 7.1.6 Debian 13, workstation 6.1.2 Ubuntu 24.04)"),
+            (">=6.1 (box 7.1.6 Debian 13, workstation 6.1.1 Ubuntu 24.04)", ">=6.2 (box 7.1.6 Debian 13, workstation 6.1.1 Ubuntu 24.04)"),
+        ]
+        for bv, nv in bypasses:
+            self.assertFalse(V._version_note_only_change(bv, nv), f"bypass allowed: {bv!r} -> {nv!r}")
+            f, _, _ = self.ev([entry("pkg", rev="", version=bv)], [entry("pkg", rev="", version=nv)], {})
+            self.assertTrue(any("needs ab_record" in x for x in f), (bv, nv, f))
+
+        old_v, new_v = ">=6.1 (old-host 6.1.1)", ">=6.1 (workstation 6.1.1)"
+        pair = (hashlib.sha256(old_v.encode("utf-8")).hexdigest(), hashlib.sha256(new_v.encode("utf-8")).hexdigest())
+        with mock.patch.object(V, "_WORDING_MIGRATION_PAIR_DIGESTS", frozenset({pair})):
+            self.assertTrue(V._version_note_only_change(old_v, new_v))
+            self.assertFalse(V._version_note_only_change(old_v + "\n", new_v))
+            self.assertFalse(V._version_note_only_change(old_v, new_v + "\n"))
+            f_ok, _, _ = self.ev([entry("ffmpeg", rev="", version=old_v)], [entry("ffmpeg", rev="", version=new_v)], {})
+            self.assertEqual(f_ok, [])
 
 
 class GitIntegration(unittest.TestCase):

@@ -18,6 +18,11 @@ systemctl enable earlyoom && systemctl restart earlyoom
 install -m 644 "$S/90-workstation-guard.conf" /etc/sysctl.d/90-workstation-guard.conf
 sysctl -p /etc/sysctl.d/90-workstation-guard.conf
 # 3) NVIDIA GPU hang guard
+for legacy_unit in /etc/systemd/system/*-gpu-hang-guard.service; do
+  [ -e "$legacy_unit" ] || continue
+  [ "$(basename "$legacy_unit")" = "workstation-gpu-hang-guard.service" ] && continue
+  echo "WARN: legacy unit detected ($legacy_unit); uninstall legacy *-gpu-hang-guard units before enabling workstation-gpu-hang-guard to avoid duplicate guards."
+done
 install -m 755 "$S/gpu-hang-guard.sh" /usr/local/sbin/workstation-gpu-hang-guard
 install -m 644 "$S/workstation-gpu-hang-guard.service" /etc/systemd/system/workstation-gpu-hang-guard.service
 systemctl daemon-reload && systemctl enable --now workstation-gpu-hang-guard.service

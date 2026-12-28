@@ -29,6 +29,7 @@ System level (owner only, sudo, from the repo root; does not reboot and does not
 ```bash
 sudo bash skills/gpu-watch/workstation-guard/system/install-system.sh
 ```
+> Migration note: hosts with a legacy `*-gpu-hang-guard` unit should disable/uninstall it before enabling `workstation-gpu-hang-guard.service` so two hang-guard daemons do not run concurrently.
 
 ## Verify
 ```bash
