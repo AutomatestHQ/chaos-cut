@@ -93,17 +93,30 @@ class TestQueryableSceneAndTranscriptCutEngine(unittest.TestCase):
             [{"id": "wm", "role": "frame0_wordmark", "x1": 120, "y1": 100, "x2": 960, "y2": 200, "fg_hex": "#777777", "bg_hex": "#666666"}],
         )
         self.assertEqual(low["fixes"][0]["contrast_fix_hex"], "#FFFFFF")
-        # Inverted bbox fails P0; malformed bdi quote or HTML comment cannot suppress MISSING_BDI_LTR.
+        # Inverted bbox fails P0; BiDi parser rejects attr/comment/nested/entity bypasses without false positives.
         bad = qse.inspect_frame_scene_graph(
             1,
             [
                 {"id": "inv", "role": "stage", "x1": 500, "y1": 200, "x2": 200, "y2": 300},
                 {"id": "bdi_bad", "role": "stage", "x1": 120, "y1": 400, "x2": 960, "y2": 500, "font_px": 24, "text": "بداية <bdi dir=\"ltr'>Half-Life</bdi>"},
                 {"id": "bdi_cmt", "role": "stage", "x1": 120, "y1": 600, "x2": 960, "y2": 700, "font_px": 24, "text": "بداية <!-- <bdi dir=\"ltr\"> -->Valve<!-- </bdi> -->"},
+                {"id": "bdi_data", "role": "stage", "x1": 120, "y1": 800, "x2": 960, "y2": 900, "font_px": 24, "text": 'بداية <bdi data-dir="ltr" dir="rtl">Valve</bdi>'},
+                {"id": "bdi_title", "role": "stage", "x1": 120, "y1": 950, "x2": 960, "y2": 1050, "font_px": 24, "text": 'بداية <bdi dir="rtl" title="dir=\'ltr\'">Valve</bdi>'},
+                {"id": "bdi_nest", "role": "stage", "x1": 120, "y1": 1100, "x2": 960, "y2": 1200, "font_px": 24, "text": 'بداية <bdi dir="ltr"><bdi dir="rtl">Valve</bdi></bdi>'},
+                {"id": "bdi_ent", "role": "stage", "x1": 120, "y1": 1250, "x2": 960, "y2": 1350, "font_px": 24, "text": "&#1576;&#1583;&#1575;&#1610;&#1577; Valve"},
+                {"id": "ar_span", "role": "stage", "x1": 120, "y1": 1400, "x2": 960, "y2": 1500, "font_px": 24, "text": 'بداية <span style="color:#FFD08A;">النهاية</span>'},
             ],
         )
         self.assertEqual(sum(1 for f in bad["fixes"] if f["code"] == "INVALID_BBOX"), 1)
-        self.assertEqual(sum(1 for f in bad["fixes"] if f["code"] == "MISSING_BDI_LTR"), 2)
+        self.assertEqual(
+            {f["id"] for f in bad["fixes"] if f["code"] == "MISSING_BDI_LTR"},
+            {"bdi_bad", "bdi_cmt", "bdi_data", "bdi_title", "bdi_nest", "bdi_ent"},
+        )
+        # lower_card 772 px rule is 1080x1920 vertical-only; does not fire on 1920x1080.
+        land = qse.inspect_frame_scene_graph(
+            0, [{"id": "sub", "role": "lower_card", "x1": 100, "y1": 800, "x2": 1200, "y2": 920}], canvas_w=1920, canvas_h=1080
+        )
+        self.assertTrue(land["ok"], land["fixes"])
         with self.assertRaises(ValueError):
             qse.inspect_frame_scene_graph(0, [], dark_encode_delta_rmse=float("nan"))
 

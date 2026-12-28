@@ -6,17 +6,58 @@ Pure Python stdlib, zero network calls. Identical determinism across native-gpu 
 """
 from __future__ import annotations
 
-import html
+from html.parser import HTMLParser
 import math
 import re
 from typing import Any
 
-_ARABIC_RE = re.compile(r"[\u0600-\u06FF\u0750-\u077F\u08A0-\u08FF\uFB50-\uFDFF\uFE70-\uFEFF]")
+_ARABIC_RE = re.compile(r"[\u0600-\u06FF\u0750-\u077F\u0870-\u089F\u08A0-\u08FF\uFB50-\uFDFF\uFE70-\uFEFF]")
 _LATIN_RUN_RE = re.compile(r"[A-Za-z][A-Za-z0-9._:/-]{1,}")
 _HTML_COMMENT_RE = re.compile(r"<!--.*?-->", re.DOTALL)
-_BDI_LTR_RE = re.compile(r"""<bdi\b[^>]*\bdir\s*=\s*(["'])ltr\1[^>]*>.*?</bdi\s*>""", re.IGNORECASE | re.DOTALL)
+_BDI_OPEN_RE = re.compile(r"<bdi\b", re.IGNORECASE)
 _HEX_RE = re.compile(r"^#[0-9A-Fa-f]{6}$")
 _EDGE_PUNCT_RE = re.compile(r"^[^\w]+|[^\w]+$", re.UNICODE)
+
+
+class _BidiMarkupParser(HTMLParser):
+    def __init__(self) -> None:
+        super().__init__(convert_charrefs=True)
+        self.visible_parts: list[str] = []
+        self.outside_ltr_parts: list[str] = []
+        self.bdi_stack: list[str] = []
+        self.bdi_opens: int = 0
+
+    def handle_starttag(self, tag: str, attrs: list[tuple[str, str | None]]) -> None:
+        if tag.lower() == "bdi":
+            self.bdi_opens += 1
+            dir_vals = [((v or "").strip().lower()) for k, v in attrs if k.lower() == "dir"]
+            self.bdi_stack.append(dir_vals[0] if len(dir_vals) == 1 else "")
+
+    def handle_startendtag(self, tag: str, attrs: list[tuple[str, str | None]]) -> None:
+        if tag.lower() == "bdi":
+            self.bdi_opens += 1
+
+    def handle_endtag(self, tag: str) -> None:
+        if tag.lower() == "bdi" and self.bdi_stack:
+            self.bdi_stack.pop()
+
+    def handle_data(self, data: str) -> None:
+        self.visible_parts.append(data)
+        if not self.bdi_stack or self.bdi_stack[-1] != "ltr":
+            self.outside_ltr_parts.append(data)
+
+
+def _parse_bidi_markup(text: str) -> tuple[str, str, bool]:
+    parser = _BidiMarkupParser()
+    parser.feed(text)
+    parser.close()
+    no_comments = _HTML_COMMENT_RE.sub("", text)
+    malformed = bool(parser.bdi_stack) or parser.bdi_opens < len(_BDI_OPEN_RE.findall(no_comments))
+    return "".join(parser.visible_parts), "".join(parser.outside_ltr_parts), malformed
+
+
+def _is_real_num(val: Any) -> bool:
+    return isinstance(val, (int, float)) and not isinstance(val, bool) and math.isfinite(float(val))
 
 
 def _srgb_lin(c: int) -> float:
@@ -51,9 +92,9 @@ def inspect_frame_scene_graph(
     dark_encode_delta_rmse: float = 0.0,
 ) -> dict[str, Any]:
     """Inspect per-frame bounding boxes, z-order, contrast, Arabic BiDi, dark blotching & companion clearance."""
-    if canvas_w <= 0 or canvas_h <= 0:
+    if not _is_real_num(canvas_w) or not _is_real_num(canvas_h) or canvas_w <= 0 or canvas_h <= 0:
         raise ValueError("canvas_w and canvas_h must be positive")
-    if not math.isfinite(dark_encode_delta_rmse):
+    if not _is_real_num(dark_encode_delta_rmse):
         raise ValueError("dark_encode_delta_rmse must be finite")
 
     fixes: list[dict[str, Any]] = []
@@ -82,7 +123,7 @@ def inspect_frame_scene_graph(
                     fixes.append({"id": eid, "severity": "P1", "code": "STAGE_SAFE_CENTER", "delta_x_px": dx})
 
         # 772 px is pixel_companion_left_content_max_x_px (content left of companion alcove [792..984]).
-        if role == "lower_card" and x2 > 772.0:
+        if canvas_w == 1080 and canvas_h == 1920 and role == "lower_card" and x2 > 772.0:
             fixes.append({"id": eid, "severity": "P0", "code": "COMPANION_CLEARANCE", "delta_x_px": round(772.0 - x2, 1)})
 
         if x1 < 0 or y1 < 0 or x2 > canvas_w or y2 > canvas_h:
@@ -111,20 +152,19 @@ def inspect_frame_scene_graph(
                 alt = max(("#FFFFFF", "#0F172A"), key=lambda c: wcag_contrast(c, bg_hex))
                 fixes.append({"id": eid, "severity": "P0", "code": "LOW_CONTRAST", "contrast": cr, "contrast_fix_hex": alt})
 
-        text = str(ent.get("text", ""))
+        raw_text = ent.get("text")
+        text = "" if raw_text is None else str(raw_text)
         if text:
-            font_px = float(ent.get("font_px", 42.0))
-            if not math.isfinite(font_px) or font_px <= 0:
+            font_px = ent.get("font_px", 42.0)
+            if not _is_real_num(font_px) or float(font_px) <= 0:
                 raise ValueError(f"font_px must be finite and positive for entity {eid!r}")
-            no_comments = _HTML_COMMENT_RE.sub("", text)
-            stripped = html.unescape(re.sub(r"<[^>]+>", "", no_comments))
-            if len(stripped) * font_px * 0.55 > width:
-                max_font = max(14, int(width / (max(1, len(stripped)) * 0.55)))
+            font_f = float(font_px)
+            visible_text, outside_ltr, unclosed_bdi = _parse_bidi_markup(text)
+            if len(visible_text) * font_f * 0.55 > width:
+                max_font = max(14, int(width / (max(1, len(visible_text)) * 0.55)))
                 fixes.append({"id": eid, "severity": "P0", "code": "TEXT_OVERFLOW", "max_font_px": max_font})
-            if _ARABIC_RE.search(no_comments):
-                unwrapped = _BDI_LTR_RE.sub("", no_comments)
-                if _LATIN_RUN_RE.search(unwrapped):
-                    fixes.append({"id": eid, "severity": "P1", "code": "MISSING_BDI_LTR"})
+            if _ARABIC_RE.search(visible_text) and (unclosed_bdi or _LATIN_RUN_RE.search(outside_ltr)):
+                fixes.append({"id": eid, "severity": "P1", "code": "MISSING_BDI_LTR"})
 
     if dark_encode_delta_rmse > 4.5:
         fixes.append({"id": "__encoder__", "severity": "P1", "code": "DARK_BLOTCHING_ENCODE_LOSS", "recommend_crf": 17})
@@ -142,9 +182,9 @@ def compile_transcript_paper_edit(
     room_tone_dbfs: float = -58.0,
 ) -> dict[str, Any]:
     """Map spoken word-timestamp ranges to frame-accurate EDL segments with -58 dBFS breath protection."""
-    if fps <= 0:
-        raise ValueError("fps must be positive")
-    if not all(math.isfinite(v) for v in (pad_s, short_grace_s, room_tone_dbfs)) or pad_s < 0 or short_grace_s < 0:
+    if not _is_real_num(fps) or fps <= 0:
+        raise ValueError("fps must be finite and positive")
+    if not all(_is_real_num(v) for v in (pad_s, short_grace_s, room_tone_dbfs)) or pad_s < 0 or short_grace_s < 0:
         raise ValueError("pad_s and short_grace_s must be finite and non-negative; room_tone_dbfs must be finite")
 
     spans: list[dict[str, Any]] = []
@@ -177,8 +217,8 @@ def compile_transcript_paper_edit(
 
 def bind_word_cues(words: list[dict[str, Any]], triggers: list[dict[str, Any]], fps: int = 30) -> list[dict[str, Any]]:
     """Bind visual beat cues directly to spoken phrase timestamps so animations follow cuts."""
-    if fps <= 0:
-        raise ValueError("fps must be positive")
+    if not _is_real_num(fps) or fps <= 0:
+        raise ValueError("fps must be finite and positive")
     norm_pairs: list[tuple[str, float]] = []
     for w in words:
         ts = float(w["start_s"])
@@ -207,24 +247,22 @@ def resolve_review_markup_to_overrides(
     markups: list[dict[str, Any]], canvas_w: int = 1080, canvas_h: int = 1920
 ) -> dict[str, Any]:
     """Convert spatial frame-pinned review annotations into non-destructive JSON episode overrides."""
-    if canvas_w <= 0 or canvas_h <= 0:
+    if not _is_real_num(canvas_w) or not _is_real_num(canvas_h) or canvas_w <= 0 or canvas_h <= 0:
         raise ValueError("canvas_w and canvas_h must be positive")
     overrides = []
     for idx, m in enumerate(sorted(markups, key=lambda x: int(x["frame"]))):
         frame = m["frame"]
-        if isinstance(frame, bool) or int(frame) < 0:
+        if not isinstance(frame, int) or isinstance(frame, bool) or frame < 0:
             raise ValueError(f"invalid frame index: {frame!r}")
         bbox = m["norm_bbox"]
-        if len(bbox) != 4:
-            raise ValueError(f"norm_bbox must have length 4, got {len(bbox)}")
+        if not isinstance(bbox, (list, tuple)) or len(bbox) != 4 or not all(_is_real_num(v) for v in bbox):
+            raise ValueError(f"norm_bbox must be 4 finite numbers, got {bbox!r}")
         nx1, ny1, nx2, ny2 = (float(v) for v in bbox)
-        if not all(math.isfinite(v) for v in (nx1, ny1, nx2, ny2)):
-            raise ValueError(f"norm_bbox contains non-finite value: {bbox!r}")
         if not (0.0 <= nx1 < nx2 <= 1.0 and 0.0 <= ny1 < ny2 <= 1.0):
             raise ValueError(f"norm_bbox out of [0,1] or inverted: {bbox!r}")
         overrides.append({
             "override_id": f"ov_{idx:03d}",
-            "frame": int(frame),
+            "frame": frame,
             "target_id": str(m.get("target_id", "")),
             "action": str(m["action"]),
             "pixel_bbox": [round(nx1 * canvas_w), round(ny1 * canvas_h), round(nx2 * canvas_w), round(ny2 * canvas_h)],
