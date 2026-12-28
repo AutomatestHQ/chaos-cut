@@ -52,7 +52,7 @@ The repo chain ADDS the noise. Stage-by-stage reproduction of `shared/scripts/en
 
 Encode stage (after the composite 1.25x Lanczos scale): repo 3-gen path PSNR-Y 30.53 dB, 17.9 MB / 8 s; winner one-gen `libx264 -crf 18 -preset slow -tune film aq-mode=3:aq-strength=0.8 deblock=-1,-1` 31.36 dB, 16.1 MB. Final face speckle 0.78 % (repo) vs 0.18 % (winner).
 
-GPU experiments on the ROG (RTX 3060 6 GB; llama-coder was already inactive and left OFF per the owner 21:35; thermal log `gpu/logs/thermal.log`):
+GPU experiments on the GPU workstation (RTX 3060 6 GB; llama-coder was already inactive and left OFF per the owner 21:35; thermal log `gpu/logs/thermal.log`):
 
 | GPU job | Result | Peak VRAM (torch) / card | Runtime | Temps |
 |---|---|---|---|---|
@@ -93,10 +93,10 @@ Note: BiRefNet+ViTMatte here = 68 s for 150 frames (~0.45 s/frame) vs 858 s in t
 - **Sound design**: whoosh on every punch-in, 8-bit blip on text beats, low hit on reveals, all ducked under voice; self-synthesised (retro-sfx-synth).
 - **Retention**: frame 1 = moving image + one big text line (the owner's 3 s cold open stays, but it must move and promise the payoff); first cut by ~1.5 s inside the cold open; loopable ending (last frame echoes the first) after the outro rule (outro after the voice ends) [6][8].
 
-## 5. GPU experiments still worth running (ROG approved by the owner 21:35)
+## 5. GPU experiments still worth running (workstation approved by the owner 21:35)
 - BasicVSR++ / RVRT / VRT / Shift-Net temporal AI denoise (mmagic needs torchvision + mmcv; not installed in this session): expected -30-50 % more noise than fftdnoiz at equal detail; ~3-6 GB VRAM at 540x960 tiles; risk: identity-safe but slow (~1-2 fps).
 - Full 38 s Control re-render with the winner chain to measure total wall time (expected ~15 min vs 45 min).
-- faster-whisper large-v3 int8_float16 on CUDA for Arabic word timings (2.3 GB VRAM): expected 4-6x faster than CPU medium; not run this session (no time); model `Systran/faster-whisper-medium` is already cached on the ROG.
+- faster-whisper large-v3 int8_float16 on CUDA for Arabic word timings (2.3 GB VRAM): expected 4-6x faster than CPU medium; not run this session (no time); model `Systran/faster-whisper-medium` is already cached on the GPU workstation.
 
 ## 6. Concrete skill changes for the upstream repository
 - **presenter-matting**: replace the "Formula v8.1" prose with the 4-step order in section 3 (denoise -> BiRefNet -> ViTMatte half-res fp16 -> motion-gated EMA 0.75 -> 1 px feather); add `alpha_temporal_ema.py` (code in `/workspace/retro-studio/research/revamp/gpu/shimmer.py::ema_gated`) and a shimmer gate <= 3.0.
@@ -111,7 +111,7 @@ Note: BiRefNet+ViTMatte here = 68 s for 150 frames (~0.45 s/frame) vs 858 s in t
 - **Every skill and script that mentions grain** (`noise=alls=2:allf=t`, "1.5 % sensor grain"): delete; add "no grain on presenter plates; deband backgrounds only after the YT-sim check".
 - **remotion-vertical-short / loudness-mastering / video-delivery**: final encode = x264 slow, `-tune film -crf 18`, aq-mode 3, deblock -1,-1, closed GOP 15; reject PR #17's CRF 6 yuv444p -> CRF 13 path; add `tools/enc_test.sh`-style YT-sim (VP9 3 Mbps) to the QA gate.
 - **Any ffmpeg `vignette` use**: always `dither=0` (default dither doubled background boil).
-- **rog-gpu-session / gpu-job-on-shared-workstation**: stay on power-saver; balanced hit 94.6 C CPU; profile switches only inside an EXIT trap.
+- **workstation-gpu-session / gpu-job-on-shared-workstation**: stay on power-saver; balanced hit 94.6 C CPU; profile switches only inside an EXIT trap.
 - **New skill `colour-grade-node-order`**: the 8.5 ffmpeg chain, skin hue target ~118-123 deg (atan2 Cr,Cb) checked by `tools/skinhue.py`.
 - **New skill `shorts-motion-beats`**: punch-in / kinetic word / pixel-dissolve / SFX hit recipes with timing rules.
 
@@ -119,7 +119,7 @@ Note: BiRefNet+ViTMatte here = 68 s for 150 frames (~0.45 s/frame) vs 858 s in t
 ## 8. Addendum (22:00-22:30): extra measured experiments requested by the owner
 
 ### 8.1 Final encode (decision: CRF 18 `-tune film` single pass; reject PR #17's CRF 6 yuv444p -> CRF 13)
-Source = lossless winner presenter plate after the composite scale (`exp/C2_scaled.mkv`, 8 s, 1080x1920). Each upload candidate was then re-encoded the way YouTube serves Shorts (simulated: `libvpx-vp9 -b:v 3M -maxrate 4M -bufsize 6M -deadline good -cpu-used 4`) and scored against the lossless plate. VMAF is not built into either ffmpeg (box or ROG), so SSIM/PSNR are reported. Script: `tools/enc_test.sh`; raw output `enc/results_clean.txt`.
+Source = lossless winner presenter plate after the composite scale (`exp/C2_scaled.mkv`, 8 s, 1080x1920). Each upload candidate was then re-encoded the way YouTube serves Shorts (simulated: `libvpx-vp9 -b:v 3M -maxrate 4M -bufsize 6M -deadline good -cpu-used 4`) and scored against the lossless plate. VMAF is not built into either ffmpeg (box or workstation), so SSIM/PSNR are reported. Script: `tools/enc_test.sh`; raw output `enc/results_clean.txt`.
 
 | Upload variant | Upload size (8 s) | Encode time (box CPU, 2 jobs parallel) | SSIM after YT sim | PSNR after YT sim | Verdict |
 |---|---|---|---|---|---|
@@ -137,7 +137,7 @@ Conclusion: after YouTube's own re-encode, every sane upload setting lands withi
 | static grain `noise=alls=4:allf=u` | 26.0 MB | 0.97457 | 43.42 dB | 1.205 | 0.360 |
 Temporal grain costs 3.7x upload bitrate, YouTube's VP9 strips most of it, and what survives reads as extra boil (+7 % on the face). Banding is better fixed with `deband` (or a 10-bit pipeline up to the final encode) than with grain. Rule: no grain on presenter plates; if a flat dark gradient bands after the YT sim, add `deband=1thr=0.01:2thr=0.01:3thr=0.01:blur=0` on that background only.
 
-### 8.3 ROG power profile (decision: keep the original power-saver for GPU jobs; do NOT auto-switch to balanced)
+### 8.3 workstation power profile (decision: keep the original power-saver for GPU jobs; do NOT auto-switch to balanced)
 Same job (BiRefNet + ViTMatte, 90 frames), `power_test.sh` switches with `powerprofilesctl` and restores the original in an EXIT trap (verified: restored to power-saver; asusctl is not installed).
 | Profile | Total | BiRefNet | ViTMatte | GPU peak | GPU power max | **CPU peak** | Throttle reasons seen |
 |---|---|---|---|---|---|---|---|
@@ -146,7 +146,7 @@ Same job (BiRefNet + ViTMatte, 90 frames), `power_test.sh` switches with `powerp
 The GPU is not the bottleneck (same 1800 MHz SM clock and ~60 W in both); balanced only speeds up the CPU side (ffmpeg decode, numpy, trimaps) and takes the CPU to 94.6 C, 1 C under the 95-96 C reboot point. Caveat: a 12 s DeepFilterNet CPU run may have overlapped the start of the balanced run. Rule: GPU sessions run under power-saver, `nice -n 10`, CPU threads capped at 7, thermal guard pauses at 90 C; never switch to balanced/performance automatically.
 
 ### 8.4 DeepFilterNet3 strength (decision: `deep-filter --pf -a 24`)
-the presenter's Control voice, raw 2-22 s, 48 kHz mono, ROG `~/.local/bin/deep-filter` (CPU, ~3 s per 20 s). Metrics `tools/voiceqa.py`, `tools/reverbtail.py`; spectrograms `sheets/voice_dfn_spectrograms.png`. DNSMOS/SRMR not installed, so these are proxies: noise floor = energy of the quietest 15 % of frames; HF ratio = 4-8 kHz vs 0.1-1 kHz energy in speech frames (a drop means dulled consonants); tail = level 20-90 ms after each speech offset relative to the offset (lower = drier = less room echo).
+the presenter's Control voice, raw 2-22 s, 48 kHz mono, workstation `~/.local/bin/deep-filter` (CPU, ~3 s per 20 s). Metrics `tools/voiceqa.py`, `tools/reverbtail.py`; spectrograms `sheets/voice_dfn_spectrograms.png`. DNSMOS/SRMR not installed, so these are proxies: noise floor = energy of the quietest 15 % of frames; HF ratio = 4-8 kHz vs 0.1-1 kHz energy in speech frames (a drop means dulled consonants); tail = level 20-90 ms after each speech offset relative to the offset (lower = drier = less room echo).
 | Variant | Noise floor | SNR proxy | HF 4-8k / LF | Reverb tail | Verdict |
 |---|---|---|---|---|---|
 | raw (phone already applied its own NR) | -49.2 dB | 27.4 dB | -31.9 dB | -7.6 dB | roomy |
@@ -191,7 +191,7 @@ Arabic renders connected (Handjet). QA notes for the real build: kinetic words o
    - Superseded 2026-12-12 (Course Producer re-review P2): the podcast chain (podcast_voice_isolator.py) runs DeepFilterNet3 at 42 dB (house key denoise.podcast_atten_lim_db), not 24; 24 dB is the Shorts/presenter chain only.
 
 ### 8.9 Still not done
-- AI video denoise (BasicVSR++/RVRT/VRT) and faster-whisper CUDA on the ROG.
+- AI video denoise (BasicVSR++/RVRT/VRT) and faster-whisper CUDA on the GPU workstation.
 - DNSMOS/SRMR objective voice scores (not installed); VMAF (no libvmaf in either ffmpeg build).
 - A full 38 s Control re-render with the full winning chain, light wrap and the motion beats.
 
@@ -213,7 +213,7 @@ Arabic renders connected (Handjet). QA notes for the real build: kinetic words o
 - Remotion beats prototype: `proto/revamp_beats_proto.mp4`, `proto/proto_sheet.png`
 - Grade comparison: `sheets/grade_repo_vs_winner_vs_nodes.png`; voice spectrograms: `sheets/voice_dfn_spectrograms.png`
 - Alpha sheets: `gpu/out/alpha_edge_birefnet_vitmatte_ema.png`, `gpu/out/alpha_tstd_*.png`
-- Metrics JSON: `metrics/*.json`; variant clips: `exp/`; GPU scripts/logs: `gpu/` (ROG copy in `~/ai/retro-revamp/`, rollback in its ROLLBACK.md)
+- Metrics JSON: `metrics/*.json`; variant clips: `exp/`; GPU scripts/logs: `gpu/` (workstation copy in `~/ai/retro-revamp/`, rollback in its ROLLBACK.md)
 ## Sources (continued)
 [13] colorgrade.video, Colour grading workflow order: https://colorgrade.video/color-grading-tutorial/workflow
 [14] Blackmagic Design, DaVinci Resolve 20 Colorist Guide (balancing, secondaries, skin-tone indicator): https://documents.blackmagicdesign.com/UserManuals/DaVinci-Resolve-20-Colorist-Guide.pdf
@@ -237,7 +237,7 @@ Arabic renders connected (Handjet). QA notes for the real build: kinetic words o
 
 ## 8.10 Open items closed on 2026-12-11 (evening, Cairo time)
 
-**AI video denoise (ROG GPU): FastDVDnet (MIT) sigma 10, fp16.** It used 1153 MiB VRAM and ran at 2.4 fps.
+**AI video denoise (workstation GPU): FastDVDnet (MIT) sigma 10, fp16.** It used 1153 MiB VRAM and ran at 2.4 fps.
 - On the raw face it beats fftdnoiz on boil (1.10 vs 1.40) and speckle (0.28 vs 0.31).
 - It loses on detail: 1.87 vs 2.19 overall, shirt 0.74 vs 1.52.
 - It also loses on SSIM against the source (0.957 vs 0.981), and the skin looks waxy on the 2x sheet `sheets/face2x_src_fft_vs_fastdvdnet.png`.
@@ -248,12 +248,12 @@ Arabic renders connected (Handjet). QA notes for the real build: kinetic words o
 - CPU medium fp32 scored 0.407 / 0.227 (ep01 / ep02) in 78 / 115 s.
 - **The winner is large-v3 int8_float16: 0.39 / 0.148 in 3.3 / 5.7 s, using 2743 MiB.**
 - large-v3 fp16 scores about the same but needs 4439 MiB, which is too close to the gate.
-- The raw results are in `rerender/asr/` and on the ROG at `~/ai/retro-revamp/asr/results.jsonl`.
+- The raw results are in `rerender/asr/` and on the GPU workstation at `~/ai/retro-revamp/asr/results.jsonl`.
 - For the re-render captions, medium int8 was used, because the matte job held the GPU. The words are aligned to the approved script with difflib, so the displayed text is always the script text.
 
 **Full re-render of Control:** `rerender/render/control_v3_revamp.mp4` (38.6 s, 1080x1920, 30 fps CFR).
 - **Picture chain:** VFR→CFR fps=30 → fftdnoiz s3 → grade + node grade D2 → cas 0.15 last.
-- **Matte:** BiRefNet + ViTMatte with motion-gated EMA 0.75. It ran over 1060 frames on the ROG in 417 s at a peak of 1755 MiB.
+- **Matte:** BiRefNet + ViTMatte with motion-gated EMA 0.75. It ran over 1060 frames on the GPU workstation in 417 s at a peak of 1755 MiB.
 - **Composite:** the presenter goes over the brutalist studio background (background at 0.85) with a light wrap: a 45 % blurred background bleeds into the inner edge band (`rerender/tools/composite.py`).
 - **Motion graphics:** Remotion `src/revamp-proto/Rerender.tsx`.
   - A 3.2 s cold open with no voice: CONTROL, then the Arabic hook, then floating props.

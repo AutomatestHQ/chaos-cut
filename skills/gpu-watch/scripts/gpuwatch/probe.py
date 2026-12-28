@@ -1,7 +1,7 @@
 """One sample of the machine. GPU via NVML (ctypes, no pip package needed) or nvidia-smi; CPU, RAM, fans, power profile
 and AC/battery from /proc and /sys only (no subprocess per sample). Never raises: a failed GPU read gives gpu.state
 "unknown" with the reason. A runtime-suspended NVIDIA GPU (PCI runtime_status "suspended") is reported as "suspended"
-without waking it, and NVML is released after rog.watch.nvml_release_idle_s of idle so the card can suspend."""
+without waking it, and NVML is released after workstation.watch.nvml_release_idle_s of idle so the card can suspend."""
 from __future__ import annotations
 
 import ctypes

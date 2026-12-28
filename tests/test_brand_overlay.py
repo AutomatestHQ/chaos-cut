@@ -125,20 +125,20 @@ class TestBrandOverlayUnittest(unittest.TestCase):
 
             retro_root = ws / "retro-brain"
             retro_ov = retro_root / "brand" / "retro"
-            (retro_ov / "from-chaos-cut" / "fan-control" / "rog-fan-control").mkdir(parents=True)
+            (retro_ov / "from-chaos-cut" / "fan-control" / "workstation-fan-control").mkdir(parents=True)
             (retro_ov / "brand.json").write_text(
                 json.dumps({"brandName": "Retro Channel", "shortName": "OMG"}),
                 encoding="utf-8",
             )
-            fan_skill = retro_ov / "from-chaos-cut" / "fan-control" / "rog-fan-control" / "SKILL.md"
-            fan_skill.write_text("---\nname: rog-fan-control\n---\n", encoding="utf-8")
+            fan_skill = retro_ov / "from-chaos-cut" / "fan-control" / "workstation-fan-control" / "SKILL.md"
+            fan_skill.write_text("---\nname: workstation-fan-control\n---\n", encoding="utf-8")
 
             os.environ["CHAOSCUT_BRAND_OVERLAY_PATH"] = os.pathsep.join([str(ab_root), str(retro_root)])
             self.assertEqual(brand_overlay.resolve_overlay_dir("automatest"), ab_ov.resolve())
             self.assertEqual(brand_overlay.resolve_overlay_dir("omg"), retro_ov.resolve())
             self.assertEqual(brand_overlay.resolve_overlay_dir("retro"), retro_ov.resolve())
             self.assertEqual(
-                brand_overlay_paths.legacy_path("skills/rog-fan-control/SKILL.md", repo_root=ws / "empty-cc"),
+                brand_overlay_paths.legacy_path("skills/workstation-fan-control/SKILL.md", repo_root=ws / "empty-cc"),
                 fan_skill.resolve(),
             )
             self.assertEqual(

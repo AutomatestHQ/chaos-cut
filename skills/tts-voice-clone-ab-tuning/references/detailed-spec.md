@@ -49,7 +49,7 @@ Related: `avatar-likeness-voice-acceptance` (acceptance gates), `meaning-first-d
 Check the WEIGHTS licence, not just the code: several popular TTS models ship non-commercial weights. Record model, adapter base and every tool's licence in the notes.
 
 ## Long scripts: announcements and narration in the owner's voice
-For a script of a minute or more (chunking, best-of-N takes per chunk, ASR check and re-seeding, assembly, leveling with the long-file true-peak fallback) use `skills/brand-overlay-loader/SKILL.md` and the scripts in `shared/scripts/narration_render/` (README with prerequisites and the exact command sequence). Write the script with `skills/brand-overlay-loader/SKILL.md`. Voice assets are private to the ROG: `skills/brand-overlay-loader/SKILL.md`.
+For a script of a minute or more (chunking, best-of-N takes per chunk, ASR check and re-seeding, assembly, leveling with the long-file true-peak fallback) use `skills/brand-overlay-loader/SKILL.md` and the scripts in `shared/scripts/narration_render/` (README with prerequisites and the exact command sequence). Write the script with `skills/brand-overlay-loader/SKILL.md`. Voice assets are private to the GPU workstation: `skills/brand-overlay-loader/SKILL.md`.
 
 ## Helper files
 - `scripts/blind_pair.py`, `scripts/pick_best_take.py`, `scripts/voice_metrics.py`, `scripts/render_log.py`, `scripts/dub_prep.py`, `scripts/ref_clip_selector.py` (bounded 5-pass un-transcribed reference-clip clarity selector plus `get_engine_ref_metadata`)
@@ -64,7 +64,7 @@ For a script of a minute or more (chunking, best-of-N takes per chunk, ASR check
 - Caveats that travel with the default: Chatterbox is retired upstream since Aug 2026 (no fixes; pin the GitHub commit and the weights revision, never `pip install` latest); every output carries Resemble's inaudible Perth watermark (leave it on); keep the course AI-audio disclosure; condition ONLY on the owner's real English voice.
 - Follow-up blind picks (2026-12-11): the DeepFilterNet3 cleanup was "obviously better" and is now part of the default chain; Chatterbox Turbo (350M) lost to Nano ("sounds more like me") and is rejected by ear. Optional next variables, one per blind pair: a gentle de-esser, then presence EQ. See `references/chatterbox-nano-default-voice.md`.
 - **Never auto-pick a voice on ECAPA.** ECAPA favoured V over Nano and Turbo over Nano; the owner's ear picked Nano both times. ECAPA and WER screen and explain, they never choose.
-- `shared/scripts/rog_digital_twin_runner.py run-twin` defaults to `--tts chatterbox-nano`, which now matches the owner's choice. Use `--tts precomputed-wav` with V renders only if the owner asks for the fallback.
+- `shared/scripts/digital_twin_runner.py run-twin` defaults to `--tts chatterbox-nano`, which now matches the owner's choice. Use `--tts precomputed-wav` with V renders only if the owner asks for the fallback.
 - Full evidence: `references/approved-voice-baseline-v.md`.
 
 ## Standard way of working

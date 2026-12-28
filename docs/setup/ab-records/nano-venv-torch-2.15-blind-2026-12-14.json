@@ -142,7 +142,7 @@
   "format": "two 48 kHz WAVs per pair, labelled only A and B, loudness-matched (-14 LUFS), new side randomised per pair",
   "owner_words": "My human ears are unable to find the differences",
   "owner_result": "no audible difference (non-inferior)",
-  "answer_key_private_file": "~/ai/deps-update-2026-12-14/ab/voice-blind/KEY.md (ROG, mode 600)",
+  "answer_key_private_file": "~/ai/deps-update-2026-12-14/ab/voice-blind/KEY.md (workstation, mode 600)",
   "answer_key_revealed_after_judging": {
    "pair1": {
     "A": "new (torch 2.15.0)",
@@ -179,7 +179,7 @@
  "evidence_files": [
   "docs/setup/ab-evidence/nano-torch-2.15-blind-2026-12-14.md",
   "docs/setup/ab-evidence/deps-update-2026-12-14.md",
-  "~/ai/deps-update-2026-12-14/ab/voice-blind/ (renders, metrics, pairs, KEY.md on the ROG)",
+  "~/ai/deps-update-2026-12-14/ab/voice-blind/ (renders, metrics, pairs, KEY.md on the GPU workstation)",
   "Drive folder 'Voice torch A-B blind test (2026-12-14)' EXAMPLE_DRIVE_FOLDER_ID_000000000"
  ]
 }

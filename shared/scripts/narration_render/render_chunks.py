@@ -3,7 +3,7 @@
 """Step 1 of the approved English chain for a long script: Chatterbox Nano renders many chunks, one take per (chunk, seed).
 
 Same pins, defaults, seeding and trim as shared/scripts/english_dub_chain/nano_render.py, but the model is loaded ONCE.
-Run it with the Nano venv python ($ENDUB_ROOT/venv-nano/bin/python), on the GPU inside rog_gpu_job.sh (see README.md).
+Run it with the Nano venv python ($ENDUB_ROOT/venv-nano/bin/python), on the GPU inside workstation_gpu_job.sh (see README.md).
 
 usage: render_chunks.py --jobs jobs.json --set full --outdir takes --ref REF.wav [--seeds 9999] [--only F03,F05]
                         [--device auto|cpu|cuda] [--threads 4] [--lexicon pronunciation-lexicon.tsv] [--respell-on-slip F10,F12]

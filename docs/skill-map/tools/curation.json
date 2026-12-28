@@ -9,7 +9,7 @@
   "animation": "Anime characters, ambient backgrounds, pixel sprites",
   "avatars": "Realistic twin family and avatar acceptance",
   "qa": "Mechanical gates, review triage",
-  "hardware": "ROG GPU, thermal and fan management",
+  "hardware": "workstation GPU, thermal and fan management",
   "brands": "Brand playbooks and brand kits (retro, Automatest)",
   "delivery": "Drive hand-off and publish metadata preflight",
   "governance": "Provenance, licences, and the box-level governance skills"
@@ -23,7 +23,7 @@
    [
     "generic"
    ],
-   "Legacy 3-mode router and ROG engine notes; superseded by the root entry and the media cards",
+   "Legacy 3-mode router and workstation engine notes; superseded by the root entry and the media cards",
    "old name video-producer; 3-mode router; digital twin plan; restoration engine notes",
    "redirect-target"
   ],
@@ -615,7 +615,7 @@
    "reviewer notes; fix pack; feedback",
    "existing"
   ],
-  "rog-gpu-session": [
+  "workstation-gpu-session": [
    "hardware",
    [
     "x"
@@ -623,11 +623,11 @@
    [
     "generic"
    ],
-   "One GPU job on the ROG next to llama-coder: gate, run, restore, log",
-   "GPU job on ROG; TTS; ASR; upscale",
+   "One GPU job on the GPU workstation next to llama-coder: gate, run, restore, log",
+   "GPU job on workstation; TTS; ASR; upscale",
    "existing"
   ],
-  "rog-fan-control": [
+  "workstation-fan-control": [
    "hardware",
    [
     "x"
@@ -635,7 +635,7 @@
    [
     "generic"
    ],
-   "Render fan curve and Balanced-profile handling on the ROG (stub; card holds rules)",
+   "Render fan curve and Balanced-profile handling on the GPU workstation (stub; card holds rules)",
    "fans; thermals; heavy render",
    "stub-to-card"
   ],
@@ -794,7 +794,7 @@
    [
     "automatest"
    ],
-   "Approved English voice chain: Chatterbox Nano clone, room tone, DFN3, loudness, on the ROG GPU",
+   "Approved English voice chain: Chatterbox Nano clone, room tone, DFN3, loudness, on the GPU workstation GPU",
    "English voice; English dub; Automatest voice",
    "pending",
    "ChaosEngine/english-dub-chain",
@@ -815,7 +815,7 @@
    "ChaosEngine/text-align",
    "shared/scripts/text_layout.py; skills/video-qa-gate/scripts/text_alignment.py; references/house/text-alignment-symmetry.md"
   ],
-  "rog-gpu-watch": [
+  "gpu-watch": [
    "hardware",
    [
     "x"
@@ -823,11 +823,11 @@
    [
     "generic"
    ],
-   "GPU and thermal watcher and scheduler on the ROG: GPU first, CPU as a parallel lane, fans and power mode",
+   "GPU and thermal watcher and scheduler on the GPU workstation: GPU first, CPU as a parallel lane, fans and power mode",
    "schedule GPU jobs; thermal watch; CPU lane",
    "pending-TODO-link",
-   "ChaosEngine/rog-gpu-watch",
-   "skills/rog-gpu-watch/SKILL.md"
+   "ChaosEngine/gpu-watch",
+   "skills/gpu-watch/SKILL.md"
   ],
   "pixel-sprite-motion-rule": [
    "animation",

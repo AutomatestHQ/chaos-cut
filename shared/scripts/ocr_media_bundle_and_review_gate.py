@@ -7,7 +7,7 @@ scripts into bounded review bundles (`<= 10` files), supports Git-less `scan` di
 kernel-enforced `O_NOFOLLOW` symlink rejection and CWE-798 path/content quarantine, runs zero-token
 Formula v9.3 static rules (`alimiter level=0`, `rim_yellow_mean <= 2.0`, non-commercial GAN ban,
 Remotion determinism, `-c:v copy` dereverb remux), and applies hunk line re-anchoring + diff-only
-falsification with ROG GPU and Cloud-VM CPU parity.
+falsification with workstation GPU and Cloud-VM CPU parity.
 """
 from __future__ import annotations
 

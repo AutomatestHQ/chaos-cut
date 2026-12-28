@@ -32,4 +32,4 @@ The round-12 text said the presenter was filmed very close (0.28-0.38 of the pan
 
 ## Heat and runs
 
-All jobs ran on the ROG through gpusched, nice 19. Peak Tctl: whole-take sampling 90 C (momentary, below the 30 s abort), GPU matte 86 C CPU / 57 C GPU, scan 79 C, re-gates 84 C. Nothing was uploaded or posted.
+All jobs ran on the GPU workstation through gpusched, nice 19. Peak Tctl: whole-take sampling 90 C (momentary, below the 30 s abort), GPU matte 86 C CPU / 57 C GPU, scan 79 C, re-gates 84 C. Nothing was uploaded or posted.

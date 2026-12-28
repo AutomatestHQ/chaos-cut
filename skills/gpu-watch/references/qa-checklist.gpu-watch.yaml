@@ -4,11 +4,11 @@ skill: gpu-watch
 version: 2
 items:
   - id: sensors-read-only
-    check: every sample reads CPU util (overall, per core, averaged over the window), RAM and swap, GPU util and VRAM, fan RPM, CPU Tctl/Tdie, GPU and NVMe temperature from sysfs, /proc and NVML only; overhead stays under rog.watch.cpu_overhead_max_pct of one core
+    check: every sample reads CPU util (overall, per core, averaged over the window), RAM and swap, GPU util and VRAM, fan RPM, CPU Tctl/Tdie, GPU and NVMe temperature from sysfs, /proc and NVML only; overhead stays under workstation.watch.cpu_overhead_max_pct of one core
     test: test_gpu_watch.ProbeStates, WatcherLoop
     live: gpuwatch protect; gpuwatch doctor (watcher CPU row)
   - id: unknown-never-silent
-    check: an unreadable required sensor is reported unknown with a reason, holds new jobs, and an unknown temperature pauses running jobs after rog.watch.protect.pause.unknown_temp_pause_s
+    check: an unreadable required sensor is reported unknown with a reason, holds new jobs, and an unknown temperature pauses running jobs after workstation.watch.protect.pause.unknown_temp_pause_s
     test: test_gpu_watch_protect.Admission.test_unknown_required_sensor_holds_and_names_it, EnforcerCase.test_unknown_temperature_sensor_pauses_after_the_fail_safe_delay
   - id: admission-ram-cpu-gpu-temp
     check: new job held for free RAM below reserve plus declared need, RAM budget of leases, averaged CPU / no free core, foreign GPU load above the limit, any temperature at its pause level; parallel jobs admitted while every budget fits
@@ -50,5 +50,5 @@ items:
     check: the governor never selects the performance profile; VRAM guard unchanged
     test: test_gpu_watch.GovernorPolicy
   - id: install-safe
-    check: installing never stops a running job (check gpusched list and leases before restarting the service), never touches llama-coder, port 8080, agy, Grok Bot launch or the rog-guard units; ROLLBACK.md lists every change
-    live: gpusched list; systemctl --user status gpuwatch; ~/ai/rog-watch/ROLLBACK.md
+    check: installing never stops a running job (check gpusched list and leases before restarting the service), never touches llama-coder, port 8080, agy, Grok Bot launch or the workstation-guard units; ROLLBACK.md lists every change
+    live: gpusched list; systemctl --user status gpuwatch; ~/ai/gpu-watch/ROLLBACK.md

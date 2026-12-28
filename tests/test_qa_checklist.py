@@ -233,7 +233,7 @@ class TemplatePlansTest(unittest.TestCase):
         self.assertIn("presenter-matting.edge_halo", omg_ids)              # plan declares features: [matte]
         self.assertNotIn("anime-portrait-talking-rig.drawn_mouth_only", omg_ids)
         self.assertIn("anime-portrait-talking-rig.drawn_mouth_only", at_ids)
-        self.assertIn("rog-gpu-session.session_logged", at_ids)
+        self.assertIn("workstation-gpu-session.session_logged", at_ids)
         self.assertIn("automatest-shorts.ai_disclosure", at_ids)
         self.assertNotIn("avatar-pixel-companion.motion", at_ids)          # optional sprite not used in the example
         self.assertNotIn("word-captions-arabic-english.inline_ltr_terms", at_ids)  # English only

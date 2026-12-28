@@ -5,7 +5,7 @@
 Used by plan_chunks.py, render_chunks.py, asr_check.py, pick_takes.py and final_asr.py:
   - the pronunciation lexicon (pronunciation-lexicon.tsv): TTS-input respellings and ASR aliases
   - one text normaliser, so the script and the ASR hypothesis are compared the same way
-  - edit distance and an ffmpeg-based 16 kHz decoder (PyAV is never used: its version clashed with faster-whisper on the ROG)
+  - edit distance and an ffmpeg-based 16 kHz decoder (PyAV is never used: its version clashed with faster-whisper on the GPU workstation)
 """
 from __future__ import annotations
 

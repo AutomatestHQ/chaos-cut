@@ -4,10 +4,10 @@ duration and thermal cost. decide() is pure: live snapshot + device limits + lea
   split  GPU part now plus a CPU part in parallel (job declared split and both lanes are free)
   cpu    run on the CPU lane, deliberately: the job allows CPU and the GPU stayed unavailable for job.gpu_wait_s
   queue  wait and retry (GPU busy/full and CPU not allowed yet, or hot, or a higher-priority job is waiting)
-  wait   telemetry unknown or stale: retry for rog.watch.unknown_wait_s before deciding
+  wait   telemetry unknown or stale: retry for workstation.watch.unknown_wait_s before deciding
   hold   abort temperature, or no lane can ever take the job
 GPU is preferred; CPU is a parallel lane, never a silent fallback. Leases live in STATE/leases.json under an flock so parallel
-agents never overcommit VRAM. Numbers come from rog.watch (house) and the device profile only."""
+agents never overcommit VRAM. Numbers come from workstation.watch (house) and the device profile only."""
 from __future__ import annotations
 
 import contextlib
@@ -47,7 +47,7 @@ class Job:
 
 
 def read_snapshot(sd: Path | None = None, now: float | None = None, data: dict | None = None):
-    """Fresh now.json or None (missing, unreadable or older than rog.watch.stale_after_s)."""
+    """Fresh now.json or None (missing, unreadable or older than workstation.watch.stale_after_s)."""
     p = (sd or state_dir()) / "now.json"
     try:
         snap = json.loads(p.read_text(encoding="utf-8"))
@@ -66,7 +66,7 @@ def _lane_count(leases, lanes):
 def protect_limits(snap: dict, data: dict | None = None) -> tuple:
     """(effective thresholds, limits dict) from the snapshot, or from the house defaults when the snapshot predates them."""
     eff = (snap.get("limits") or {}).get("protect")
-    lim = {"admission": house.get("rog.watch.protect.admission", data=data)}
+    lim = {"admission": house.get("workstation.watch.protect.admission", data=data)}
     if not eff:
         eff = protect.effective(protect.resolve_limits(None, data), (snap.get("mem") or {}).get("ram_total_mib"))
     return eff, lim
@@ -285,7 +285,7 @@ def acquire(job: Job, pid: int, store: LeaseStore | None = None, snap_reader=Non
             if dec["action"] in ("gpu", "cpu", "split") and not dry_run:
                 lease = {"id": job.id, "name": job.name, "pid": pid, "lane": dec["lane"], "vram_mib": job.vram_mib if dec["lane"] != "cpu" else 0,
                          "priority": job.priority, "thermal_cost": job.thermal_cost, "since": now,
-                         "mem_mib": int(job.mem_mib or house.get("rog.watch.protect.admission.default_job_mem_mib", data=data)), "pgid": _pgid(pid), "ttl_s": house.watch("lease_ttl_s", data),
+                         "mem_mib": int(job.mem_mib or house.get("workstation.watch.protect.admission.default_job_mem_mib", data=data)), "pgid": _pgid(pid), "ttl_s": house.watch("lease_ttl_s", data),
                          "est_s": job.est_s}
                 d["leases"].append(lease)
                 d["waiting"] = [w for w in d["waiting"] if w.get("id") != job.id]

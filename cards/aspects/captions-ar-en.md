@@ -47,7 +47,7 @@ The ONLY place this aspect's rules and numbers live. Numbers are read from `shar
 | `text_alignment.scope` / `text_alignment.measure` | which layouts it covers and which tools measure and lay out |
 
 ## Rules
-- **ASR default (FINDINGS 8.10, decided by test):** word timings come from faster-whisper using the `asr.gpu` profile on the ROG GPU; without CUDA fall back to `asr.cpu_fallback`. Never use anything in `asr.forbidden`. `asr_profile.py` picks the profile and refuses forbidden combinations; explicit `--model/--compute-type/--device` flags win otherwise.
+- **ASR default (FINDINGS 8.10, decided by test):** word timings come from faster-whisper using the `asr.gpu` profile on the GPU workstation GPU; without CUDA fall back to `asr.cpu_fallback`. Never use anything in `asr.forbidden`. `asr_profile.py` picks the profile and refuses forbidden combinations; explicit `--model/--compute-type/--device` flags win otherwise.
 - The GPU run is a GPU job: follow the `thermal-gpu-session` card (VRAM gate, one model at a time, resident service handling). The chosen profile stays well under the gate; check the numbers in `asr.measured`.
 - **Displayed text is what was spoken (`captions.text_source`, owner 2026-12-11: "the subtitles need to match what the characters are actually saying").** Align ASR to the approved script (`asr.alignment`) to repair ASR spelling, then list every place the speaker differed from the script with `spoken_vs_script.py` (word, timestamp, both versions) and decide each with a human listen: ad-lib = the spoken words win, misheard = the script spelling wins. Never force script words onto audio that says something else. Keep raw ASR output untouched in its own file.
 - Burned-in captions only; sidecar files are the `subtitles` card.

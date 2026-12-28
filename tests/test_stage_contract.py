@@ -101,7 +101,7 @@ class TestStageContract57(unittest.TestCase):
         inp.write_text("x", encoding="utf-8")
         with self.assertRaises(ValueError):
             stage_contract.run_stage(
-                episode_dir=ep, stage="S1", capability="rog-only",
+                episode_dir=ep, stage="S1", capability="workstation-only",
                 inputs=[inp], outputs=[ep / "b.txt"], action=lambda: None,
             )
 

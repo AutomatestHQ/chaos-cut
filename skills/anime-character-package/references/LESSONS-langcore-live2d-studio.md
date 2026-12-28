@@ -12,7 +12,7 @@ Status: study note, 2026-12-12. Nothing here is a decision. The owner and the te
 |---|---|---|---|
 | Source code (`src/`, `scripts/`, `.agents/`, configs) | **AGPL-3.0** (`AGPL-3.0-only` in package.json) | [ASSETS_LICENSE.md:5:5](https://github.com/Misakago/langcore-live2d-studio/blob/bc93059e61fbc7b8ca698be0c8dbc2439612ee06/docs/ASSETS_LICENSE.md#L5), [README.md:275:275](https://github.com/Misakago/langcore-live2d-studio/blob/bc93059e61fbc7b8ca698be0c8dbc2439612ee06/README.md#L275), [package.json:5:5](https://github.com/Misakago/langcore-live2d-studio/blob/bc93059e61fbc7b8ca698be0c8dbc2439612ee06/package.json#L5) | Strong copyleft. The `.agents/` skill text, prompts and the batch-split prompts are inside this scope too. |
 | Character art, layered PNGs, `rig.json`, demo media (`public/model/**`, `public/characters/**`, `docs/` demos) | **CC BY-NC-ND 4.0** | [ASSETS_LICENSE.md](https://github.com/Misakago/langcore-live2d-studio/blob/bc93059e61fbc7b8ca698be0c8dbc2439612ee06/docs/ASSETS_LICENSE.md), [CREDITS.md:3:3](https://github.com/Misakago/langcore-live2d-studio/blob/bc93059e61fbc7b8ca698be0c8dbc2439612ee06/public/characters/CREDITS.md#L3) | No commercial use and no derivatives. Automatest is a business, so even "non-commercial promotion" is not ours to claim. |
-| MediaPipe model and WASM (`public/mediapipe/**`) | Apache-2.0 (upstream Google) | [ASSETS_LICENSE.md §4](https://github.com/Misakago/langcore-live2d-studio/blob/bc93059e61fbc7b8ca698be0c8dbc2439612ee06/docs/ASSETS_LICENSE.md) | Separate from the repo; if we ever use MediaPipe we take it from Google's release, not from this repo, and lock it. |
+| MediaPipe model and WASM (`public/mediapipe/**`) | Apache-2.0 (upstream MediaPipe) | [ASSETS_LICENSE.md §4](https://github.com/Misakago/langcore-live2d-studio/blob/bc93059e61fbc7b8ca698be0c8dbc2439612ee06/docs/ASSETS_LICENSE.md) | Separate from the repo; if we ever use MediaPipe we take it from Google's release, not from this repo, and lock it. |
 
 **Rule for this study (owner instruction):** ideas only. We copy no code, no prompt text, no numeric tables, no art and no UI from this repo into `video-producer`. The author also publicly accuses other projects of copying the Studio's UI and wording (README "关于 Studio 界面被仿制"), so the risk is real. Concretely:
 1. This file is written in our own words. It states ideas and, where useful, ratios, never their code, never their prompts, never their constants as ours. Where a lesson needs numbers, we find our own by blind A/B.
@@ -196,7 +196,7 @@ No lesson conflicts with: anime for Automatest and school only (nothing here add
 
 ## 5. Lock entries any adopted item would need
 Nothing in this study is adopted as a pinned tool, model or font yet, so I added no lock entries. If the owner approves an A/B that leads to one, each of these needs a lock (`verification`, `verified_at`, `verified_by`, `verified_on`, `evidence`; replacing a verified pin needs a passing blind A/B):
-- MediaPipe Face Landmarker model and its runtime (D12), taken from Google's release.
+- MediaPipe Face Landmarker model and its runtime (D12), taken from the upstream MediaPipe release.
 - Any image-generation tool used for layers (D13), after the D1 licence gate.
 - OpenCV or any feature matcher, only if a registration diagnostic is built (3.14).
 

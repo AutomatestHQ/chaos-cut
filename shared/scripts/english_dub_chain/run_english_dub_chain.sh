@@ -1,8 +1,8 @@
 #!/usr/bin/env bash
 # English dub chain (the owner-approved 2026-12-11): Chatterbox Nano clone -> mix -> DeepFilterNet3 (house denoise limit) -> house loudness / true peak.
 # usage: run_english_dub_chain.sh (--text "line" | --text-file F) --out out.wav [--seed 9999] [--ref REF] [--device auto|cpu|cuda] [--atten DB] [--keep] [--dry-run]
-# Paths (configurable; defaults = the ROG install folder layout, where this folder holds the venvs, models and ref/):
-#   ENDUB_ROOT          install root (default: this script's folder; the ROG uses ~/ai/voice/english-dub-chain)
+# Paths (configurable; defaults = the GPU workstation install folder layout, where this folder holds the venvs, models and ref/):
+#   ENDUB_ROOT          install root (default: this script's folder; the GPU workstation uses ~/ai/voice/english-dub-chain)
 #   ENDUB_NANO_PYTHON   default $ENDUB_ROOT/venv-nano/bin/python
 #   ENDUB_DFN_PYTHON    default $ENDUB_ROOT/venv-dfn3/bin/python
 #   ENDUB_DFN_MODEL     default $ENDUB_ROOT/models/DeepFilterNet3
@@ -10,19 +10,19 @@
 #   ENDUB_HOUSE_STANDARDS  house-standards.json when this folder is copied outside the repo checkout
 #   --ref default $ENDUB_ROOT/ref/c09.wav
 # House values: attenuation limit denoise.deepfilternet_atten_lim_db, loudness loudness.integrated_lufs, true peak
-#   loudness.true_peak_max_dbtp, GPU gate = house_standards vram gate (rog.vram).
+#   loudness.true_peak_max_dbtp, GPU gate = house_standards vram gate (workstation.vram).
 # Device: auto prefers the GPU (cuda when nvidia-smi exists); --device cpu is a deliberate parallel lane, not a fallback;
 #         never stops or starts other processes (llama-coder stays off per the owner rule); nice 10; 4 threads.
-# ROG GPU session (skills/rog-gpu-session, skills/rog-fan-control, skills/gpu-job-on-shared-workstation): the whole chain runs inside
-#   shared/scripts/rog_gpu_job.sh (session-open -> run under fan_session.sh + thermal_watch.sh with the house rog.thermal
+# workstation GPU session (skills/workstation-gpu-session, skills/workstation-fan-control, skills/gpu-job-on-shared-workstation): the whole chain runs inside
+#   shared/scripts/workstation_gpu_job.sh (session-open -> run under fan_session.sh + thermal_watch.sh with the house workstation.thermal
 #   thresholds and the VRAM guard on cuda -> session-close). This driver has no thermal thresholds of its own.
 #   ENDUB_SESSION=auto|on|off  (default auto: on when the repo helper is reachable and nvidia-smi or sensors exist)
-#   ENDUB_REPO = video-producer checkout holding shared/scripts/rog_gpu_job.sh (default: two folders above this script)
+#   ENDUB_REPO = video-producer checkout holding shared/scripts/workstation_gpu_job.sh (default: two folders above this script)
 #   Session, fan and thermal logs go to <OUT without .wav>.session/.
 # --dry-run parses and validates the arguments, prints the plan as JSON and exits 0 without loading any model.
 set -euo pipefail
 HERE="$(cd "$(dirname "$0")" && pwd)"
-REPO="${ENDUB_REPO:-$(cd "$HERE/../../.." 2>/dev/null && pwd)}"; SESSION_HELPER="$REPO/shared/scripts/rog_gpu_job.sh"
+REPO="${ENDUB_REPO:-$(cd "$HERE/../../.." 2>/dev/null && pwd)}"; SESSION_HELPER="$REPO/shared/scripts/workstation_gpu_job.sh"
 SESSION="${ENDUB_SESSION:-auto}"
 hs() { python3 "$HERE/endub_house.py" "$@"; }
 ROOT="$(hs root)"
@@ -52,8 +52,8 @@ LUFS_T="$(hs get loudness.integrated_lufs)"; TP_T="$(hs get loudness.true_peak_m
 CEIL_MIB="$(hs vram gate_mib)"
 pick_device() {
   # the owner prefers the GPU. --device cpu is a deliberate parallel lane, not a fallback.
-  # auto = cuda when an NVIDIA GPU is visible, else cpu. VRAM admission and thermals belong to the ROG GPU session
-  # (shared/scripts/rog_gpu_job.sh and, later, skills/rog-gpu-watch), not to this driver.
+  # auto = cuda when an NVIDIA GPU is visible, else cpu. VRAM admission and thermals belong to the GPU workstation GPU session
+  # (shared/scripts/workstation_gpu_job.sh and, later, skills/gpu-watch), not to this driver.
   if [ "$DEVICE" != auto ]; then echo "$DEVICE"; return; fi
   if command -v nvidia-smi >/dev/null; then echo cuda; else echo cpu; fi
 }

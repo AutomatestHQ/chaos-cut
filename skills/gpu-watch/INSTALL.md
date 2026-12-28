@@ -14,7 +14,7 @@ Nothing is assumed about the machine. Every step says what happens when a piece 
 | power-profiles-daemon (`powerprofilesctl`) or `asusctl` | energy mode control | `powerprofilesctl get` | power controller `none`; the governor skips profile changes |
 | `systemd-run --user` (systemd with a user manager) | one cgroup unit per queued job (isolation, optional `MemoryMax`) | `systemd-run --user --wait true` | each job runs in its own session instead (still isolated by process group; no memory cap) |
 | earlyoom (optional) | the RAM pause line is kept above its SIGTERM line | `cat /etc/default/earlyoom` | the configured RAM pause line applies |
-| Fan helper (`fans-during-jobs` on ASUS GA401, see `skills/rog-fan-control`) | fan presets | `sudo -n /usr/local/sbin/fans-during-jobs status` | fan controller `none`; firmware fans; jobs still run |
+| Fan helper (`fans-during-jobs` on asus-wmi workstation, see `skills/workstation-fan-control`) | fan presets | `sudo -n /usr/local/sbin/fans-during-jobs status` | fan controller `none`; firmware fans; jobs still run |
 
 ## 2. Packages by distro
 - Ubuntu / Debian / Linux Mint: `sudo apt install python3 lm-sensors power-profiles-daemon`; NVIDIA: `sudo ubuntu-drivers install` (or `sudo apt install nvidia-driver-<version>`; `nvidia-utils-<version>` provides nvidia-smi).
@@ -27,14 +27,14 @@ Nothing is assumed about the machine. Every step says what happens when a piece 
 ## 3. Permissions and udev
 - Reading telemetry needs no root: hwmon, /proc, power_supply and the NVIDIA device nodes are world-readable on standard installs.
 - `powerprofilesctl set` is allowed for the local active user by polkit on most desktops; from a user service with no session it can be refused, which doctor and the governor report as a failed change (nothing else breaks).
-- Fan curves are root-only sysfs writes. Use a preset helper with one sudoers line (`skills/rog-fan-control/scripts/install-fans-during-jobs.sh`, owner runs it once) and add `fan_control` to the device profile. Never store a password; the governor only uses `sudo -n`.
+- Fan curves are root-only sysfs writes. Use a preset helper with one sudoers line (`skills/workstation-fan-control/scripts/install-fans-during-jobs.sh`, owner runs it once) and add `fan_control` to the device profile. Never store a password; the governor only uses `sudo -n`.
 - NVIDIA runtime power management (optional, saves battery on hybrid laptops): driver option `NVreg_DynamicPowerManagement=0x02` and the udev rule from the NVIDIA README setting `power/control=auto` for the GPU. gpuwatch never wakes a suspended GPU.
 - Keep the service alive without a login (headless boxes): `sudo loginctl enable-linger $USER` (optional).
 
 ## 4. Install
 ```bash
 git clone <repo> && cd <repo>
-bash skills/gpu-watch/scripts/install.sh --prefix ~/.local/share/gpuwatch     # the ROG uses --prefix ~/ai/rog-watch
+bash skills/gpu-watch/scripts/install.sh --prefix ~/.local/share/gpuwatch     # the GPU workstation uses --prefix ~/ai/gpu-watch
 ```
 Flags: `--no-service` (files only), `--with-pynvml`, `--dry-run` (print steps). It copies the package, the device profiles and a snapshot of `shared/house-standards.json`, links `gpuwatch`, `gpusched`, `rogwatch`, `rogsched` into `~/.local/bin`, writes `~/.config/gpuwatch/device.json` (`gpuwatch detect --write`), renders `~/.config/systemd/user/gpuwatch.service` from `templates/gpuwatch.service`, enables it and runs doctor. Upgrade = run it again from a newer checkout.
 
@@ -54,11 +54,11 @@ systemctl --user status gpuwatch
 ## 7. Uninstall / rollback
 `bash ~/.local/share/gpuwatch/uninstall.sh` (or `PREFIX/uninstall.sh`): disables and stops the unit (the governor restores stock fans and the owner's profile on stop), removes the unit, the `~/.local/bin` links, PREFIX, `~/.config/gpuwatch` and `~/.local/state/gpuwatch`. `--keep-files` stops and unlinks only. `--dry-run` prints the steps. Nothing outside these paths is touched; system packages stay.
 
-## 8. ROG anti-freeze protections (rog-guard, system level, owner sudo)
-The ROG also runs the rog-guard protections from 2026-12-04: earlyoom tuned for heavy jobs, kernel auto-recovery sysctls, the NVIDIA GPU hang guard (auto-reboot) and the hardware watchdog, plus the user-level `heavy-run.sh` memory-capped job scope. Files, install, verify and rollback: [rog-guard/README.md](rog-guard/README.md).
+## 8. workstation anti-freeze protections (workstation-guard, system level, owner sudo)
+The GPU workstation also runs the workstation-guard protections from 2026-12-04: earlyoom tuned for heavy jobs, kernel auto-recovery sysctls, the NVIDIA GPU hang guard (auto-reboot) and the hardware watchdog, plus the user-level `heavy-run.sh` memory-capped job scope. Files, install, verify and rollback: [workstation-guard/README.md](workstation-guard/README.md).
 
 ## 9. Live protection check
-`scripts/live_protect_check.py` checks pause, resume and abort on a real machine using its own state dir (`GPUWATCH_LIVETEST_DIR`, default `<prefix>/livetest`), so production state is untouched. Set `GPUWATCH_PREFIX` to the install prefix (the ROG uses `~/ai/rog-watch`). Example overrides file: `templates/livetest-overrides.example.json`.
+`scripts/live_protect_check.py` checks pause, resume and abort on a real machine using its own state dir (`GPUWATCH_LIVETEST_DIR`, default `<prefix>/livetest`), so production state is untouched. Set `GPUWATCH_PREFIX` to the install prefix (the GPU workstation uses `~/ai/gpu-watch`). Example overrides file: `templates/livetest-overrides.example.json`.
 ```bash
-GPUWATCH_PREFIX=~/ai/rog-watch python3 skills/gpu-watch/scripts/live_protect_check.py
+GPUWATCH_PREFIX=~/ai/gpu-watch python3 skills/gpu-watch/scripts/live_protect_check.py
 ```

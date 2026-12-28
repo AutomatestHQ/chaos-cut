@@ -1,5 +1,5 @@
 """Protection rules: admission (hold a new job), pause (SIGSTOP running leases, resume with hysteresis) and abort (SIGTERM, then
-SIGKILL). Owner 2026-12-12 (pt103u). Every threshold is a house key (rog.watch.protect.*), overridable per device profile
+SIGKILL). Owner 2026-12-12 (pt103u). Every threshold is a house key (workstation.watch.protect.*), overridable per device profile
 ("protect" object) or in ~/.config/gpuwatch/overrides.json (GPUWATCH_OVERRIDES). Pure functions over a probe snapshot; the Enforcer applies
 signals and logs every decision with its reason to decisions.jsonl.
 Unknown required sensors are never ignored: a new job is HELD ("sensor unknown: ..."); running jobs keep running but an unknown temperature
@@ -47,7 +47,7 @@ def parse_earlyoom(path: str | None) -> dict:
 
 def resolve_limits(dev: dict | None = None, data: dict | None = None, overrides_path: str | None = None) -> dict:
     """Merged thresholds: house defaults < device profile "protect" < overrides file."""
-    base = house.get("rog.watch.protect", data=data)
+    base = house.get("workstation.watch.protect", data=data)
     lim = _merge(base, (dev or {}).get("protect") or {})
     ov = overrides_path or os.environ.get("GPUWATCH_OVERRIDES")
     if not ov:
@@ -145,7 +145,7 @@ def fan_failure(snap: dict, eff: dict, fan_map: dict | None, since: dict, now: f
 
 def unknown_vp_env(known=None) -> list:
     """VP_GPU_* variables in the environment that nothing reads (a typo would otherwise silently fall back to a default)."""
-    known = house.get("rog.watch.protect.known_env") if known is None else known
+    known = house.get("workstation.watch.protect.known_env") if known is None else known
     return sorted(k for k in os.environ if k.startswith("VP_GPU_") and k not in known)
 
 
@@ -175,7 +175,7 @@ def admission(snap: dict, job, leases: list, eff: dict, rss: dict | None = None,
     if pause_active:
         why.append("a protection pause is active (waiting for the resume level)")
     mem = snap.get("mem") or {}
-    A = (lim or {}).get("admission") or house.get("rog.watch.protect.admission")
+    A = (lim or {}).get("admission") or house.get("workstation.watch.protect.admission")
     need = int(getattr(job, "mem_mib", None) or A["default_job_mem_mib"])
     rss = rss or {}
     pending = sum(max(0, int(l.get("mem_mib", 0)) - int(rss.get(l["id"], 0))) for l in leases)
@@ -380,7 +380,7 @@ class Enforcer:
         return out
 
     def data_get(self, key: str):
-        return house.get("rog.watch.protect." + key, data=self.data)
+        return house.get("workstation.watch.protect." + key, data=self.data)
 
     def _act(self, what: str, lease: dict, reasons: list, now: float, n: int) -> dict:
         rec = {"ts": round(now, 1), "type": "protect-" + what, "lease": lease.get("id"), "job": lease.get("name"), "pid": lease.get("pid"), "signalled": n, "reason": "; ".join(reasons)}

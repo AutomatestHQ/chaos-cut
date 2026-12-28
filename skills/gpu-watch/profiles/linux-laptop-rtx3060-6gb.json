@@ -1,0 +1,74 @@
+{
+ "id": "linux-laptop-rtx3060-6gb",
+ "priority": 100,
+ "description": "Reference 6 GB NVIDIA Linux laptop workstation (RTX 3060 Laptop 6 GB, asus-wmi fans).",
+ "match": {
+  "gpu_name": "RTX 3060 Laptop"
+ },
+ "vram": {
+  "from_house": "workstation.vram"
+ },
+ "thermal": {
+  "from_house": "workstation.thermal"
+ },
+ "sensors": {
+  "cpu": [
+   {
+    "hwmon": "k10temp",
+    "label": "Tctl"
+   }
+  ],
+  "fans": [
+   "asus"
+  ],
+  "nvme": [
+   {
+    "hwmon": "nvme",
+    "label": "Composite"
+   }
+  ],
+  "fan_map": {
+   "cpu_fan": [
+    "cpu"
+   ],
+   "gpu_fan": [
+    "gpu",
+    "cpu"
+   ]
+  },
+  "require": [
+   "cpu_util",
+   "ram",
+   "cpu_temp",
+   "gpu_util",
+   "gpu_temp",
+   "nvme_temp",
+   "fans"
+  ]
+ },
+ "fan_control": {
+  "kind": "auto",
+  "prefer": [
+   "fans-during-jobs"
+  ],
+  "cmd": [
+   "sudo",
+   "-n",
+   "/usr/local/sbin/fans-during-jobs"
+  ],
+  "modes": {
+   "stock": "stock",
+   "render": "render",
+   "full": "full"
+  },
+  "install": "skills/workstation-fan-control/scripts/install-fans-during-jobs.sh (owner, one-time sudo)"
+ },
+ "power_control": {
+  "kind": "auto",
+  "prefer": [
+   "powerprofilesctl",
+   "asusctl"
+  ]
+ },
+ "governor": false
+}

@@ -1,6 +1,6 @@
-# Approved English voice chain: Chatterbox Nano on the ROG GPU (Automatest voice and English dubs)
+# Approved English voice chain: Chatterbox Nano on the GPU workstation GPU (Automatest voice and English dubs)
 
-Use this chain for every Automatest voice-generation task and every English dub (course English edition, Automatest Shorts narration in English). Approved by the owner's blind ear picks on 2026-12-11 and moved to the ROG GPU on 2026-12-12 by his decision (relayed by Course Producer). Decision record and blind-test history: [chatterbox-nano-default-voice.md](chatterbox-nano-default-voice.md).
+Use this chain for every Automatest voice-generation task and every English dub (course English edition, Automatest Shorts narration in English). Approved by the owner's blind ear picks on 2026-12-11 and moved to the GPU workstation GPU on 2026-12-12 by his decision (relayed by Course Producer). Decision record and blind-test history: [chatterbox-nano-default-voice.md](chatterbox-nano-default-voice.md).
 
 Scripts: [`shared/scripts/english_dub_chain/`](../../../shared/scripts/english_dub_chain/) (driver `run_english_dub_chain.sh`, `nano_render.py`, `chain_audio.py`, `audio_qa.py`, `dfn.py`, `endub_house.py`, install README and ROLLBACK, resolved requirement freezes).
 
@@ -21,7 +21,7 @@ Scripts: [`shared/scripts/english_dub_chain/`](../../../shared/scripts/english_d
     shared/scripts/english_dub_chain/run_english_dub_chain.sh --text-file script.txt --out <dir>/line.wav --seed 9999 --device auto --dry-run
 Flags: `--text` or `--text-file`, `--out`, optional `--seed`, `--ref`, `--device auto|cpu|cuda`, `--atten`, `--keep`, `--dry-run`. A JSON report is written next to the wav.
 
-Paths are configurable and default to the ROG install layout (`~/ai/voice/english-dub-chain`, written here with `~`):
+Paths are configurable and default to the GPU workstation install layout (`~/ai/voice/english-dub-chain`, written here with `~`):
 
 | Variable | Default | Meaning |
 | --- | --- | --- |
@@ -43,25 +43,25 @@ The single-line driver renders one seed. For a long script use `shared/scripts/n
 - DeepFilterNet3: deepfilternet 0.5.6, model_120.ckpt.best sha256 23b92884f63ccf54bb026014604625ab231657b6480df65db4095c4c171e6003.
 - Reference: c09.wav sha256 c7a4d73a55f05b5b2986b0cbfbbf1f5cbc965f3f2d4a66d159eddca666c6ba0c. The owner's real voice only; never another person's voice or synthetic audio.
 - Perth watermark: resemble-perth @ ff1c8ac55a976971245cdd53c18d6131ca00d993, stays ON.
-- Freezes: `requirements-nano.resolved.txt` (the editable chatterbox line was made relative to the install root; otherwise identical to the ROG file) and `requirements-dfn3.resolved.txt`.
+- Freezes: `requirements-nano.resolved.txt` (the editable chatterbox line was made relative to the install root; otherwise identical to the GPU workstation file) and `requirements-dfn3.resolved.txt`.
 
-## Deviations on the ROG (verified harmless by the acceptance runs)
+## Deviations on the GPU workstation (verified harmless by the acceptance runs)
 1. The DFN3 venv uses Python 3.11, not 3.12, because deepfilterlib 0.5.6 has no cp312 wheel on PyPI. It uses CPU torch 2.2.2 and networkx 3.4.2 (3.7 needs Python 3.12+; torch-only dependency).
 2. The Nano venv (Python 3.13) uses the CUDA 13.2 torch 2.15.0 wheel since 2026-12-14 (owner blind listening: no audible difference vs torch 2.6.0; chatterbox installed --no-deps over scripts/setup/requirements/nano.txt); the box used the CPU build. Its freeze lists networkx 3.7. The final level step also lowers the limiter ceiling until the measured true peak is at least 0.1 dB under the house gate.
-3. The box Nano freeze was lost, so the ROG versions follow the chatterbox pyproject pins and the rest resolved fresh.
+3. The box Nano freeze was lost, so the GPU workstation versions follow the chatterbox pyproject pins and the rest resolved fresh.
 4. The single-line mix adds 0.25 s lead and 0.5 s tail of room tone (the box mix used a 30 s canvas).
 
-## ROG GPU use, heat and fans
-- Runs on the ROG GPU path by the owner's decision. CPU-only is a last resort: it reached 88 C within about 40 s in testing.
-- `--device auto` prefers the GPU: cuda when an NVIDIA GPU is visible, otherwise cpu (a machine without a GPU). `--device cpu` is a deliberate parallel lane, not a fallback. The driver has no VRAM or thermal logic of its own; admission, VRAM and thermals belong to the ROG GPU session below (and later to `skills/rog-gpu-watch`). The ROG install copy of the driver still has its older auto rule (CPU when llama-coder listens on 127.0.0.1:18080 or GPU memory is short).
-- The driver runs the whole chain inside the shared ROG GPU-job helper `shared/scripts/rog_gpu_job.sh`, which joins the three ROG skills: `skills/rog-gpu-session` and `skills/gpu-job-on-shared-workstation` (VRAM gate and guard, resident-service state and health log) and `skills/rog-fan-control` (render fan preset through `fan_session.sh`, restored on exit; stock fans if `fans-during-jobs` is not installed). Rules and numbers: `cards/aspects/thermal-gpu-session.md`.
+## workstation GPU use, heat and fans
+- Runs on the GPU workstation GPU path by the owner's decision. CPU-only is a last resort: it reached 88 C within about 40 s in testing.
+- `--device auto` prefers the GPU: cuda when an NVIDIA GPU is visible, otherwise cpu (a machine without a GPU). `--device cpu` is a deliberate parallel lane, not a fallback. The driver has no VRAM or thermal logic of its own; admission, VRAM and thermals belong to the GPU workstation GPU session below (and later to `skills/gpu-watch`). The GPU workstation install copy of the driver still has its older auto rule (CPU when llama-coder listens on 127.0.0.1:18080 or GPU memory is short).
+- The driver runs the whole chain inside the shared workstation GPU-job helper `shared/scripts/workstation_gpu_job.sh`, which joins the three workstation skills: `skills/workstation-gpu-session` and `skills/gpu-job-on-shared-workstation` (VRAM gate and guard, resident-service state and health log) and `skills/workstation-fan-control` (render fan preset through `fan_session.sh`, restored on exit; stock fans if `fans-during-jobs` is not installed). Rules and numbers: `cards/aspects/thermal-gpu-session.md`.
   - `session-open` logs the llama-coder state and `/health` before the work; `run` does the thermal preflight, then runs the chain in its own process group under `fan_session.sh` (which runs `thermal_watch.sh`) and, on cuda, the VRAM guard at the house guard limit; `session-close` logs state and health again and appends a line to `service_downtime.log`. Logs go to `<OUT>.session/`.
   - llama-coder: the current owner rule keeps it stopped and not restarted after GPU jobs, so the helper never starts or stops it (it does not use `gpu_session.sh`, which restores the service).
-  - Thermal thresholds are the house `rog.thermal` keys (pause, resume, abort), read by `thermal_watch.sh`; the chain has no thresholds of its own. The earlier chain-specific pause and resume values are retired.
-  - `ENDUB_SESSION=auto|on|off` (auto = on when the helper is reachable and nvidia-smi or sensors exist); `ENDUB_REPO` points at the checkout when the chain folder is copied to the ROG install folder.
+  - Thermal thresholds are the house `workstation.thermal` keys (pause, resume, abort), read by `thermal_watch.sh`; the chain has no thresholds of its own. The earlier chain-specific pause and resume values are retired.
+  - `ENDUB_SESSION=auto|on|off` (auto = on when the helper is reachable and nvidia-smi or sensors exist); `ENDUB_REPO` points at the checkout when the chain folder is copied to the GPU workstation install folder.
 - nice 10, 4 threads, one model at a time (Nano, then DFN3 on CPU), port 8080 untouched, no sudo.
 
-## Acceptance on the ROG (2026-12-12, Africa/Cairo)
+## Acceptance on the GPU workstation (2026-12-12, Africa/Cairo)
 - A 17.35 s line (16.6 s speech), seed 9999, auto -> cuda: -14.0 LUFS (house key loudness.integrated_lufs), true peak -1.7 dBTP, LRA 3.0; wall 20 s; peak GPU memory 2779 MiB (torch allocated 2474 MiB); peak Tctl 72 C.
 - Nano parity with the box take: line 6, seed 9999, CPU, 4.91 s both; waveform correlation 0.99999999, max abs diff 1.8e-4.
 - DFN3 at 24 dB plus level on the box pre-denoise G mix: -14.0 LUFS (house key loudness.integrated_lufs), -1.7 dBTP, LRA 5.8, the same as the approved J; correlation 0.99999999999, max abs diff 6e-5.

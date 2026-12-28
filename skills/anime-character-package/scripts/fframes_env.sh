@@ -11,5 +11,5 @@ export LIBRARY_PATH=$FFRAMES_HOME/.locallib${LIBRARY_PATH:+:$LIBRARY_PATH}
 export BINDGEN_EXTRA_CLANG_ARGS="-I$(gcc -print-file-name=include)"
 # fframes links x264 build 163 (the system has 164): its shared library lives next to the sources it was built from
 export LD_LIBRARY_PATH=$FFRAMES_HOME/.x264src/x163b:$FFRAMES_HOME/.locallib${LD_LIBRARY_PATH:+:$LD_LIBRARY_PATH}
-# shared box: leave one core free (house key rog.job_rules)
+# shared box: leave one core free (house key workstation.job_rules)
 export RAYON_NUM_THREADS=${RAYON_NUM_THREADS:-7}

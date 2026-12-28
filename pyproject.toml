@@ -70,7 +70,7 @@ py-modules = [
   "verify_models",
   "lossy_generation",
   "restore_and_relight_presenter",
-  "rog_digital_twin_runner",
+  "digital_twin_runner",
   "mediapipe_insightface_swap",
   "produce_unified_episode",
   "stream_matte",
@@ -102,7 +102,7 @@ py-modules = [
   "nvme_episode_kv_store",
   "voicestudio_dub_and_narration",
   "shift_left_preflight",
-  "rog_preflight",
+  "workstation_preflight",
   "pipeline_telemetry",
   "model_autofetch",
   "ffmpeg_safe",
@@ -164,7 +164,7 @@ chaos-cut = "produce_unified_episode:main"
 chaos-cut-ctl = "video_producer_ctl:main"
 video-producer-ctl = "video_producer_ctl:main"
 restore-and-relight-presenter = "restore_and_relight_presenter:main"
-rog-digital-twin-runner = "rog_digital_twin_runner:main"
+digital-twin-runner = "digital_twin_runner:main"
 produce-unified-episode = "produce_unified_episode:main"
 stream-matte = "stream_matte:main"
 gdrive-episode-lifecycle = "gdrive_episode_lifecycle:main"

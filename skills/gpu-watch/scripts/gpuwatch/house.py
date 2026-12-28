@@ -43,11 +43,11 @@ def get(key: str, default=None, data: dict | None = None):
 
 
 def vram_limits(data: dict | None = None) -> dict:
-    """Same derivation as shared/scripts/house_standards.vram_limits (single key rog.vram.peak_ceiling_gb)."""
-    v = get("rog.vram", data=data)
+    """Same derivation as shared/scripts/house_standards.vram_limits (single key workstation.vram.peak_ceiling_gb)."""
+    v = get("workstation.vram", data=data)
     gate = int(round(float(v["peak_ceiling_gb"]) * float(v["gate_mib_per_gb"])))
     return {"gate_mib": gate, "guard_mib": gate - int(v["guard_margin_mib"])}
 
 
 def watch(key: str, data: dict | None = None):
-    return get("rog.watch." + key, data=data)
+    return get("workstation.watch." + key, data=data)

@@ -37,7 +37,7 @@ Categories are folders. Pipeline stages (plan, script, voice, A-roll, B-roll, ca
 | `animation/` | anime characters, ambient backgrounds, pixel sprites | 8 (+3) |
 | `avatars/` | realistic twin family and avatar acceptance | 5 |
 | `qa/` | mechanical gate, review triage, text-alignment gate | 2 (+1) |
-| `hardware/` | ROG GPU session, fans, shared-workstation rules, GPU watcher | 3 (+1) |
+| `hardware/` | workstation GPU session, fans, shared-workstation rules, GPU watcher | 3 (+1) |
 | `brands/` (top-level, per brand) | retro and Automatest playbooks and kits | 3 |
 | `delivery/` | Drive hand-off, publish metadata preflight | 2 |
 | `governance/` | provenance and licences; box-level governance skills are linked, not copied | 2 |
@@ -125,9 +125,9 @@ video-producer/
     |   |-- video-qa-gate/
     |-- hardware/
     |   |-- gpu-job-on-shared-workstation/
-    |   |-- rog-fan-control/
-    |   |-- rog-gpu-session/
-    |   |-- rog-gpu-watch/            # PENDING (ChaosEngine/rog-gpu-watch)
+    |   |-- workstation-fan-control/
+    |   |-- workstation-gpu-session/
+    |   |-- gpu-watch/            # PENDING (ChaosEngine/gpu-watch)
     |-- delivery/
     |   |-- publish-metadata-preflight/
     |   |-- video-delivery-drive-and-publish/
@@ -141,7 +141,7 @@ Pending items sit where they will land; the tree marks them. Two items are not f
 
 ## 4. Move table (old path -> new path)
 
-All 59 existing skills. Moves are `git mv` of whole folders; nothing inside a skill changes in the move commit. Pending skills (anime-character-package, rog-gpu-watch, ambient-background-package, english-dub-chain) are created at their target path by their own branches once this map lands; until then they merge at the old flat path and move with the rest (the codemod is idempotent and can run on a topic branch before it merges).
+All 59 existing skills. Moves are `git mv` of whole folders; nothing inside a skill changes in the move commit. Pending skills (anime-character-package, gpu-watch, ambient-background-package, english-dub-chain) are created at their target path by their own branches once this map lands; until then they merge at the old flat path and move with the rest (the codemod is idempotent and can run on a topic branch before it merges).
 
 <!-- SKILLMAP:MOVES:START -->
 | # | Old path | New path | Category |
@@ -174,8 +174,8 @@ All 59 existing skills. Moves are `git mv` of whole folders; nothing inside a sk
 | 26 | `skills/ai-generated-asset-provenance` | `skills/governance/ai-generated-asset-provenance` | governance |
 | 27 | `skills/asset-licences-log` | `skills/governance/asset-licences-log` | governance |
 | 28 | `skills/gpu-job-on-shared-workstation` | `skills/hardware/gpu-job-on-shared-workstation` | hardware |
-| 29 | `skills/rog-fan-control` | `skills/hardware/rog-fan-control` | hardware |
-| 30 | `skills/rog-gpu-session` | `skills/hardware/rog-gpu-session` | hardware |
+| 29 | `skills/workstation-fan-control` | `skills/hardware/workstation-fan-control` | hardware |
+| 30 | `skills/workstation-gpu-session` | `skills/hardware/workstation-gpu-session` | hardware |
 | 31 | `skills/aroll-edit-conform` | `skills/pipeline/aroll-edit-conform` | pipeline |
 | 32 | `skills/brand-kit-manifest` | `skills/pipeline/brand-kit-manifest` | pipeline |
 | 33 | `skills/brand-video-pipeline` | `skills/pipeline/brand-video-pipeline` | pipeline |
@@ -247,7 +247,7 @@ One script, `docs/skill-map/tools/skillmap_move.py` (written in phase 2), driven
 | `word-captions-arabic-english` | `captions/word-captions-arabic-english` (build, style, sync, remap, spoken-vs-script) and `captions/asr-word-timing` (ASR profile, transcribe, CTC align; absorbs the draft guidance of `subtitle-asr-draft`) | removes the captions <-> dub-text cycle |
 | `anime-*` step skills | no physical split; manifest field `group: anime-rig` marks the six as one family, the character package is the deliverable route and the rig is the preview route | a group is the only place a dependency cycle is allowed |
 | `tts-voice-clone-ab-tuning` | promote the approved English chain to `voice/english-dub-chain` (SKILL.md wrapper over `shared/scripts/english_dub_chain`), leave a pointer in the old reference | Automatest voice tasks route to one named skill |
-| `gpu-job-on-shared-workstation`, `rog-gpu-session`, `rog-fan-control` | keep three; fix the direction: `rog-gpu-watch` -> `rog-gpu-session` -> `gpu-job-on-shared-workstation` and `rog-fan-control`; the policy skill must not name the ROG skill | breaks the 2-skill cycle |
+| `gpu-job-on-shared-workstation`, `workstation-gpu-session`, `workstation-fan-control` | keep three; fix the direction: `gpu-watch` -> `workstation-gpu-session` -> `gpu-job-on-shared-workstation` and `workstation-fan-control`; the policy skill must not name the GPU workstation skill | breaks the 2-skill cycle |
 | the 7 stub-to-card skills | keep as discoverable pointers, generated from the card's description by the manifest tool | they are trigger words, not content |
 
 ## 7. Decoupling rules (each checkable by the tests in section 8)

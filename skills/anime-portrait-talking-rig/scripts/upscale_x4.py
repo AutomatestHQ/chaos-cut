@@ -50,7 +50,7 @@ TAINTED_WEIGHT_MSG = (
 
 
 def capped_thread_count(requested: int | None = None) -> int:
-    """Cap CPU threads to <= 7 per rog.job_rules while leaving one core for desktop."""
+    """Cap CPU threads to <= 7 per workstation.job_rules while leaving one core for desktop."""
     auto = max(1, (os.cpu_count() or 2) - 1)
     if requested is not None:
         return min(MAX_CPU_THREADS, max(1, int(requested)))

@@ -222,7 +222,7 @@ class TestDriverAndDocs(unittest.TestCase):
         for needle in ("run_narration.sh", "pronunciation-lexicon.tsv", "NARR_ASR_MODEL", "voice-asset-backup", "owner-speaking-style"):
             self.assertIn(needle, narr)
         readme = (NR / "README.md").read_text(encoding="utf-8")
-        for needle in ("venv-nano", "venv-dfn3", "llama-coder", "rog_gpu_job.sh", "ffmpeg", "never commit", "ref/c09.wav"):
+        for needle in ("venv-nano", "venv-dfn3", "llama-coder", "workstation_gpu_job.sh", "ffmpeg", "never commit", "ref/c09.wav"):
             self.assertIn(needle, readme)
         self.assertIn("long file", (REPO / "cards/aspects/loudness-mastering.md").read_text(encoding="utf-8").lower())
         self.assertIn("narration_render", (REPO / "skills/tts-voice-clone-ab-tuning/SKILL.md").read_text(encoding="utf-8"))
@@ -337,7 +337,7 @@ class ReviewFixes(unittest.TestCase):
         asr.chmod(0o755)
         repo = t / "repo"
         (repo / "shared" / "scripts").mkdir(parents=True)
-        helper = repo / "shared" / "scripts" / "rog_gpu_job.sh"
+        helper = repo / "shared" / "scripts" / "workstation_gpu_job.sh"
         helper.write_text('#!/usr/bin/env bash\necho "$1" >> "$FAKE_LOG"\n'
                           'if [ "$1" = run ]; then shift; while [ "$1" != -- ]; do shift; done; shift; exec "$@"; fi\n', encoding="utf-8")
         helper.chmod(0o755)
@@ -449,7 +449,7 @@ class ReviewFixes(unittest.TestCase):
 
     def test_smoke_banner_present(self) -> None:
         for p in (NR / "README.md", overlay_path("skills/owner-voice-narration/SKILL.md")):
-            self.assertIn("Smoke-verified on the ROG 2026-12-14 (levels and pipeline); multi-seed and long-file runs not yet exercised", p.read_text(encoding="utf-8"), p.name)
+            self.assertIn("Smoke-verified on the GPU workstation 2026-12-14 (levels and pipeline); multi-seed and long-file runs not yet exercised", p.read_text(encoding="utf-8"), p.name)
         self.assertIn("status: pending", (overlay_path("skills/owner-voice-narration/qa.yaml")).read_text(encoding="utf-8"))
 
 

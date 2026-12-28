@@ -37,7 +37,7 @@ class ChainCase(unittest.TestCase):
     def run_driver(self, *args: str, env: dict | None = None) -> subprocess.CompletedProcess:
         e = dict(os.environ)
         e.pop("ENDUB_ROOT", None)
-        for k in ("GPUSCHED_JOB", "GPUSCHED_LANE"):   # a run inside a gpusched job (the ROG) must not turn the session helper into managed mode
+        for k in ("GPUSCHED_JOB", "GPUSCHED_LANE"):   # a run inside a gpusched job (the GPU workstation) must not turn the session helper into managed mode
             e.pop(k, None)
         e.update(env or {})
         return subprocess.run(["bash", str(DRIVER), *args], capture_output=True, text=True, env=e, cwd=self.d, timeout=600)   # a hang fails the test in 10 minutes, not the CI job in 54   # own temp folder: a stub that writes a relative path must not litter the repo root
@@ -194,14 +194,14 @@ class Routing(unittest.TestCase):
 
     def test_default_voice_doc_no_longer_forbids_the_rog(self) -> None:
         t = (ROOT / "skills/tts-voice-clone-ab-tuning/references/chatterbox-nano-default-voice.md").read_text(encoding="utf-8")
-        self.assertNotIn("Do not use the shared ROG for it", t)
+        self.assertNotIn("Do not use the shared workstation for it", t)
         self.assertNotIn("Runs on the box CPU", t)
-        self.assertIn("ROG GPU path", t)
+        self.assertIn("workstation GPU path", t)
 
 
 class RogGpuSession(ChainCase):
-    """The chain opens and closes its GPU work through shared/scripts/rog_gpu_job.sh (rog-gpu-session, rog-fan-control, gpu-job-on-shared-workstation)."""
-    HELPER = ROOT / "shared/scripts/rog_gpu_job.sh"
+    """The chain opens and closes its GPU work through shared/scripts/workstation_gpu_job.sh (workstation-gpu-session, workstation-fan-control, gpu-job-on-shared-workstation)."""
+    HELPER = ROOT / "shared/scripts/workstation_gpu_job.sh"
 
     def stubs(self) -> dict:
         b = self.d / "bin"; b.mkdir()
@@ -225,10 +225,10 @@ class RogGpuSession(ChainCase):
               'python3 -c "import sys, wave; w = wave.open(sys.argv[1], \'wb\'); w.setnchannels(1); w.setsampwidth(2); w.setframerate(24000); w.writeframes(b\'\\0\\0\' * 24000); w.close()" "$out"\n')
         nano = w("nano_python", py)
         dfn = w("dfn_python", py)
-        return {"PATH": f"{b}:{os.environ['PATH']}", "CALLS": str(self.log), "ROG_GPU_JOB_FAN_SESSION": str(fan),
-                "ROG_GPU_JOB_THERMAL_WATCH": str(tw), "ROG_GPU_JOB_VRAM_GUARD": str(vg),
+        return {"PATH": f"{b}:{os.environ['PATH']}", "CALLS": str(self.log), "WORKSTATION_GPU_JOB_FAN_SESSION": str(fan),
+                "WORKSTATION_GPU_JOB_THERMAL_WATCH": str(tw), "WORKSTATION_GPU_JOB_VRAM_GUARD": str(vg),
                 "ENDUB_NANO_PYTHON": str(nano), "ENDUB_DFN_PYTHON": str(dfn), "ENDUB_SESSION": "on",
-                "ROG_GPU_JOB_NO_QUEUE": "1"}   # no real queue: the helper would re-enter the stubbed gate forever and never reach the fan session
+                "WORKSTATION_GPU_JOB_NO_QUEUE": "1"}   # no real queue: the helper would re-enter the stubbed gate forever and never reach the fan session
 
     def calls(self) -> list[str]:
         return self.log.read_text().splitlines() if self.log.exists() else []
@@ -243,7 +243,7 @@ class RogGpuSession(ChainCase):
         g.chmod(0o755); return g
 
     def _run_helper(self, grants: bool) -> subprocess.CompletedProcess:
-        env = self.stubs(); env.pop("ROG_GPU_JOB_NO_QUEUE"); env["ROG_GPU_JOB_GATE"] = str(self._gate_stub(grants))
+        env = self.stubs(); env.pop("WORKSTATION_GPU_JOB_NO_QUEUE"); env["WORKSTATION_GPU_JOB_GATE"] = str(self._gate_stub(grants))
         e = dict(os.environ); [e.pop(k, None) for k in ("GPUSCHED_JOB", "GPUSCHED_LANE")]; e.update(env)
         return subprocess.run(["bash", str(self.HELPER), "run", "--name", "q", "--logd", str(self.d / "logd"), "--device", "cuda", "--vram", "100", "--",
                                "bash", "-c", 'echo "payload ran lane=$GPUSCHED_LANE job=$GPUSCHED_JOB" >> "$CALLS"'], capture_output=True, text=True, env=e, cwd=self.d, timeout=120)
@@ -266,7 +266,7 @@ class RogGpuSession(ChainCase):
 
     def test_chain_opens_runs_and_closes_through_the_session_helper(self) -> None:
         env = self.stubs()
-        # rog_gpu_job.sh asks the gpu-watch gate before a cuda job; the stub nvidia-smi above answers "100", which the gate
+        # workstation_gpu_job.sh asks the gpu-watch gate before a cuda job; the stub nvidia-smi above answers "100", which the gate
         # cannot parse (hold, rc 75). This test is about the session helper, so stub the gate to grant the GPU lane, unmanaged.
         gate = self.d / "bin" / "gate_stub.sh"
         gate.write_text('#!/usr/bin/env bash\ncase "$1" in release) echo \'{"released": "stub"}\';; *) echo \'{"decision": "run", "reason": "stub", "lease_id": "stub", "source": "gpu-watch"}\';; esac\nexit 0\n')
@@ -298,13 +298,13 @@ class RogGpuSession(ChainCase):
         self.assertEqual(plan["session"], "on")
         self.assertEqual(Path(plan["session_helper"]).resolve(), self.HELPER.resolve())
         for k in ("pause_c", "resume_c", "abort_c"):
-            self.assertEqual(plan["thermal"][k], house_standards.get(f"rog.thermal.{k}"))
+            self.assertEqual(plan["thermal"][k], house_standards.get(f"workstation.thermal.{k}"))
         self.assertFalse(any(c.startswith("fan_session") for c in self.calls()))
 
     def test_helper_thresholds_come_from_house(self) -> None:
         th = json.loads(subprocess.check_output(["bash", str(self.HELPER), "thresholds"], text=True))
         for k in ("pause_c", "resume_c", "abort_c"):
-            self.assertEqual(th[k], house_standards.get(f"rog.thermal.{k}"))
+            self.assertEqual(th[k], house_standards.get(f"workstation.thermal.{k}"))
         self.assertEqual(th["vram_guard_mib"], house_standards.vram_limits()["guard_mib"])
         self.assertEqual(th["vram_gate_mib"], house_standards.vram_limits()["gate_mib"])
 
@@ -317,15 +317,15 @@ class RogGpuSession(ChainCase):
             for n, line in enumerate(p.read_text(errors="ignore").splitlines(), 1):
                 if p.suffix == ".md" and ("paused once" in line or "reached" in line):
                     continue   # measured acceptance temperatures are evidence, not thresholds
-                self.assertIsNone(pat.search(line), f"{p.name}:{n}: thermal literal; read rog.thermal via the session helper: {line.strip()}")
+                self.assertIsNone(pat.search(line), f"{p.name}:{n}: thermal literal; read workstation.thermal via the session helper: {line.strip()}")
 
     def test_gpu_skills_cross_link_the_chain(self) -> None:
-        for f in ("skills/rog-gpu-session/SKILL.md", "skills/rog-fan-control/SKILL.md", "skills/gpu-job-on-shared-workstation/SKILL.md"):
+        for f in ("skills/workstation-gpu-session/SKILL.md", "skills/workstation-fan-control/SKILL.md", "skills/gpu-job-on-shared-workstation/SKILL.md"):
             t = (ROOT / f).read_text(encoding="utf-8")
             self.assertIn("english_dub_chain", t, f)
-            self.assertIn("rog_gpu_job.sh", t, f)
+            self.assertIn("workstation_gpu_job.sh", t, f)
         doc = (ROOT / "skills/tts-voice-clone-ab-tuning/references/english-dub-chain.md").read_text(encoding="utf-8")
-        for f in ("skills/rog-gpu-session", "skills/rog-fan-control", "skills/gpu-job-on-shared-workstation", "rog_gpu_job.sh"):
+        for f in ("skills/workstation-gpu-session", "skills/workstation-fan-control", "skills/gpu-job-on-shared-workstation", "workstation_gpu_job.sh"):
             self.assertIn(f, doc, f)
 
 
@@ -334,7 +334,7 @@ class RogGpuSession(ChainCase):
         self.assertNotIn("memory.used", src)
         self.assertNotIn("18080", src)
         self.assertNotIn("NEED_MIB", src)
-        self.assertIn("rog_gpu_job.sh", src)
+        self.assertIn("workstation_gpu_job.sh", src)
 
     def test_auto_prefers_gpu_and_cpu_is_explicit(self) -> None:
         env = self.stubs()

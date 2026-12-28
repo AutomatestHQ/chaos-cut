@@ -364,7 +364,7 @@
       ],
       "properties": {
         "session": {
-          "const": "rog-gpu-session"
+          "const": "workstation-gpu-session"
         },
         "llama_coder": {
           "enum": [

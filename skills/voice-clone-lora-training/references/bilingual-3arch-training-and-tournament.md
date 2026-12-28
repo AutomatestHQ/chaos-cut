@@ -1,6 +1,6 @@
 # Bilingual & Dialect Code-Switched Voice Cloning: 3-Architecture 6 GB Playbook & 11-Pair Blind Tournament
 
-Empirical engineering reference for training commercial-safe (`MIT` / `Apache-2.0`) colloquial dialect + inline-English code-switched single-speaker TTS models on a shared `6 GB` workstation (within the derived `rog.vram.peak_ceiling_gb` guard in `shared/house-standards.json`) without classical-register (*tanween*) drift or garbled English technical nouns.
+Empirical engineering reference for training commercial-safe (`MIT` / `Apache-2.0`) colloquial dialect + inline-English code-switched single-speaker TTS models on a shared `6 GB` workstation (within the derived `workstation.vram.peak_ceiling_gb` guard in `shared/house-standards.json`) without classical-register (*tanween*) drift or garbled English technical nouns.
 
 ## 1. Root Causes of Zero-Shot & Naive Fine-Tune Failures
 
@@ -25,7 +25,7 @@ Combine two 100% real-voice sources from `<owner>` (zero synthetic audio, zero c
 - **Dual-ASR + bilingual orthography check:** Verify every clip with two ASR passes (`--second-asr-jsonl`, `CPU float32` or `CUDA int8_float16`; never `int8` on a busy CPU). Keep colloquial dialect words as spoken, and write inline English technical nouns consistently in native Latin script (using TTS-input-only lexicon respellings strictly for confirmed multi-seed slips - for example avoiding Arabic `"إيه آي"` for `"AI"`, which Egyptian models parse as `"إيه؟"` + pause; use `"إي آي"` or native Latin `"AI"` depending on the architecture's tokenizer).
 - **Isolated hold-out set:** Hold out `6-10` untouched real clips (`6-10 s` each, stratified across pure dialect and heavy technical code-switching via `--require-holdout`) never seen in training or validation.
 
-## 3. Top 3 Commercial-Safe Trainable Architectures (`rog.vram.peak_ceiling_gb` Guard)
+## 3. Top 3 Commercial-Safe Trainable Architectures (`workstation.vram.peak_ceiling_gb` Guard)
 
 Select diverse model families rather than ranking candidates by zero-shot `ECAPA`:
 
@@ -38,7 +38,7 @@ Select diverse model families rather than ranking candidates by zero-shot `ECAPA
 ## 4. Gate-0 Mechanical Pre-Flight (Before Training & Before Human Listening)
 
 1. **Untouched base loss check:** Compute initial cross-entropy loss on 1 validation batch before step 1. Loss `>= ln(vocab)` flags a token-offset or double label-shift bug - abort and fix collate alignment before training.
-2. **20-step VRAM & thermal dry-run:** Run shortest + longest (`11.5 s`) clips under `skills/gpu-job-on-shared-workstation/scripts/vram_guard_run.sh` (limit derived from `shared/scripts/house_standards.py vram guard_mib`) inside one `rog-gpu-session` window (`power-saver` profile, `nice -n 10`, `<= 7` CPU threads, `ROLLBACK.md` written first).
+2. **20-step VRAM & thermal dry-run:** Run shortest + longest (`11.5 s`) clips under `skills/gpu-job-on-shared-workstation/scripts/vram_guard_run.sh` (limit derived from `shared/scripts/house_standards.py vram guard_mib`) inside one `workstation-gpu-session` window (`power-saver` profile, `nice -n 10`, `<= 7` CPU threads, `ROLLBACK.md` written first).
 3. **Post-train automated Gate-0 screen:** Synthesize a fixed 6-sentence bilingual benchmark pack (`<owner>`'s name, product compounds, inline English code terms, numbers, and conversational questions). Reject any checkpoint that exhibits classical *tanween* on `<owner>`'s name, clipping, `>= 1.0 s` internal stalls, or corrupts inline English technical terms under `faster-whisper-large-v3` (`float32`).
 
 ## 5. The 11-Pair Blind King-of-the-Hill Tournament (`skills/tts-blind-ab-test`)

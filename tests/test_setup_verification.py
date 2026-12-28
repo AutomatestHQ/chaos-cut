@@ -78,13 +78,13 @@ class SchemaChecks(unittest.TestCase):
         self.assertTrue(any("not in the repo" in p for p in V.validate_entry("k", e, REPO)))
         e = entry("m1", verified=False, evidence="made up")
         self.assertTrue(V.validate_entry("k", e, REPO))
-        self.assertEqual(V.validate_entry("k", entry("m1", verified=False, evidence="pinned-from-ROG-2026-12-12"), REPO), [])
+        self.assertEqual(V.validate_entry("k", entry("m1", verified=False, evidence="pinned-from-workstation-2026-12-12"), REPO), [])
 
     def test_skill_local_lock_schema_dict_form_conforms(self):
         """skills/transcription/models.lock.json keys models by name; the same five fields go on each entry."""
         doc = {"models": {"whisper-large-v3": {"kind": "hf", "repo": "Systran/faster-whisper-large-v3", "revision": "e" * 40,
                                                "files": [{"file": "model.bin", "sha256": "ab" * 32, "bytes": 5}],
-                                               "verification": "verified", "verified_at": "2026-12-12", "verified_by": "Shorts Director", "verified_on": "rog",
+                                               "verification": "verified", "verified_at": "2026-12-12", "verified_by": "Shorts Director", "verified_on": "linux-gpu-workstation",
                                                "evidence": "shared/house-standards.json#asr"}}}
         with tempfile.TemporaryDirectory(dir=REPO) as t:
             root = Path(t)
@@ -208,6 +208,18 @@ class AbPolicy(unittest.TestCase):
         # adding a package is a new pin, not a replacement
         new2 = {"k": dict(new["k"], sig={"packages": V.req_packages("torch==2.6.0\nnumpy==2.5.5\nscipy==1.0\n")})}
         self.assertEqual(V.evaluate(base, new2, {}, TODAY)[0], [])
+
+    def test_version_parenthetical_prose_only_change_passes_but_numeric_change_fails(self):
+        base = entry("ffmpeg", rev="", version=">=6.1 (box 7.1.6 Debian 13, host-a 6.1.1 Ubuntu 24.04)")
+        same_pins = entry("ffmpeg", rev="", version=">=6.1 (box 7.1.6 Debian 13, workstation 6.1.1 Ubuntu 24.04)")
+        f, _, _ = self.ev([base], [same_pins], {})
+        self.assertEqual(f, [])
+        bumped = entry("ffmpeg", rev="", version=">=6.1 (box 7.1.6 Debian 13, workstation 6.1.2 Ubuntu 24.04)")
+        f2, _, _ = self.ev([base], [bumped], {})
+        self.assertTrue(any("needs ab_record" in x for x in f2), f2)
+        constraint_bumped = entry("ffmpeg", rev="", version=">=6.2 (box 7.1.6 Debian 13, workstation 6.1.1 Ubuntu 24.04)")
+        f3, _, _ = self.ev([base], [constraint_bumped], {})
+        self.assertTrue(any("needs ab_record" in x for x in f3), f3)
 
 
 class GitIntegration(unittest.TestCase):

@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # SPDX-License-Identifier: Apache-2.0
-# FALLBACK thermal guard for one command. gpusched (through shared/scripts/rog_gpu_job.sh) stays the DEFAULT way to run a job.
+# FALLBACK thermal guard for one command. gpusched (through shared/scripts/workstation_gpu_job.sh) stays the DEFAULT way to run a job.
 # Use this only when the owner has said to proceed and gpusched cannot run the job, for example its fan rule (a fan reading 0 RPM while a
 # temperature is above 55 C) false-triggers on a flaky fan sensor, as on 2026-12-13. It does NOT replace the queue: check nobody else is
 # using the GPU first, and keep llama-coder stopped. Because it bypasses the scheduler it needs the owner's go-ahead, given explicitly:

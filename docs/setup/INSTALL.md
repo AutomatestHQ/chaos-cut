@@ -9,7 +9,7 @@ The full dependency table (versions, licences, sizes, sources) is [PREREQUISITES
 | Profile | For | Disk (models) | Needs |
 |-|-|-|-|
 | `minimal` | box / any CPU-only Linux or macOS: QA gate, CPU captions (faster-whisper medium), Remotion renders, loudness, DFN3 CLI, delivery | ~1.6 GB + ~3 GB toolchains | no GPU |
-| `gpu` | full NVIDIA workstation (reference: ASUS ROG Zephyrus G14, RTX 3060 Laptop 6 GB, Linux Mint 22.3): adds GPU ASR (large-v3), CTC alignment, BiRefNet + ViTMatte matting, Chatterbox Nano + DFN3 English dub chain | ~9.5 GB more | NVIDIA driver >= 550 |
+| `gpu` | full NVIDIA workstation (reference: Linux 6 GB NVIDIA laptop workstation, RTX 3060 Laptop 6 GB, Linux Mint 22.3): adds GPU ASR (large-v3), CTC alignment, BiRefNet + ViTMatte matting, Chatterbox Nano + DFN3 English dub chain | ~9.5 GB more | NVIDIA driver >= 550 |
 | `extras` | optional routes: anime rig (Rhubarb, fframes/Rust), Demucs, ClearVoice, BEN2, MediaPipe, earshot (SFX), speaker metrics, sox/rubberband, rclone (opt-in `opt_in_flag` models like stock Real-ESRGAN and `raft-small` require explicit `--only`) | ~1.5 GB more | — |
 | `all` | everything | ~11.6 GB | — |
 
@@ -55,7 +55,7 @@ It only uses sudo for `apt-get install`, and only when you pass `--allow-sudo`; 
 6. **Rust + fframes** (extras): `curl --proto '=https' --tlsv1.2 -sSf https://sh.rustup.rs | sh -s -- -y --profile minimal` (stable >= 1.85, edition 2024).
    fframes 1.4.4 is a Cargo dependency of the generated crate; build with `export BINDGEN_EXTRA_CLANG_ARGS="-I$(gcc -print-file-name=include)"`. fframes is for anime characters
    and living backgrounds only; subtitles and text cards stay on the Remotion/Python pipeline (Arabic shaping).
-6b. **earshot** (extras, optional: realistic foley, UI, whoosh and impact sounds for course, Automatest and tutorial videos; MIT, CPU, rendered by code; base install only, no torch, about 400 MB, own venv): `bash skills/earshot-sfx/scripts/install_earshot.sh` (pinned to commit 7a7f7c5c70d4a763a1eca4b3666af7c77e313f97; creates ~/ai/tools/earshot/venv, override with EARSHOT_HOME; on the ROG run it as a gpusched cpu job). Check: `bash skills/earshot-sfx/scripts/smoke_test.sh`. Remove: skills/earshot-sfx/ROLLBACK.md. Never `pip install earshot` (that PyPI name is another project).
+6b. **earshot** (extras, optional: realistic foley, UI, whoosh and impact sounds for course, Automatest and tutorial videos; MIT, CPU, rendered by code; base install only, no torch, about 400 MB, own venv): `bash skills/earshot-sfx/scripts/install_earshot.sh` (pinned to commit 7a7f7c5c70d4a763a1eca4b3666af7c77e313f97; creates ~/ai/tools/earshot/venv, override with EARSHOT_HOME; on the GPU workstation run it as a gpusched cpu job). Check: `bash skills/earshot-sfx/scripts/smoke_test.sh`. Remove: skills/earshot-sfx/ROLLBACK.md. Never `pip install earshot` (that PyPI name is another project).
 7. **Models, binaries, fonts**: `python3 scripts/setup/fetch_models.py --profile <p>` (or `--only id1,id2`). Every file is checked against its sha256 (or size + git revision for small text files);
    a mismatch is never used. Fonts go to `~/.local/share/fonts/video-producer` and `fc-cache` runs. Hugging Face models are also placed in the HF cache at the pinned revision.
 8. **Doctor**: `python3 scripts/setup/doctor.py --profile <p>`. Exit 0 = no FAIL.
@@ -71,13 +71,13 @@ Arabic must render with connected glyphs: install the Arabic font from the lock 
 
 - **Fedora/RHEL**: `dnf install git curl jq fontconfig dejavu-sans-mono-fonts util-linux python3` plus ffmpeg from RPM Fusion (`ffmpeg`, not `ffmpeg-free`, which lacks libx264). Then steps 2-8.
 - **Arch**: `pacman -S git curl jq ffmpeg fontconfig ttf-dejavu python` (+ `lm_sensors power-profiles-daemon sox rubberband rclone clang nasm x264`). Then steps 2-8.
-- **macOS** (minimal + extras only; no NVIDIA): `brew install git jq ffmpeg fontconfig uv node@24` (+ `sox rubberband rclone cairo pango llvm pkg-config nasm x264 flock`). Rhubarb has a macOS zip in the lock. Torch uses CPU/MPS wheels; the gpu profile and ROG fan/power tools do not apply.
+- **macOS** (minimal + extras only; no NVIDIA): `brew install git jq ffmpeg fontconfig uv node@24` (+ `sox rubberband rclone cairo pango llvm pkg-config nasm x264 flock`). Rhubarb has a macOS zip in the lock. Torch uses CPU/MPS wheels; the gpu profile and workstation fan/power tools do not apply.
 - **WSL2 (Windows 11)**: use Ubuntu 24.04 in WSL2 and follow section 1. For the gpu profile install the NVIDIA Windows driver only (never a Linux driver inside WSL); `nvidia-smi` then works in WSL. lm-sensors, power-profiles-daemon and fan control do not work in WSL.
 
-## 5. ROG / shared workstation rules
+## 5. workstation / shared workstation rules
 
-Before any GPU job on a shared machine read `skills/gpu-job-on-shared-workstation`, `skills/rog-gpu-session` and `skills/rog-fan-control` (VRAM guard, thermals, stop-and-restore of resident services).
-The GPU watcher, VRAM-lease scheduler and fan/power governor live in `skills/gpu-watch` (branch `ChaosEngine/rog-gpu-watch`, pending merge): install with `bash skills/gpu-watch/scripts/install.sh`; full steps for Ubuntu/Debian/Mint, Fedora, Arch and openSUSE are in `skills/gpu-watch/INSTALL.md`. It needs only Python 3.8+, the NVIDIA driver (or nvidia-smi), lm-sensors and power-profiles-daemon; the ASUS `fans-during-jobs` helper is optional and installed by the owner with sudo.
+Before any GPU job on a shared machine read `skills/gpu-job-on-shared-workstation`, `skills/workstation-gpu-session` and `skills/workstation-fan-control` (VRAM guard, thermals, stop-and-restore of resident services).
+The GPU watcher, VRAM-lease scheduler and fan/power governor live in `skills/gpu-watch` (branch `ChaosEngine/gpu-watch`, pending merge): install with `bash skills/gpu-watch/scripts/install.sh`; full steps for Ubuntu/Debian/Mint, Fedora, Arch and openSUSE are in `skills/gpu-watch/INSTALL.md`. It needs only Python 3.8+, the NVIDIA driver (or nvidia-smi), lm-sensors and power-profiles-daemon; the ASUS `fans-during-jobs` helper is optional and installed by the owner with sudo.
 
 ## 6. Keeping pins current
 
@@ -86,12 +86,12 @@ The GPU watcher, VRAM-lease scheduler and fan/power governor live in `skills/gpu
 - Core Python lock: `uv pip compile pyproject.toml --extra test --extra media --python-version 3.12 -o requirements-lock.txt`.
 - A new import or tool in any script fails `tests/test_setup_selfcontained.py` until it is declared.
 
-## 7. Exporting portable skill bundles (Gemini & cross-host imports)
+## 7. Exporting portable skill bundles (cross-host imports)
 
 To package all active skills into MIME-safe, self-contained multi-file bundles under the 100-skill quota:
 
 ```bash
-python3 scripts/setup/export_gemini_skills.py --out <export-dir> --target gemini --zip --verify
+python3 scripts/setup/export_portable_skills.py --out <export-dir> --target portable --zip --verify
 ```
 
 This consolidates the modular skills into 17 bundles (<= 80 files each), deduplicates `skills/video-producer`, excludes the `ai-video-restore-relight` redirect stub, remaps non-allowlisted extensions (`.ts`/`.tsx`/`.mjs`/`.patch`/`.service`/extensionless), strips `__pycache__`, and bundles referenced `cards/`, `references/`, and `shared/` files with rewritten local links.
@@ -105,7 +105,7 @@ runs-on: ${{ (github.event_name != 'pull_request' || github.event.pull_request.h
 ```
 
 - When the repository variable `CHAOSCUT_RUNNER` is unset, jobs run on GitHub-hosted `ubuntu-latest`. Fork PRs always stay isolated on `ubuntu-latest`.
-- If hosted-runner spending limits block CI runs, the repository owner may set repository variable `CHAOSCUT_RUNNER` (for example `self-hosted` for a registered workstation runner such as `rog-chaoscut`) under **Settings -> Secrets and variables -> Actions -> Variables** to fail over to a self-hosted runner using isolated per-job venvs. Unsetting `CHAOSCUT_RUNNER` reverts immediately to `ubuntu-latest`.
+- If hosted-runner spending limits block CI runs, the repository owner may set repository variable `CHAOSCUT_RUNNER` (for example `self-hosted` for a registered workstation runner such as `workstation-chaoscut`) under **Settings -> Secrets and variables -> Actions -> Variables** to fail over to a self-hosted runner using isolated per-job venvs. Unsetting `CHAOSCUT_RUNNER` reverts immediately to `ubuntu-latest`.
 
 ## 9. Cleaning up models and caches
 

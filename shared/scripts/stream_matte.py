@@ -302,7 +302,7 @@ def stream_matte_frames(
     telemetry_report: Path | None = None,
 ) -> dict[str, Any]:
     """
-    Streaming Stage 3 matting worker (<= the house rog.vram ceiling):
+    Streaming Stage 3 matting worker (<= the house workstation.vram ceiling):
       Pass A: batched BiRefNet (`batch_size=4` on GPU) -> coarse mask PNGs on disk
       Unload: del model + gc.collect() + torch.cuda.empty_cache()
       Pass B: half-resolution ViTMatte-Small fp16 + full-HD edge-guided alpha upsample -> straight RGBA PNGs

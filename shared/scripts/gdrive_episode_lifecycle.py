@@ -679,7 +679,7 @@ TELEMETRY_ARTIFACT_SUFFIXES = (
 NON_SCRIPT_AGENT_DOC_STEMS = {
     "agents",
     "prompt",
-    "rog_implementation_prompt",
+    "workstation_implementation_prompt",
     "implementation_prompt",
     "claude",
     "gemini",

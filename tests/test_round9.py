@@ -71,7 +71,7 @@ class HouseLiteralsLeaveScripts(unittest.TestCase):
         for f in ("shared/scripts/03_render_and_qc_sheet.sh", "skills/broll-fair-use-sourcing/scripts/cut_broll.sh", "shared/scripts/trim_clean_broll_no_logos.py",
                   "skills/video-qa-gate/scripts/enc_test.sh"):
             self.assertIn("encode.final", rd(f), f)
-        for f in ("shared/scripts/rog_digital_twin_runner.py", "skills/voice-cleanup-loudness/scripts/dfn_denoise.py"):
+        for f in ("shared/scripts/digital_twin_runner.py", "skills/voice-cleanup-loudness/scripts/dfn_denoise.py"):
             self.assertIn("denoise.deepfilternet_atten_lim_db", rd(f), f)
         self.assertIn("picture.sharpen_last_vf", rd("shared/scripts/enhance_and_matte_presenter.py"))
         self.assertIn("cold_open.house_s", rd("skills/short-cold-open/templates/ColdOpen.tsx"))
@@ -126,16 +126,16 @@ class VramUnitsDefinedOnce(unittest.TestCase):
 
     def test_mib_values_are_derived_from_the_single_gb_key(self) -> None:
         v = house_standards.vram_limits()
-        self.assertEqual(v["peak_ceiling_gb"], house_standards.get("rog.vram.peak_ceiling_gb"))
+        self.assertEqual(v["peak_ceiling_gb"], house_standards.get("workstation.vram.peak_ceiling_gb"))
         self.assertEqual((v["peak_ceiling_gb"], v["gate_mib"], v["guard_mib"]), (4.8, 4768, 4740))
         hs = ROOT / "shared/scripts/house_standards.py"
         for name, want in (("peak_ceiling_gb", "4.8"), ("gate_mib", "4768"), ("guard_mib", "4740")):
             self.assertEqual(subprocess.check_output([sys.executable, str(hs), "vram", name], text=True).strip(), want)
-        stored = json.loads((ROOT / "shared/house-standards.json").read_text(encoding="utf-8"))["rog"]["vram"]
+        stored = json.loads((ROOT / "shared/house-standards.json").read_text(encoding="utf-8"))["workstation"]["vram"]
         self.assertNotIn("gate_mib", stored); self.assertNotIn("guard_mib", stored)   # derived, never stored
 
     def test_scripts_read_the_vram_limit_from_house(self) -> None:
-        import rog_digital_twin_runner as tw
+        import digital_twin_runner as tw
         self.assertEqual(tw.HARD_PEAK_VRAM_CEILING_GB, house_standards.vram_limits()["peak_ceiling_gb"])
         files = subprocess.check_output(["git", "ls-files", "*.py", "*.sh"], cwd=ROOT, text=True).split()
         for f in files:
@@ -177,7 +177,7 @@ class AnimeNoNeuralLipSyncO12(unittest.TestCase):
             self.assertIn(self.RULE, (ROOT / f).read_text(encoding="utf-8"), f)
 
     def test_pass2_ditto_liveportrait_marked_not_for_anime(self) -> None:
-        import rog_digital_twin_runner as tw
+        import digital_twin_runner as tw
         for mid in ("ditto-talkinghead-mediapipe", "liveportrait-mediapipe"):
             self.assertIn("Not for anime characters (owner 2026-12-12)", tw.APPROVED_MODELS[mid].notes, mid)
         for f in ("references/digital-twin-cinema-and-presets.md", "skills/omg-shorts/references/digital-twin-cinema-and-active-pill.md",

@@ -238,6 +238,25 @@ def subset(want, have):
     return want == have
 
 
+_PAREN_NOTE_RE = re.compile(r"^([^(]*)\(([^()]+)\)(.*)$")
+_SEMANTIC_VER_TOKEN_RE = re.compile(
+    r"(?:>=|<=|==|!=|~=|[><]|@[A-Za-z0-9_./-]+|[A-Za-z0-9_-]+\.[A-Za-z0-9_.-]+|\d+(?:\.[0-9A-Za-z_+-]+)*)"
+)
+
+
+def _version_note_only_change(bv, nv) -> bool:
+    """Return True only when two version strings share identical constraint/tail and every version/package token inside (...)."""
+    if not isinstance(bv, str) or not isinstance(nv, str):
+        return False
+    mb = _PAREN_NOTE_RE.match(bv)
+    mn = _PAREN_NOTE_RE.match(nv)
+    if not mb or not mn:
+        return False
+    if mb.group(1) != mn.group(1) or mb.group(3) != mn.group(3):
+        return False
+    return _SEMANTIC_VER_TOKEN_RE.findall(mb.group(2)) == _SEMANTIC_VER_TOKEN_RE.findall(mn.group(2))
+
+
 def changed_fields(base_sig, new_sig):
     """Pin fields whose existing (non-empty) base value differs or vanished in new."""
     out = []
@@ -255,6 +274,8 @@ def changed_fields(base_sig, new_sig):
                 elif nf != fv:
                     out.append(f"{k}[{fk}] {fv} -> {nf}")
         elif nv != bv:
+            if k == "version" and _version_note_only_change(bv, nv):
+                continue
             out.append(f"{k} {bv} -> {nv}")
     return out
 

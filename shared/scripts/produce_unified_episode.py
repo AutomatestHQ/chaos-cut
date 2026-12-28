@@ -545,7 +545,7 @@ def main(argv: list[str] | None = None) -> int:
     p_rp.add_argument("--birefnet-batch", type=int, default=4)
     p_rp.add_argument("--birefnet-stride", type=int, default=1)
     p_rp.add_argument("--comp", default="Short")
-    p_rp.add_argument("--skip-rog-preflight", action="store_true")
+    p_rp.add_argument("--skip-workstation-preflight", action="store_true")
     p_rp.add_argument("--allow-cpu-fallback", action="store_true", help="Allow CPU fallback for unit tests only")
     p_rp.add_argument("--dry-run", action="store_true")
     p_rp.add_argument("--retro-yaml", type=Path, default=None, help="Optional retro.yaml to validate via skills/video-retrospective")
@@ -669,7 +669,7 @@ def main(argv: list[str] | None = None) -> int:
                 birefnet_batch=args.birefnet_batch,
                 birefnet_stride=args.birefnet_stride,
                 comp_id=args.comp,
-                skip_rog_preflight=args.skip_rog_preflight,
+                skip_workstation_preflight=args.skip_workstation_preflight,
                 allow_cpu_fallback=args.allow_cpu_fallback,
                 dry_run=args.dry_run,
                 retro_yaml=args.retro_yaml,

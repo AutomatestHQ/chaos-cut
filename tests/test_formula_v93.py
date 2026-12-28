@@ -244,7 +244,7 @@ class TestUntaintedSubagentPrompt(unittest.TestCase):
         self.assertEqual(spec["mentioned_logos"], ["Hollow Knight", "Team Cherry"])
         p = spec["prompt"]
         for tok in (
-            "Google-Agent",
+            "ChaosCut-Agent",
             "commons.wikimedia.org/w/api.php",
             "PD-textlogo",
             "logo_dark_preview.png",

@@ -1,6 +1,6 @@
 # Screening summary: parts B and C (2026-12-12)
 
-14 arms on the three WhatsApp-take clips, 540x960, metrics from the ROG (metrics.json, metrics_pf.json). Score: sum of normalised metric/threshold ratios plus 5 per flash frame (lower is better); fails = number of gate failures over the 3 clips.
+14 arms on the three WhatsApp-take clips, 540x960, metrics from the GPU workstation (metrics.json, metrics_pf.json). Score: sum of normalised metric/threshold ratios plus 5 per flash frame (lower is better); fails = number of gate failures over the 3 clips.
 
 | Arm | Description | static box (fails, score) | per-frame box (fails, score) |
 | --- | --- | --- | --- |
@@ -19,4 +19,4 @@ Findings
 - Full resolution (1080x1920 ViTMatte) did not help on the WhatsApp take: A0 10.3, A1 11.4, A6 8.0 mean edge flicker.
 - Visible causes on that take, by eye on a light background: terraced semi-transparent fog in the room next to dark hair, lost dark hair, blocky notches in A0.
 - Fog clean-up cut the fog and the hair prior was rejected (see drive-original-2026-12-12.md). The owner rejected both blind-pack arms of the WhatsApp take ("they all look horrible"); the cause is the take's edge contrast, not the model.
-The source frames, scripts and metric files stay on the ROG; this page was re-created from them.
+The source frames, scripts and metric files stay on the GPU workstation; this page was re-created from them.

@@ -198,7 +198,7 @@ def route_beat(beat: Mapping[str, Any]) -> dict[str, Any]:
     if has_splat:
         engine = "gsplat-turntable"
         preflight_hooks.append("design_qc.py splat-qc")
-        notes.append("requires rog_gpu_job.sh VRAM lease")
+        notes.append("requires workstation_gpu_job.sh VRAM lease")
     elif beat_kind == "cad_cutaway":
         engine = "solidcraft-cadquery-manifold"
         preflight_hooks.append("design_qc.py mesh-glb-qc --profile cad_solid")

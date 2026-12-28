@@ -183,7 +183,7 @@ class TestUnifiedV3ZeroGlowFramingPodcastVoice(unittest.TestCase):
             self.assertEqual(probe.returncode, 0, msg=probe.stderr)
 
         pvi_txt = (REPO_ROOT / "shared/scripts/podcast_voice_isolator.py").read_text(encoding="utf-8")
-        twin_txt = (REPO_ROOT / "shared/scripts/rog_digital_twin_runner.py").read_text(encoding="utf-8")
+        twin_txt = (REPO_ROOT / "shared/scripts/digital_twin_runner.py").read_text(encoding="utf-8")
         self.assertIn("--atten-lim-db", pvi_txt)
         self.assertNotIn('"--atten-lim"', pvi_txt)
         # REVAMP: house DeepFilterNet3 = --pf -a 24 (measured); no 14 or 42 dB left.

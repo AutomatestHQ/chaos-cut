@@ -12,7 +12,7 @@ Validates:
   resume across Wi-Fi -> USB handoff, and non-destructive conflict-copy preservation.
 
 Pure stdlib, zero network imports, zero PII (CWE-798 clean).
-Works identically on ROG GPU and Cloud-VM CPU failover runtimes.
+Works identically on workstation GPU and Cloud-VM CPU failover runtimes.
 """
 from __future__ import annotations
 
@@ -30,7 +30,7 @@ if _SCRIPT_DIR not in sys.path:
 import house_standards  # noqa: E402
 
 ALLOWED_PATHS: frozenset[str] = frozenset({"usb", "lan"})
-ALLOWED_RUNTIME_PROFILES: frozenset[str] = frozenset({"rog_gpu", "cloud_vm_cpu"})
+ALLOWED_RUNTIME_PROFILES: frozenset[str] = frozenset({"workstation_gpu", "cloud_vm_cpu"})
 FORBIDDEN_CLOUD_SOURCES: frozenset[str] = frozenset(
     {"whatsapp", "telegram", "messenger", "instagram_dm", "cloud_recompressed"}
 )
@@ -118,7 +118,7 @@ def audit_mobile_studio_source(
     measured_lufs: float = TARGET_LUFS,
     measured_true_peak_dbtp: float = TARGET_TRUE_PEAK_DBTP,
     alimiter_level_disabled: bool = True,
-    runtime_profile: str = "rog_gpu",
+    runtime_profile: str = "workstation_gpu",
 ) -> StudioSourceVerdict:
     """Audit a mobile camera, voice-recorder, or mirrorless internal-audio ingest source."""
     violations: list[str] = []

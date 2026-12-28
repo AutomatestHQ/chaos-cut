@@ -20,7 +20,7 @@ Measured again with this package flow on a placeholder character (270x480, 240 f
 - **Per-line crates** are generated into `<repo>/.chaos-engine-state/anime-render/<name>/crate` (git-ignored state, rebuilt on demand).
 
 ## Environment
-`source skills/anime-character-package/scripts/fframes_env.sh` sets `RUSTUP_HOME`, `CARGO_HOME`, `CARGO_TARGET_DIR`, `LIBCLANG_PATH`, `BINDGEN_EXTRA_CLANG_ARGS` (gcc's include dir; without it bindgen cannot find stddef.h), `LIBRARY_PATH` and `LD_LIBRARY_PATH` (x264 build 163), and `RAYON_NUM_THREADS=7` (the shared workstation keeps one core free, house key rog.job_rules).
+`source skills/anime-character-package/scripts/fframes_env.sh` sets `RUSTUP_HOME`, `CARGO_HOME`, `CARGO_TARGET_DIR`, `LIBCLANG_PATH`, `BINDGEN_EXTRA_CLANG_ARGS` (gcc's include dir; without it bindgen cannot find stddef.h), `LIBRARY_PATH` and `LD_LIBRARY_PATH` (x264 build 163), and `RAYON_NUM_THREADS=7` (the shared workstation keeps one core free, house key workstation.job_rules).
 Why x264 163: the fframes libav links libx264 build 163; the OS ships build 164, so the matching library is built locally and found through `LD_LIBRARY_PATH`.
 
 ## The template and the per-line codegen

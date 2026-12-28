@@ -2,7 +2,7 @@
 
 Owner ask: update the shift-left version locks so pull request 258 can accept its updates, then merge when green.
 
-Runs were on the ROG through the GPU queue. Each ctranslate2 side used its own Python environment. tqdm stayed 4.70.1 during the speech check, so only ctranslate2 changed. The locked large-v3 model was the verified local copy. Raw log: `~/ai/pr258-ab/logs/asr_ab.log`.
+Runs were on the GPU workstation through the GPU queue. Each ctranslate2 side used its own Python environment. tqdm stayed 4.70.1 during the speech check, so only ctranslate2 changed. The locked large-v3 model was the verified local copy. Raw log: `~/ai/pr258-ab/logs/asr_ab.log`.
 
 | Entry | Old | New | Test | Result |
 |-|-|-|-|-|

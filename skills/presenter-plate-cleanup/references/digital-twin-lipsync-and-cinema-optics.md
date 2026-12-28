@@ -6,7 +6,7 @@
 
 Never diffuse an entire human body from a single still image for routine episodes on 6 GB VRAM (slow multi-hour renders and color/identity drift). Instead, record **8–12 reusable 10–15s base loops** (`neutral-front`, `explain-left`, `emphasis-nod`, `listening-loop`, `explain-right`, `emphasis-gesture`, `thoughtful-pause`, `closing-cta`), master them **once** through the 12-stage Formula v8.0 commercial-free AI restoration stack (no relight rig), and (MuseTalk is owner-override only: off until the owner decides) pre-compute `MuseTalk 1.5` (`MIT`) avatar latents on disk.
 
-### Four Sequential GPU-Unloading Passes (`rog_digital_twin_runner.py`)
+### Four Sequential GPU-Unloading Passes (`digital_twin_runner.py`)
 
 1. **Pass 1 — Voice Clone & Dry Viseme Stem (`0.0–3.5 GB` VRAM, exits on completion):**
    - Synthesize narration via `Chatterbox Nano` (`MIT`, CPU `0 GB` VRAM), `Chatterbox Turbo` (owner-override only: rejected by ear 2026-12-11), or `Qwen3-TTS` (`Apache-2.0`), then terminate the subprocess to free 100% VRAM.
@@ -23,7 +23,7 @@ Never diffuse an entire human body from a single still image for routine episode
 
 Stock `LivePortrait` (`src/utils/face_analysis_diy.py`) and `Ditto` (`avatar_registrar.py`) bundle `InsightFace` `buffalo_l` (`det_10g.onnx` + `2d106det.onnx`), which is restricted to non-commercial research. Replace it via `patch_ditto_liveportrait_mediapipe.sh` and `mediapipe_insightface_swap.py`:
 
-- Pins Google's `Apache-2.0` `face_landmarker.task` (`478` 3D landmarks) to `BaseOptions.Delegate.CPU` (`0 MB` GPU VRAM).
+- Pins the `Apache-2.0` MediaPipe `face_landmarker.task` (`478` 3D landmarks) to `BaseOptions.Delegate.CPU` (`0 MB` GPU VRAM).
 - Maps `478` landmarks deterministically to exact `106`-point `2d106det` (`0..32` jaw contour with chin `16 -> MP 152`, iris centers `38 -> MP 468` & `88 -> MP 473`, mouth corners `52 -> MP 61` & `61 -> MP 291`, nose tip `86 -> MP 1`) and `5`-point ArcFace keypoints with bilateral mirror equivariance.
 - Computes $SO(2)$ roll-canceling `2.2x` (`vy_ratio=-0.125`) similarity crop matrices (`M_o2c`, `M_c2o`) and raised-cosine + Gaussian jaw-feathered inverse paste-back (`feathered_jaw_paste_back`) with zero border seams.
 

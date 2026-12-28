@@ -84,7 +84,7 @@ Each helper adds one `qa.yaml` **inside its own skill folder** (new file, no sha
 | `ChaosEngine/anime-pkg-spec` → `anime-character-package` and `ambient-background-package` | `package_valid` (mechanical blocker: package validator), `no_text_in_fframes` (manual blocker), `background_loop_seamless` (mechanical major), `owner_approved_art` (manual blocker) | `anime`, `ambient_background` |
 | `ChaosEngine/english-dub-chain` → `english-dub-chain` | `chain_as_approved` (manual blocker: engine, reference, room tone, denoise), `perth_watermark` and `ai_disclosure` (dedupe with automatest-shorts), `pronunciation_listen` (manual major) | `english_dub_chain` |
 | transcription (ASR) branch → the ASR skill | `words_json_valid` (mechanical major), `onset_sync` (dedupe with word-captions-arabic-english) | `captions_arabic` or none |
-| `ChaosEngine/rog-gpu-watch` → `rog-gpu-watch` | `watch_log_clean` (manual major), dedupe with `gpu.guards` | `gpu` |
+| `ChaosEngine/gpu-watch` → `gpu-watch` | `watch_log_clean` (manual major), dedupe with `gpu.guards` | `gpu` |
 
 Rules for registering: never write a number (use a threshold key, adding the key to the house file first); give every manual item an evidence line; keep ids stable; set `none` with a reason only if the skill truly has nothing to check; run `--validate-all` and `python3 -m unittest tests.test_qa_checklist` before the push.
 

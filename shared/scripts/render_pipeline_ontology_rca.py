@@ -43,7 +43,7 @@ VALID_STAGES: Set[str] = {
     "publish-gate",
 }
 
-VALID_COMPUTE_PROFILES: Set[str] = {"rog-native-gpu", "cloud-vm-cpu"}
+VALID_COMPUTE_PROFILES: Set[str] = {"workstation-native-gpu", "cloud-vm-cpu"}
 
 _LOUD_CFG = house_standards.get("loudness")
 _STAGE_CFG = house_standards.get("framing.screen_center_1080x1920")
@@ -65,7 +65,7 @@ _TECH_TOKEN_RE = re.compile(
     r"|z=-?\d+(?:\.\d+)?"
     r"|[A-Za-z0-9_.-]+(?:_[A-Za-z0-9_.-]+)+"
     r"|(?:-?\d+(?:\.\d+)?)\s*(?:LUFS|dBTP|fps|ms|s|Hz)"
-    r"|rog-native-gpu|cloud-vm-cpu|17-point|143-check|PROV-O|SHACL|cut:[A-Za-z]+"
+    r"|workstation-native-gpu|cloud-vm-cpu|17-point|143-check|PROV-O|SHACL|cut:[A-Za-z]+"
     r")(?![A-Za-z0-9_])"
 )
 

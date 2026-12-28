@@ -44,7 +44,7 @@ def _load(name: str, rel: str):
     return mod
 
 
-rog_preflight = _load("rog_preflight", "shared/scripts/rog_preflight.py")
+workstation_preflight = _load("workstation_preflight", "shared/scripts/workstation_preflight.py")
 pvi = _load("podcast_voice_isolator", "shared/scripts/podcast_voice_isolator.py")
 caption_contrast = _load("caption_contrast", "skills/video-qa-gate/scripts/caption_contrast.py")
 text_alignment = _load("text_alignment", "skills/video-qa-gate/scripts/text_alignment.py")
@@ -73,12 +73,12 @@ def _write_pcm16_wav(path: Path, samples: np.ndarray, sr: int = 48000) -> None:
         wf.writeframes(pcm.tobytes())
 
 
-class TestW1RogPreflightAndCliGuards(unittest.TestCase):
+class TestW1WorkstationPreflightAndCliGuards(unittest.TestCase):
     """W1: Thermal/scheduler preflight & shared POSIX CLI path guard across sibling scripts."""
 
-    def test_rog_preflight_blocks_quiet_policy_without_override(self) -> None:
+    def test_workstation_preflight_blocks_quiet_policy_without_override(self) -> None:
         mock = {
-            "is_rog": True,
+            "is_workstation_host": True,
             "throttle_thermal_policy": 2,
             "power_profile": "power-saver",
             "gpuwatch_service_active": True,
@@ -87,13 +87,13 @@ class TestW1RogPreflightAndCliGuards(unittest.TestCase):
             "gpuwatch_doctor_ok": True,
             "gpusched_action": "run",
         }
-        r = rog_preflight.check_rog_preflight(mock=mock, which=lambda _: None)
+        r = workstation_preflight.check_workstation_preflight(mock=mock, which=lambda _: None)
         self.assertFalse(r["ok"])
         self.assertTrue(any("quiet thermal policy" in e for e in r["errors"]), r["errors"])
 
-    def test_rog_preflight_allows_active_omg_fans_and_never_switches_power_saver(self) -> None:
+    def test_workstation_preflight_allows_active_omg_fans_and_never_switches_power_saver(self) -> None:
         mock = {
-            "is_rog": True,
+            "is_workstation_host": True,
             "throttle_thermal_policy": 2,
             "power_profile": "power-saver",
             "gpuwatch_service_active": True,
@@ -102,13 +102,13 @@ class TestW1RogPreflightAndCliGuards(unittest.TestCase):
             "gpuwatch_doctor_ok": True,
             "gpusched_action": "run",
         }
-        r = rog_preflight.check_rog_preflight(mock=mock, which=lambda _: None)
+        r = workstation_preflight.check_workstation_preflight(mock=mock, which=lambda _: None)
         self.assertTrue(r["ok"], r)
-        src = (REPO_ROOT / "shared/scripts/rog_preflight.py").read_text(encoding="utf-8")
+        src = (REPO_ROOT / "shared/scripts/workstation_preflight.py").read_text(encoding="utf-8")
         self.assertNotIn("powerprofilesctl set performance", src)
         self.assertEqual(r["power_profile"], "power-saver")
 
-    def test_rog_preflight_non_rog_or_mock_sysfs(self) -> None:
+    def test_workstation_preflight_non_workstation_or_mock_sysfs(self) -> None:
         with tempfile.TemporaryDirectory() as td:
             sys_root = Path(td)
             p = sys_root / "sys/devices/platform/asus-nb-wmi/throttle_thermal_policy"
@@ -116,13 +116,13 @@ class TestW1RogPreflightAndCliGuards(unittest.TestCase):
             p.write_text("0\n", encoding="utf-8")
             dmi = sys_root / "sys/class/dmi/id/product_name"
             dmi.parent.mkdir(parents=True)
-            dmi.write_text("ROG Zephyrus G14 GA401QM\n", encoding="utf-8")
-            r = rog_preflight.check_rog_preflight(
+            dmi.write_text("Linux Laptop Workstation RTX3060\n", encoding="utf-8")
+            r = workstation_preflight.check_workstation_preflight(
                 sys_root=sys_root,
                 mock={"gpuwatch_service_active": True, "gpuwatch_doctor_ok": True, "gpusched_action": "run", "fans_during_jobs_active": False, "power_profile": "balanced"},
                 which=lambda _: None,
             )
-            self.assertTrue(r["is_rog"])
+            self.assertTrue(r["is_workstation_host"])
             self.assertEqual(r["throttle_thermal_policy"], 0)
             self.assertTrue(r["ok"], r)
 
@@ -136,7 +136,7 @@ class TestW1RogPreflightAndCliGuards(unittest.TestCase):
             "skills/voice-cleanup-loudness/scripts/voice_chain.sh",
             "skills/bgm-vocal-pocket-mix/scripts/bgm_vocal_pocket.sh",
             "skills/video-qa-gate/scripts/qa_gate.sh",
-            "skills/rog-fan-control/scripts/fanlog.sh",
+            "skills/workstation-fan-control/scripts/fanlog.sh",
         ]
         bad_args_by_script = {
             "fanlog.sh": ["--bogus"],

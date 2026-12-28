@@ -10,7 +10,7 @@ Unites:
   3. SHA-256-verified MCP media/SFX resource projection with mtime-on-byte-delta caching
      so Remotion/FFmpeg builds never re-render unchanged assets.
 
-Zero `/dev/fuse` dependency; identical behavior on ROG GPU and CPU-only Cloud-VM failover.
+Zero `/dev/fuse` dependency; identical behavior on workstation GPU and CPU-only Cloud-VM failover.
 """
 
 from __future__ import annotations

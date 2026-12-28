@@ -31,7 +31,7 @@ python3 skills/transcription/scripts/fetch_asr_models.py --verify          # re-
 - Proxy or mirror: `HF_ENDPOINT=https://mirror.example` changes the host only; revisions and hashes still apply. No token is needed for these public models.
 
 ## 4. The GPU watcher (optional but preferred)
-`transcribe.py` works without it (built-in check). With the watcher from `skills/rog-gpu-watch` installed, nothing to configure: the gate finds `skills/rog-gpu-watch/scripts/gate.py`. Elsewhere: `export VP_GPU_WATCH_CMD="python3 /path/to/gate.py"`. Contract: [references/gpu-gate-contract.md](references/gpu-gate-contract.md).
+`transcribe.py` works without it (built-in check). With the watcher from `skills/gpu-watch` installed, nothing to configure: the gate finds `skills/gpu-watch/scripts/gate.py`. Elsewhere: `export VP_GPU_WATCH_CMD="python3 /path/to/gate.py"`. Contract: [references/gpu-gate-contract.md](references/gpu-gate-contract.md).
 
 ## 5. Check the install (no model, no GPU needed)
 ```bash

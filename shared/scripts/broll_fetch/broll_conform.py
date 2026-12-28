@@ -877,9 +877,9 @@ def _run_neural_cc0_prepass(
     _verify_file_sha256(weights, _expected_pbrify_sha256())
 
     cpu_ok = _cpu_fallback_allowed(allow_cpu_fallback)
-    rog_job = _SCRIPTS_DIR / "rog_gpu_job.sh"
-    if not cpu_ok and not rog_job.is_file():
-        raise RuntimeError(f"neural-cc0 requires {rog_job} VRAM-guarded runner")
+    workstation_job = _SCRIPTS_DIR / "workstation_gpu_job.sh"
+    if not cpu_ok and not workstation_job.is_file():
+        raise RuntimeError(f"neural-cc0 requires {workstation_job} VRAM-guarded runner")
 
     if not _face_firewall_checked:
         check_presenter_face_firewall(

@@ -18,7 +18,7 @@ sys.path.insert(0, str(SK / "scripts"))
 sys.path.insert(0, str(ROOT / "shared/scripts"))
 _STATE = tempfile.mkdtemp(prefix="gpuwatch-test-state-")
 os.environ["GPUWATCH_STATE"] = _STATE   # never read a real watcher's state during tests
-# a fixed earlyoom config (the ROG's real one: -m 8,4 -s 70,40) so the RAM pause floor is the same on every machine
+# a fixed earlyoom config (the workstation's real one: -m 8,4 -s 70,40) so the RAM pause floor is the same on every machine
 _EO = Path(_STATE) / "earlyoom.default"
 _EO.write_text('EARLYOOM_ARGS="-r 60 -m 8,4 -s 70,40 --avoid (^|/)(init|systemd)$"\n')
 _OV = Path(_STATE) / "overrides.json"
@@ -51,7 +51,7 @@ def warm(smp, root, clk, n=2, busy_pct=10, cores=8):
     return s
 
 
-def fake_machine(d: Path, product="ROG Zephyrus G14 GA401QM_GA401QM", cpu_hwmon="k10temp", fans=True, gpu=True, ac="1", cpu_milli=55000, profile="quiet", rs="active"):
+def fake_machine(d: Path, product="Linux Laptop Workstation RTX3060", cpu_hwmon="k10temp", fans=True, gpu=True, ac="1", cpu_milli=55000, profile="quiet", rs="active"):
     def w(rel, txt):
         p = d / rel
         p.parent.mkdir(parents=True, exist_ok=True)
@@ -120,19 +120,19 @@ class Clock:
         self.t += s
 
 
-def rog_device(root, **kw):
+def workstation_device(root, **kw):
     caps = device.detect(str(root), which=which_factory("nvidia-smi", "powerprofilesctl"), run=smi_run(), nvml_ok=False, **kw)
     return device.resolve(device.select(caps, device.load_profiles()), caps)
 
 
 class ProfileDetection(unittest.TestCase):
-    def test_rog_g14_matches_its_profile_and_reads_house_limits(self):
+    def test_reference_laptop_matches_its_profile_and_reads_house_limits(self):
         with tempfile.TemporaryDirectory() as d:
-            dev = rog_device(fake_machine(Path(d)))
-        self.assertEqual(dev["profile"], "asus-rog-zephyrus-g14-ga401qm")
+            dev = workstation_device(fake_machine(Path(d)))
+        self.assertEqual(dev["profile"], "linux-laptop-rtx3060-6gb")
         v = house_standards.vram_limits()
         self.assertEqual((dev["vram"]["gate_mib"], dev["vram"]["guard_mib"], dev["vram"]["total_mib"]), (v["gate_mib"], v["guard_mib"], 6144))
-        self.assertEqual(dev["thermal"]["pause_c"], house_standards.get("rog.thermal.pause_c"))
+        self.assertEqual(dev["thermal"]["pause_c"], house_standards.get("workstation.thermal.pause_c"))
         self.assertEqual(dev["sensors"]["cpu"], [{"hwmon": "k10temp", "label": "Tctl"}])
         self.assertEqual(dev["power_control"]["kind"], "powerprofilesctl")
         self.assertEqual(dev["fan_control"]["kind"], "none")   # omg-fan not installed in the fake root
@@ -145,10 +145,10 @@ class ProfileDetection(unittest.TestCase):
             caps = device.detect(str(root), which=which_factory("nvidia-smi"), run=smi_run(name="RTX 4070", total=8188), nvml_ok=False)
             dev = device.resolve(device.select(caps, device.load_profiles()), caps)
         self.assertEqual(dev["profile"], "generic")
-        frac = house.get("rog.watch.generic_device.vram_reserve_frac")
+        frac = house.get("workstation.watch.generic_device.vram_reserve_frac")
         self.assertEqual(dev["vram"]["gate_mib"], int(8188 * (1 - frac)))
-        self.assertEqual(dev["vram"]["guard_mib"], dev["vram"]["gate_mib"] - house.get("rog.vram.guard_margin_mib"))
-        self.assertEqual(dev["thermal"]["abort_c"], house.get("rog.watch.generic_device.thermal.abort_c"))
+        self.assertEqual(dev["vram"]["guard_mib"], dev["vram"]["gate_mib"] - house.get("workstation.vram.guard_margin_mib"))
+        self.assertEqual(dev["thermal"]["abort_c"], house.get("workstation.watch.generic_device.thermal.abort_c"))
         self.assertEqual(dev["sensors"]["cpu"], [{"hwmon": "coretemp", "label": "Package id 0"}])
         self.assertEqual((dev["fan_control"]["kind"], dev["power_control"]["kind"]), ("none", "none"))
 
@@ -180,7 +180,7 @@ class ProbeStates(unittest.TestCase):
     def setUp(self):
         self.tmp = tempfile.TemporaryDirectory()
         self.root = fake_machine(Path(self.tmp.name))
-        self.dev = rog_device(self.root)
+        self.dev = workstation_device(self.root)
         self.clk = Clock()
 
     def tearDown(self):
@@ -200,10 +200,10 @@ class ProbeStates(unittest.TestCase):
         json.dumps(s)
 
     def test_hot(self):
-        s = self.sample(temp_c=house_standards.get("rog.thermal.pause_c") + 1)
+        s = self.sample(temp_c=house_standards.get("workstation.thermal.pause_c") + 1)
         self.assertEqual(s["thermal"]["band"], "hot")
         self.assertEqual(sched.decide(s, sched.Job("j", vram_mib=100, cpu=True), [])["action"], "queue")
-        s = self.sample(temp_c=house_standards.get("rog.thermal.abort_c"))
+        s = self.sample(temp_c=house_standards.get("workstation.thermal.abort_c"))
         self.assertEqual(sched.decide(s, sched.Job("j", vram_mib=100, cpu=True), [])["action"], "hold")
 
     def test_vram_full(self):
@@ -263,7 +263,7 @@ OK_SENSORS = ("cpu_util", "ram", "cpu_temp", "gpu_util", "gpu_temp", "nvme_temp"
 
 
 def snap_ok(used=300, util=0, hot=50, procs=None, load=10):
-    lim = house_standards.vram_limits(); th = house_standards.get("rog.thermal")
+    lim = house_standards.vram_limits(); th = house_standards.get("workstation.thermal")
     return {"ts": 0, "state": "ok", "gpu": {"state": "ok", "vram_used_mib": used, "vram_total_mib": 6144, "util_pct": util, "procs": procs or []},
             "cpu": {"load_pct": load, "load_avg_window_pct": load, "window_s": 30.0, "cores": 8}, "thermal": {"hottest_c": hot},
             "mem": {"ram_total_mib": 23437, "ram_avail_mib": 18000, "swap_free_mib": 5000},
@@ -302,7 +302,7 @@ class SchedulerDecisions(unittest.TestCase):
 
     def test_cpu_lane_cap(self):
         s = snap_ok(used=house_standards.vram_limits()["guard_mib"])
-        cap = house_standards.get("rog.thermal.workers_when_shared")
+        cap = house_standards.get("workstation.thermal.workers_when_shared")
         cpu = [{"id": str(i), "lane": "cpu", "vram_mib": 0, "pid": 1} for i in range(cap)]
         self.assertEqual(sched.decide(s, sched.Job("c", vram_mib=10, cpu=True), cpu, gpu_waited_s=999)["action"], "queue")
         self.assertEqual(sched.decide(s, sched.Job("c", gpu=False, cpu=True), [])["action"], "cpu")
@@ -356,7 +356,7 @@ class FakeCtl:
 
 class GovernorPolicy(unittest.TestCase):
     def gov(self, d, fan=None, power=None):
-        data = house.load(); data["rog"]["watch"]["governor_enabled"] = True   # the policy is tested enabled; the live ROG setting is off (owner 2026-12-13)
+        data = house.load(); data["workstation"]["watch"]["governor_enabled"] = True   # the policy is tested enabled; the live workstation setting is off (owner 2026-12-13)
         return control.Governor({"governor": True}, Path(d), fan=fan or FakeCtl(), power=power or FakeCtl("powerprofilesctl"), data=data)
 
     def test_hysteresis_and_restore(self):
@@ -400,10 +400,10 @@ class GovernorPolicy(unittest.TestCase):
 class WatcherLoop(unittest.TestCase):
     def test_tick_writes_atomic_snapshot_and_rotates_history(self):
         with tempfile.TemporaryDirectory() as d, tempfile.TemporaryDirectory() as m:
-            root = fake_machine(Path(m)); dev = rog_device(root)
+            root = fake_machine(Path(m)); dev = workstation_device(root)
             dev["fan_control"] = {"kind": "none"}; dev["power_control"] = {"kind": "none"}
             w = watcher.Watcher(dev, Path(d), sampler=probe.Sampler(dev, root=str(root), backend=FakeBackend(), clock=Clock()))
-            with mock.patch.object(house, "watch", side_effect=lambda k, data=None: 3 if k == "history_max_lines" else house.get("rog.watch." + k)):
+            with mock.patch.object(house, "watch", side_effect=lambda k, data=None: 3 if k == "history_max_lines" else house.get("workstation.watch." + k)):
                 for k in range(7):
                     write_stat(root, k + 1); s = w.tick()
             now = json.loads((Path(d) / "now.json").read_text())
@@ -459,14 +459,14 @@ class InstallerAndRepoWiring(unittest.TestCase):
             self.assertEqual(r.returncode, 75); self.assertIn("watcher_error", r.stdout)   # override honoured, failure = hold
 
     def test_cross_links_and_house_keys(self):
-        for f in ("skills/rog-gpu-session/SKILL.md", "skills/rog-fan-control/SKILL.md", "skills/gpu-job-on-shared-workstation/SKILL.md", "cards/aspects/thermal-gpu-session.md"):
+        for f in ("skills/workstation-gpu-session/SKILL.md", "skills/workstation-fan-control/SKILL.md", "skills/gpu-job-on-shared-workstation/SKILL.md", "cards/aspects/thermal-gpu-session.md"):
             self.assertIn("skills/gpu-watch", (ROOT / f).read_text(), f)
         for f in ("SKILL.md", "INSTALL.md", "references/policy.md", "references/interface.md", "profiles/README.md", "templates/gpuwatch.service"):
             self.assertTrue((SK / f).is_file(), f)
         srv = (SK / "templates/gpuwatch.service").read_text()
         self.assertNotIn("grok", srv.lower())
         for k in ("interval_s", "unknown_wait_s", "gpu_wait_s", "max_gpu_jobs", "fan", "power", "generic_device"):
-            self.assertIn(k, house.get("rog.watch"))
+            self.assertIn(k, house.get("workstation.watch"))
         self.assertNotIn(house.watch("api_port"), (8080, 18080))
         self.assertIn("performance", house.watch("power.never_auto"))
 
@@ -489,7 +489,7 @@ class ContractGate(unittest.TestCase):
         self.assertEqual((rc, out["decision"]), (0, "run"))
         rc, out, _ = self.run_gate(snap_ok(used=house_standards.vram_limits()["guard_mib"] - 100))
         self.assertEqual((rc, out["decision"]), (75, "hold")); self.assertIn("VRAM", out["reason"]); self.assertGreater(out["retry_after_s"], 0)
-        rc, out, _ = self.run_gate(snap_ok(hot=house_standards.get("rog.thermal.pause_c")))
+        rc, out, _ = self.run_gate(snap_ok(hot=house_standards.get("workstation.thermal.pause_c")))
         self.assertEqual((rc, out["decision"]), (75, "hold"))
         unk = dict(snap_ok(), gpu={"state": "unknown", "reason": "nvidia-smi exit 9"})
         rc, out, _ = self.run_gate(unk)

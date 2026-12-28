@@ -53,9 +53,9 @@ Face box: `--face-boxes FILE.json` (one [x,y,w,h] fraction per frame from YuNet,
 `render_short.sh` takes the first presenter shot's `alpha` and `src` from the storyboard unless you export them. In the short profile a missing input is a FAIL, never a skip. A render without a matte (the zero-ML fast path) has nothing to flicker and does not run it.
 
 ## GPU, VRAM and the gate (Course Producer re-review P2)
-- Matting is a GPU job: peak about 2.4 GB VRAM when run the house way (BiRefNet pass, unload, then the ViTMatte-small pass: ONE model at a time, batch 1, fp16; `stream_matte.py --dry-run` reports the estimate), far under the house `rog.vram` guard (`python3 shared/scripts/house_standards.py vram guard_mib`).
+- Matting is a GPU job: peak about 2.4 GB VRAM when run the house way (BiRefNet pass, unload, then the ViTMatte-small pass: ONE model at a time, batch 1, fp16; `stream_matte.py --dry-run` reports the estimate), far under the house `workstation.vram` guard (`python3 shared/scripts/house_standards.py vram guard_mib`).
 - Size `--vram` under the guard limit and unleased available VRAM; `gpusched` and `gpu_gate.sh` fail fast with exit `2` on oversized requests (showing requested vs available MiB) instead of queueing indefinitely.
-- Start it through the gpu-watch gate (`skills/gpu-watch/scripts/gpu_gate.sh run` or `shared/scripts/rog_gpu_job.sh run --device cuda`): strict FIFO queue, VRAM and temperature checks, never beside another GPU job.
+- Start it through the gpu-watch gate (`skills/gpu-watch/scripts/gpu_gate.sh run` or `shared/scripts/workstation_gpu_job.sh run --device cuda`): strict FIFO queue, VRAM and temperature checks, never beside another GPU job.
 - `stream_matte.py --device auto` means CUDA only and refuses without a GPU; the CPU needs an explicit `--device cpu`. Models load at the revisions pinned in `docs/setup/models.lock.json`.
 
 ## Edge-band flicker cleanup (`matte_edge_cleanup.py`)

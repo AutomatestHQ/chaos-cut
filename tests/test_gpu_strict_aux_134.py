@@ -22,7 +22,7 @@ if str(SCRIPTS_DIR) not in sys.path:
     sys.path.insert(0, str(SCRIPTS_DIR))
 
 import enhance_and_matte_presenter as emp  # noqa: E402
-import rog_digital_twin_runner as twin  # noqa: E402
+import digital_twin_runner as twin  # noqa: E402
 import stream_matte as sm  # noqa: E402
 import sys as _sys
 if str(Path(__file__).resolve().parent) not in _sys.path:
@@ -55,8 +55,8 @@ def _strict_env(fake_bin: str) -> dict[str, str]:
 
 
 class TestGpuStrictAux134(unittest.TestCase):
-    def test_rog_example_render_syntax_house_crf_and_strict_swangle_guard(self) -> None:
-        script = REPO_ROOT / "skills/motion-title-openers/scripts/rog_example_render.sh"
+    def test_workstation_example_render_syntax_house_crf_and_strict_swangle_guard(self) -> None:
+        script = REPO_ROOT / "skills/motion-title-openers/scripts/workstation_example_render.sh"
         res_syn = subprocess.run(["bash", "-n", str(script)], capture_output=True, text=True)
         self.assertEqual(res_syn.returncode, 0, res_syn.stderr)
 
@@ -198,7 +198,7 @@ class TestGpuStrictAux134(unittest.TestCase):
                 self.assertIn("h264_nvenc", enc_strict)
                 self.assertIn("-hwaccel", hs.hwaccel_decode_args())
 
-    def test_rog_digital_twin_runner_pass3_uses_ffv1_mkv(self) -> None:
+    def test_digital_twin_runner_pass3_uses_ffv1_mkv(self) -> None:
         with tempfile.TemporaryDirectory() as td:
             tpath = Path(td)
             code, plan = twin.build_run_twin_plan(

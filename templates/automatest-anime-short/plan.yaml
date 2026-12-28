@@ -43,10 +43,10 @@ skills_used:
   - remotion-vertical-short
   - asset-licences-log
   - ai-generated-asset-provenance
-  - rog-gpu-session
-  - rog-gpu-watch
+  - workstation-gpu-session
+  - gpu-watch
   - gpu-job-on-shared-workstation
-  - rog-fan-control
+  - workstation-fan-control
   - publish-metadata-preflight
   - video-delivery-drive-and-publish
   - external-review-triage
@@ -133,9 +133,9 @@ audio:
   loudness: {}
 
 gpu:
-  session: rog-gpu-session               # every GPU step goes through the session skill
-  fan: render                            # rog-fan-control render preset
-  watcher: FILL rog-gpu-watch | none     # TODO-link until the watcher skill merges
+  session: workstation-gpu-session               # every GPU step goes through the session skill
+  fan: render                            # workstation-fan-control render preset
+  watcher: FILL gpu-watch | none     # TODO-link until the watcher skill merges
   llama_coder: "off"                       # stopped and not restarted after GPU jobs
 
 qa:

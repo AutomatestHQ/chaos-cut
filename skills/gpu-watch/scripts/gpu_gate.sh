@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Shell face of the one GPU gate and the job queue, for wrappers such as rog_gpu_job.sh and rog-gpu-session.
+# Shell face of the one GPU gate and the job queue, for wrappers such as workstation_gpu_job.sh and workstation-gpu-session.
 #   bash gpu_gate.sh run --name NAME --vram MiB [--mem MiB] [--device cuda|cpu] [--cpu-ok] -- CMD ARGS...
 #       queue the job (strict FIFO, gpu queue for cuda, cpu queue for cpu), wait for its turn, run CMD, exit with its exit code.
 #       75 = not granted in time or held (retry later), 3 = no GPU and no --cpu-ok. With $VP_GPU_WATCH_CMD set (a custom gate command)

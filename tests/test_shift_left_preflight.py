@@ -99,10 +99,10 @@ class TestShiftLeftPreflight(unittest.TestCase):
                  mock.patch.object(edr.shutil, "which", return_value="/usr/bin/gpusched"):
                 with mock.patch.dict(os.environ, {"GPUSCHED_ACQUIRE_TIMEOUT_S": "not-an-int"}, clear=False):
                     with self.assertRaises(ValueError):
-                        edr.run_episode_pack(pack, root / "w1", episode_slug="t", raw_take=raw, lock_path=lock, dry_run=False, skip_rog_preflight=True)
+                        edr.run_episode_pack(pack, root / "w1", episode_slug="t", raw_take=raw, lock_path=lock, dry_run=False, skip_workstation_preflight=True)
                 with mock.patch.dict(os.environ, {"GPUSCHED_ACQUIRE_TIMEOUT_S": "0"}, clear=False):
                     with self.assertRaises(ValueError):
-                        edr.run_episode_pack(pack, root / "w2", episode_slug="t", raw_take=raw, lock_path=lock, dry_run=False, skip_rog_preflight=True)
+                        edr.run_episode_pack(pack, root / "w2", episode_slug="t", raw_take=raw, lock_path=lock, dry_run=False, skip_workstation_preflight=True)
 
                 def _fake_run(cmd, **kw):
                     if cmd[0] == "systemctl":
@@ -112,7 +112,7 @@ class TestShiftLeftPreflight(unittest.TestCase):
                 with mock.patch.dict(os.environ, {"GPUSCHED_ACQUIRE_TIMEOUT_S": "7"}, clear=False), \
                      mock.patch.object(edr.subprocess, "run", side_effect=_fake_run):
                     with self.assertRaisesRegex(RuntimeError, "refusing to run unleased"):
-                        edr.run_episode_pack(pack, root / "w3", episode_slug="t", raw_take=raw, lock_path=lock, dry_run=False, skip_rog_preflight=True)
+                        edr.run_episode_pack(pack, root / "w3", episode_slug="t", raw_take=raw, lock_path=lock, dry_run=False, skip_workstation_preflight=True)
 
     def test_release_gpusched_lease_raises_on_clean_exit_and_never_masks_active_exc(self) -> None:
         import contextlib
@@ -180,7 +180,7 @@ class TestShiftLeftPreflight(unittest.TestCase):
                         with self.assertRaisesRegex(RuntimeError, "refusing to run unleased"):
                             edr.run_episode_pack(
                                 pack, root / "w_bad", episode_slug="t", raw_take=raw,
-                                lock_path=lock, dry_run=False, skip_rog_preflight=True,
+                                lock_path=lock, dry_run=False, skip_workstation_preflight=True,
                             )
 
                 # systemctl probe OSError must log structured warning (never silent swallow) and not crash non-systemd host
@@ -192,7 +192,7 @@ class TestShiftLeftPreflight(unittest.TestCase):
                      contextlib.redirect_stderr(stderr_buf):
                     res = edr.run_episode_pack(
                         pack, root / "w_nosys", episode_slug="t", raw_take=raw,
-                        lock_path=lock, dry_run=False, skip_rog_preflight=True,
+                        lock_path=lock, dry_run=False, skip_workstation_preflight=True,
                     )
                 self.assertTrue(res["ok"])
                 self.assertIn("gpuwatch_probe_failed", stderr_buf.getvalue())
@@ -204,7 +204,7 @@ class TestShiftLeftPreflight(unittest.TestCase):
                      contextlib.redirect_stderr(stderr_rc1):
                     res2 = edr.run_episode_pack(
                         pack, root / "w_rc1", episode_slug="t", raw_take=raw,
-                        lock_path=lock, dry_run=False, skip_rog_preflight=True,
+                        lock_path=lock, dry_run=False, skip_workstation_preflight=True,
                     )
                 self.assertTrue(res2["ok"])
                 self.assertIn("gpuwatch_probe_error", stderr_rc1.getvalue())

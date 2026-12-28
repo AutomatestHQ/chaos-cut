@@ -118,8 +118,8 @@ class ProducerReReview(unittest.TestCase):
     """the course producer's re-review of b7dd72b: #3 run-twin, #4 Turbo/MuseTalk mentions, #5 (O5) VRAM-aware ASR pick, #7 relight wording, #10, P2."""
 
     def test_run_twin_pass_names_match_the_real_passes_and_use_house_encode(self):
-        sys.path.insert(0, str(ROOT / "shared/scripts")); import rog_digital_twin_runner as tw
-        src = rd("shared/scripts/rog_digital_twin_runner.py")
+        sys.path.insert(0, str(ROOT / "shared/scripts")); import digital_twin_runner as tw
+        src = rd("shared/scripts/digital_twin_runner.py")
         for stale in ("Real-ESRGAN 38%", "CAS (0.40)", "CRF 13", '"-crf", "18"', '"-ar", "48000"'):
             self.assertNotIn(stale, src)
         with tempfile.TemporaryDirectory() as d:
@@ -133,7 +133,7 @@ class ProducerReReview(unittest.TestCase):
 
     def test_bake_plates_musetalk_latents_need_owner_override_on_the_cli(self):
         with tempfile.TemporaryDirectory() as d:
-            base = [sys.executable, str(ROOT / "shared/scripts/rog_digital_twin_runner.py"), "bake-plates", "--raw-dir", d, "--out-dir", d + "/o", "--dry-run", "--include-musetalk-latents"]
+            base = [sys.executable, str(ROOT / "shared/scripts/digital_twin_runner.py"), "bake-plates", "--raw-dir", d, "--out-dir", d + "/o", "--dry-run", "--include-musetalk-latents"]
             r = subprocess.run(base, capture_output=True, text=True); self.assertEqual(r.returncode, 2, r.stdout + r.stderr); self.assertIn("not live", r.stdout)
             r = subprocess.run(base + ["--owner-override"], capture_output=True, text=True); self.assertNotEqual(r.returncode, 2, r.stdout + r.stderr)
 
@@ -162,7 +162,7 @@ class ProducerReReview(unittest.TestCase):
         orig = ap.vram_mib
         try:
             ap.vram_mib = lambda: (100, 6144)
-            import test_round10_producer as om   # fake clock: the scheduler waits rog.watch.gpu_wait_s before the CPU lane
+            import test_round10_producer as om   # fake clock: the scheduler waits workstation.watch.gpu_wait_s before the CPU lane
             self.assertEqual(om.pick_fast(cuda=True)[0]["device"], "cpu")
         finally:
             ap.vram_mib = orig

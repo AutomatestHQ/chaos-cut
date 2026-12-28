@@ -40,7 +40,7 @@ def classify_abort_hint(blocking_fails: list[dict[str, str]]) -> tuple[str | Non
         if VRAM_THERMAL_RE.search(blob):
             return (
                 "vram_or_thermal",
-                "Wait for GPU/thermal recovery, serialize via `gpusched run`, and re-run `python3 shared/scripts/rog_preflight.py` before retrying.",
+                "Wait for GPU/thermal recovery, serialize via `gpusched run`, and re-run `python3 shared/scripts/workstation_preflight.py` before retrying.",
             )
     return (None, None)
 

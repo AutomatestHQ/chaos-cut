@@ -40,7 +40,7 @@ One portable repo for all of the owner's video work. Quality comes from the repo
 | Restore, denoise, grade, matte or frame presenter footage | `skills/presenter/presenter-plate-cleanup` | `skills/presenter/presenter-matting`, `skills/presenter/presenter-framing-vertical` |
 | B-roll from games or videos | `cards/aspects/broll-licensing.md` | `skills/pipeline/broll-fair-use-sourcing`, `skills/governance/asset-licences-log` |
 | Build or render the Remotion composition | `skills/pipeline/remotion-vertical-short` | `skills/pipeline/short-cold-open`, `skills/pipeline/short-ending-freeze`, `skills/pipeline/end-card-stinger` |
-| A GPU job on the ROG (TTS, ASR, upscale, render) | `skills/hardware/rog-gpu-session` | `skills/hardware/gpu-job-on-shared-workstation`, `skills/hardware/rog-fan-control`, TODO-link `skills/hardware/rog-gpu-watch` |
+| A GPU job on the GPU workstation (TTS, ASR, upscale, render) | `skills/hardware/workstation-gpu-session` | `skills/hardware/gpu-job-on-shared-workstation`, `skills/hardware/workstation-fan-control`, TODO-link `skills/hardware/gpu-watch` |
 | Check a render before showing it | `skills/qa/video-qa-gate` | `cards/aspects/qa-gate.md` |
 | Outside review notes on a render | `skills/qa/external-review-triage` | |
 | Hand the finished video to the owner | `skills/delivery/video-delivery-drive-and-publish` | `skills/delivery/publish-metadata-preflight` (publishing needs the owner's yes) |
@@ -64,7 +64,7 @@ flowchart LR
   DELIVER --> YES{{"owner's explicit yes?"}}
   YES -- yes --> PUB["publish (owner-approved only)"]
   YES -- no --> HOLD["hold: nothing is published"]
-  HW["HARDWARE: rog-gpu-session, rog-fan-control, gpu-job-on-shared-workstation, rog-gpu-watch (TODO-link)"] -.-> VOICE
+  HW["HARDWARE: workstation-gpu-session, workstation-fan-control, gpu-job-on-shared-workstation, gpu-watch (TODO-link)"] -.-> VOICE
   HW -.-> AROLL
   HW -.-> RENDER
   GOV["GOVERNANCE: ai-generated-asset-provenance, asset-licences-log, ChaosEngine delete guard"] -.-> QA
@@ -155,9 +155,9 @@ graph LR
   ENTRY --> qa_g
   subgraph hardware_g["hardware"]
     gpu_job_on_shared_workstation["gpu-job-on-shared-workstation"]
-    rog_fan_control["rog-fan-control"]
-    rog_gpu_session["rog-gpu-session"]
-    rog_gpu_watch["rog-gpu-watch (pending)"]:::pending
+    workstation_fan_control["workstation-fan-control"]
+    workstation_gpu_session["workstation-gpu-session"]
+    gpu_watch["gpu-watch (pending)"]:::pending
   end
   ENTRY --> hardware_g
   subgraph brands_g["brands"]
@@ -187,7 +187,7 @@ graph LR
 - Fair-use B-roll only (length: `cards/aspects/broll-licensing.md`); music and SFX royalty-free or self-synthesised.
 - Anime and cartoon characters: no neural lip-sync, drawn mouth shapes at 60 fps, never in retro videos; fframes renders characters and backgrounds, never text.
 - Pixel sprite: pixel companion is required in every retro video; for Automatest and other projects a pixel sprite of that video's presenter is optional. Motion is real movement or a clean pop in, hold and pop out; a two-frame loop is banned.
-- GPU work on the ROG goes through the session and fan skills; llama-coder stays off.
+- GPU work on the GPU workstation goes through the session and fan skills; llama-coder stays off.
 - Shared invariants: `references/house/standard-way-of-working.md`. Owners: Shorts Director (retro), Course Producer (Automatest, anime rig, voice clone, dub), Orchestrator (dub, voice and avatar lessons; merges).
 
 ## 6. All skills by category (generated from the manifest; do not edit by hand)
@@ -207,7 +207,7 @@ graph LR
 | `short-ending-freeze` | Freeze or fade on the last clean frame before the presenter looks away | ending; look-down; freeze frame | generic | `skills/pipeline/short-ending-freeze` |
 | `shorts-producer` | Shared 9:16 Short engine: timeline phases, retention arc, QC list | any vertical Short or TikTok; beat plan; retention arc | generic | `skills/pipeline/shorts-producer` |
 | `shorts-retention-editing` (stub, rules in a card) | Retention editing rules for a Short (stub; rules live in the retention card) | first cut; change cadence; loop; YouTube rules | generic | `skills/pipeline/shorts-retention-editing` |
-| `video-producer` | Legacy 3-mode router and ROG engine notes; superseded by the root entry and the media cards | old name video-producer; 3-mode router; digital twin plan; restoration engine notes | generic | `skills/pipeline/video-producer` |
+| `video-producer` | Legacy 3-mode router and workstation engine notes; superseded by the root entry and the media cards | old name video-producer; 3-mode router; digital twin plan; restoration engine notes | generic | `skills/pipeline/video-producer` |
 
 ### audio: Voice cleanup, music, SFX, mix and loudness mastering
 
@@ -230,7 +230,7 @@ graph LR
 | `tts-english-clone-english-recipe` | English narration in the owner's cloned voice with the English-clone TTS; benchmark anchor | English-clone; English narration recipe | generic | `skills/voice/tts-english-clone-english-recipe` |
 | `tts-voice-clone-ab-tuning` | Clone or improve a real person's voice with local TTS, blind A/B per variable; holds the approved English chain notes | clone voice; Chatterbox; LoRA; English voice | generic | `skills/voice/tts-voice-clone-ab-tuning` |
 | `voice-clone-lora-training` | Fine-tune a local TTS into a single-speaker LoRA on a 6 GB GPU | LoRA voice training; Qwen3-TTS | generic | `skills/voice/voice-clone-lora-training` |
-| `english-dub-chain` (PENDING, branch `ChaosEngine/english-dub-chain`) | Approved English voice chain: Chatterbox Nano clone, room tone, DFN3, loudness, on the ROG GPU | English voice; English dub; Automatest voice | automatest | TODO-link: shared/scripts/english_dub_chain/ and skills/tts-voice-clone-ab-tuning/references/english-dub-chain.md |
+| `english-dub-chain` (PENDING, branch `ChaosEngine/english-dub-chain`) | Approved English voice chain: Chatterbox Nano clone, room tone, DFN3, loudness, on the GPU workstation GPU | English voice; English dub; Automatest voice | automatest | TODO-link: shared/scripts/english_dub_chain/ and skills/tts-voice-clone-ab-tuning/references/english-dub-chain.md |
 
 ### captions: Word-synced captions, ASR drafts, text layout
 
@@ -286,14 +286,14 @@ graph LR
 | `video-qa-gate` | QA pack and mechanical gate before showing or delivering any render | before showing a render; QA; gate; contact sheet | generic | `skills/qa/video-qa-gate` |
 | `text-alignment-gate` (PENDING, branch `ChaosEngine/text-align`) | Alignment and symmetry gate for captions and text cards, plus shared layout module | caption alignment; text card; symmetry; baseline | generic | TODO-link: shared/scripts/text_layout.py; skills/video-qa-gate/scripts/text_alignment.py; references/house/text-alignment-symmetry.md |
 
-### hardware: ROG GPU, thermal and fan management
+### hardware: workstation GPU, thermal and fan management
 
 | Skill | One-line purpose | Use when | Brands | Target path |
 | --- | --- | --- | --- | --- |
 | `gpu-job-on-shared-workstation` | VRAM gate, one model at a time, thermal watch, rollback for jobs on a shared GPU | VRAM guard; shared workstation; ROLLBACK | generic | `skills/hardware/gpu-job-on-shared-workstation` |
-| `rog-fan-control` (stub, rules in a card) | Render fan curve and Balanced-profile handling on the ROG (stub; card holds rules) | fans; thermals; heavy render | generic | `skills/hardware/rog-fan-control` |
-| `rog-gpu-session` | One GPU job on the ROG next to llama-coder: gate, run, restore, log | GPU job on ROG; TTS; ASR; upscale | generic | `skills/hardware/rog-gpu-session` |
-| `rog-gpu-watch` (PENDING, branch `ChaosEngine/rog-gpu-watch`) | GPU and thermal watcher and scheduler on the ROG: GPU first, CPU as a parallel lane, fans and power mode | schedule GPU jobs; thermal watch; CPU lane | generic | TODO-link: skills/rog-gpu-watch/SKILL.md |
+| `workstation-fan-control` (stub, rules in a card) | Render fan curve and Balanced-profile handling on the GPU workstation (stub; card holds rules) | fans; thermals; heavy render | generic | `skills/hardware/workstation-fan-control` |
+| `workstation-gpu-session` | One GPU job on the GPU workstation next to llama-coder: gate, run, restore, log | GPU job on workstation; TTS; ASR; upscale | generic | `skills/hardware/workstation-gpu-session` |
+| `gpu-watch` (PENDING, branch `ChaosEngine/gpu-watch`) | GPU and thermal watcher and scheduler on the GPU workstation: GPU first, CPU as a parallel lane, fans and power mode | schedule GPU jobs; thermal watch; CPU lane | generic | TODO-link: skills/gpu-watch/SKILL.md |
 
 ### brands: Brand playbooks and brand kits (retro, Automatest)
 

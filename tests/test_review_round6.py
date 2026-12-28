@@ -93,8 +93,8 @@ class Round6(unittest.TestCase):
         self.assertLess(src.index("dfn_denoise.py"), src.index("MASTER = "))
 
     def test_twin_runner_not_live_modes_need_owner_override_and_dfn_is_not_in_place(self) -> None:
-        import sys; sys.path.insert(0, str(ROOT / "shared/scripts")); import rog_digital_twin_runner as tw
-        src = (ROOT / "shared/scripts/rog_digital_twin_runner.py").read_text(encoding="utf-8")
+        import sys; sys.path.insert(0, str(ROOT / "shared/scripts")); import digital_twin_runner as tw
+        src = (ROOT / "shared/scripts/digital_twin_runner.py").read_text(encoding="utf-8")
         for stale in ("highPassBlendWeight", "residualClamp", "85-15"):
             self.assertNotIn(stale, src)
         with tempfile.TemporaryDirectory() as d:

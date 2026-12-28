@@ -5,7 +5,7 @@ Defaults kept: temperature 0.8, top_k 1000, top_p 0.95, repetition 1.2, norm_lou
 Perth watermark stays ON (do not strip)."""
 import argparse, os, re, sys, json, time
 ROOT = os.path.dirname(os.path.abspath(__file__))
-INSTALL = os.environ.get("ENDUB_ROOT") or ROOT   # venvs, models and ref/ live here (default: this folder, the ROG layout)
+INSTALL = os.environ.get("ENDUB_ROOT") or ROOT   # venvs, models and ref/ live here (default: this folder, the GPU workstation layout)
 os.environ.setdefault("HF_HOME", os.path.join(INSTALL, "models", "hf"))
 import numpy as np, soundfile as sf, torch
 PIN = "71ccd1d0081b430592cea481f4307e764e07bc64"

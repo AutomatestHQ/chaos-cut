@@ -15,7 +15,7 @@ import zlib
 
 import numpy as np
 
-from rog_digital_twin_runner import HARD_PEAK_VRAM_CEILING_GB, audit_model_list
+from digital_twin_runner import HARD_PEAK_VRAM_CEILING_GB, audit_model_list
 
 
 # Clean-room, trademark-free spectral print-look presets (0 MiB GPU VRAM; CPU NumPy only).

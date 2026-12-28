@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 # SPDX-License-Identifier: Apache-2.0
 """Tests for skills/earshot-sfx: WAV checks (synthetic files), licence rows, the pinned install and the skill wiring.
-No earshot install and no network are needed (CI has neither); the real-render proof is the ROG smoke test."""
+No earshot install and no network are needed (CI has neither); the real-render proof is the GPU workstation smoke test."""
 from __future__ import annotations
 
 import importlib.util

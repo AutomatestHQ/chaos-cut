@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 # SPDX-License-Identifier: Apache-2.0
 """motion-title-openers and no-source-documentary-broll: the lint, the frame checks, the licence rules and the camera maths.
-Synthetic inputs only: no network, no ffmpeg, no render (the ROG render proof is recorded in research/motion-gen-2026-12-12/RESEARCH.md)."""
+Synthetic inputs only: no network, no ffmpeg, no render (the GPU workstation render proof is recorded in research/motion-gen-2026-12-12/RESEARCH.md)."""
 from __future__ import annotations
 
 import importlib.util

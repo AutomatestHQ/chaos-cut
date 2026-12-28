@@ -19,7 +19,7 @@ Inputs: the **conformed** A-roll (`aroll_edit.mp4` from `aroll-edit-conform/scri
 Outputs: `aroll_studio.mp4` (presenter composited over the background) and optionally `aroll_matte.mp4` (gray alpha) for later use in Remotion.
 
 ## Licence rule (read first)
-The repo's licence audit (`shared/scripts/rog_digital_twin_runner.py audit-licenses`) **blocks RobustVideoMatting (RVM, GPL-3.0)**. The default route is therefore the repo's approved matting stack:
+The repo's licence audit (`shared/scripts/digital_twin_runner.py audit-licenses`) **blocks RobustVideoMatting (RVM, GPL-3.0)**. The default route is therefore the repo's approved matting stack:
 **BEN2 Base (`MIT`) or BiRefNet (`MIT`) + ViTMatte Small (`Apache-2.0`)**, with `7px` foreground RGB decontamination. RVM is **blocked by owner decision (2026-12-11)** (see the end of this page).
 
 ## Choose the path first

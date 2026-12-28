@@ -2,7 +2,7 @@
 - Two queues, chosen by the job's declared device: "gpu" (holds a GPU slot and VRAM budget) and "cpu". Strict FIFO inside each queue; a
   head job held by the protection gates blocks only its own queue.
 - State is queue.json (under the same flock as leases.json), so it survives a watcher or machine restart. Finished jobs keep their exit
-  code and reason (rog.watch.queue.result_keep most recent).
+  code and reason (workstation.watch.queue.result_keep most recent).
 - Every job runs in its own worker: a systemd --user transient unit (cgroup, optional MemoryMax) when systemd-run works, else a detached
   session. A worker owns one job and one process group; one job failing, crashing or being OOM-killed is recorded (exit code, reason)
   and nothing else is touched: no other job is paused, cancelled or re-queued because of it.
@@ -101,8 +101,8 @@ class QueueStore:
             d["seq"] += 1
             vram_est = (int(vram_mib) if vram_mib and int(vram_mib) > 0 else DEFAULT_GPU_VRAM_MIB) if device == "gpu" else 0
             job = {"id": uuid.uuid4().hex[:12], "seq": d["seq"], "name": name, "device": device, "argv": list(argv), "cwd": cwd or os.getcwd(), "env": keep,
-                   "vram_mib": vram_est, "mem_mib": int(mem_mib or house.get("rog.watch.protect.admission.default_job_mem_mib", data=data)),
-                   "mem_declared": mem_mib is not None, "threads": int(threads or house.get("rog.watch.protect.admission.default_job_threads", data=data)),
+                   "vram_mib": vram_est, "mem_mib": int(mem_mib or house.get("workstation.watch.protect.admission.default_job_mem_mib", data=data)),
+                   "mem_declared": mem_mib is not None, "threads": int(threads or house.get("workstation.watch.protect.admission.default_job_threads", data=data)),
                    "attached": attached, "attach_pid": attach_pid, "submitted": time.time(), "state": "queued"}
             d["jobs"].append(job)
             self.write_raw(d)
@@ -156,7 +156,7 @@ class QueueStore:
             return job
 
     def trim(self, d: dict, data: dict | None = None):
-        keep = int(house.get("rog.watch.queue.result_keep", data=data))
+        keep = int(house.get("workstation.watch.queue.result_keep", data=data))
         fin = [j for j in d["jobs"] if j["state"] in FINAL]
         drop = {j["id"] for j in sorted(fin, key=lambda x: x.get("finished", 0))[:-keep]} if len(fin) > keep else set()
         if drop:
@@ -206,7 +206,7 @@ def launch_worker(job: dict, sd: Path, data: dict | None = None, popen=subproces
         sr = ["systemd-run", "--user", "--quiet", "--collect", "--unit", unit, "--description", "gpusched job " + job["name"], "-p", "WorkingDirectory=" + job["cwd"]]
         sr += [f"--setenv={k}={v}" for k, v in exports.items()]
         if job.get("mem_declared"):
-            sr += ["-p", f"MemoryMax={int(job['mem_mib'] * float(house.get('rog.watch.queue.mem_max_factor', data=data)))}M"]
+            sr += ["-p", f"MemoryMax={int(job['mem_mib'] * float(house.get('workstation.watch.queue.mem_max_factor', data=data)))}M"]
         try:
             r = run(sr + ["--"] + cmd, capture_output=True, text=True, timeout=20)
             if r.returncode == 0:

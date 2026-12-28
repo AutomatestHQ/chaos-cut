@@ -138,7 +138,7 @@ def doctor(sd) -> int:
         rows.append(f"info protection: pause_active={pr.get('pause_active')} earlyoom={pr.get('earlyoom_present')} hold_reasons={pr.get('hold_reasons')}")
         rows.append(f"info queues: gpu={((s.get('queues') or {}).get('gpu') or {}).get('queued')} queued, cpu={((s.get('queues') or {}).get('cpu') or {}).get('queued')} queued")
         cpu = (s.get("self") or {}).get("cpu_pct")
-        row(cpu is not None and cpu < float(house.watch("cpu_overhead_max_pct")), f"watcher CPU {cpu} % of one core (< rog.watch.cpu_overhead_max_pct)")
+        row(cpu is not None and cpu < float(house.watch("cpu_overhead_max_pct")), f"watcher CPU {cpu} % of one core (< workstation.watch.cpu_overhead_max_pct)")
     try:
         r = subprocess.run(["systemctl", "--user", "is-active", "gpuwatch.service"], capture_output=True, text=True, timeout=10)
         rows.append(f"info gpuwatch.service: {r.stdout.strip() or r.stderr.strip()}")
@@ -157,11 +157,11 @@ def _job_args(p):
     p.add_argument("--name", required=True); p.add_argument("--vram", type=int, default=0, help="peak VRAM MiB the job needs")
     p.add_argument("--no-gpu", action="store_true", help="CPU-only job"); p.add_argument("--cpu", action="store_true", help="job may run on the CPU lane")
     p.add_argument("--split", action="store_true", help="job has GPU and CPU parts that can run in parallel")
-    p.add_argument("--mem", type=int, help="RAM the job needs, MiB (default rog.watch.protect.admission.default_job_mem_mib)"); p.add_argument("--threads", type=int, help="CPU threads the job uses")
+    p.add_argument("--mem", type=int, help="RAM the job needs, MiB (default workstation.watch.protect.admission.default_job_mem_mib)"); p.add_argument("--threads", type=int, help="CPU threads the job uses")
     p.add_argument("--priority", type=int, default=5); p.add_argument("--est-s", type=float)
     p.add_argument("--thermal-cost", choices=("low", "med", "high"), default="med")
-    p.add_argument("--gpu-wait-s", type=float, help="how long to wait for the GPU before taking the CPU lane (default rog.watch.gpu_wait_s)")
-    p.add_argument("--max-wait-s", type=float, help="give up after this long (default rog.watch.max_wait_s)")
+    p.add_argument("--gpu-wait-s", type=float, help="how long to wait for the GPU before taking the CPU lane (default workstation.watch.gpu_wait_s)")
+    p.add_argument("--max-wait-s", type=float, help="give up after this long (default workstation.watch.max_wait_s)")
 
 
 def _qargs(p):
@@ -354,7 +354,7 @@ def sched_main(argv=None) -> int:
     if a.cmd in ("submit", "run", "acquire"):
         bad = protect.unknown_vp_env()
         if bad:   # same rule as gate.py: a mistyped override is a stderr error and a hold, never a silent default
-            print(f"gpusched: unknown environment variable {', '.join(bad)} (known: {', '.join(house.get('rog.watch.protect.known_env'))}); holding", file=sys.stderr)
+            print(f"gpusched: unknown environment variable {', '.join(bad)} (known: {', '.join(house.get('workstation.watch.protect.known_env'))}); holding", file=sys.stderr)
             return 75
     store = sched.LeaseStore()
     qs = jobqueue.QueueStore(store)

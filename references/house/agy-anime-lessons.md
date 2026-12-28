@@ -1,6 +1,6 @@
 # agy anime-broadcast job: lessons verified against its source (2026-12-11)
 
-Evidence file for PR #20 (REVAMP epic). An Antigravity (agy) agent used this library to deliver vertical and horizontal anime-style variants with B-roll for a school WWII "BBC Broadcast" lesson video on the ROG, and the owner asked Shorts Director to learn from it. Everything below was checked against the job's source files and conversation log (read-only on the ROG) and, for captions, measured again by Shorts Director. Personal details of the job are left out on purpose.
+Evidence file for PR #20 (REVAMP epic). An Antigravity (agy) agent used this library to deliver vertical and horizontal anime-style variants with B-roll for a school WWII "BBC Broadcast" lesson video on the GPU workstation, and the owner asked Shorts Director to learn from it. Everything below was checked against the job's source files and conversation log (read-only on the GPU workstation) and, for captions, measured again by Shorts Director. Personal details of the job are left out on purpose.
 
 ## 1. What each handoff claim turned out to be
 
@@ -17,7 +17,7 @@ Evidence file for PR #20 (REVAMP epic). An Antigravity (agy) agent used this lib
 | CTC forced alignment, "198-362 ms median drift, max 2,387 ms" | Numbers are real (`median_shift` lines in the log) but they are the difference between CTC starts and the earlier Whisper-derived starts, not an error against the audio. Shorts Director reproduced them (English beats 198-365 ms median; her worst case was 1,510 ms against the log's 2,387 ms because her baseline Whisper words are not the job's RMS-trimmed ones) and then measured the real error, section 3 | `captions.forced_alignment`, `ctc_align.py` |
 | Cue coverage 70-85 %, fail-fast phrases, NOD_PULSE into NOD2 | Wiring and `AssertionError` confirmed. Coverage measured from the shipped cue files: 61 % to 99 % per beat, 75 % overall, so "70-85 %" is a mean, not a floor each beat meets. Pause glances use a 0.30 s pause in code (handoff said 0.35) and at most 6 per beat. Our rig already stops on an unresolved phrase | `anime.cue_coverage_pct_min`, `cue_check.py` |
 | "Heartbeat" ambient firelight | Code is a flickering fireplace glow mask (`--hearth`), not a heartbeat pulse | `anime.ambient` |
-| Thermal guard process-tree bug | Confirmed: the shipped guard walks `pgrep -P` recursively, pauses at 89 C, resumes below 82 C, aborts at 95 C and kills on VRAM overrun. Our `thermal_watch.sh` already signalled the process group, so the bug was fixed here before; the abort, preflight and one set of numbers were missing | `rog.thermal`, `thermal_watch.sh` |
+| Thermal guard process-tree bug | Confirmed: the shipped guard walks `pgrep -P` recursively, pauses at 89 C, resumes below 82 C, aborts at 95 C and kills on VRAM overrun. Our `thermal_watch.sh` already signalled the process group, so the bug was fixed here before; the abort, preflight and one set of numbers were missing | `workstation.thermal`, `thermal_watch.sh` |
 | Preview gate (7 stills in about 3 s) | Real, but the log timestamps show about 6 s, and the overlap was spotted by eye, not by a check. The script writes previews to `/tmp` (not allowed here) | `qa_review.preview_stills` |
 | Zero-seek Python to ffmpeg pipe | Confirmed (`render_cutC_60fps.py`): sequential `cv2.VideoCapture`, one rewind to frame 0 for loops, previews do seek. Encoded CRF 19 with its own flags, not our `encode.final` | `encode.rawvideo_pipe` |
 | Seamless 60 fps loops by periodic phase | Confirmed for the four B-roll loops (`(t + i/N) % 1`, integer-cycle sines, 720 frames). The two listening loops are hand-built to look continuous and were never measured | `motion.seamless_loop`, `loop_seam_check.py` |
@@ -27,7 +27,7 @@ Evidence file for PR #20 (REVAMP epic). An Antigravity (agy) agent used this lib
 - `render_cutC_60fps.py` wrote previews to `/tmp`; its default text badges were hard-coded strings.
 - The brand check false-positives on comments such as "zero retro branding" and on the owner's own gold (`#FFD54F`, named in his brief). Read the hits before acting.
 
-## 3. Measured caption sync (Shorts Director, 2026-12-11, ROG GPU, power-saver, 41-71 C GPU)
+## 3. Measured caption sync (Shorts Director, 2026-12-11, workstation GPU, power-saver, 41-71 C GPU)
 Method: faster-whisper large-v3 int8_float16 word starts, and CTC forced alignment of the same words (English: torchaudio WAV2VEC2_ASR_BASE_960H; Arabic: jonatasgrosman/wav2vec2-large-xlsr-53-arabic, Apache-2.0; the torchaudio MMS_FA bundle is CC-BY-NC and was not used). Reference: the speech onset after every silence of 450 ms or more in the clean voice (energy VAD); the error is the start of the first word after that silence minus the onset. Only pause-initial words can be judged this way, so the samples are small (Arabic 9 pauses in one clip, English 8-9 pauses in five beats; the other Arabic clip is continuous speech with no pause).
 
 | Set | Whisper large-v3 starts | CTC starts |

@@ -216,7 +216,7 @@ class TestVideoSkillCapsuleAndPromptGate(unittest.TestCase):
         self.assertTrue(ok["honest_delivery_verified"])
         self.assertIs(ok["dereverb_applied"], True)
         edge_ok = mod.build_honest_delivery_stamp(
-            render_backend="ROG_NATIVE_GPU",
+            render_backend="WORKSTATION_NATIVE_GPU",
             measured_lufs=mod.TARGET_LUFS - mod.TARGET_LUFS_TOL,
             measured_dbtp=mod.TARGET_DBTP,
             dereverb_applied="false",  # type: ignore[arg-type]
@@ -225,21 +225,21 @@ class TestVideoSkillCapsuleAndPromptGate(unittest.TestCase):
         self.assertIs(edge_ok["dereverb_applied"], False)
         for non_true in (False, 1, "true", None):
             st = mod.build_honest_delivery_stamp(
-                render_backend="ROG_NATIVE_GPU",
+                render_backend="WORKSTATION_NATIVE_GPU",
                 measured_lufs=mod.TARGET_LUFS,
                 measured_dbtp=mod.TARGET_DBTP,
                 dereverb_applied=non_true,  # type: ignore[arg-type]
             )
             self.assertIs(st["dereverb_applied"], False)
         edge_bad = mod.build_honest_delivery_stamp(
-            render_backend="ROG_NATIVE_GPU",
+            render_backend="WORKSTATION_NATIVE_GPU",
             measured_lufs=mod.TARGET_LUFS - mod.TARGET_LUFS_TOL - 0.01,
             measured_dbtp=mod.TARGET_DBTP,
             dereverb_applied=True,
         )
         self.assertFalse(edge_bad["honest_delivery_verified"])
         bad = mod.build_honest_delivery_stamp(
-            render_backend="ROG_NATIVE_GPU", measured_lufs=-10.0, measured_dbtp=-0.2, dereverb_applied=False
+            render_backend="WORKSTATION_NATIVE_GPU", measured_lufs=-10.0, measured_dbtp=-0.2, dereverb_applied=False
         )
         self.assertFalse(bad["honest_delivery_verified"])
         for lufs, dbtp in (
@@ -253,7 +253,7 @@ class TestVideoSkillCapsuleAndPromptGate(unittest.TestCase):
             (-14.0, False),
         ):
             inv = mod.build_honest_delivery_stamp(
-                render_backend="ROG_NATIVE_GPU", measured_lufs=lufs, measured_dbtp=dbtp, dereverb_applied=True  # type: ignore[arg-type]
+                render_backend="WORKSTATION_NATIVE_GPU", measured_lufs=lufs, measured_dbtp=dbtp, dereverb_applied=True  # type: ignore[arg-type]
             )
             self.assertFalse(inv["ok"])
             self.assertFalse(inv["honest_delivery_verified"])
