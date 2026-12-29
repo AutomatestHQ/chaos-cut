@@ -114,7 +114,7 @@
           "uniqueItems": true,
           "items": {
             "type": "string",
-            "pattern": "^M\\s*[+-]?\\d+(?:\\.\\d+)?[\\s,]+[+-]?\\d+(?:\\.\\d+)?(?:\\s*L\\s*[+-]?\\d+(?:\\.\\d+)?[\\s,]+[+-]?\\d+(?:\\.\\d+)?)+\\s*Z$"
+            "pattern": "^M[ \\t]*[+-]?\\d+(?:\\.\\d+)?(?:[ \\t]+|,[ \\t]*|[ \\t]+,[ \\t]*)[+-]?\\d+(?:\\.\\d+)?(?:[ \\t]*L[ \\t]*[+-]?\\d+(?:\\.\\d+)?(?:[ \\t]+|,[ \\t]*|[ \\t]+,[ \\t]*)[+-]?\\d+(?:\\.\\d+)?)+[ \\t]*Z$"
           }
         }
       }
@@ -302,18 +302,18 @@
         }
       },
       "allOf": [
-        { "contains": { "properties": { "name": { "const": "CaliberSquircleBadge" } } } },
-        { "contains": { "properties": { "name": { "const": "CaliberActionButton" } } } },
-        { "contains": { "properties": { "name": { "const": "CaliberCalmPill" } } } },
-        { "contains": { "properties": { "name": { "const": "CaliberCardSurface" } } } },
-        { "contains": { "properties": { "name": { "const": "CaliberSharedModalSheet" } } } },
-        { "contains": { "properties": { "name": { "const": "CaliberSegmentedSwitch" } } } },
-        { "contains": { "properties": { "name": { "const": "CaliberStatusIndicator" } } } },
-        { "contains": { "properties": { "name": { "const": "CaliberDisclosurePanel" } } } },
-        { "contains": { "properties": { "name": { "const": "CaliberToastBanner" } } } },
-        { "contains": { "properties": { "name": { "const": "CaliberSearchCommandBar" } } } },
-        { "contains": { "properties": { "name": { "const": "CaliberMetricTile" } } } },
-        { "contains": { "properties": { "name": { "const": "CaliberEmptyErrorState" } } } }
+        { "contains": { "properties": { "name": { "const": "CaliberSquircleBadge" } } }, "minContains": 1, "maxContains": 1 },
+        { "contains": { "properties": { "name": { "const": "CaliberActionButton" } } }, "minContains": 1, "maxContains": 1 },
+        { "contains": { "properties": { "name": { "const": "CaliberCalmPill" } } }, "minContains": 1, "maxContains": 1 },
+        { "contains": { "properties": { "name": { "const": "CaliberCardSurface" } } }, "minContains": 1, "maxContains": 1 },
+        { "contains": { "properties": { "name": { "const": "CaliberSharedModalSheet" } } }, "minContains": 1, "maxContains": 1 },
+        { "contains": { "properties": { "name": { "const": "CaliberSegmentedSwitch" } } }, "minContains": 1, "maxContains": 1 },
+        { "contains": { "properties": { "name": { "const": "CaliberStatusIndicator" } } }, "minContains": 1, "maxContains": 1 },
+        { "contains": { "properties": { "name": { "const": "CaliberDisclosurePanel" } } }, "minContains": 1, "maxContains": 1 },
+        { "contains": { "properties": { "name": { "const": "CaliberToastBanner" } } }, "minContains": 1, "maxContains": 1 },
+        { "contains": { "properties": { "name": { "const": "CaliberSearchCommandBar" } } }, "minContains": 1, "maxContains": 1 },
+        { "contains": { "properties": { "name": { "const": "CaliberMetricTile" } } }, "minContains": 1, "maxContains": 1 },
+        { "contains": { "properties": { "name": { "const": "CaliberEmptyErrorState" } } }, "minContains": 1, "maxContains": 1 }
       ]
     },
     "responsive": {

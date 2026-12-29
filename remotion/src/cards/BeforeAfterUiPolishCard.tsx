@@ -11,6 +11,7 @@
 import React from "react";
 import { useCurrentFrame, useVideoConfig } from "remotion";
 import {
+  ARABIC_LETTER_RE,
   CALIBER_DESIGN_SYSTEM,
   CALIBER_GEOMETRY,
   CALIBER_V21_SURFACES,
@@ -164,8 +165,6 @@ export function resolveBeforeAfterPhase(
     holdValid: holdCheck.ok,
   };
 }
-
-const ARABIC_LETTER_RE = /[\u0621-\u064A\u066E-\u06D5\u06EE-\u06EF\u06FA-\u06FC\uFB50-\uFDFF\uFE70-\uFEFC]/;
 
 function renderMixedScriptText(text: string): React.ReactNode {
   const segments = segmentMixedScriptBdi(text);

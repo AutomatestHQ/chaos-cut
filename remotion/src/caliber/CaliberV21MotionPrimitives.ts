@@ -601,10 +601,11 @@ export function guardDohertyFlowBudget(
 }
 
 const RTL_CHAR_RE = /[\u0591-\u07FF\u08A0-\u08FF\uFB1D-\uFDFD\uFE70-\uFEFC]/;
-const ARABIC_LETTER_RE = /[\u0621-\u064A\u066E-\u06D5\u06EE-\u06EF\u06FA-\u06FC\uFB50-\uFDFF\uFE70-\uFEFC]/;
-const LTR_ATOM =
-  "(?:[A-Za-z][A-Za-z0-9._:/+#-]*(?:\\(\\))?|\\d+(?:[.,:/-]\\d+)*(?:%|rem|em|ch|ex|ms|px|dp|pt|fps|svh|dvh|lvh|vw|vh|s)?)";
-const LTR_RUN_RE = new RegExp(`${LTR_ATOM}(?:[ \\t]+${LTR_ATOM})*`, "g");
+export const ARABIC_LETTER_RE =
+  /[\u0621-\u064A\u066E-\u06D5\u06EE-\u06EF\u06FA-\u06FC\uFB50-\uFDFF\uFE70-\uFEFC]/;
+const LTR_SEED_RE =
+  /(?:--|#|@|\.(?=[A-Za-z0-9])|-(?=[A-Za-z0-9.]))?[A-Za-z0-9][A-Za-z0-9._%:/+#=-]*(?:\([^()]*\))?/g;
+const LTR_CONNECTOR_RE = /^[ \t]*(?:[,=+/:-][ \t]*|[ \t]+)$/;
 const TRAILING_PUNCT_RE = /[.,:;!?]+$/;
 
 export interface BidiSegment {
@@ -613,9 +614,10 @@ export interface BidiSegment {
 }
 
 /**
- * Groups contiguous LTR words/numbers/units (including CSS declarations like
- * "flex-direction: row" and "1.5rem") into ONE <bdi dir="ltr"> run so RTL lines
- * preserve left-to-right reading order (matches bidiRuns.ts semantics).
+ * Groups contiguous LTR tokens, prefixed CSS tokens (#hex, --var, -1px, .5rem, @media),
+ * function calls (useEffect(), calc(...), rgba(...)), and inline-connected expressions
+ * (A, B; R_outer = R_inner + padding; flex-direction: row) into ONE <bdi dir="ltr"> run
+ * so RTL lines preserve left-to-right reading order (matches bidiRuns.ts semantics).
  * Keeps trailing sentence punctuation outside the LTR run and preserves exact spacing.
  */
 export function segmentMixedScriptBdi(text: string): BidiSegment[] {
@@ -623,18 +625,30 @@ export function segmentMixedScriptBdi(text: string): BidiSegment[] {
   if (!RTL_CHAR_RE.test(text)) {
     return [{ text, isLtrToken: false }];
   }
-  const segments: BidiSegment[] = [];
-  let lastIndex = 0;
-  LTR_RUN_RE.lastIndex = 0;
-  let match: RegExpExecArray | null = LTR_RUN_RE.exec(text);
+  const spans: Array<{ start: number; end: number }> = [];
+  LTR_SEED_RE.lastIndex = 0;
+  let match: RegExpExecArray | null = LTR_SEED_RE.exec(text);
   while (match !== null) {
-    if (match.index > lastIndex) {
-      segments.push({ text: text.slice(lastIndex, match.index), isLtrToken: false });
+    const start = match.index;
+    const end = match.index + match[0].length;
+    const prev = spans.length > 0 ? spans[spans.length - 1] : undefined;
+    if (prev && LTR_CONNECTOR_RE.test(text.slice(prev.end, start))) {
+      prev.end = end;
+    } else {
+      spans.push({ start, end });
     }
-    let core = match[0];
+    match = LTR_SEED_RE.exec(text);
+  }
+  const segments: BidiSegment[] = [];
+  let cursor = 0;
+  for (const span of spans) {
+    if (span.start > cursor) {
+      segments.push({ text: text.slice(cursor, span.start), isLtrToken: false });
+    }
+    let core = text.slice(span.start, span.end);
     let suffix = "";
     const trailing = core.match(TRAILING_PUNCT_RE);
-    if (trailing && !core.endsWith("()")) {
+    if (trailing && !core.endsWith(")")) {
       suffix = trailing[0];
       core = core.slice(0, core.length - suffix.length);
     }
@@ -644,11 +658,10 @@ export function segmentMixedScriptBdi(text: string): BidiSegment[] {
     if (suffix) {
       segments.push({ text: suffix, isLtrToken: false });
     }
-    lastIndex = match.index + match[0].length;
-    match = LTR_RUN_RE.exec(text);
+    cursor = span.end;
   }
-  if (lastIndex < text.length) {
-    segments.push({ text: text.slice(lastIndex), isLtrToken: false });
+  if (cursor < text.length) {
+    segments.push({ text: text.slice(cursor), isLtrToken: false });
   }
   return segments;
 }

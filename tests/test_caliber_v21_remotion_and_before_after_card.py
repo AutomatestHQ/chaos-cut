@@ -186,7 +186,7 @@ def _canon_key(val: Any) -> str:
         if isinstance(obj, bool):
             return ["bool", obj]
         if isinstance(obj, (int, float)):
-            return ["num", float(obj)]
+            return ["num", 0.0 if obj == 0 else float(obj)]
         if isinstance(obj, dict):
             return ["obj", {k: _tag(v) for k, v in sorted(obj.items())}]
         if isinstance(obj, list):
@@ -256,17 +256,23 @@ def _validate_against_schema(value: Any, schema: dict[str, Any], path: str = "$"
             errs.extend(_validate_against_schema(value, schema["then"], path))
     for sub in schema.get("allOf", []):
         if "contains" in sub:
-            if not isinstance(value, list) or not any(
-                not _validate_against_schema(item, sub["contains"], path) for item in value
-            ):
-                errs.append(f"{path}: missing item matching {sub['contains']!r}")
+            if not isinstance(value, list):
+                errs.append(f"{path}: expected array for contains")
+                continue
+            hits = sum(1 for item in value if not _validate_against_schema(item, sub["contains"], path))
+            min_c = sub.get("minContains", 1)
+            max_c = sub.get("maxContains")
+            if hits < min_c:
+                errs.append(f"{path}: contains count {hits} < minContains {min_c} for {sub['contains']!r}")
+            if max_c is not None and hits > max_c:
+                errs.append(f"{path}: contains count {hits} > maxContains {max_c} for {sub['contains']!r}")
         else:
             errs.extend(_validate_against_schema(value, sub, path))
     return errs
 
 
 def validate_chaos_vr_overlay_pack(pack: dict[str, Any], schema: dict[str, Any]) -> list[str]:
-    """Validate overlay pack against schema plus unique component.name & motionLaw.id invariants."""
+    """Validate overlay pack against schema plus unique component.name, motionLaw.id, and sync<=duration invariants."""
     errs = _validate_against_schema(pack, schema)
     comps = pack.get("components")
     if isinstance(comps, list):
@@ -278,6 +284,12 @@ def validate_chaos_vr_overlay_pack(pack: dict[str, Any], schema: dict[str, Any])
         ids = [law.get("id") for law in laws if isinstance(law, dict)]
         if len(ids) != len(set(ids)):
             errs.append("$.motionLaws: duplicate motion law id")
+        for law in laws:
+            if isinstance(law, dict):
+                dur = law.get("duration_ms")
+                sync = law.get("sync_feedback_ms")
+                if type(dur) is int and type(sync) is int and sync > dur:
+                    errs.append(f"$.motionLaws[{law.get('id')}]: sync_feedback_ms {sync} > duration_ms {dur}")
     return errs
 
 
@@ -334,7 +346,7 @@ class TestCaliberV21RemotionAndSchema(unittest.TestCase):
         font_block = "\n".join(
             re.findall(r"(?:bodyFont|monoFont|fontFamily)\s*[=:][^;]+", card_text, re.S)
         )
-        found_fonts = set(re.findall(r"'([A-Z][A-Za-z0-9 ]+)'", font_block))
+        found_fonts = set(re.findall(r"""['"]([A-Z][A-Za-z0-9 ]+)['"]""", font_block))
         self.assertTrue(found_fonts, "Expected at least one declared font family in TSX")
         self.assertTrue(found_fonts.issubset(LOCKED_FONT_NAMES), found_fonts)
 
@@ -350,7 +362,7 @@ class TestCaliberV21RemotionAndSchema(unittest.TestCase):
         # Extract pure helper section of BeforeAfterUiPolishCard.tsx (above React component) to test real runtime logic.
         card_src = CARD_TSX.read_text(encoding="utf-8")
         helper_src = (
-            card_src.split("const ARABIC_LETTER_RE", 1)[0]
+            card_src.split("function renderMixedScriptText", 1)[0]
             .replace('import React from "react";\n', "")
             .replace('import { useCurrentFrame, useVideoConfig } from "remotion";\n', "")
             .replace('"../caliber/CaliberV21MotionPrimitives"', json.dumps(PRIMITIVES_TS.as_uri()))
@@ -457,7 +469,7 @@ assert.equal(resolveStudioPreviewFrame(20, 0.25, true), 5);
 assert.equal(resolveStudioPreviewFrame(20, 0.05, true), 1);
 assert.equal(resolveStudioPreviewFrame(20, 0.05, false), 20);
 
-// Mixed-script <bdi dir="ltr"> single-run grouping (all R1 repros)
+// Mixed-script <bdi dir="ltr"> single-run grouping (all R1 + R2 repros)
 assert.equal(wrapMixedScriptBdi("اختبار Remotion 60fps سريع"), 'اختبار <bdi dir="ltr">Remotion 60fps</bdi> سريع');
 assert.equal(wrapMixedScriptBdi("استخدم flex-direction: row و gap: 12px!"), 'استخدم <bdi dir="ltr">flex-direction: row</bdi> و <bdi dir="ltr">gap: 12px</bdi>!');
 assert.equal(wrapMixedScriptBdi("اضبط padding-inline: 16px."), 'اضبط <bdi dir="ltr">padding-inline: 16px</bdi>.');
@@ -467,6 +479,27 @@ assert.equal(wrapMixedScriptBdi("زمن 1.35s هنا"), 'زمن <bdi dir="ltr">1
 assert.equal(wrapMixedScriptBdi("useEffect() ممنوع"), '<bdi dir="ltr">useEffect()</bdi> ممنوع');
 assert.equal(wrapMixedScriptBdi("اختبار،Remotion،هنا"), 'اختبار،<bdi dir="ltr">Remotion</bdi>،هنا');
 assert.equal(wrapMixedScriptBdi("القيمة (CSS) هنا"), 'القيمة (<bdi dir="ltr">CSS</bdi>) هنا');
+assert.equal(wrapMixedScriptBdi("اللون #4ADE32 أو #0F172A."), 'اللون <bdi dir="ltr">#4ADE32</bdi> أو <bdi dir="ltr">#0F172A</bdi>.');
+assert.equal(wrapMixedScriptBdi("اللون color: #4ADE32;"), 'اللون <bdi dir="ltr">color: #4ADE32</bdi>;');
+assert.equal(wrapMixedScriptBdi("الخاصية border: 1px solid #CBD5E1;"), 'الخاصية <bdi dir="ltr">border: 1px solid #CBD5E1</bdi>;');
+assert.equal(wrapMixedScriptBdi("سرعة 2x أفضل"), 'سرعة <bdi dir="ltr">2x</bdi> أفضل');
+assert.equal(wrapMixedScriptBdi("أبعاد 3D واضحة"), 'أبعاد <bdi dir="ltr">3D</bdi> واضحة');
+assert.equal(wrapMixedScriptBdi("مساحة 0.5fr هنا"), 'مساحة <bdi dir="ltr">0.5fr</bdi> هنا');
+assert.equal(wrapMixedScriptBdi("زاوية 45deg هنا"), 'زاوية <bdi dir="ltr">45deg</bdi> هنا');
+assert.equal(wrapMixedScriptBdi("عرض 10vmin هنا"), 'عرض <bdi dir="ltr">10vmin</bdi> هنا');
+assert.equal(wrapMixedScriptBdi("اختبار 100sabc هنا"), 'اختبار <bdi dir="ltr">100sabc</bdi> هنا');
+assert.equal(wrapMixedScriptBdi("اختبار 123abc هنا"), 'اختبار <bdi dir="ltr">123abc</bdi> هنا');
+assert.equal(wrapMixedScriptBdi("استخدم --accent-color هنا"), 'استخدم <bdi dir="ltr">--accent-color</bdi> هنا');
+assert.equal(wrapMixedScriptBdi("هامش -1px للتحكم"), 'هامش <bdi dir="ltr">-1px</bdi> للتحكم');
+assert.equal(wrapMixedScriptBdi("حجم .5rem فقط"), 'حجم <bdi dir="ltr">.5rem</bdi> فقط');
+assert.equal(wrapMixedScriptBdi("قاعدة @media مهمة"), 'قاعدة <bdi dir="ltr">@media</bdi> مهمة');
+assert.equal(wrapMixedScriptBdi("رقم #124 تم"), 'رقم <bdi dir="ltr">#124</bdi> تم');
+assert.equal(wrapMixedScriptBdi("اختبار A, B هنا"), 'اختبار <bdi dir="ltr">A, B</bdi> هنا');
+assert.equal(wrapMixedScriptBdi("المعادلة R_outer = R_inner + padding"), 'المعادلة <bdi dir="ltr">R_outer = R_inner + padding</bdi>');
+assert.equal(wrapMixedScriptBdi("قيمة calc(100% - 16px) هنا"), 'قيمة <bdi dir="ltr">calc(100% - 16px)</bdi> هنا');
+assert.equal(wrapMixedScriptBdi("الدالة rgba(15, 23, 42, 0.06) هنا"), 'الدالة <bdi dir="ltr">rgba(15, 23, 42, 0.06)</bdi> هنا');
+assert.equal(wrapMixedScriptBdi("اختبار 1.5rem / 2rem"), 'اختبار <bdi dir="ltr">1.5rem / 2rem</bdi>');
+assert.equal(wrapMixedScriptBdi("اختبار 1.5rem: 2rem"), 'اختبار <bdi dir="ltr">1.5rem: 2rem</bdi>');
 
 // Spring parity + cache safety + upper frame guard
 assert.throws(() => sampleDeterministicSpring(999999, 60), RangeError);
@@ -569,6 +602,8 @@ console.log("card_helpers_ok");
             "M10 10",
             "M10...,,,++-- L Z Z Z",
             "M10 10 L20 20 Z\n",
+            "M10,,20 L30 40 Z",
+            "M10 10\tL20 20\nZ",
         ):
             bad_path = copy.deepcopy(good)
             bad_path["emblem"]["svgPaths"] = [bad_d]
@@ -593,6 +628,10 @@ console.log("card_helpers_ok");
         bad_dup_law = copy.deepcopy(good)
         bad_dup_law["motionLaws"][1] = copy.deepcopy(bad_dup_law["motionLaws"][0])
         self.assertTrue(validate_chaos_vr_overlay_pack(bad_dup_law, schema))
+        bad_sync_gt_dur = copy.deepcopy(good)
+        bad_sync_gt_dur["motionLaws"][0]["duration_ms"] = 50
+        bad_sync_gt_dur["motionLaws"][0]["sync_feedback_ms"] = 100
+        self.assertTrue(validate_chaos_vr_overlay_pack(bad_sync_gt_dur, schema))
 
         # Reject Hick's Law, Fitts floor, and duplicate component names (even with differing fields).
         bad_hicks = copy.deepcopy(good)
