@@ -2683,6 +2683,33 @@
    "note": "MIT PyTorch model loader (chaiNNer-org/spandrel 0.4.2). Installed in the GPU venv and used for the 2026-12-21 neural-cc0 measurement."
   },
   {
+   "layer": "python",
+   "id": "setuptools",
+   "version": "84.2.1",
+   "import_names": [
+    "setuptools"
+   ],
+   "venv": "core",
+   "licence": "MIT",
+   "source": "https://pypi.org/project/setuptools/",
+   "install": {
+    "pip": "setuptools>=68.0"
+   },
+   "used_by": [
+    "setup.py (build_py/sdist RELEASE_META.json hooks)"
+   ],
+   "profiles": [
+    "minimal",
+    "gpu"
+   ],
+   "required": false,
+   "verification": "verified",
+   "verified_at": "2026-12-29",
+   "verified_by": "local wheel/sdist build + twine check",
+   "verified_on": "linux",
+   "evidence": "pyproject.toml [build-system]; .github/workflows/ci.yml; .github/workflows/release.yml"
+  },
+  {
    "layer": "system",
    "id": "kdenlive",
    "required": false,

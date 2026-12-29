@@ -31,7 +31,7 @@ Install: [INSTALL.md](INSTALL.md). Check: `python3 scripts/setup/doctor.py --pro
 | `pytest` | optional | **unverified** (pinned 2026-12-12) | MIT | extras | other: pip install pytest (tests run with python -m unittest) | none required; mentioned in generated text | https://pytest.org |
 | `kdenlive` | 26.12.0 (Flatpak org.kde.kdenlive; melt 7.43.0 on the GPU workstation, MLT >= 7.42.0) | verified 2026-12-21 | GPL-3.0-only subprocess; not vendored | extras | other: flatpak install --user flathub org.kde.kdenlive | shared/scripts/nle_timeline_bridge.py | https://flathub.org/apps/org.kde.kdenlive |
 
-## Python packages (36)
+## Python packages (37)
 
 | Item | Version / pin | Verified | Licence | Profiles | Install | Used by | Source |
 |-|-|-|-|-|-|-|-|
@@ -71,6 +71,7 @@ Install: [INSTALL.md](INSTALL.md). Check: `python3 scripts/setup/doctor.py --pro
 | `arabic-reshaper` | 3.1.0 | **unverified** (pinned 2026-12-15) | MIT | extras | pip: arabic-reshaper==3.1.0 | automatest-video-from-drive make_thumbnail.py (optional fallback when Pillow lacks raqm) | https://pypi.org/project/arabic-reshaper/ |
 | `python-bidi` | 0.6.12 | **unverified** (pinned 2026-12-15) | LGPL-3.0 | extras | pip: python-bidi==0.6.12 | automatest-video-from-drive make_thumbnail.py (optional fallback when Pillow lacks raqm) | https://pypi.org/project/python-bidi/ |
 | `spandrel` | 0.4.2 (OPTIONAL: installed in workstation video-ai venv (2026-12-21); opt-in for CC0 PBRify DAT2 V1 retro B-roll pre-pass (#189)) | verified 2026-12-21 | MIT | extras | pip: spandrel==0.4.2 | broll-fair-use-sourcing (broll_conform.py --upscale-retro neural-cc0) | https://pypi.org/project/spandrel/ |
+| `setuptools` | 84.2.1 | verified 2026-12-29 | MIT | minimal, gpu | pip: setuptools>=68.0 | setup.py (build_py/sdist RELEASE_META.json hooks) | https://pypi.org/project/setuptools/ |
 
 ## Node / Remotion (3)
 
@@ -244,7 +245,7 @@ Exact pins: `requirements-lock.txt` (core), `scripts/setup/requirements/dfn3.txt
 | Layer | Items |
 |-|-|
 | system | 19 |
-| python | 36 |
+| python | 37 |
 | node | 3 |
 | rust | 4 |
 | gpu | 8 |
