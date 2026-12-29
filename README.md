@@ -42,7 +42,7 @@ chaos-cut/
 ├── AGENTS.md                                          # Agent orchestration & verification contract
 ├── README.md                                          # Architecture & CLI reference
 ├── LICENSE                                            # Apache-2.0
-├── pyproject.toml                                     # Package v4.0.0
+├── pyproject.toml                                     # Dynamic CalVer (MAJOR=1)
 ├── assets/brand/                                      # Canonical Caliber v2.0 wide-header lockups (light/dark)
 ├── references/                                        # Shared SPDX, presenter clean-up & Digital Twin specs
 ├── cards/                                             # Level 1 media cards (cards/media-types) and Level 2 aspect cards (cards/aspects)
@@ -296,6 +296,7 @@ chaos-cut/
 │   ├── test_video_skill_capsule_and_prompt_gate.py
 │   ├── test_queryable_scene_and_transcript_cut_engine.py
 │   ├── test_grounded_transcript_span_and_hitl_viz.py
+│   ├── test_packaging_calver.py
 │   └── test_oss_demo_smoke.py
 ```
 

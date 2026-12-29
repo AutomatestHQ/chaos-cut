@@ -32,13 +32,18 @@ class TestVideoProducerModes(unittest.TestCase):
         for mode_id in ("retro-shorts", "automatest-shorts", "automatest-training"):
             self.assertIn(mode_id, skill_text)
 
-    def test_pyproject_version_is_4_0_0(self) -> None:
-        pyproject = (REPO_ROOT / "pyproject.toml").read_text(encoding="utf-8")
-        self.assertIn('version = "4.0.0"', pyproject)
+    def test_pyproject_version_is_calver_dynamic_major_1(self) -> None:
+        pyp = tomllib.loads((REPO_ROOT / "pyproject.toml").read_text(encoding="utf-8"))
+        self.assertNotIn("version", pyp["project"])
+        self.assertEqual(pyp["project"]["dynamic"], ["version"])
+        self.assertEqual(
+            pyp["tool"]["setuptools"]["dynamic"]["version"]["attr"],
+            "chaos_cut.version_resolver.BUILD_VERSION",
+        )
 
     def test_list_modes_returns_all_three_modular_modes(self) -> None:
         res = ctl.list_modes()
-        self.assertEqual(res["version"], "4.0.0")
+        self.assertRegex(res["version"], r"^1\.\d{8}\.\d+$|^1\.0\.0$")
         self.assertEqual(res["modeCount"], 3)
         by_id = {m["modeId"]: m for m in res["modes"]}
         self.assertEqual(by_id["retro-shorts"]["width"], 1080)

@@ -7,7 +7,7 @@ on:
   workflow_dispatch:
     inputs:
       tag:
-        description: "Release tag (e.g. v4.0.0)"
+        description: "Release tag (e.g. v1.20261229.0)"
         required: true
         type: string
 
@@ -55,10 +55,27 @@ jobs:
           rm -f "$RUNNER_TEMP"/gitleaks*
 
       - name: Build sdist, wheel, and SHA256SUMS.txt
+        env:
+          DISPATCH_TAG: ${{ inputs.tag }}
         run: |
           rm -rf dist/
           python -m build --sdist --wheel
           python -m twine check dist/*
+          TAG="${DISPATCH_TAG:-${GITHUB_REF_NAME}}"
+          TAG="$TAG" python3 -c '
+          import json, os, pathlib, zipfile
+          tag = os.environ["TAG"]
+          expected = tag[1:] if tag.startswith("v") else tag
+          whls = list(pathlib.Path("dist").glob("*.whl"))
+          assert len(whls) == 1, whls
+          with zipfile.ZipFile(whls[0]) as zf:
+              meta = json.loads(zf.read("chaos_cut/RELEASE_META.json").decode("utf-8"))
+              root_meta = json.loads(zf.read("RELEASE_META.json").decode("utf-8"))
+          assert meta == root_meta, (meta, root_meta)
+          ver = meta["version"]
+          assert ver != "1.0.0", f"Unexpected fallback version: {meta}"
+          assert ver == expected, f"Wheel version {ver} != tag {expected}"
+          '
           (cd dist && sha256sum * > SHA256SUMS.txt)
           cat dist/SHA256SUMS.txt
 

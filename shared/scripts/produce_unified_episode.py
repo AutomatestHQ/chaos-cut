@@ -23,7 +23,6 @@ from __future__ import annotations
 
 import argparse
 import hashlib
-from importlib import metadata as importlib_metadata
 import json
 import os
 import re
@@ -36,12 +35,14 @@ from typing import Any, Callable
 
 
 def _pkg_version() -> str:
-    for dist_name in ("chaos-cut", "video-producer"):
-        try:
-            return importlib_metadata.version(dist_name)
-        except importlib_metadata.PackageNotFoundError:
-            continue
-    return "4.0.0"
+    src_dir = Path(__file__).resolve().parents[2] / "src"
+    try:
+        from chaos_cut.version_resolver import resolve_package_version
+    except ImportError:
+        if src_dir.is_dir() and str(src_dir) not in sys.path:
+            sys.path.insert(0, str(src_dir))
+        from chaos_cut.version_resolver import resolve_package_version
+    return resolve_package_version()["version"]
 
 SCRIPT_DIR = Path(__file__).resolve().parent
 REPO_ROOT = SCRIPT_DIR.parents[1]

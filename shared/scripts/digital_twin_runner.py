@@ -6,7 +6,6 @@ from __future__ import annotations
 
 import argparse
 from dataclasses import asdict, dataclass
-from importlib import metadata as importlib_metadata
 import json
 import math
 import os
@@ -24,10 +23,14 @@ from typing import Any, Sequence
 
 
 def _pkg_version() -> str:
+    src_dir = REPO_ROOT / "src"
     try:
-        return importlib_metadata.version("video-producer")
-    except importlib_metadata.PackageNotFoundError:
-        return "4.0.0"
+        from chaos_cut.version_resolver import resolve_package_version
+    except ImportError:
+        if src_dir.is_dir() and str(src_dir) not in sys.path:
+            sys.path.insert(0, str(src_dir))
+        from chaos_cut.version_resolver import resolve_package_version
+    return resolve_package_version()["version"]
 
 HARD_PEAK_VRAM_CEILING_GB: float = float(house_standards.vram_limits()["peak_ceiling_gb"])  # house workstation.vram, derived once
 DEFAULT_WORKSTATION_VRAM_GB: float = 6.0
