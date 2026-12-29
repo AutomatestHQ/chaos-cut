@@ -125,7 +125,9 @@ class Round6(unittest.TestCase):
         self.assertNotRegex(t, r"Pass 2 - Lip-Sync")
 
     def test_version_is_4_with_changelog(self) -> None:
-        self.assertIn('version = "4.0.0"', (ROOT / "pyproject.toml").read_text())
+        pyproject = (ROOT / "pyproject.toml").read_text(encoding="utf-8")
+        self.assertIn('dynamic = ["version"]', pyproject)
+        self.assertNotIn('version = "4.0.0"', pyproject)
         self.assertIn("## 4.0.0", (ROOT / "CHANGELOG.md").read_text(encoding="utf-8"))
         self.assertIn("v4.0.0", (ROOT / "README.md").read_text(encoding="utf-8"))
 

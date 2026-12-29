@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "chaos-cut"
-version = "4.0.0"
+dynamic = ["version"]
 description = "ChaosCut by Automatest - Commercial-safe 3-mode AI video production engine (retro Shorts, Automatest Zen Shorts, Automatest 16:9 Studio Training) for 6 GB VRAM Linux workstations."
 readme = "README.md"
 requires-python = ">=3.10"
@@ -59,7 +59,15 @@ three-d = [
 ]
 
 [tool.setuptools]
-package-dir = {"" = "shared/scripts"}
+package-dir = {"" = "shared/scripts", "chaos_cut" = "src/chaos_cut"}
+packages = [
+  "chaos_cut",
+  "chaos_cut.audio",
+  "chaos_cut.captions",
+  "chaos_cut.matting",
+  "chaos_cut.timeline",
+  "chaos_cut.vector",
+]
 py-modules = [
   "brand_overlay",
   "brand_overlay_paths",
@@ -160,6 +168,12 @@ py-modules = [
   "queryable_scene_and_transcript_cut_engine",
   "grounded_transcript_span_and_hitl_viz",
 ]
+
+[tool.setuptools.package-data]
+chaos_cut = ["RELEASE_META.json"]
+
+[tool.setuptools.dynamic]
+version = {attr = "chaos_cut.version_resolver.BUILD_VERSION"}
 
 [project.scripts]
 chaos-cut = "produce_unified_episode:main"

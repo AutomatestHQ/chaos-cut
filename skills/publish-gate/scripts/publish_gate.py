@@ -617,7 +617,7 @@ class Gate:
                 strict = True
                 cert_res = ogh.resolve_c2pa_signing_config(house_path=house_standards.PATH, signing_mode_override=mode)
                 if not cert_res["ok"]:
-                    self.add("c2pa_signing_mode", "FAIL", "; ".join(cert_res["errors"]), "Configure an external non-symlink 0o600/0o400 PEM cert chain outside the repo and clear accepted_validation_failure")
+                    self.add("c2pa_signing_mode", "FAIL", "; ".join(cert_res["errors"]), "Configure an external non-symlink 0o600/0o400 PEM cert chain outside the repo and replace accepted_validation_failure with a non-empty non-waiver string (e.g. 'none (public CA enrolled)')")
                     return
         if strict:
             try:
@@ -629,7 +629,7 @@ class Gate:
             if acc is not None and (not isinstance(acc, str) or not acc.strip()):
                 self.add("c2pa_schema", "FAIL", "publish_gate.hidden_markers.c2pa.accepted_validation_failure must be a non-empty string", "Restore house-standards.json schema")
             elif isinstance(acc, str) and any(tok in acc.lower() for tok in waiver_tokens):
-                self.add("c2pa_accepted_override", "FAIL", f"--require-trusted-c2pa forbids validation waiver ({acc})", "Install a publicly trusted C2PA signing certificate and clear accepted_validation_failure")
+                self.add("c2pa_accepted_override", "FAIL", f"--require-trusted-c2pa forbids validation waiver ({acc})", "Install a publicly trusted C2PA signing certificate and replace accepted_validation_failure with a non-empty non-waiver string (e.g. 'none (public CA enrolled)')")
         elif "c2pa" not in methods:
             return
         if not (self.final and self.final.is_file()):

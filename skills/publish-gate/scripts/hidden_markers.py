@@ -3,7 +3,7 @@
 
 Owner decision 2026-12-15 09:52 (pt167u): keep the hidden provenance mark, but stop re-encoding the whole video for it,
 and remove the rule and its enforcement. So nothing here gates a merge, a delivery or an upload, and there are no
-quality thresholds. 'report' prints what it finds and always exits 0.
+quality thresholds. 'report' prints what it finds and exits 0 unless --require-trusted-c2pa (or CHAOSCUT_REQUIRE_TRUSTED_C2PA=1) is set.
 
 What 'stamp' writes (one call, from the shared delivery step of every template):
   1. Invisible frame watermark (invisible-watermark dwtDctSvd on the U channel) on the head and tail only. The cuts snap
@@ -16,7 +16,7 @@ Settings live in shared/house-standards.json under publish_gate.hidden_markers.
 Run with the provenance venv python (docs/setup/dependencies.json, venv "provenance"; PROV_PYTHON points at it):
   hidden_markers.py stamp --in MASTER.mp4 --out FINAL.mp4 [--ingredient J.jpg --keys DIR] [--head-s 2 --tail-s 2]
   hidden_markers.py sign-c2pa --in A --out B --ingredient J.jpg --keys DIR
-  hidden_markers.py report --video FINAL.mp4 [--json]          (informational, exit 0)"""
+  hidden_markers.py report --video FINAL.mp4 [--json] [--require-trusted-c2pa]"""
 from __future__ import annotations
 
 import argparse
