@@ -46,11 +46,25 @@
       "weights_spdx": "MIT",
       "tokenizer_spdx": "MIT",
       "commercial_outputs_ok": true,
-      "pinned_revision": "pinned-sha-required"
+      "pinned_revision": "edaa852ec7e145841d8ffdb056a99866b5f0a478"
+    },
+    "ZhengPeng7/BiRefNet": {
+      "code_spdx": "MIT",
+      "weights_spdx": "MIT",
+      "tokenizer_spdx": "MIT",
+      "commercial_outputs_ok": true,
+      "pinned_revision": "e2bf8e4460fc8fa32bba5ea4d94b3233d367b0e4"
+    },
+    "hustvl/vitmatte-small-composition-1k": {
+      "code_spdx": "Apache-2.0",
+      "weights_spdx": "Apache-2.0",
+      "tokenizer_spdx": "Apache-2.0",
+      "commercial_outputs_ok": true,
+      "pinned_revision": "6a58ad7646403c1df626fbd746900aec7361ea1d"
     },
     "DeepFilterNet3": {
       "code_spdx": "MIT",
-      "weights_spdx": "Apache-2.0",
+      "weights_spdx": "MIT OR Apache-2.0",
       "tokenizer_spdx": "MIT",
       "commercial_outputs_ok": true,
       "pinned_revision": "pinned-sha-required"
@@ -70,6 +84,11 @@
     "Jmica/Drama-3-GGUF": "Fish Audio Community License (non-OSI)",
     "Breeze-TTS-2": "Non-commercial license",
     "pyav-15.1.0-gpl-x264": "GPL x264 wheel (use subprocess ffmpeg instead)",
-    "espeak-ng": "GPL-3.0 copyleft runtime"
+    "espeak-ng": "GPL-3.0 copyleft runtime",
+    "PramaLLC/BEN3": "Meta custom DINOv3 License backbone (non-Apache flow-down)",
+    "facebookresearch/dinov3": "Meta custom DINO License (non-Apache flow-down)",
+    "rvm-mobilenetv3": "GPL-3.0 copyleft weights (blocked in models.lock.json)",
+    "RobustVideoMatting": "GPL-3.0 copyleft weights (blocked in models.lock.json)",
+    "insightface-buffalo_l": "Non-commercial research license (blocked in models.lock.json)"
   }
 }

@@ -5,15 +5,32 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 import hashlib
+import hmac
 import json
 import os
 from pathlib import Path
 import platform
+import stat
 import subprocess
 import sys
 from typing import Any, Callable, Mapping
 
+_THIS_DIR = str(Path(__file__).resolve().parent)
+if _THIS_DIR not in sys.path:
+    sys.path.insert(0, _THIS_DIR)
+import verify_models  # noqa: E402
+
 NO_AUTO_FETCH_ENV = "CHAOSCUT_NO_AUTO_FETCH"
+_TEXT_META_EXTS = (
+    ".json", ".txt", ".md", ".yaml", ".yml", ".py", ".vocab", ".bpe",
+    ".tiktoken", ".cfg", ".ini", ".toml", ".css", ".js",
+)
+_AUDITED_LOCKED_PICKLE_IDS = frozenset({
+    "fastdvdnet", "chatterbox-nano", "wav2vec2-xlsr-53-arabic", "wav2vec2-base-960h",
+})
+_ALLOWED_LOCK_SPDX = verify_models.DEFAULT_ALLOWED_SPDX | frozenset({"CC0-1.0"})
+_ALLOWED_FONT_SPDX = _ALLOWED_LOCK_SPDX | frozenset({"OFL-1.1", "UFL-1.0"})
+_LICENSE_FIELDS = ("licence", "license", "weights_licence", "code_spdx", "weights_spdx", "tokenizer_spdx")
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
 DEFAULT_LOCK = REPO_ROOT / "docs" / "setup" / "models.lock.json"
@@ -77,22 +94,111 @@ def find_locked_entry(model_id: str, lock_path: Path = DEFAULT_LOCK) -> dict[str
 
 
 def _sha256(path: Path) -> str:
-    h = hashlib.sha256()
-    with path.open("rb") as fh:
-        for chunk in iter(lambda: fh.read(1 << 20), b""):
-            h.update(chunk)
-    return h.hexdigest()
+    digest, _ = verify_models.sha256_regular_nofollow(path)
+    return digest
 
 
-def _spec_ok(dest: Path, spec: dict[str, Any]) -> tuple[bool, str]:
-    if not dest.is_file():
-        return False, f"missing {dest}"
+def _is_text_meta_path(rel_path: str) -> bool:
+    low = str(rel_path or "").strip().lower()
+    return any(low.endswith(ext) for ext in _TEXT_META_EXTS)
+
+
+def _is_pickle_blocked(rel_path: str, model_id: str, allow_legacy_pickle: bool) -> tuple[bool, str]:
+    if allow_legacy_pickle:
+        return False, ""
+    low = str(rel_path or "").strip().lower()
+    base = Path(low).name
+    if low.endswith(".pkl"):
+        return True, f"refusing untrusted pickle weight {rel_path!r}"
+    if (base == "pytorch_model.bin" or any(low.endswith(ext) for ext in (".pth", ".ckpt", ".pt"))) and model_id not in _AUDITED_LOCKED_PICKLE_IDS:
+        return True, f"refusing unallowlisted pickle weight {rel_path!r} for model {model_id!r}"
+    return False, ""
+
+
+def _can_omit_sha256(entry: Mapping[str, Any], rel_path: str) -> bool:
+    return (
+        _is_text_meta_path(rel_path)
+        and str(entry.get("kind") or "").strip().lower() == "hf"
+        and verify_models.is_valid_commit_sha(entry.get("revision"))
+    )
+
+
+def _entry_license_ok(entry: Mapping[str, Any]) -> tuple[bool, str]:
+    kind = str(entry.get("kind") or "").strip().lower()
+    if kind == "system-font":
+        allowed = _ALLOWED_FONT_SPDX | frozenset({"Bitstream Vera / public domain", "public domain"})
+        vals = [entry.get(k) for k in _LICENSE_FIELDS if entry.get(k) is not None]
+        if not vals:
+            return False, f"locked font {entry.get('id')!r} missing license declaration"
+        for lic in vals:
+            if not isinstance(lic, str) or verify_models.has_forbidden_spdx_token(lic):
+                return False, f"locked font {entry.get('id')!r} has disallowed SPDX license {lic!r}"
+            parts = [p.strip() for p in lic.split("/") if p.strip()]
+            if not parts or any(p.lower() not in {a.lower() for a in allowed} for p in parts):
+                return False, f"locked font {entry.get('id')!r} has disallowed SPDX license {lic!r}"
+        return True, ""
+    allowed = _ALLOWED_FONT_SPDX if kind == "font" else _ALLOWED_LOCK_SPDX
+    vals = [(k, entry.get(k)) for k in _LICENSE_FIELDS if entry.get(k) is not None]
+    if not vals:
+        return False, f"locked entry {entry.get('id')!r} missing commercial SPDX license"
+    for field, lic in vals:
+        if not verify_models.is_commercial_safe_spdx(lic, allowed_spdx=allowed):
+            return False, f"locked entry {entry.get('id')!r} has disallowed or missing {field}={lic!r}"
+    return True, ""
+
+
+def _spec_ok(
+    dest: Path,
+    spec: dict[str, Any],
+    *,
+    target: Path | None = None,
+    entry: Mapping[str, Any] | None = None,
+    model_id: str = "",
+    allow_legacy_pickle: bool = False,
+) -> tuple[bool, str]:
+    rel = str(spec.get("path") or dest.name).strip()
+    if rel in ("", "."):
+        return False, f"invalid empty/dot path {rel!r}"
+    rel_p = Path(rel)
+    if rel_p.is_absolute() or ".." in rel_p.parts:
+        return False, f"path traversal refused for {rel!r}"
+    if target is not None:
+        try:
+            dest_r = dest.resolve(strict=False)
+            target_r = target.resolve(strict=False)
+            if not dest_r.is_relative_to(target_r):
+                return False, f"path escapes target_dir: {rel!r}"
+            if dest_r == target_r:
+                return False, f"path must be a file under target_dir: {rel!r}"
+        except (OSError, ValueError):
+            return False, f"path resolution failed for {rel!r}"
+    pkl_bad, pkl_msg = _is_pickle_blocked(rel, model_id, allow_legacy_pickle)
+    if pkl_bad:
+        return False, pkl_msg
     want_size = spec.get("size")
-    if want_size is not None and dest.stat().st_size != int(want_size):
-        return False, f"size mismatch at {dest}: got {dest.stat().st_size}, expected {want_size}"
+    if want_size is not None and (isinstance(want_size, bool) or not isinstance(want_size, int) or want_size < 0):
+        return False, f"invalid size field for {rel!r}: {want_size!r}"
     want_sha = spec.get("sha256")
-    if want_sha and _sha256(dest) != want_sha:
-        return False, f"sha256 mismatch at {dest}"
+    allow_null_sha = _can_omit_sha256(entry or {}, rel)
+    if not allow_null_sha and not verify_models.is_valid_sha256(want_sha):
+        return False, f"missing or invalid 64-hex sha256 for downloadable file {rel!r}"
+    if want_sha is not None and not verify_models.is_valid_sha256(want_sha):
+        return False, f"invalid 64-hex sha256 for {rel!r}"
+    try:
+        fh, st = verify_models.open_regular_nofollow(dest)
+    except OSError:
+        if dest.is_symlink():
+            return False, f"refusing symlink weight file {dest}"
+        return False, f"missing {dest}"
+    with fh:
+        if want_size is not None and st.st_size != want_size:
+            return False, f"size mismatch at {dest}: got {st.st_size}, expected {want_size}"
+        if want_sha:
+            h = hashlib.sha256()
+            for chunk in iter(lambda: fh.read(1 << 20), b""):
+                h.update(chunk)
+            if not hmac.compare_digest(h.hexdigest().lower(), str(want_sha).strip().lower()):
+                return False, f"sha256 mismatch at {dest}"
     return True, ""
 
 
@@ -101,13 +207,17 @@ def verify_locked_entry_on_disk(
     *,
     lock_path: Path = DEFAULT_LOCK,
     env: Mapping[str, str] | None = None,
+    allow_legacy_pickle: bool = False,
 ) -> tuple[bool, tuple[Path, ...], str]:
-    """Check whether all platform-relevant files for `model_id` exist and match size/SHA-256."""
+    """Check whether all platform-relevant files for `model_id` exist and match size/SHA-256 and SPDX license."""
     entry = find_locked_entry(model_id, lock_path=lock_path)
     if entry is None:
         return False, (), f"locked model {model_id!r} not found in {lock_path}"
     if entry.get("kind") == "system-font" or entry.get("unresolved"):
         return False, (), f"locked model {model_id!r} is not directly downloadable"
+    lic_ok, lic_err = _entry_license_ok(entry)
+    if not lic_ok:
+        return False, (), lic_err
     target = expand_lock_dir(str(entry.get("target_dir", "")), env=env)
     plat = _platform_tag()
     paths: list[Path] = []
@@ -115,7 +225,7 @@ def verify_locked_entry_on_disk(
         if spec.get("platforms") and plat not in spec["platforms"]:
             continue
         dest = target / spec["path"]
-        ok, err = _spec_ok(dest, spec)
+        ok, err = _spec_ok(dest, spec, target=target, entry=entry, model_id=model_id, allow_legacy_pickle=allow_legacy_pickle)
         if not ok:
             return False, (), err
         paths.append(dest)
@@ -133,6 +243,7 @@ def ensure_locked_weights(
     runner: Callable[..., Any] = subprocess.run,
     timeout_s: int = 300,
     allow_opt_in: bool = False,
+    allow_legacy_pickle: bool = False,
 ) -> AutoFetchResult:
     """Ensure locked model weights exist and pass SHA-256, auto-fetching via fetch_models.py when missing."""
     entry = find_locked_entry(model_id, lock_path=lock_path)
@@ -152,8 +263,60 @@ def ensure_locked_weights(
                 "refusing automatic use/fetch without explicit allow_opt_in=True"
             ),
         )
+    lic_ok, lic_err = _entry_license_ok(entry)
+    if not lic_ok:
+        return AutoFetchResult(ok=False, model_id=model_id, paths=(), fetched=False, skipped=False,
+                               fallback_reason=lic_err)
+    target = expand_lock_dir(str(entry.get("target_dir", "")), env=env)
+    target_r = target.resolve(strict=False)
+    for spec in entry.get("files") or []:
+        rel = str(spec.get("path") or "").strip()
+        if rel in ("", "."):
+            return AutoFetchResult(
+                ok=False, model_id=model_id, paths=(), fetched=False, skipped=False,
+                fallback_reason=f"invalid empty/dot path {rel!r}",
+            )
+        rel_p = Path(rel)
+        if rel_p.is_absolute() or ".." in rel_p.parts:
+            return AutoFetchResult(
+                ok=False, model_id=model_id, paths=(), fetched=False, skipped=False,
+                fallback_reason=f"path traversal refused for {rel!r}",
+            )
+        dest = target / rel
+        dest_r = dest.resolve(strict=False)
+        if not dest_r.is_relative_to(target_r) or dest_r == target_r:
+            return AutoFetchResult(
+                ok=False, model_id=model_id, paths=(), fetched=False, skipped=False,
+                fallback_reason=f"path escapes target_dir: {rel!r}",
+            )
+        spec_url = spec.get("url")
+        if isinstance(spec_url, str) and spec_url.strip():
+            try:
+                verify_models.validate_safe_remote_url(spec_url)
+            except ValueError as exc:
+                return AutoFetchResult(
+                    ok=False, model_id=model_id, paths=(), fetched=False, skipped=False,
+                    fallback_reason=f"unsafe URL for {rel!r}: {exc}",
+                )
+        want_size = spec.get("size")
+        if want_size is not None and (isinstance(want_size, bool) or not isinstance(want_size, int) or want_size < 0):
+            return AutoFetchResult(
+                ok=False, model_id=model_id, paths=(), fetched=False, skipped=False,
+                fallback_reason=f"invalid size field for {rel!r}: {want_size!r}",
+            )
+        pkl_bad, pkl_msg = _is_pickle_blocked(rel, model_id, allow_legacy_pickle)
+        if pkl_bad:
+            return AutoFetchResult(ok=False, model_id=model_id, paths=(), fetched=False, skipped=False, fallback_reason=pkl_msg)
+        want_sha = spec.get("sha256")
+        if not _can_omit_sha256(entry, rel) and not verify_models.is_valid_sha256(want_sha):
+            return AutoFetchResult(
+                ok=False, model_id=model_id, paths=(), fetched=False, skipped=False,
+                fallback_reason=f"missing or invalid 64-hex sha256 for downloadable file {rel!r}",
+            )
 
-    on_disk, paths, err = verify_locked_entry_on_disk(model_id, lock_path=lock_path, env=env)
+    on_disk, paths, err = verify_locked_entry_on_disk(
+        model_id, lock_path=lock_path, env=env, allow_legacy_pickle=allow_legacy_pickle
+    )
     if on_disk:
         return AutoFetchResult(ok=True, model_id=model_id, paths=paths, fetched=False, skipped=False)
 
@@ -206,7 +369,9 @@ def ensure_locked_weights(
             fallback_reason=f"Auto-fetch failed for {model_id!r}: {last_line}",
         )
 
-    verified, paths_after, err_after = verify_locked_entry_on_disk(model_id, lock_path=lock_path, env=env)
+    verified, paths_after, err_after = verify_locked_entry_on_disk(
+        model_id, lock_path=lock_path, env=env, allow_legacy_pickle=allow_legacy_pickle
+    )
     if not verified:
         return AutoFetchResult(
             ok=False,

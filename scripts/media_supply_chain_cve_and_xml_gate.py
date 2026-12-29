@@ -8,14 +8,19 @@ Supports workstation native-gpu and Cloud-VM CPU failover parity.
 
 from __future__ import annotations
 
+import argparse
+import hashlib
+import hmac
 import json
+import os
 import re
+import stat
 import sys
 import xml.etree.ElementTree as ET
 from dataclasses import dataclass
 from datetime import date, datetime
 from pathlib import Path
-from typing import Iterable
+from typing import Iterable, Mapping
 
 try:
     import tomllib  # type: ignore[import-not-found]
@@ -25,7 +30,10 @@ except ModuleNotFoundError:  # pragma: no cover - Python 3.10 fallback
 _SHARED_SCRIPTS = str(Path(__file__).resolve().parents[1] / "shared" / "scripts")
 if _SHARED_SCRIPTS not in sys.path:
     sys.path.insert(0, _SHARED_SCRIPTS)
+import verify_models  # noqa: E402
 import xml_safe  # noqa: E402
+
+validate_safe_remote_url = verify_models.validate_safe_remote_url
 
 MAX_XML_BYTES = 2 * 1024 * 1024  # 2 MiB hard cap
 
@@ -451,3 +459,383 @@ def audit_xml_sidecar(xml_text: str) -> dict[str, object]:
 
     _scan_elem(root, False)
     return {"safe": True, "root_tag": root.tag, "byte_length": len(raw_bytes)}
+
+
+_XML_EXTS = (".svg", ".ttml", ".xml", ".xmp")
+_HEX64_RE = re.compile(r"^[0-9a-f]{64}$")
+_LICENCE_CANDS = (
+    "licences.md",
+    "plan/licences.md",
+    "docs/licences.md",
+    "notes/licences.md",
+    "pack/notes/licences.md",
+    "output/licences.md",
+    "output/delivery_staging/licences.md",
+)
+
+
+def audit_xml_file(path: Path) -> dict[str, object]:
+    """Read and validate a regular non-symlink UTF-8 XML/SVG/TTML/XMP file with TOCTOU-safe open and pre-read size cap."""
+    p = Path(path)
+    try:
+        fh, st = verify_models.open_regular_nofollow(p)
+    except OSError as exc:
+        if p.is_symlink():
+            raise ValueError(f"XML_SYMLINK_FORBIDDEN: {p}") from exc
+        raise ValueError(f"XML_FILE_UNAVAILABLE: {p}: {exc}") from exc
+    with fh:
+        if st.st_size > MAX_XML_BYTES:
+            raise ValueError(f"XML_SIZE_LIMIT_EXCEEDED: {p} ({st.st_size} > {MAX_XML_BYTES})")
+        raw = fh.read(MAX_XML_BYTES + 1)
+    if len(raw) > MAX_XML_BYTES:
+        raise ValueError(f"XML_SIZE_LIMIT_EXCEEDED: {p}")
+    try:
+        text = raw.decode("utf-8", errors="strict")
+    except UnicodeDecodeError as exc:
+        raise ValueError(f"XML_ENCODING_INVALID: {p}: {exc}") from exc
+    res = audit_xml_sidecar(text)
+    res["path"] = str(p)
+    return res
+
+
+def audit_xml_directory(root: Path, *, extensions: tuple[str, ...] = _XML_EXTS) -> dict[str, object]:
+    """Audit all XML/SVG/TTML/XMP sidecars under `root` without following symlinks."""
+    r = Path(root)
+    if r.is_symlink() or not r.is_dir():
+        return {"safe": False, "checked": [], "errors": [f"XML_DIR_INVALID: {r}"]}
+    exts = tuple(e.lower() for e in extensions)
+    checked: list[str] = []
+    errors: list[str] = []
+    for dirpath, dirnames, filenames in os.walk(r, followlinks=False):
+        dp = Path(dirpath)
+        for dname in list(dirnames):
+            cand_d = dp / dname
+            if cand_d.is_symlink():
+                dirnames.remove(dname)
+        for fname in sorted(filenames):
+            if not fname.lower().endswith(exts):
+                continue
+            fp = dp / fname
+            try:
+                audit_xml_file(fp)
+                checked.append(str(fp))
+            except ValueError as exc:
+                errors.append(f"{fp}: {exc}")
+    return {"safe": len(errors) == 0, "checked": checked, "errors": errors}
+
+
+def audit_model_supply_chain(
+    manifest_path: Path | None,
+    allowlist_path: Path | None,
+    weight_files: Mapping[str, Path] | None = None,
+    strict_pins: bool = False,
+) -> dict[str, object]:
+    """Delegate manifest, allowlist, URL, and optional local weight checks to verify_models + voice_weights_firewall."""
+    import verify_models  # noqa: E402
+    import voice_weights_firewall  # noqa: E402
+
+    errors: list[str] = []
+    checked: list[str] = []
+
+    if manifest_path is not None:
+        errors.extend(verify_models.audit_manifest(manifest_path, allowlist_path, strict_pins=strict_pins))
+        try:
+            mdata = json.loads(manifest_path.read_text(encoding="utf-8"))
+        except (OSError, ValueError) as exc:
+            errors.append(f"manifest unreadable ({manifest_path}): {exc}")
+            mdata = None
+        if isinstance(mdata, dict) and isinstance(mdata.get("models"), dict):
+            for name, entry in mdata["models"].items():
+                if isinstance(entry, dict) and entry.get("url") is not None:
+                    try:
+                        validate_safe_remote_url(str(entry["url"]))
+                    except ValueError as exc:
+                        errors.append(f"{name}: unsafe manifest url {entry.get('url')!r}: {exc}")
+
+    if allowlist_path is not None:
+        errors.extend(voice_weights_firewall.audit_allowlist(allowlist_path, strict_pins=strict_pins))
+
+    if weight_files:
+        if manifest_path is None:
+            errors.append("--verify-weight requires --manifest")
+        else:
+            for name, fpath in weight_files.items():
+                ok, msg = verify_models.verify_file(name, fpath, manifest_path=manifest_path)
+                if ok:
+                    checked.append(f"{name}={fpath}")
+                else:
+                    errors.append(msg)
+
+    return {"ok": len(errors) == 0, "errors": errors, "checked_weights": checked}
+
+
+def _sha256_file(path: Path) -> str:
+    digest, _ = verify_models.sha256_regular_nofollow(path)
+    return digest
+
+
+def _safe_pack_path(root: Path, rel: str) -> tuple[Path | None, str | None]:
+    raw = str(rel or "").strip()
+    if not raw:
+        return None, "empty path"
+    rp = Path(raw)
+    if rp.is_absolute() or ".." in rp.parts:
+        return None, f"path traversal or absolute path refused: {raw!r}"
+    cand = root / rp
+    cur = root
+    for part in rp.parts:
+        cur = cur / part
+        if cur.is_symlink():
+            return None, f"refusing symlink path component: {raw!r}"
+    try:
+        if not cand.resolve(strict=False).is_relative_to(root.resolve(strict=False)):
+            return None, f"path escapes pack root: {raw!r}"
+    except (OSError, ValueError):
+        return None, f"invalid path: {raw!r}"
+    return cand, None
+
+
+def _find_licences_md(pack_dir: Path) -> Path | None:
+    roots = [pack_dir]
+    if (pack_dir / "pack").is_dir():
+        roots.append(pack_dir / "pack")
+    for root in roots:
+        for rel in _LICENCE_CANDS:
+            cand, err = _safe_pack_path(root, rel)
+            if err or cand is None:
+                continue
+            if cand.is_file() and not cand.is_symlink():
+                return cand
+    return None
+
+
+def _strip_licences_md(text: str) -> str:
+    """Remove HTML comments, markdown headings, and blank lines before provenance token matching."""
+    no_comments = re.sub(r"<!--.*?-->", "", text, flags=re.DOTALL)
+    lines = []
+    for ln in no_comments.splitlines():
+        s = ln.strip()
+        if not s or s.startswith("#"):
+            continue
+        lines.append(s.lower())
+    return "\n".join(lines)
+
+
+def _asset_logged_in_licences(item: Mapping[str, object], lic_lc: str) -> bool:
+    tokens: list[str] = []
+    for k in ("id", "file", "path", "source_url"):
+        val = item.get(k)
+        if isinstance(val, str) and val.strip():
+            vs = val.strip()
+            tokens.append(vs)
+            if "/" in vs:
+                tokens.append(vs.rstrip("/").rsplit("/", 1)[-1])
+    for tok in tokens:
+        tl = tok.lower()
+        if len(tl) < 3:
+            continue
+        if re.search(r"(?<![a-z0-9_./-])" + re.escape(tl) + r"(?![a-z0-9_./-])", lic_lc):
+            return True
+    return False
+
+
+def _audit_pack_dir(pack_dir: Path) -> list[str]:
+    repo_root = Path(__file__).resolve().parents[1]
+    for sub in (
+        "shared/scripts",
+        "skills/episode-pack-contract/scripts",
+        "skills/asset-licences-log/scripts",
+    ):
+        p = str(repo_root / sub)
+        if p not in sys.path:
+            sys.path.insert(0, p)
+    import pack_check  # noqa: E402
+    import pack_spdx_firewall  # noqa: E402
+    import validate_licences  # noqa: E402
+
+    errors: list[str] = []
+    if not pack_dir.is_dir():
+        return [f"pack_dir does not exist: {pack_dir}"]
+    lic_path = _find_licences_md(pack_dir)
+    if lic_path is None:
+        return [f"missing required licences.md in {pack_dir}"]
+    prob = pack_check._content_problem("bgm_and_licences", lic_path)
+    if prob:
+        errors.append(f"licences.md invalid: {prob}")
+    try:
+        fh_lic, _ = verify_models.open_regular_nofollow(lic_path)
+        with fh_lic:
+            lic_lc = _strip_licences_md(fh_lic.read().decode("utf-8", errors="ignore"))
+    except OSError as exc:
+        return errors + [f"licences.md unreadable ({lic_path}): {exc}"]
+
+    mp = next(
+        (
+            cand
+            for rel in ("data/publish_manifest.json", "publish_manifest.json")
+            for cand, perr in [_safe_pack_path(pack_dir, rel)]
+            if not perr and cand is not None and cand.is_file()
+        ),
+        None,
+    )
+    if mp is None:
+        return errors + [f"missing required publish_manifest.json in {pack_dir}"]
+    try:
+        fh_mp, _ = verify_models.open_regular_nofollow(mp)
+        with fh_mp:
+            manifest = json.loads(fh_mp.read().decode("utf-8"))
+    except (OSError, ValueError) as exc:
+        return errors + [f"publish_manifest unreadable ({mp}): {exc}"]
+    if not isinstance(manifest, dict):
+        return errors + [f"publish_manifest root must be an object ({mp})"]
+    rights = manifest.get("rights") if isinstance(manifest.get("rights"), dict) else {}
+
+    def _check_item_list(items_raw: object, section: str, *, default_fair_use: bool) -> None:
+        items = items_raw if isinstance(items_raw, list) else []
+        fw_rows: list[dict[str, object]] = []
+        for i, item in enumerate(items, 1):
+            if not isinstance(item, dict):
+                errors.append(f"rights.{section}[{i}] must be an object")
+                continue
+            label = str(item.get("file") or item.get("id") or i)
+            if not _asset_logged_in_licences(item, lic_lc):
+                errors.append(f"rights.{section}[{i}] ({label}) missing provenance entry in licences.md")
+            errors.extend(validate_licences.check_asset(pack_dir, item))
+            row = dict(item)
+            if not (row.get("licence") or row.get("license")):
+                prov = row.get("provenance")
+                if isinstance(prov, str) and prov.strip():
+                    row["licence"] = prov.strip()
+                elif default_fair_use:
+                    row["licence"] = "fair-use"
+            fw_rows.append(row)
+
+            safe_fp: Path | None = None
+            raw_file = item.get("file")
+            if isinstance(raw_file, str) and raw_file.strip():
+                safe_fp, fp_err = _safe_pack_path(pack_dir, raw_file)
+                if fp_err:
+                    errors.append(f"rights.{section}[{i}] unsafe file path: {fp_err}")
+                    safe_fp = None
+                elif not safe_fp.is_file():
+                    errors.append(f"rights.{section}[{i}] missing or non-regular file: {raw_file!r}")
+                    safe_fp = None
+            sha_val = item.get("sha256")
+            if sha_val is not None:
+                if not isinstance(sha_val, str) or not _HEX64_RE.match(sha_val.strip().lower()):
+                    errors.append(f"rights.{section}[{i}] invalid sha256 format: {sha_val!r}")
+                elif safe_fp is None:
+                    errors.append(f"rights.{section}[{i}] cannot verify sha256: file missing or unsafe ({raw_file!r})")
+                else:
+                    try:
+                        got = _sha256_file(safe_fp)
+                    except OSError as exc:
+                        errors.append(f"rights.{section}[{i}] unreadable file {raw_file!r}: {exc}")
+                    else:
+                        if not hmac.compare_digest(got.lower(), sha_val.strip().lower()):
+                            errors.append(f"rights.{section}[{i}] sha256 mismatch for {raw_file}")
+        if fw_rows:
+            errors.extend(pack_spdx_firewall.audit(fw_rows))
+
+    _check_item_list(rights.get("audio_assets"), "audio_assets", default_fair_use=False)
+    _check_item_list(rights.get("broll_clips"), "broll_clips", default_fair_use=True)
+    return errors
+
+
+def main(argv: list[str] | None = None) -> int:
+    ap = argparse.ArgumentParser(description=__doc__)
+    ap.add_argument("--manifest", type=Path, default=None, help="Path to models-manifest.json")
+    ap.add_argument("--allowlist", type=Path, default=None, help="Path to model-weights-allowlist.json")
+    ap.add_argument("--strict-pins", action="store_true", help="Require 40-hex commit pins for repos/allowlist entries")
+    ap.add_argument("--verify-weight", action="append", default=[], metavar="NAME=PATH", help="Verify local weight file against manifest")
+    ap.add_argument("--xml", action="append", default=[], type=Path, metavar="PATH", help="XML/SVG/TTML/XMP file or directory to audit")
+    ap.add_argument("--pack-dir", type=Path, default=None, help="Episode pack directory to audit licences.md + publish_manifest provenance")
+    ap.add_argument("--findings", type=Path, default=None, help="JSON list of WatchtowerFinding objects")
+    ap.add_argument("--purls", type=Path, default=None, help="JSON list of active PURL strings")
+    ap.add_argument("--as-of", default=None, help="ISO date (YYYY-MM-DD) for waiver expiry evaluation")
+    ap.add_argument("--json", action="store_true", help="Emit JSON summary")
+    args = ap.parse_args(argv)
+
+    if not any((args.manifest, args.allowlist, args.verify_weight, args.xml, args.pack_dir, args.findings, args.purls)):
+        ap.print_help(sys.stderr)
+        return 2
+
+    weight_files: dict[str, Path] = {}
+    for spec in args.verify_weight:
+        if "=" not in spec:
+            print(f"ERROR: --verify-weight expects NAME=PATH, got {spec!r}", file=sys.stderr)
+            return 2
+        name, raw_path = spec.split("=", 1)
+        if not name.strip() or not raw_path.strip():
+            print(f"ERROR: invalid --verify-weight spec {spec!r}", file=sys.stderr)
+            return 2
+        weight_files[name.strip()] = Path(raw_path.strip())
+
+    errors: list[str] = []
+    report: dict[str, object] = {"ok": True, "errors": errors}
+
+    if args.manifest is not None or args.allowlist is not None or weight_files:
+        sc = audit_model_supply_chain(args.manifest, args.allowlist, weight_files=weight_files, strict_pins=args.strict_pins)
+        report["supply_chain"] = sc
+        errors.extend(sc["errors"])  # type: ignore[arg-type]
+
+    xml_checked: list[str] = []
+    for xp in args.xml:
+        if xp.is_dir():
+            res = audit_xml_directory(xp)
+            xml_checked.extend(res["checked"])  # type: ignore[arg-type]
+            errors.extend(res["errors"])  # type: ignore[arg-type]
+        else:
+            try:
+                audit_xml_file(xp)
+                xml_checked.append(str(xp))
+            except ValueError as exc:
+                errors.append(f"{xp}: {exc}")
+    if args.xml:
+        report["xml_checked"] = xml_checked
+
+    if args.pack_dir is not None:
+        pack_errs = _audit_pack_dir(args.pack_dir)
+        report["pack_errors"] = pack_errs
+        errors.extend(pack_errs)
+
+    if args.findings is not None or args.purls is not None:
+        if args.findings is None or args.purls is None:
+            print("ERROR: --findings and --purls must be provided together", file=sys.stderr)
+            return 2
+        try:
+            as_of_d = date.fromisoformat(args.as_of) if args.as_of else date.today()
+            purls_raw = json.loads(args.purls.read_text(encoding="utf-8"))
+            findings_raw = json.loads(args.findings.read_text(encoding="utf-8"))
+            if not isinstance(purls_raw, list) or not isinstance(findings_raw, list):
+                raise ValueError("purls and findings JSON roots must be lists")
+            findings_objs = [
+                WatchtowerFinding(
+                    purl=str(item["purl"]),
+                    cve_id=str(item["cve_id"]),
+                    event=str(item["event"]),
+                    ssvc_decision=str(item["ssvc_decision"]),
+                    waiver_expires_on=date.fromisoformat(item["waiver_expires_on"]) if item.get("waiver_expires_on") else None,
+                )
+                for item in findings_raw
+            ]
+        except (OSError, ValueError, KeyError, TypeError) as exc:
+            print(f"ERROR: invalid --findings/--purls input: {exc}", file=sys.stderr)
+            return 2
+        gate_res = evaluate_render_gate([str(p) for p in purls_raw], findings_objs, as_of_d)
+        report["cve_gate"] = gate_res
+        if not gate_res["allowed"]:
+            errors.extend(f"CVE_BLOCKER: {b}" for b in gate_res["blockers"])  # type: ignore[union-attr]
+
+    report["ok"] = len(errors) == 0
+    if args.json:
+        print(json.dumps(report, indent=2))
+    else:
+        for e in errors:
+            print(f"FAIL {e}", file=sys.stderr)
+        print("PASS supply-chain gate" if report["ok"] else f"FAIL supply-chain gate ({len(errors)} error(s))")
+    return 0 if report["ok"] else 1
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

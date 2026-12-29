@@ -150,16 +150,145 @@ def rgb_frames(path, size):
         raise pt.TrackError(f"ffmpeg decode error ({rc}) on {path}: {err.strip()[:300]}")
 
 
-def _pixel_pair_diff(a, b, ko):
-    lvl = int(house_standards.get("qa_thresholds.face_keepout_diff_level"))
-    x, y, w, h = (int(round(v)) for v in ko)
-    raw = np.abs(a[y:y + h, x:x + w].astype(np.int16) - b[y:y + h, x:x + w].astype(np.int16)).max(axis=2) > lvl
+def _opened_mask_count(raw):
     if raw.shape[0] >= 2 and raw.shape[1] >= 2:
         e = raw[:-1, :-1] & raw[:-1, 1:] & raw[1:, :-1] & raw[1:, 1:]
         opened = np.zeros_like(raw)
         opened[:-1, :-1] |= e; opened[:-1, 1:] |= e; opened[1:, :-1] |= e; opened[1:, 1:] |= e
         return int(opened.sum())
     return int(raw.sum())
+
+
+def _pixel_pair_diff(a, b, ko, diff_level=None):
+    lvl = int(house_standards.get("qa_thresholds.face_keepout_diff_level")) if diff_level is None else int(diff_level)
+    x, y, w, h = (int(round(v)) for v in ko)
+    raw = np.abs(a[y:y + h, x:x + w].astype(np.int16) - b[y:y + h, x:x + w].astype(np.int16)).max(axis=2) > lvl
+    return _opened_mask_count(raw)
+
+
+def parse_box_arg(raw):
+    """Parse 'x,y,w,h' string into integer box tuple (x, y, w, h)."""
+    parts = [p.strip() for p in str(raw or "").split(",")]
+    if len(parts) != 4:
+        raise ValueError(f"--header-box must be 'x,y,w,h', got {raw!r}")
+    vals = []
+    for p in parts:
+        fv = float(p)
+        if not np.isfinite(fv):
+            raise ValueError(f"--header-box contains non-finite value: {raw!r}")
+        vals.append(int(round(fv)))
+    x, y, w, h = vals
+    if x < 0 or y < 0 or w <= 0 or h <= 0:
+        raise ValueError(f"--header-box must have x,y >= 0 and w,h > 0, got {vals}")
+    return (x, y, w, h)
+
+
+def _validate_header_box(header_box, shape):
+    x, y, w, h = (int(round(float(v))) for v in header_box)
+    H, W = shape[:2]
+    if w <= 0 or h <= 0 or x < 0 or y < 0 or x + w > W or y + h > H:
+        raise ValueError(f"header_box {(x, y, w, h)} out of bounds for image {W}x{H}")
+    return (x, y, w, h)
+
+
+def check_header_frame_overlap(rendered_png, clean_header_png, header_box, *, diff_level=None, diff_px_max=None):
+    """Compare rendered PNG vs clean reference PNG inside header_box; fail closed on pixel intrusions."""
+    from PIL import Image
+    rim = np.asarray(Image.open(rendered_png).convert("RGB"), dtype=np.uint8)
+    cim = np.asarray(Image.open(clean_header_png).convert("RGB"), dtype=np.uint8)
+    if rim.shape[:2] != cim.shape[:2]:
+        raise pt.TrackError(f"header image size mismatch: {rim.shape[1]}x{rim.shape[0]} vs {cim.shape[1]}x{cim.shape[0]}")
+    box = _validate_header_box(header_box, rim.shape)
+    lvl = int(house_standards.get("qa_thresholds.face_keepout_diff_level")) if diff_level is None else int(diff_level)
+    limit = int(house_standards.get("qa_thresholds.face_keepout_diff_px_max")) if diff_px_max is None else int(diff_px_max)
+    diff_px = _pixel_pair_diff(rim, cim, box, diff_level=lvl)
+    if diff_px > limit:
+        return [{
+            "kind": "header_pixel_intrusion",
+            "rule": "header_pixel_overlap",
+            "header_box": list(box),
+            "diff_px": diff_px,
+            "diff_level": lvl,
+            "limit_px": limit,
+        }]
+    return []
+
+
+def detect_header_chrome_intrusion(rendered_png, header_box, *, clean_header_png=None, diff_level=None, diff_px_max=None):
+    """Detect rendered-frame intrusions painted over live app header pixels.
+
+    Differential mode (when `clean_header_png` is supplied) is REQUIRED for non-uniform live headers
+    containing real title text or icons. Single-image mode (no clean reference) is strictly for
+    uniform-background headers and scans the full `[0, w) x [0, h)` region with zero blind spots.
+    """
+    if clean_header_png is not None:
+        return check_header_frame_overlap(
+            rendered_png,
+            clean_header_png,
+            header_box,
+            diff_level=diff_level,
+            diff_px_max=diff_px_max,
+        )
+    from PIL import Image
+    rim = np.asarray(Image.open(rendered_png).convert("RGB"), dtype=np.uint8)
+    x, y, w, h = _validate_header_box(header_box, rim.shape)
+    roi = rim[y:y + h, x:x + w].astype(np.int32)
+    bg_rgb = np.median(roi.reshape(-1, 3), axis=0)
+    bg_luma = int((bg_rgb[0] * 299 + bg_rgb[1] * 587 + bg_rgb[2] * 114) // 1000)
+    dark_lvl = int(house_standards.get("qa_thresholds.face_keepout_diff_level")) if diff_level is None else int(diff_level)
+    limit = int(house_standards.get("qa_thresholds.face_keepout_diff_px_max")) if diff_px_max is None else int(diff_px_max)
+    roi_luma = (roi[:, :, 0] * 299 + roi[:, :, 1] * 587 + roi[:, :, 2] * 114) // 1000
+
+    findings = []
+
+    # Full header scan [0, w) x [0, h) with adaptive dark-notch and symmetric luma/chroma thresholds (zero blind spots).
+    dark_thr = min(dark_lvl * 2.0, max(12.0, bg_luma * 0.55))
+    sym_thr = dark_lvl * 1.5
+    full_mask = (
+        ((bg_luma - roi_luma) > dark_thr)
+        | (np.abs(roi_luma - bg_luma) > sym_thr)
+        | (np.abs(roi - bg_rgb).max(axis=2) > sym_thr)
+    )
+
+    cx0 = int(w * 0.35)
+    cx1 = max(cx0 + 1, int(w * 0.65))
+    cy1 = max(2, int(h * 0.65))
+    top_center_zone = np.zeros_like(full_mask, dtype=bool)
+    top_center_zone[:cy1, cx0:cx1] = True
+
+    notch_px = _opened_mask_count(full_mask & top_center_zone)
+    if notch_px > limit:
+        findings.append({
+            "kind": "header_pixel_intrusion",
+            "rule": "notch_pixel_over_app_header",
+            "header_box": [x, y, w, h],
+            "diff_px": notch_px,
+            "bg_luma": bg_luma,
+            "limit_px": limit,
+        })
+
+    other_px = _opened_mask_count(full_mask & ~top_center_zone)
+    if other_px > limit:
+        findings.append({
+            "kind": "header_pixel_intrusion",
+            "rule": "badge_pixel_over_app_header",
+            "header_box": [x, y, w, h],
+            "diff_px": other_px,
+            "bg_luma": bg_luma,
+            "limit_px": limit,
+        })
+
+    # Very dark headers (bg_luma < 18) cannot reliably distinguish a pure-black notch without a clean reference.
+    if bg_luma < 18:
+        findings.append({
+            "kind": "header_clean_reference_required",
+            "rule": "header_clean_reference_required",
+            "header_box": [x, y, w, h],
+            "bg_luma": bg_luma,
+            "message": "Dark header (bg_luma < 18) cannot distinguish pure-black notch dots in single-image mode; pass --header-clean-image.",
+        })
+
+    return findings
 
 
 def pixel(render, clean, kos, size):
@@ -184,12 +313,25 @@ def main(argv=None):
     ap.add_argument("overlays"); ap.add_argument("--alpha"); ap.add_argument("--render"); ap.add_argument("--clean")
     ap.add_argument("--track-json", help="cached presenter_track.py --out JSON to avoid re-decoding ALPHA_VIDEO")
     ap.add_argument("--alpha-image"); ap.add_argument("--image"); ap.add_argument("--clean-image")
+    ap.add_argument("--header-image", help="rendered frame PNG to check for pixel intrusions inside --header-box")
+    ap.add_argument("--header-clean-image", help="clean reference frame PNG without overlays for --header-image diff")
+    ap.add_argument("--header-box", help="live app header box as x,y,w,h for pixel-level header overlap check")
     ap.add_argument("--header-only", action="store_true", help="Check declared overlay & live-UI header-chrome collisions without a presenter alpha")
     a = ap.parse_args(argv)
     try:
         items = load_items(a.overlays)
         col = collisions(items)
         hcol = header_chrome_collisions(items)
+        hpix = None
+        if a.header_image or a.header_clean_image or a.header_box:
+            if not (a.header_image and a.header_box):
+                raise ValueError("--header-image and --header-box are required together for header pixel checks")
+            hbox = parse_box_arg(a.header_box)
+            hpix = detect_header_chrome_intrusion(
+                a.header_image,
+                hbox,
+                clean_header_png=a.header_clean_image,
+            )
         if a.header_only:
             rep = {
                 "overlay_collisions": col,
@@ -198,8 +340,10 @@ def main(argv=None):
                 "limit_px2": float(house_standards.get("qa_thresholds.face_keepout_overlap_px_max")),
                 "offenders": [],
             }
+            if hpix is not None:
+                rep["header_pixel_intrusions"] = hpix
             print(json.dumps(rep))
-            return 0 if not col and not hcol else 1
+            return 0 if not col and not hcol and not (hpix or []) else 1
         if a.alpha_image:
             from PIL import Image
             aim = np.asarray(Image.open(a.alpha_image).convert("L"), dtype=np.uint8)
@@ -225,6 +369,8 @@ def main(argv=None):
             "limit_px2": float(house_standards.get("qa_thresholds.face_keepout_overlap_px_max")),
             "offenders": bad[:20],
         }
+        if hpix is not None:
+            rep["header_pixel_intrusions"] = hpix
         if a.image or a.clean_image:
             if not (a.image and a.clean_image):
                 raise ValueError("--image and --clean-image go together")
@@ -244,7 +390,7 @@ def main(argv=None):
     except (ValueError, KeyError, OSError, pt.TrackError) as exc:
         print(f"error: {exc}", file=sys.stderr); return 2
     print(json.dumps(rep))
-    return 0 if worst <= rep["limit_px2"] and not rep.get("pixel_offenders") and not rep["overlay_collisions"] and not rep["header_chrome_collisions"] else 1
+    return 0 if worst <= rep["limit_px2"] and not rep.get("pixel_offenders") and not rep["overlay_collisions"] and not rep["header_chrome_collisions"] and not (hpix or []) else 1
 
 
 if __name__ == "__main__":

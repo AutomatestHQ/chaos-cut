@@ -2,20 +2,20 @@
 """Word timings for the expression/head timeline: faster-whisper (MIT) on CPU.
 Use float32: int8 on a busy CPU garbled a cloned voice and silently dropped words.
 Usage: words.py in.wav out.json [model=small.en] [language=en]"""
-import json, shutil, subprocess, sys
+import json, sys
+from pathlib import Path
 import numpy as np
 from faster_whisper import WhisperModel
 
+_SHARED_SCRIPTS = str(Path(__file__).resolve().parents[3] / "shared" / "scripts")
+if _SHARED_SCRIPTS not in sys.path:
+    sys.path.insert(0, _SHARED_SCRIPTS)
+import ffmpeg_pcm  # noqa: E402
+
 
 def decode_audio_16k_mono_f32(audio_path: str) -> np.ndarray:
-    """Pre-decode media to 16 kHz mono float32 PCM so faster-whisper bypasses PyAV metadata_errors."""
-    proc = subprocess.run(
-        [*(["nice", "-n", "10"] if shutil.which("nice") else []), "ffmpeg", "-nostdin", "-v", "error", "-threads", "7", "-i", audio_path, "-f", "f32le", "-acodec", "pcm_f32le", "-ac", "1", "-ar", "16000", "-"],
-        capture_output=True,
-        check=True,
-        timeout=900,
-    )
-    return np.frombuffer(proc.stdout, dtype=np.float32).copy()
+    """Pre-decode media to 16 kHz mono np.float32 PCM via shared ffmpeg_pcm so faster-whisper bypasses PyAV metadata_errors."""
+    return ffmpeg_pcm.decode_audio_16k_mono_f32(audio_path)
 
 
 def main() -> None:

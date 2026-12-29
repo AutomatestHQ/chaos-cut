@@ -164,11 +164,13 @@ def transcribe_words(wav: Path) -> list[dict]:
         import torch
         if not torch.cuda.is_available():
             raise RuntimeError("CUDA GPU unavailable for Stage-0 faster-whisper; refusing silent CPU fallback")
+    _here = str(Path(__file__).resolve().parent)
+    if _here not in sys.path:
+        sys.path.insert(0, _here)
+    import ffmpeg_pcm
+
+    samples = ffmpeg_pcm.decode_audio_16k_mono_f32(wav)
     model = WhisperModel(model_name, device=device, compute_type="float32" if allow_cpu else "float16")
-    samples, sr = _read_wav(wav)
-    if sr != 16000:
-        n = max(1, int(round(samples.size * 16000 / float(sr))))
-        samples = np.interp(np.linspace(0, samples.size - 1, n), np.arange(samples.size), samples).astype(np.float32)
     segments, _info = model.transcribe(samples, word_timestamps=True, temperature=0.0)
     words = []
     for seg in segments:

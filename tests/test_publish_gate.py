@@ -81,7 +81,15 @@ class GateTests(unittest.TestCase):
         (ep / "remotion/public/brand").mkdir(parents=True, exist_ok=True)
         (ep / "remotion/public/brand/brand-kit.json").write_text(json.dumps({"brand": "OMG", "palette": {"bg": "token"}, "fonts": {"caption": "Handjet"}}), encoding="utf-8")
         (ep / "words.json").write_text(json.dumps({"words": [{"word": "hi", "start": 0.0, "end": 5.0}]}), encoding="utf-8")
-        (ep / "licences.md").write_text("# Licences\n- BGM: self-synthesised\n", encoding="utf-8")
+        (ep / "licences.md").write_text(
+            "# Licences\n"
+            "- audio/bgm.wav: self-synthesised (scripts/synth.py)\n"
+            "- audio/sfx.wav: self-synthesised (scripts/synth.py)\n"
+            "- audio/voice.wav: own-recording (presenter)\n"
+            "- assets/img.png: CC-BY-SA-4.0 (refs/cc.txt)\n"
+            "- assets/broll/clip.mp4: transformative muted B-roll (https://www.youtube.com/watch?v=EXAMPLE)\n",
+            encoding="utf-8",
+        )
         (ep / "renders").mkdir(exist_ok=True)
         (ep / "renders/final.ar.srt").write_text("1\n00:00:00,000 --> 00:00:02,000\nx\n", encoding="utf-8")
         (ep / "renders/final.en.srt").write_text("1\n00:00:00,000 --> 00:00:02,000\nx\n", encoding="utf-8")
