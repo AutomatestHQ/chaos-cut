@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""overlay_face_overlap.py OVERLAYS.json --alpha ALPHA.mkv [--render FINAL --clean CLEAN]
+"""overlay_face_overlap.py OVERLAYS.json [--alpha ALPHA.mkv | --track-json TRACK | --alpha-image PNG | --header-only] [--render FINAL --clean CLEAN]
 
 No overlay (graphics, callouts, sprite or mascot, captions) may overlap the presenter's face keep-out (house framing.face_keepout):
 the head+hair box TRACKED PER FRAME from the presenter alpha in final-frame coordinates (presenter_track.py) plus margin_px.
@@ -8,8 +8,12 @@ the head+hair box TRACKED PER FRAME from the presenter alpha in final-frame coor
 2. Pixel check (catches an overlay that is rendered but missing from the JSON): FINAL vs an overlay-free CLEAN render of the same
    composition (props {"overlays": false}); pixels whose colour (max difference over R, G, B) differs by more than qa_thresholds.face_keepout_diff_level inside
    the keep-out must not exceed qa_thresholds.face_keepout_diff_px_max on any frame.
+3. Header-chrome check (`header_chrome_collisions`, runnable standalone via `--header-only` for presenter-free UI walkthroughs):
+   forbids synthetic `camera_notch`/`phone_notch`/`notch_dot` overlays overlapping `top_app_bar`/`app_header`, and forbids
+   redundant `corner_badge`/`chapter_badge` overlays overlapping `top_app_bar`/`app_header` (flagging active `chapter_rail`).
+   Kind names accept snake_case, kebab-case, or CamelCase/PascalCase (e.g. `TopAppBar`, `cameraNotch`).
 Exit 0 pass, 1 overlap, 2 bad or missing input (never a silent pass)."""
-import argparse, json, os, sys
+import argparse, json, os, re, sys
 import numpy as np
 
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -57,10 +61,63 @@ def declared(items, kos, fps):
     return worst, bad
 
 
+NOTCH_KINDS = frozenset({"camera_notch", "phone_notch", "notch_dot"})
+HEADER_KINDS = frozenset({"top_app_bar", "app_header"})
+BADGE_KINDS = frozenset({"corner_badge", "chapter_badge"})
+RAIL_KINDS = frozenset({"chapter_rail", "top_chapter_rail"})
+
+
+def _norm_kind(kind):
+    raw = str(kind or "").strip()
+    if not raw:
+        return ""
+    # Normalize CamelCase / PascalCase / kebab-case / spaces to lowercase snake_case.
+    s = re.sub(r"([A-Z]+)([A-Z][a-z])", r"\1_\2", raw)
+    s = re.sub(r"([a-z0-9])([A-Z])", r"\1_\2", s)
+    return re.sub(r"[\s-]+", "_", s).lower()
+
+
+def header_chrome_collisions(items):
+    """Forbid synthetic camera-notch dots over Android TopAppBar/app headers and redundant corner badges over live headers."""
+    bad = []
+    normed = [(ia, _norm_kind(ka), ba, a0, a1) for ia, ka, ba, a0, a1 in items]
+    for ia, ka, ba, a0, a1 in normed:
+        if ka in NOTCH_KINDS:
+            for ib, kb, bb, b0, b1 in normed:
+                if ib == ia or kb not in HEADER_KINDS or min(a1, b1) <= max(a0, b0):
+                    continue
+                area = overlap(ba, bb)
+                if area > 0:
+                    bad.append({"rule": "notch_over_app_header", "offender": ia, "covers": ib, "kind": kb, "overlap_px2": area})
+        elif ka in BADGE_KINDS:
+            for ib, kb, bb, b0, b1 in normed:
+                if ib == ia or kb not in HEADER_KINDS:
+                    continue
+                inter_start = max(a0, b0)
+                inter_end = min(a1, b1)
+                if inter_end <= inter_start:
+                    continue
+                area = overlap(ba, bb)
+                if area > 0:
+                    has_rail = any(
+                        kr in RAIL_KINDS and min(inter_end, r1) > max(inter_start, r0)
+                        for _ir, kr, _br, r0, r1 in normed
+                    )
+                    bad.append({
+                        "rule": "redundant_badge_over_header" if has_rail else "badge_over_app_header",
+                        "offender": ia,
+                        "covers": ib,
+                        "kind": kb,
+                        "chapter_rail_active": has_rail,
+                        "overlap_px2": area,
+                    })
+    return bad
+
+
 def collisions(items):
     """The sprite/mascot must not cover a banner, callout or caption while both are visible (agy P0-6)."""
     bad = []
-    for i, (ia, ka, ba, a0, a1) in enumerate(items):
+    for _i, (ia, ka, ba, a0, a1) in enumerate(items):
         if ka not in ("sprite", "mascot"):
             continue
         for ib, kb, bb, b0, b1 in items:
@@ -127,9 +184,22 @@ def main(argv=None):
     ap.add_argument("overlays"); ap.add_argument("--alpha"); ap.add_argument("--render"); ap.add_argument("--clean")
     ap.add_argument("--track-json", help="cached presenter_track.py --out JSON to avoid re-decoding ALPHA_VIDEO")
     ap.add_argument("--alpha-image"); ap.add_argument("--image"); ap.add_argument("--clean-image")
+    ap.add_argument("--header-only", action="store_true", help="Check declared overlay & live-UI header-chrome collisions without a presenter alpha")
     a = ap.parse_args(argv)
     try:
         items = load_items(a.overlays)
+        col = collisions(items)
+        hcol = header_chrome_collisions(items)
+        if a.header_only:
+            rep = {
+                "overlay_collisions": col,
+                "header_chrome_collisions": hcol,
+                "max_overlap_px2": 0.0,
+                "limit_px2": float(house_standards.get("qa_thresholds.face_keepout_overlap_px_max")),
+                "offenders": [],
+            }
+            print(json.dumps(rep))
+            return 0 if not col and not hcol else 1
         if a.alpha_image:
             from PIL import Image
             aim = np.asarray(Image.open(a.alpha_image).convert("L"), dtype=np.uint8)
@@ -144,12 +214,17 @@ def main(argv=None):
             W, H, fps = pt.probe(a.alpha)
             kos = [pt.keepout(b, W, H) for b in pt.track(a.alpha)]
         else:
-            raise ValueError("give --alpha, --track-json, or --alpha-image")
+            raise ValueError("give --alpha, --track-json, --alpha-image, or --header-only")
         if not any(kos):
             raise ValueError("no presenter found in the alpha on any frame")
         worst, bad = declared(items, kos, fps)
-        col = collisions(items)
-        rep = {"overlay_collisions": col, "max_overlap_px2": worst, "limit_px2": float(house_standards.get("qa_thresholds.face_keepout_overlap_px_max")), "offenders": bad[:20]}
+        rep = {
+            "overlay_collisions": col,
+            "header_chrome_collisions": hcol,
+            "max_overlap_px2": worst,
+            "limit_px2": float(house_standards.get("qa_thresholds.face_keepout_overlap_px_max")),
+            "offenders": bad[:20],
+        }
         if a.image or a.clean_image:
             if not (a.image and a.clean_image):
                 raise ValueError("--image and --clean-image go together")
@@ -169,7 +244,7 @@ def main(argv=None):
     except (ValueError, KeyError, OSError, pt.TrackError) as exc:
         print(f"error: {exc}", file=sys.stderr); return 2
     print(json.dumps(rep))
-    return 0 if worst <= rep["limit_px2"] and not rep.get("pixel_offenders") and not rep["overlay_collisions"] else 1
+    return 0 if worst <= rep["limit_px2"] and not rep.get("pixel_offenders") and not rep["overlay_collisions"] and not rep["header_chrome_collisions"] else 1
 
 
 if __name__ == "__main__":

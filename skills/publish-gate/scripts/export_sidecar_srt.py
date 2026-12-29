@@ -126,6 +126,7 @@ def enforce_timing(cues: list[S.Cue], fps: float) -> list[S.Cue]:
 
 def build(cues: list[S.Cue], lang: str, fps: float) -> list[S.Cue]:
     cpl = int(S.hs("publish_gate.sidecar.max_chars_per_line"))
+    cues = [S.Cue(c.start, c.end, S.normalize_display_acronyms(c.text)) for c in cues]
     cues = enforce_timing(cues, fps)
     cues = split_dense_cues(cues, fps)
     cues = enforce_timing(cues, fps)
