@@ -3,8 +3,10 @@
 from __future__ import annotations
 
 import json
+import os
 from pathlib import Path
 import sys
+import tempfile
 
 from setuptools import setup
 from setuptools.command.build_py import build_py as _build_py
@@ -19,11 +21,25 @@ from chaos_cut.version_resolver import build_release_meta  # noqa: E402
 
 
 def _write_meta(base: Path, pkg_rel: str) -> None:
-    payload = json.dumps(build_release_meta(repo_root=ROOT), indent=2, sort_keys=True) + "\n"
+    payload = json.dumps(
+        build_release_meta(repo_root=ROOT, fail_on_git_error=True),
+        indent=2,
+        sort_keys=True,
+    ) + "\n"
     for rel in ("RELEASE_META.json", pkg_rel):
         dest = base / rel
         dest.parent.mkdir(parents=True, exist_ok=True)
-        dest.write_text(payload, encoding="utf-8")
+        fd, tmp_name = tempfile.mkstemp(prefix=".RELEASE_META.", dir=dest.parent)
+        try:
+            with os.fdopen(fd, "w", encoding="utf-8") as fh:
+                fh.write(payload)
+            os.replace(tmp_name, dest)
+        except BaseException:
+            try:
+                os.unlink(tmp_name)
+            except OSError:
+                pass
+            raise
 
 
 class _BuildPy(_build_py):

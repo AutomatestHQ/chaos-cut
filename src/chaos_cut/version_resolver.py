@@ -58,7 +58,7 @@ def is_valid_version(raw: str | None) -> bool:
     cleaned = _strip_optional_v_prefix(raw)
     if COMMIT_VERSION_RE.fullmatch(cleaned):
         try:
-            parse_commit_version(cleaned)
+            version_to_android_code(cleaned)
             return True
         except ValueError:
             return False
@@ -239,7 +239,7 @@ def resolve_package_version(
     anchor = (module_file or Path(__file__)).resolve()
     parents = anchor.parents
     eff_root = repo_root if repo_root is not None else (
-        parents[2] if len(parents) > 2 and (parents[2] / ".git").exists() else None
+        parents[2] if len(parents) > 2 and parents[1].name == "src" and (parents[2] / ".git").exists() else None
     )
     return resolve_runtime_version(
         env=env,
@@ -256,8 +256,9 @@ def build_release_meta(
     repo_root: Path | None = None,
     pkg_file: Path | None = None,
     now_utc: datetime | None = None,
+    fail_on_git_error: bool = False,
 ) -> dict[str, Any]:
-    """Build RELEASE_META.json payload preserving full metadata from git or existing RELEASE_META.json."""
+    """Build RELEASE_META.json payload preserving normalized metadata from git or existing RELEASE_META.json."""
     eff_env = dict(env) if env is not None else dict(os.environ)
     env_ver = eff_env.get(ENV_DERIVED_VERSION, "")
     if isinstance(env_ver, str) and is_valid_version(env_ver):
@@ -278,7 +279,8 @@ def build_release_meta(
         try:
             return derive_from_git(repo_root, now_utc=now_utc)
         except (OSError, RuntimeError, ValueError, subprocess.SubprocessError):
-            pass
+            if fail_on_git_error:
+                raise
 
     meta_candidates = list(default_release_meta_candidates(pkg_file))
     env_meta = eff_env.get(ENV_RELEASE_META_PATH, "").strip()
@@ -286,8 +288,25 @@ def build_release_meta(
         meta_candidates.append(Path(env_meta))
     for cand in meta_candidates:
         data = _read_regular_json_nofollow(cand)
-        if data and _validate_release_meta(data) is not None:
-            return data
+        if not data:
+            continue
+        validated = _validate_release_meta(data)
+        if validated is not None:
+            norm_ver, sha = validated
+            norm: dict[str, Any] = {
+                "schema_version": 1,
+                "version": norm_ver,
+                "release_tag": f"v{norm_ver}",
+                "commit_sha": sha,
+                "fallback_version": FALLBACK_VERSION,
+                "derived_from": "release_meta",
+            }
+            if COMMIT_VERSION_RE.fullmatch(norm_ver):
+                norm["android_version_code"] = version_to_android_code(norm_ver)
+            commit_utc = data.get("commit_utc")
+            if isinstance(commit_utc, str) and commit_utc.strip():
+                norm["commit_utc"] = commit_utc.strip()
+            return norm
 
     return {
         "schema_version": 1,

@@ -30,7 +30,7 @@ def _git(repo: Path, *args: str, commit_date: str | None = None) -> str:
     if commit_date:
         env["GIT_AUTHOR_DATE"] = commit_date
         env["GIT_COMMITTER_DATE"] = commit_date
-    res = subprocess.run(["git", *args], cwd=repo, env=env, capture_output=True, text=True, check=True)
+    res = subprocess.run(["git", *args], cwd=repo, env=env, capture_output=True, text=True, check=True, timeout=30)
     return res.stdout.strip()
 
 
@@ -86,9 +86,19 @@ class TestPackagingCalver(unittest.TestCase):
             subprocess.run(
                 ["git", "clone", "-q", "--depth", "1", f"file://{repo}", str(shallow)],
                 check=True,
+                timeout=30,
             )
             with self.assertRaises(RuntimeError):
                 vr.derive_from_git(shallow, now_utc=datetime(2026, 12, 29, 12, 0, tzinfo=timezone.utc))
+            with self.assertRaises(RuntimeError):
+                vr.build_release_meta(env={}, repo_root=shallow, fail_on_git_error=True)
+            with self.assertRaises(RuntimeError):
+                vr.build_release_meta(
+                    env={},
+                    repo_root=repo,
+                    now_utc=datetime(2026, 12, 29, 1, 30, tzinfo=timezone.utc),
+                    fail_on_git_error=True,
+                )
 
     def test_tier3_parent_release_meta_precedence_and_nofollow(self) -> None:
         with tempfile.TemporaryDirectory() as td:
@@ -159,6 +169,40 @@ class TestPackagingCalver(unittest.TestCase):
             # Shallow anchor path does not raise IndexError
             res_shallow_path = vr.resolve_package_version(Path("/version_resolver.py"), env={})
             self.assertEqual(res_shallow_path, {"version": "1.0.0", "source": "fallback"})
+
+            # Installed wheel under <repo>/vendor/chaos_cut must NOT pick up <repo>/.git
+            fake_repo = Path(td) / "host-repo"
+            (fake_repo / ".git").mkdir(parents=True)
+            vendored_mod = fake_repo / "vendor" / "chaos_cut" / "version_resolver.py"
+            vendored_mod.parent.mkdir(parents=True)
+            vendored_mod.write_text("# stub\n", encoding="utf-8")
+            (vendored_mod.parent / "RELEASE_META.json").write_text(
+                json.dumps({"version": "1.20261226.1", "commit_sha": "cafe123"}),
+                encoding="utf-8",
+            )
+            self.assertEqual(
+                vr.resolve_package_version(vendored_mod, env={}),
+                {"version": "1.20261226.1", "source": "release_meta", "commit_sha": "cafe123"},
+            )
+
+    def test_version_bounds_and_release_meta_normalization(self) -> None:
+        self.assertFalse(vr.is_valid_version("1.20251231.0"))
+        self.assertFalse(vr.is_valid_version("22.20261229.0"))
+        self.assertTrue(vr.is_valid_version("v1.20261229.0"))
+        with tempfile.TemporaryDirectory() as td:
+            meta_file = Path(td) / "meta.json"
+            meta_file.write_text(
+                json.dumps({"version": "v1.20261229.3", "commit_sha": "ABCDEF1", "unexpected": "drop"}),
+                encoding="utf-8",
+            )
+            norm = vr.build_release_meta(
+                env={vr.ENV_RELEASE_META_PATH: str(meta_file)},
+                pkg_file=Path("/nonexistent/chaos_cut/version_resolver.py"),
+            )
+            self.assertEqual(norm["version"], "1.20261229.3")
+            self.assertEqual(norm["release_tag"], "v1.20261229.3")
+            self.assertEqual(norm["commit_sha"], "abcdef1")
+            self.assertNotIn("unexpected", norm)
 
     def test_publish_gate_and_hidden_markers_hints_accurate(self) -> None:
         pg = (REPO_ROOT / "skills" / "publish-gate" / "scripts" / "publish_gate.py").read_text(encoding="utf-8")
