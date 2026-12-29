@@ -301,6 +301,7 @@ chaos-cut/
 │   ├── test_meshic_pattern_and_cold_open_engine.py
 │   ├── test_pbr_3d_lookdev_and_tonemap_engine.py
 │   ├── test_packaging_calver.py
+│   ├── test_skills_127_contracts_e2e.py
 │   └── test_oss_demo_smoke.py
 ```
 

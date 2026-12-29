@@ -14,6 +14,178 @@ import house_standards  # noqa: E402
 RLM = "\u200f"
 AR = re.compile(r"[\u0600-\u06FF\u0750-\u077F\uFB50-\uFDFF\uFE70-\uFEFF]")
 TS_RE = re.compile(r"^(\d{2}):(\d{2}):(\d{2})[,.](\d{3}) --> (\d{2}):(\d{2}):(\d{2})[,.](\d{3})\s*$")
+_CLAUSE_SPLIT_RE = re.compile(r"(?<=[.!?\u061f\u2026;,\u060c])[ \t]+")
+
+# Phonetic TTS acronym spellings -> canonical display forms for burned-in captions and .srt sidecars.
+# Uses inline horizontal separators ([ \t.-]) so normalization never collapses across line breaks.
+DISPLAY_ACRONYM_PATTERNS: tuple[tuple[re.Pattern[str], str], ...] = (
+    (re.compile(r"\bC(?:[ \t.-]+H[ \t.-]+B|HB)[ \t.-]+(?:1|one)\b", re.IGNORECASE), "CHB1"),
+    (
+        re.compile(
+            r"\bE(?:[ \t.-]+S|S)[ \t.-]+(?:2[ \t.-]+5[ \t.-]+6|256|two[ \t.-]+(?:five[ \t.-]+six|fifty[ \t.-]+six))\b",
+            re.IGNORECASE,
+        ),
+        "ES256",
+    ),
+    (
+        re.compile(
+            r"\bA(?:[ \t.-]+G|G)(?:[ \t.-]+(?:dash|hyphen))?[ \t.-]+(?:U[ \t.-]+I|UI)\b",
+            re.IGNORECASE,
+        ),
+        "AG-UI",
+    ),
+)
+
+
+def normalize_display_acronyms(text: str, extra_map: dict[str, str] | None = None) -> str:
+    """Normalize spaced phonetic TTS acronyms into canonical display forms (e.g. CHB1, ES256, AG-UI).
+
+    Caller-supplied `extra_map` runs first so episode-specific overrides take precedence over defaults.
+    """
+    out = str(text)
+    if extra_map:
+        for spoken, canonical in sorted(extra_map.items(), key=lambda kv: len(kv[0]), reverse=True):
+            if not spoken:
+                continue
+            pat = re.compile(r"(?<![A-Za-z0-9])" + re.escape(spoken) + r"(?![A-Za-z0-9])", re.IGNORECASE)
+            out = pat.sub(lambda _m, c=str(canonical): c, out)
+    for rx, canonical in DISPLAY_ACRONYM_PATTERNS:
+        out = rx.sub(lambda _m, c=canonical: c, out)
+    return out
+
+
+def _fits_lines(words: list[str], cpl: int, max_lines: int) -> bool:
+    if not words:
+        return True
+    if max_lines == 1:
+        return len(" ".join(words)) <= cpl or len(words) == 1
+    if max_lines == 2:
+        wrapped = wrap_two_lines(" ".join(words), cpl).split("\n")
+        return len(wrapped) <= 2 and all(len(ln) <= cpl or " " not in ln for ln in wrapped)
+    lines = 1
+    cur = 0
+    for w in words:
+        add = len(w) if cur == 0 else cur + 1 + len(w)
+        if cur > 0 and add > cpl:
+            lines += 1
+            cur = len(w)
+        else:
+            cur = add
+    return lines <= max_lines
+
+
+def _split_words_to_chunks(words: list[str], cpl: int, max_lines: int) -> list[str]:
+    if not words:
+        return []
+    if _fits_lines(words, cpl, max_lines) or len(words) == 1:
+        return [" ".join(words)]
+    # Balanced split by character weight so every spoken word is preserved (never [:2] truncated).
+    total = sum(len(w) + 1 for w in words) - 1
+    best_k = max(1, len(words) // 2)
+    best_diff = float("inf")
+    acc = 0
+    for k in range(1, len(words)):
+        acc += len(words[k - 1]) + (1 if k > 1 else 0)
+        diff = abs(acc - total / 2.0)
+        if diff < best_diff:
+            best_diff = diff
+            best_k = k
+    return _split_words_to_chunks(words[:best_k], cpl, max_lines) + _split_words_to_chunks(words[best_k:], cpl, max_lines)
+
+
+def _wrap_lines(text: str, cpl: int, max_lines: int) -> str:
+    if max_lines == 2:
+        return wrap_two_lines(text, cpl)
+    if max_lines == 1:
+        return " ".join(text.split())
+    lines: list[str] = []
+    cur: list[str] = []
+    for w in text.split():
+        cand = " ".join(cur + [w])
+        if cur and len(cand) > cpl and len(lines) + 1 < max_lines:
+            lines.append(" ".join(cur))
+            cur = [w]
+        else:
+            cur.append(w)
+    if cur:
+        lines.append(" ".join(cur))
+    return "\n".join(lines)
+
+
+def chunk_caption_two_lines(
+    text: str,
+    start_s: float,
+    end_s: float,
+    *,
+    max_chars_per_line: int | None = None,
+    max_lines: int = 2,
+    min_gap_s: float = 0.0,
+    extra_acronyms: dict[str, str] | None = None,
+) -> list[Cue]:
+    """Proportionally chunk spoken text at sentence/clause boundaries so every word fits in <= max_lines (never [:2]).
+
+    Defaults to `min_gap_s=0.0` for seamless burned-in captions; callers exporting sidecar `.srt`
+    files should pass `min_gap_s >= publish_gate.sidecar.min_gap_frames / fps` (e.g. `0.08` at 30 fps).
+    """
+    if end_s <= start_s:
+        raise ValueError(f"end_s ({end_s}) must exceed start_s ({start_s})")
+    if max_lines < 1:
+        raise ValueError(f"max_lines must be >= 1, got {max_lines}")
+    if min_gap_s < 0:
+        raise ValueError(f"min_gap_s must be >= 0, got {min_gap_s}")
+    cpl = int(max_chars_per_line if max_chars_per_line is not None else hs("publish_gate.sidecar.max_chars_per_line"))
+    clean = " ".join(normalize_display_acronyms(text, extra_acronyms).split())
+    if not clean:
+        return []
+    clauses = [c.strip() for c in _CLAUSE_SPLIT_RE.split(clean) if c.strip()]
+    chunks: list[str] = []
+    buf: list[str] = []
+    for clause in clauses:
+        c_words = clause.split()
+        if buf and _fits_lines(buf + c_words, cpl, max_lines):
+            buf.extend(c_words)
+            continue
+        if buf:
+            chunks.extend(_split_words_to_chunks(buf, cpl, max_lines))
+            buf = []
+        if _fits_lines(c_words, cpl, max_lines):
+            buf = list(c_words)
+        else:
+            chunks.extend(_split_words_to_chunks(c_words, cpl, max_lines))
+    if buf:
+        chunks.extend(_split_words_to_chunks(buf, cpl, max_lines))
+
+    n = len(chunks)
+    span = float(end_s - start_s)
+    total_gap = min_gap_s * (n - 1) if n > 1 else 0.0
+    usable = span - total_gap
+    # SRT timestamps have 1 ms resolution; fail loudly if span cannot hold n non-empty cues plus requested gaps.
+    if usable < n * 0.001 - 1e-9:
+        raise ValueError(
+            f"span {span:.3f}s too short for {n} cues with min_gap_s={min_gap_s:.3f}s"
+        )
+    weights = [max(1, len(ch)) for ch in chunks]
+    total_w = float(sum(weights))
+    cues: list[Cue] = []
+    cum = 0.0
+    prev_end = float(start_s)
+    for idx, (ch, w) in enumerate(zip(chunks, weights)):
+        raw_start = start_s + usable * (cum / total_w) + min_gap_s * idx
+        c_start = round(raw_start, 3)
+        if idx > 0:
+            c_start = max(c_start, round(prev_end + min_gap_s, 3))
+        cum += w
+        raw_end = end_s if idx == n - 1 else start_s + usable * (cum / total_w) + min_gap_s * idx
+        c_end = round(raw_end, 3)
+        if c_end <= c_start:
+            c_end = round(c_start + 0.001, 3)
+        if idx == n - 1 and c_end > round(end_s, 3):
+            c_end = round(end_s, 3)
+        if c_end <= c_start:
+            raise ValueError(f"cannot allocate positive duration for cue {idx + 1}/{n} inside [{start_s}, {end_s}]")
+        cues.append(Cue(c_start, c_end, _wrap_lines(ch, cpl, max_lines)))
+        prev_end = c_end
+    return cues
 
 
 def hs(key: str):
