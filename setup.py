@@ -33,6 +33,7 @@ def _write_meta(base: Path, pkg_rel: str) -> None:
         try:
             with os.fdopen(fd, "w", encoding="utf-8") as fh:
                 fh.write(payload)
+            os.chmod(tmp_name, 0o644)
             os.replace(tmp_name, dest)
         except BaseException:
             try:
