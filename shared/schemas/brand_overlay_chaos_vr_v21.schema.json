@@ -1,0 +1,344 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://www.automatest.org/schemas/brand_overlay_chaos_vr_v21.schema.json",
+  "title": "Chaos VR Caliber v2.1 Brand Overlay Pack Schema",
+  "description": "Brand-neutral JSON Schema validating external Chaos VR Green Lantern + Minecraft Voxel Emerald overlay packs loaded via CHAOSCUT_BRAND_OVERLAY_PATH. Forbids Krypton Sapphire, legacy blue/amber surface tokens, non-MLZ SVG path commands, and em-dashes in UI chrome.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schemaVersion",
+    "brand",
+    "designSystem",
+    "geometry",
+    "overlayEnvVar",
+    "rerenderLockedEpisodes",
+    "emDashBanned",
+    "emblem",
+    "surfaces",
+    "typography",
+    "motionLaws",
+    "components",
+    "responsive",
+    "launch"
+  ],
+  "properties": {
+    "schemaVersion": {
+      "const": "chaos-vr-overlay/v2.1"
+    },
+    "brand": {
+      "const": "Chaos VR"
+    },
+    "designSystem": {
+      "const": "caliber-v2.1"
+    },
+    "geometry": {
+      "const": "caliber-v1"
+    },
+    "overlayEnvVar": {
+      "const": "CHAOSCUT_BRAND_OVERLAY_PATH"
+    },
+    "rerenderLockedEpisodes": {
+      "const": false
+    },
+    "emDashBanned": {
+      "const": true
+    },
+    "emblem": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "archetype",
+        "replacesLegacyHeadsetIcon",
+        "pathCommands",
+        "upperRailHex",
+        "lowerRailHex",
+        "moatHex",
+        "moatPx",
+        "moatDp",
+        "emeraldRingHex",
+        "voxelCoreHex",
+        "forbiddenTokens"
+      ],
+      "properties": {
+        "archetype": {
+          "const": "green-lantern-voxel-emerald"
+        },
+        "replacesLegacyHeadsetIcon": {
+          "const": true
+        },
+        "pathCommands": {
+          "const": "MLZ"
+        },
+        "upperRailHex": {
+          "const": "#526378"
+        },
+        "lowerRailHex": {
+          "const": "#00335C"
+        },
+        "moatHex": {
+          "const": "#FFFFFF"
+        },
+        "moatPx": {
+          "const": 55.57
+        },
+        "moatDp": {
+          "const": 3.907
+        },
+        "emeraldRingHex": {
+          "const": "#3C8527"
+        },
+        "voxelCoreHex": {
+          "const": "#4ADE32"
+        },
+        "forbiddenTokens": {
+          "type": "array",
+          "minItems": 3,
+          "uniqueItems": true,
+          "items": {
+            "enum": [
+              "krypton-sapphire",
+              "legacy-light-blue",
+              "legacy-amber"
+            ]
+          },
+          "allOf": [
+            { "contains": { "const": "krypton-sapphire" } },
+            { "contains": { "const": "legacy-light-blue" } },
+            { "contains": { "const": "legacy-amber" } }
+          ]
+        },
+        "svgPaths": {
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "type": "string",
+            "pattern": "^M[0-9.,+\\-\\sLZ]+$"
+          }
+        }
+      }
+    },
+    "surfaces": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["light", "dark"],
+      "properties": {
+        "light": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["canvas", "raised", "ink", "border"],
+          "properties": {
+            "canvas": { "const": "#FFFFFF" },
+            "raised": { "const": "#F8FAFC" },
+            "ink": { "const": "#0F172A" },
+            "border": { "const": "#CBD5E1" }
+          }
+        },
+        "dark": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["canvas", "raised", "border", "ink"],
+          "properties": {
+            "canvas": { "const": "#0F172A" },
+            "raised": { "const": "#162033" },
+            "border": { "const": "#64748B" },
+            "ink": { "const": "#F8FAFC" }
+          }
+        }
+      }
+    },
+    "typography": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "textAlign",
+        "bodyFontWeight",
+        "displayLineHeight",
+        "metricFontVariantNumeric",
+        "buttonCase",
+        "preserveBrandTitleCase"
+      ],
+      "properties": {
+        "textAlign": { "const": "start" },
+        "bodyFontWeight": { "const": 400 },
+        "displayLineHeight": { "const": 1.15 },
+        "metricFontVariantNumeric": { "const": "tabular-nums slashed-zero" },
+        "buttonCase": { "const": "sentence" },
+        "preserveBrandTitleCase": { "const": true }
+      }
+    },
+    "motionLaws": {
+      "type": "array",
+      "minItems": 10,
+      "maxItems": 10,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "id",
+          "name",
+          "duration_ms",
+          "sync_feedback_ms",
+          "reduced_motion_ms",
+          "rtl_logical"
+        ],
+        "properties": {
+          "id": {
+            "enum": ["11", "12", "13", "14", "15", "16", "17", "18", "19", "20"]
+          },
+          "name": {
+            "enum": [
+              "ConfirmPulse",
+              "SharedElementMorph",
+              "OpticalIconSwap",
+              "RubberBandBoundary",
+              "MaskedDirectionalReveal",
+              "StagedFocusScrim",
+              "FrequencyZeroGate",
+              "FittsHitTargetGuard",
+              "HicksProgressiveDisclosure",
+              "DohertyFlowBudget"
+            ]
+          },
+          "duration_ms": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 400
+          },
+          "sync_feedback_ms": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 100
+          },
+          "reduced_motion_ms": {
+            "const": 0
+          },
+          "rtl_logical": {
+            "const": true
+          }
+        },
+        "if": {
+          "properties": { "id": { "const": "17" } }
+        },
+        "then": {
+          "properties": {
+            "name": { "const": "FrequencyZeroGate" },
+            "duration_ms": { "const": 0 },
+            "sync_feedback_ms": { "const": 0 }
+          }
+        }
+      },
+      "allOf": [
+        { "contains": { "properties": { "id": { "const": "11" }, "name": { "const": "ConfirmPulse" } } } },
+        { "contains": { "properties": { "id": { "const": "12" }, "name": { "const": "SharedElementMorph" } } } },
+        { "contains": { "properties": { "id": { "const": "13" }, "name": { "const": "OpticalIconSwap" } } } },
+        { "contains": { "properties": { "id": { "const": "14" }, "name": { "const": "RubberBandBoundary" } } } },
+        { "contains": { "properties": { "id": { "const": "15" }, "name": { "const": "MaskedDirectionalReveal" } } } },
+        { "contains": { "properties": { "id": { "const": "16" }, "name": { "const": "StagedFocusScrim" } } } },
+        { "contains": { "properties": { "id": { "const": "17" }, "name": { "const": "FrequencyZeroGate" } } } },
+        { "contains": { "properties": { "id": { "const": "18" }, "name": { "const": "FittsHitTargetGuard" } } } },
+        { "contains": { "properties": { "id": { "const": "19" }, "name": { "const": "HicksProgressiveDisclosure" } } } },
+        { "contains": { "properties": { "id": { "const": "20" }, "name": { "const": "DohertyFlowBudget" } } } }
+      ]
+    },
+    "components": {
+      "type": "array",
+      "minItems": 12,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "name",
+          "states",
+          "primary_cta_count",
+          "focus_visible_ring",
+          "min_hit"
+        ],
+        "properties": {
+          "name": {
+            "type": "string",
+            "minLength": 1
+          },
+          "states": {
+            "type": "array",
+            "minItems": 8,
+            "maxItems": 8,
+            "uniqueItems": true,
+            "items": {
+              "enum": [
+                "default",
+                "hover",
+                "focus_visible",
+                "active",
+                "disabled",
+                "loading",
+                "empty",
+                "error"
+              ]
+            }
+          },
+          "primary_cta_count": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 1
+          },
+          "focus_visible_ring": {
+            "const": true
+          },
+          "min_hit": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["android_dp", "ios_pt", "web_px", "desktop_px"],
+            "properties": {
+              "android_dp": { "type": "integer", "minimum": 48 },
+              "ios_pt": { "type": "integer", "minimum": 44 },
+              "web_px": { "type": "integer", "minimum": 40 },
+              "desktop_px": { "type": "integer", "minimum": 36 }
+            }
+          }
+        }
+      },
+      "allOf": [
+        { "contains": { "properties": { "name": { "const": "CaliberSquircleBadge" } } } },
+        { "contains": { "properties": { "name": { "const": "CaliberActionButton" } } } },
+        { "contains": { "properties": { "name": { "const": "CaliberCalmPill" } } } },
+        { "contains": { "properties": { "name": { "const": "CaliberCardSurface" } } } },
+        { "contains": { "properties": { "name": { "const": "CaliberSharedModalSheet" } } } },
+        { "contains": { "properties": { "name": { "const": "CaliberSegmentedSwitch" } } } },
+        { "contains": { "properties": { "name": { "const": "CaliberStatusIndicator" } } } },
+        { "contains": { "properties": { "name": { "const": "CaliberDisclosurePanel" } } } },
+        { "contains": { "properties": { "name": { "const": "CaliberToastBanner" } } } },
+        { "contains": { "properties": { "name": { "const": "CaliberSearchCommandBar" } } } },
+        { "contains": { "properties": { "name": { "const": "CaliberMetricTile" } } } },
+        { "contains": { "properties": { "name": { "const": "CaliberEmptyErrorState" } } } }
+      ]
+    },
+    "responsive": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "minViewportPx",
+        "mobileAuditWidthPx",
+        "mobileViewportUnit",
+        "stickyFooterSafeArea",
+        "concentricRadiiRule"
+      ],
+      "properties": {
+        "minViewportPx": { "type": "integer", "maximum": 320, "minimum": 240 },
+        "mobileAuditWidthPx": { "const": 375 },
+        "mobileViewportUnit": { "const": "100svh" },
+        "stickyFooterSafeArea": { "const": "env(safe-area-inset-bottom)" },
+        "concentricRadiiRule": { "const": "R_outer = R_inner + padding" }
+      }
+    },
+    "launch": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["cachedShellMs", "waterfall_depth", "parallelBootstrap"],
+      "properties": {
+        "cachedShellMs": { "const": 0 },
+        "waterfall_depth": { "type": "integer", "minimum": 1, "maximum": 2 },
+        "parallelBootstrap": { "const": true }
+      }
+    }
+  }
+}
