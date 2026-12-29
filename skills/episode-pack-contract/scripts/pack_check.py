@@ -709,8 +709,58 @@ def check_broll_licences_and_publisher_policy(
     return fails, waived
 
 
+_LICENCE_FORBIDDEN_RE = re.compile(
+    r"(?i)(?:"
+    r"cc[\s_-]*by[\s_-]*nc|cc[\s_-]*by[\s_-]*nd|"
+    r"non[- ]?commercial|noncommercial|"
+    r"\b(?:a?gpl|lgpl)(?:v?\d+(?:\.\d+)*)?(?:[-_a-z0-9.]*)?\b|"
+    r"\bmixkit\b|\barphic\b|\bclawd\b|\bcommunity\b|"
+    r"\bproprietary\b|\ball[- ]?rights[- ]?reserved\b|\bresearch[- ]?only\b|"
+    r"\bdinov3\b|\bdino\s+license\b|\bfish[- ]?audio\b|\bprosperity\b|"
+    r"\bunverified\b|\btbd\b|\btodo\b|\bfixme\b"
+    r")"
+)
+_TRIVIAL_STUBS = frozenset({"ok", "n/a", "na", "none", "yes", "no", "pass", "done", "stub", "placeholder"})
+
+
+def _is_meaningful_licence_entry(line: str) -> bool:
+    body = re.sub(r"^[-*+]\s*", "", line).strip()
+    if body.lower() in _TRIVIAL_STUBS:
+        return False
+    if ":" in body or "|" in body:
+        sep = "|" if "|" in body else ":"
+        parts = [p.strip() for p in body.split(sep) if p.strip()]
+        if len(parts) >= 2 and all(p.lower() not in _TRIVIAL_STUBS for p in parts[:2]):
+            return True
+    words = re.findall(r"[A-Za-z0-9]{2,}", body)
+    return len(words) >= 2 and not all(w.lower() in _TRIVIAL_STUBS for w in words)
+
+
 def _content_problem(iid: str, found: Path) -> str | None:
-    """Preflight dirs/reports must record a passing run; gate reports must be non-empty JSON objects."""
+    """Preflight dirs/reports must record a passing run; gate reports must be non-empty JSON objects; licences.md must hold clean provenance entries."""
+    if iid == "bgm_and_licences":
+        try:
+            raw = found.read_text(encoding="utf-8")
+        except (OSError, UnicodeDecodeError) as exc:
+            return f"licences.md unreadable: {exc}"
+        if not raw.strip():
+            return "licences.md is empty"
+        import verify_models as _vm
+        stripped = re.sub(r"<!--.*?-->", "", raw, flags=re.DOTALL)
+        entries = []
+        for ln in stripped.splitlines():
+            s = ln.strip()
+            if not s or s.startswith("#") or re.fullmatch(r"[-*_=|\s:]+", s):
+                continue
+            entries.append(s)
+        if not entries or not any(_is_meaningful_licence_entry(e) for e in entries):
+            return "licences.md contains no meaningful provenance entries (headings/empty/stub only)"
+        for ln in entries:
+            norm_ln = _vm.normalize_spdx(ln)
+            m = _LICENCE_FORBIDDEN_RE.search(norm_ln)
+            if m:
+                return f"licences.md contains forbidden or unverified marker: {m.group(0)!r}"
+        return None
     if iid == "preflight_report":
         if found.is_dir():
             reps = sorted(x for x in found.glob("*.json") if "report" in x.name or "result" in x.name or "summary" in x.name)

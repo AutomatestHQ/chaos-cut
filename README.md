@@ -302,6 +302,9 @@ chaos-cut/
 │   ├── test_pbr_3d_lookdev_and_tonemap_engine.py
 │   ├── test_packaging_calver.py
 │   ├── test_skills_127_contracts_e2e.py
+│   ├── test_epic128_pcm_asr_bon_e2e.py
+│   ├── test_epic129_caliber_remotion_e2e.py
+│   ├── test_epic130_supply_chain_e2e.py
 │   └── test_oss_demo_smoke.py
 ```
 

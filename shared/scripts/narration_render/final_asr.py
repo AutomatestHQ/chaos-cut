@@ -27,17 +27,27 @@ def main() -> int:
     ap.add_argument("--lexicon", default=str(nc.DEFAULT_LEXICON))
     ap.add_argument("--out", default=None, help="write the report JSON here (default: next to the wav)")
     a = ap.parse_args()
-    from faster_whisper import WhisperModel
     lex = nc.load_lexicon(a.lexicon)
     jobs = json.loads(Path(a.jobs).read_text(encoding="utf-8"))[a.set_name]
+    try:
+        pcm = nc.load16(a.wav)
+    except Exception as exc:  # noqa: BLE001
+        print(f"ERROR: failed to decode {a.wav}: {exc}", file=sys.stderr, flush=True)
+        return 2
+    if len(pcm) == 0:
+        print(f"ERROR: decoded empty PCM for {a.wav}", file=sys.stderr, flush=True)
+        return 2
+    from faster_whisper import WhisperModel
     m = WhisperModel(a.model, device=a.device, compute_type=a.compute_type, cpu_threads=a.threads)
-    segs, _ = m.transcribe(nc.load16(a.wav), language="en", temperature=0.0, beam_size=5, condition_on_previous_text=False)
+    segs, _ = m.transcribe(pcm, language="en", temperature=0.0, beam_size=5, condition_on_previous_text=False)
     hyp = " ".join(s.text.strip() for s in segs)
     ref_t, hyp_t = nc.norm_tokens(" ".join(j["text"] for j in jobs), lex), nc.norm_tokens(hyp, lex)
     diffs = [(" ".join(ref_t[i1:i2]), " ".join(hyp_t[j1:j2]))
              for tag, i1, i2, j1, j2 in difflib.SequenceMatcher(None, ref_t, hyp_t).get_opcodes() if tag != "equal"]
     rep = {"wav": a.wav, "ref_words": len(ref_t), "diffs": diffs, "hyp": hyp}
-    Path(a.out or Path(a.wav).with_suffix(".asr.json")).write_text(json.dumps(rep, indent=1, ensure_ascii=False) + "\n", encoding="utf-8")
+    out = Path(a.out or Path(a.wav).with_suffix(".asr.json"))
+    out.parent.mkdir(parents=True, exist_ok=True)
+    out.write_text(json.dumps(rep, indent=1, ensure_ascii=False) + "\n", encoding="utf-8")
     print(f"FINAL_ASR words={len(ref_t)} diffs={len(diffs)}")
     for ref, got in diffs:
         print(f"  script: {ref!r:40} heard: {got!r}")

@@ -4,25 +4,19 @@ Usage: transcribe_words.py AUDIO.wav OUT.raw.json [--model M] [--lang ar] [--com
 Default profile = house key `asr` (REVAMP 2026-12-11): GPU large-v3 int8_float16 when CUDA is usable, else CPU medium float32 (see asr_profile.py).
 Feed it the Demucs-cleaned voice, 16 kHz+ mono/stereo WAV. Settings are deliberately deterministic (temperature 0, no VAD, no context carry-over).
 LESSON: on a 6-8 GB CPU box `large-v3` float32 was OOM-killed and `large-v3` int8 produced garbage Arabic; `medium` float32 worked, hence the CPU fallback. Compare against the approved script before trusting any run."""
-import argparse, json, os, shutil, subprocess, sys
+import argparse, json, os, sys
 from pathlib import Path
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "../../../shared/scripts"))
+import ffmpeg_pcm  # noqa: E402
 import house_standards  # noqa: E402
 from asr_profile import pick  # noqa: E402
 from utf8_word_offsets import ingest_caption_words  # noqa: E402
 
 
 def decode_audio_16k_mono_f32(audio_path: str):
-    """Pre-decode media to 16 kHz mono float32 PCM so faster-whisper bypasses PyAV metadata_errors."""
-    import numpy as np
-    proc = subprocess.run(
-        [*(["nice", "-n", "10"] if shutil.which("nice") else []), "ffmpeg", "-nostdin", "-v", "error", "-threads", "7", "-i", audio_path, "-f", "f32le", "-acodec", "pcm_f32le", "-ac", "1", "-ar", "16000", "-"],
-        capture_output=True,
-        check=True,
-        timeout=900,
-    )
-    return np.frombuffer(proc.stdout, dtype=np.float32).copy()
+    """Pre-decode media to 16 kHz mono np.float32 PCM via shared ffmpeg_pcm so faster-whisper bypasses PyAV metadata_errors."""
+    return ffmpeg_pcm.decode_audio_16k_mono_f32(audio_path)
 
 
 def main() -> None:
@@ -51,7 +45,11 @@ def main() -> None:
             f"transcribe_words: GPU unavailable/busy ({prof.get('reason', 'no CUDA')}) and silent CPU fallback is refused in production; "
             "use skills/transcription/scripts/transcribe.py --wait N or pass --device cpu / --allow-cpu-fallback."
         )
-    audio_f32 = decode_audio_16k_mono_f32(a.audio)
+    try:
+        audio_f32 = decode_audio_16k_mono_f32(a.audio)
+    except ffmpeg_pcm.AudioDecodeError as exc:
+        print(f"ERROR: failed to decode {a.audio}: {exc}", file=sys.stderr)
+        raise SystemExit(2) from exc
     from faster_whisper import WhisperModel
     m = WhisperModel(a.model, device=a.device, compute_type=a.compute_type, cpu_threads=a.threads)
     segs, info = m.transcribe(audio_f32, language=a.lang, word_timestamps=True, temperature=0.0, beam_size=a.beam,

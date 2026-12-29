@@ -14,6 +14,8 @@ import json, math, statistics, sys
 
 
 def _finite_float(val):
+    if isinstance(val, bool):
+        return None
     try:
         x = float(val)
     except (TypeError, ValueError):
@@ -21,23 +23,58 @@ def _finite_float(val):
     return x if math.isfinite(x) else None
 
 
+def asr_failure_reason(t):
+    if not isinstance(t, dict):
+        return 'take entry is not an object'
+    if t.get('asr_failed') is True:
+        return 'asr_failed'
+    if t.get('asr_error'):
+        return f'asr_error={t["asr_error"]!r}'
+    if t.get('skipped') is True:
+        return None
+    wer = _finite_float(t.get('wer')) if 'wer' in t else None
+    if wer is None:
+        return f'invalid_wer={t.get("wer")!r}'
+    if wer < 0.0:
+        return f'negative_wer={wer!r}'
+    return None
+
+
 def eligible(t):
+    if not isinstance(t, dict) or t.get('skipped') is True:
+        return False
+    if t.get('asr_failed') is True or t.get('asr_error'):
+        return False
     dur = _finite_float(t.get('dur_s'))
     max_dur = _finite_float(t.get('max_dur_s'))
-    if dur is None or max_dur is None:
+    wer = _finite_float(t.get('wer'))
+    ecapa = _finite_float(t.get('ecapa'))
+    cc_raw = t.get('contour_corr')
+    if dur is None or dur < 0.0 or max_dur is None or max_dur <= 0.0 or wer is None or wer < 0.0 or ecapa is None:
         return False
-    return (not t.get('clipped') and t.get('max_internal_silence_s', 0) < 1.00 and not t.get('gibberish_tail')
-            and dur <= max_dur + 1e-9 and t.get('extra_words', 0) < 3)
+    if cc_raw is not None and _finite_float(cc_raw) is None:
+        return False
+    sil = _finite_float(t.get('max_internal_silence_s', 0.0))
+    if sil is None or sil < 0.0 or sil >= 1.00:
+        return False
+    ew = t.get('extra_words', 0)
+    if isinstance(ew, bool) or not isinstance(ew, int) or ew < 0 or ew >= 3:
+        return False
+    return not t.get('clipped') and not t.get('gibberish_tail') and dur <= max_dur + 1e-9
 
 
 def rank_key(t, median_dur_s):
     dur = _finite_float(t.get('dur_s'))
+    wer = _finite_float(t.get('wer'))
+    ecapa = _finite_float(t.get('ecapa'))
+    cc_raw = t.get('contour_corr')
+    cc = _finite_float(cc_raw) if cc_raw is not None else None
     dur_diff = round(abs(dur - float(median_dur_s)), 6) if dur is not None and math.isfinite(median_dur_s) else float('inf')
     return (
         not eligible(t),
-        t['wer'],
-        -t['ecapa'],
-        -(t.get('contour_corr') if t.get('contour_corr') is not None else -99),
+        wer if wer is not None and wer >= 0.0 else float('inf'),
+        -ecapa if ecapa is not None else float('inf'),
+        -cc if cc is not None else 99.0,
         dur_diff,
     )
 
@@ -47,7 +84,7 @@ def pick_best_takes(takes):
     for t in takes:
         by.setdefault(t['id'], []).append(t)
     picks = []
-    for i in sorted(by):
+    for i in sorted(by, key=lambda k: (type(k).__name__, str(k))):
         cands = by[i]
         finite_durs = [d for c in cands if (d := _finite_float(c.get('dur_s'))) is not None]
         med_dur = float(statistics.median(finite_durs)) if finite_durs else 0.0
@@ -70,8 +107,25 @@ def main(argv=None):
     if len(args) != 2:
         print('Usage: pick_best_take.py takes.json picks.json', file=sys.stderr)
         return 2
-    with open(args[0], encoding='utf-8') as fh:
-        takes = json.load(fh)['takes']
+    try:
+        with open(args[0], encoding='utf-8') as fh:
+            payload = json.load(fh)
+        if not isinstance(payload, dict) or not isinstance(payload.get('takes'), list):
+            raise ValueError('input JSON must be an object with a "takes" list')
+        takes = payload['takes']
+        for idx, t in enumerate(takes):
+            reason = asr_failure_reason(t)
+            if reason is not None:
+                tid = t.get('id', f'#{idx}') if isinstance(t, dict) else f'#{idx}'
+                seed = t.get('seed', '?') if isinstance(t, dict) else '?'
+                print(f'ERROR: line {tid} seed {seed} failed ASR validation ({reason}); refusing to pick takes', file=sys.stderr)
+                return 2
+            for req in ('id', 'seed', 'wav'):
+                if req not in t:
+                    raise ValueError(f'take[{idx}] missing required key {req!r}')
+    except (OSError, json.JSONDecodeError, ValueError, TypeError) as exc:
+        print(f'ERROR: invalid takes input {args[0]}: {exc}', file=sys.stderr)
+        return 2
     picks = pick_best_takes(takes)
     for p in picks:
         if not p['eligible']:

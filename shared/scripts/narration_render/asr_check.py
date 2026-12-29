@@ -45,12 +45,23 @@ def main() -> int:
     takes = sorted(p for p in Path(a.takes).glob("*.wav") if chunk_of(p.name) in jobs and (not want or p.name in want))
     if not takes:
         raise SystemExit("no takes to check")
+    decoded = []
+    for p in takes:
+        try:
+            pcm = nc.load16(str(p))
+        except Exception as exc:  # noqa: BLE001
+            print(f"ERROR: failed to decode {p.name}: {exc}", file=sys.stderr, flush=True)
+            return 2
+        if len(pcm) == 0:
+            print(f"ERROR: decoded empty PCM for {p.name}", file=sys.stderr, flush=True)
+            return 2
+        decoded.append((p, pcm))
     from faster_whisper import WhisperModel
     m = WhisperModel(a.model, device=a.device, compute_type=a.compute_type, cpu_threads=a.threads)
     res = {}
-    for p in takes:
+    for p, pcm in decoded:
         cid = chunk_of(p.name)
-        segs, _ = m.transcribe(nc.load16(str(p)), language="en", temperature=0.0, beam_size=5, condition_on_previous_text=False, vad_filter=False)
+        segs, _ = m.transcribe(pcm, language="en", temperature=0.0, beam_size=5, condition_on_previous_text=False, vad_filter=False)
         hyp = " ".join(s.text.strip() for s in segs)
         ref, got = nc.norm_tokens(jobs[cid]["text"], lex), nc.norm_tokens(hyp, lex)
         e = nc.edit_distance(ref, got)

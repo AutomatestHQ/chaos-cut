@@ -20,8 +20,6 @@ import argparse
 import hashlib
 import json
 import os
-import shutil
-import subprocess
 import sys
 import time
 from pathlib import Path
@@ -30,6 +28,7 @@ HERE = Path(__file__).resolve().parent
 REPO = HERE.parents[2]
 sys.path.insert(0, str(REPO / "shared/scripts"))
 sys.path.insert(0, str(HERE))
+import ffmpeg_pcm  # noqa: E402
 import house_standards  # noqa: E402
 import gpu_gate  # noqa: E402
 import fetch_asr_models as fam  # noqa: E402
@@ -123,9 +122,8 @@ def plan(device: str, model=None, compute_type=None, no_gate=False, vram_mib=Non
 
 
 def decode_pcm(path: str):
-    import numpy as np
-    r = subprocess.run([*(["nice", "-n", "10"] if shutil.which("nice") else []), "ffmpeg", "-nostdin", "-v", "error", "-threads", "7", "-i", path, "-f", "f32le", "-acodec", "pcm_f32le", "-ac", "1", "-ar", "16000", "-"], capture_output=True, check=True, timeout=900)
-    return np.frombuffer(r.stdout, dtype=np.float32).copy()
+    """Decode audio to 16 kHz mono float32 PCM via shared ffmpeg_pcm (no PyAV)."""
+    return ffmpeg_pcm.decode_audio_16k_mono_f32(path, threads=7, timeout=900, use_nice=True)
 
 
 def engine_versions() -> dict:

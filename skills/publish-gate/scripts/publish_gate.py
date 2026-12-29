@@ -19,6 +19,7 @@ from __future__ import annotations
 import argparse
 import datetime as dt
 import hashlib
+import hmac
 import importlib.util
 import json
 import os
@@ -47,6 +48,16 @@ REMINDER = ("REMINDER for the owner: the YouTube 'altered or synthetic content' 
             "YouTube's policy expects disclosure for a realistic synthetic voice of a real person (its page lists cloning your own voice for dubs as not needing it), "
             "YouTube may label or act on undisclosed content, and how much embedded metadata survives YouTube's re-encode is unknown.")
 THIRD_PARTY = {"royalty-free", "public-domain", "cc-by", "cc-by-sa"}
+LICENCE_CANDS = (
+    "licences.md",
+    "plan/licences.md",
+    "docs/licences.md",
+    "notes/licences.md",
+    "pack/notes/licences.md",
+    "output/licences.md",
+    "output/delivery_staging/licences.md",
+)
+SHA256_HEX_RE = re.compile(r"^[0-9a-f]{64}$")
 
 
 _MISSING = object()
@@ -117,11 +128,9 @@ class Gate:
         return q if q.is_absolute() else self.root / q
 
     def sha(self, p: Path) -> str:
-        h = hashlib.sha256()
-        with open(p, "rb") as f:
-            for chunk in iter(lambda: f.read(1 << 20), b""):
-                h.update(chunk)
-        return h.hexdigest()
+        import verify_models as _vm
+        digest, _ = _vm.sha256_regular_nofollow(p)
+        return digest
 
     def probe(self, p: Path) -> dict:
         try:
@@ -226,6 +235,104 @@ class Gate:
     def strict(self) -> bool:
         return self.p >= 1
 
+    def _find_licences_md(self) -> Path | None:
+        roots = [self.root]
+        if (self.root / "pack").is_dir():
+            roots.append(self.root / "pack")
+        for base in roots:
+            for rel in LICENCE_CANDS:
+                cand = base / rel
+                if cand.is_file() and not cand.is_symlink():
+                    return cand
+        return None
+
+    def _load_licences_text(self) -> tuple[Path | None, str | None, str | None]:
+        """Return (path, stripped_lowercased_text, error_msg) after running pack_check bgm_and_licences content checks."""
+        lp = self._find_licences_md()
+        if lp is None:
+            return None, None, "licences.md missing"
+        pc_dir = str(HERE.parents[1] / "episode-pack-contract/scripts")
+        if pc_dir not in sys.path:
+            sys.path.insert(0, pc_dir)
+        import pack_check as _pc
+        err = _pc._content_problem("bgm_and_licences", lp)
+        if err:
+            return lp, None, err
+        raw = lp.read_text(encoding="utf-8", errors="ignore")
+        no_comments = re.sub(r"<!--.*?-->", "", raw, flags=re.DOTALL)
+        stripped = "\n".join(
+            ln.strip().lower()
+            for ln in no_comments.splitlines()
+            if ln.strip() and not ln.strip().startswith("#")
+        )
+        return lp, stripped, None
+
+    @staticmethod
+    def _item_logged_in_licences(item: dict, lic_lc: str) -> bool:
+        tokens: list[str] = []
+        for k in ("id", "file", "path", "source_url"):
+            val = item.get(k)
+            if isinstance(val, str) and val.strip():
+                vs = val.strip()
+                tokens.append(vs)
+                if "/" in vs:
+                    tokens.append(vs.rstrip("/").rsplit("/", 1)[-1])
+        for tok in tokens:
+            tl = tok.lower()
+            if len(tl) < 3:
+                continue
+            if re.search(r"(?<![a-z0-9_./-])" + re.escape(tl) + r"(?![a-z0-9_./-])", lic_lc):
+                return True
+        return False
+
+    def _safe_root_path(self, rel: str) -> tuple[Path | None, str | None]:
+        raw = str(rel or "").strip()
+        if not raw:
+            return None, "empty path"
+        rp = Path(raw)
+        if rp.is_absolute() or ".." in rp.parts:
+            return None, f"path traversal or absolute path refused: {raw!r}"
+        cand = self.root / rp
+        cur = self.root
+        for part in rp.parts:
+            cur = cur / part
+            if cur.is_symlink():
+                return None, f"refusing symlink path component: {raw!r}"
+        try:
+            if not cand.resolve(strict=False).is_relative_to(self.root.resolve(strict=False)):
+                return None, f"path escapes episode root: {raw!r}"
+        except (OSError, ValueError):
+            return None, f"invalid path: {raw!r}"
+        return cand, None
+
+    def _load_validate_licences(self):
+        vl_path = REPO / "shared/scripts/validate_licences.py"
+        if not vl_path.is_file():
+            raise RuntimeError(f"required helper missing: {vl_path}")
+        spec = importlib.util.spec_from_file_location("validate_licences", vl_path)
+        if spec is None or spec.loader is None:
+            raise RuntimeError(f"cannot load helper: {vl_path}")
+        mod = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(mod)
+        return mod
+
+    def _verify_item_sha256(self, cid: str, label: str, item: dict) -> None:
+        if "sha256" not in item or item.get("sha256") is None:
+            return
+        want = item.get("sha256")
+        if not isinstance(want, str) or not SHA256_HEX_RE.match(want.strip().lower()):
+            self.ok(cid, False, f"{label}: invalid sha256 format {want!r}", "Provide a 64-hex lowercase SHA-256 digest")
+            return
+        f = item.get("file")
+        if isinstance(f, str) and f.strip():
+            fp, perr = self._safe_root_path(f)
+            if perr:
+                self.ok(cid, False, f"{label}: unsafe file path: {perr}", "Keep asset paths relative inside the episode root without symlinks")
+                return
+            if self.strict() and fp and fp.is_file():
+                got = self.sha(fp)
+                self.ok(cid, hmac.compare_digest(got.lower(), want.strip().lower()), f"{label}: sha256 matches the log", "The asset changed after it was logged; re-log it")
+
     # -- groups
     def structure(self) -> None:
         if self.strict():
@@ -242,6 +349,9 @@ class Gate:
             else:
                 _pc_rep = _pc.validate_pack(_pc_root, stage="pre-delivery", skip_ids=("gate_reports",))  # this run writes publish_gate_report.json itself
                 self.ok("pack_contract", bool(_pc_rep.get("ok")), "episode-pack-contract pre-delivery checks pass", "; ".join(_pc_rep.get("fails") or [])[:240])
+            _lp, _lic_txt, _lic_err = self._load_licences_text()
+            self.ok("licences_md", _lic_err is None, f"licences.md valid ({_lp.name})" if _lp and not _lic_err else f"licences.md invalid: {_lic_err}",
+                    "Add a non-empty licences.md with clean provenance entries (no NC/GPL/AGPL/Mixkit/Arphic/TBD/TODO)")
         m = self.m
         self.ok("schema", m.get("schema") == SCHEMA, f"schema is {m.get('schema')!r}, expected {SCHEMA}", "Start from skills/publish-gate/templates/publish_manifest.example.json")
         for k in ("video_id", "brand", "format", "platform", "publish", "visibility", "metadata_file", "games", "rights", "ai", "declarations", "dubbing", "captions", "delivery"):
@@ -252,18 +362,18 @@ class Gate:
             self.ok("format_for_brand", fmt in formats[brand], f"{brand} format {fmt!r} allowed ({', '.join(formats[brand])})",
                     f"{brand} may only publish {formats[brand]} (owner decision {hs('publish_gate.brand_formats_decided')})")
         self.ok("platform", m.get("platform") == "youtube", f"platform {m.get('platform')!r}", "Only the youtube platform is gated so far")
-        vl_path = REPO / "shared/scripts/validate_licences.py"
-        if vl_path.is_file():
-            spec = importlib.util.spec_from_file_location("validate_licences", vl_path)
-            vl_mod = importlib.util.module_from_spec(spec)
-            spec.loader.exec_module(vl_mod)
-            pkg_problems: list[str] = []
-            for rel in ("package.json", "remotion/package.json", "web/studio-muxer/package.json", "skills/remotion-vertical-short/templates/package.json"):
-                pkg_problems.extend(vl_mod.check_package_json_licences(self.root / rel))
-            if self.root.resolve() != REPO.resolve():
-                pkg_problems.extend(vl_mod.check_package_json_licences(REPO / "skills/remotion-vertical-short/templates/package.json"))
-            if pkg_problems:
-                self.add("remotion_and_spdx_hold", "FAIL", "; ".join(pkg_problems), "Pin remotion/@remotion/* strictly <5.0.0 and remove denylisted dependencies")
+        try:
+            vl_mod = self._load_validate_licences()
+        except RuntimeError as exc:
+            self.add("remotion_and_spdx_hold", "FAIL", str(exc), "Restore shared/scripts/validate_licences.py")
+            return
+        pkg_problems: list[str] = []
+        for rel in ("package.json", "remotion/package.json", "web/studio-muxer/package.json", "skills/remotion-vertical-short/templates/package.json"):
+            pkg_problems.extend(vl_mod.check_package_json_licences(self.root / rel))
+        if self.root.resolve() != REPO.resolve():
+            pkg_problems.extend(vl_mod.check_package_json_licences(REPO / "skills/remotion-vertical-short/templates/package.json"))
+        if pkg_problems:
+            self.add("remotion_and_spdx_hold", "FAIL", "; ".join(pkg_problems), "Pin remotion/@remotion/* strictly <5.0.0 and remove denylisted dependencies")
 
     def publish_flag(self) -> None:
         m = self.m
@@ -366,6 +476,20 @@ class Gate:
             return
         mx = float(hs("broll.max_clip_s"))
         total = 0.0
+        fw_dir = str(HERE.parents[1] / "asset-licences-log/scripts")
+        if fw_dir not in sys.path:
+            sys.path.insert(0, fw_dir)
+        import pack_spdx_firewall as _spdx_fw
+        try:
+            vl_mod = self._load_validate_licences()
+        except RuntimeError as exc:
+            self.add("validate_licences", "FAIL", str(exc), "Restore shared/scripts/validate_licences.py")
+            return
+        lic_lc: str | None = None
+        if self.strict() and clips:
+            _lp, lic_lc, lic_err = self._load_licences_text()
+            self.ok("licences_md", lic_err is None, "licences.md present and valid for B-roll cross-check" if not lic_err else f"licences.md invalid: {lic_err}",
+                    "Create a clean licences.md logging every B-roll clip")
         for i, c in enumerate(clips, 1):
             n = f"clip{i}"
             d = c.get("used_duration_s")
@@ -374,15 +498,31 @@ class Gate:
             self.ok(f"{n}_source", str(c.get("source_url", "")).startswith("https://") and bool(SPAN_RE.match(str(c.get("source_span", "")))),
                     f"B-roll {i}: source URL and source span logged", "Log the https source URL and the span like 0:30-0:33")
             self.ok(f"{n}_audio", c.get("audio_stripped") is True, f"B-roll {i}: original game audio stripped (attested)", "Strip the clip audio; Valve and Nintendo forbid separate use of game sound")
+            fw_row = dict(c)
+            if not (fw_row.get("licence") or fw_row.get("license")):
+                prov = fw_row.get("provenance")
+                fw_row["licence"] = prov.strip() if isinstance(prov, str) and prov.strip() else "fair-use"
+            broll_spdx_errs = list(_spdx_fw.audit([fw_row])) + list(vl_mod.check_asset(self.root, c))
+            self.ok(f"{n}_spdx", not broll_spdx_errs, f"B-roll {i}: commercial SPDX firewall pass" if not broll_spdx_errs else "; ".join(broll_spdx_errs),
+                    "Remove NC/ND/GPL/AGPL/Mixkit/Arphic/unapproved B-roll clips")
+            self._verify_item_sha256(f"{n}_sha", f"B-roll {i}", c)
+            if self.strict() and lic_lc is not None:
+                self.ok(f"{n}_in_licences", self._item_logged_in_licences(c, lic_lc), f"B-roll {i} ({c.get('file') or c.get('id')}) logged in licences.md",
+                        "Add a provenance row for this B-roll clip in licences.md")
             f = c.get("file")
-            if f and self.strict() and self.path(f).is_file():
-                pr = self.probe(self.path(f))
-                if "error" in pr:
-                    self.add(f"{n}_file", "FAIL", f"B-roll {i}: cannot probe {f}: {pr['error']}", "Re-export the clip")
-                else:
-                    self.ok(f"{n}_file", (not pr["has_audio"]) and pr["duration"] <= mx + 0.1, f"B-roll {i}: file has no audio stream and is {pr['duration']:.2f} s", f"Re-cut {f} without audio and at {mx:g} s or less")
-            elif f and self.strict():
-                self.add(f"{n}_file", "FAIL", f"B-roll {i}: file {f} not found", "Point file at the used clip, relative to the episode root")
+            if f:
+                sfp, perr = self._safe_root_path(f)
+                if perr:
+                    self.add(f"{n}_file", "FAIL", f"B-roll {i}: unsafe file path: {perr}", "Keep B-roll clip paths relative inside the episode root without symlinks")
+                    continue
+                if self.strict() and sfp and sfp.is_file():
+                    pr = self.probe(sfp)
+                    if "error" in pr:
+                        self.add(f"{n}_file", "FAIL", f"B-roll {i}: cannot probe {f}: {pr['error']}", "Re-export the clip")
+                    else:
+                        self.ok(f"{n}_file", (not pr["has_audio"]) and pr["duration"] <= mx + 0.1, f"B-roll {i}: file has no audio stream and is {pr['duration']:.2f} s", f"Re-cut {f} without audio and at {mx:g} s or less")
+                elif self.strict():
+                    self.add(f"{n}_file", "FAIL", f"B-roll {i}: file {f} not found", "Point file at the used clip, relative to the episode root")
         dur = self.duration()
         warn = float(hs("publish_gate.third_party_picture_share_warn"))
         if clips and dur:
@@ -397,11 +537,35 @@ class Gate:
         self.ok("complete", r.get("assets_complete") is True, "owner or agent attests every music, SFX, voice and image asset in the final is listed", "Walk the final's asset list against this log, then set assets_complete true")
         self.ok("no_game_audio", r.get("game_audio_in_final") is False, "no game audio in the final mix", "Remove game sound; strip B-roll audio")
         allowed = hs("publish_gate.audio_provenance_allowed")
+        fw_dir = str(HERE.parents[1] / "asset-licences-log/scripts")
+        if fw_dir not in sys.path:
+            sys.path.insert(0, fw_dir)
+        import pack_spdx_firewall as _spdx_fw
+        try:
+            vl_mod = self._load_validate_licences()
+        except RuntimeError as exc:
+            self.add("validate_licences", "FAIL", str(exc), "Restore shared/scripts/validate_licences.py")
+            return
+        lic_lc: str | None = None
+        if self.strict():
+            _lp, lic_lc, lic_err = self._load_licences_text()
+            self.ok("licences_md", lic_err is None, "licences.md present and valid for asset cross-check" if not lic_err else f"licences.md invalid: {lic_err}",
+                    "Create a clean licences.md logging every audio/visual asset")
         third_party_audio = False
         for i, a in enumerate(assets, 1):
             n = f"a{i}"
             kind, prov = a.get("kind"), a.get("provenance")
             label = f"{kind} {a.get('file', i)}"
+            fw_row = dict(a)
+            if not (fw_row.get("licence") or fw_row.get("license")) and isinstance(prov, str) and prov.strip():
+                fw_row["licence"] = prov.strip()
+            spdx_errs = list(_spdx_fw.audit([fw_row])) + list(vl_mod.check_asset(self.root, a))
+            self.ok(f"{n}_spdx", not spdx_errs, f"{label}: commercial SPDX firewall pass" if not spdx_errs else "; ".join(spdx_errs),
+                    "Remove NC/ND/GPL/AGPL/Mixkit/Arphic/unattributed CC-BY assets")
+            self._verify_item_sha256(f"{n}_sha", label, a)
+            if self.strict() and lic_lc is not None:
+                self.ok(f"{n}_in_licences", self._item_logged_in_licences(a, lic_lc), f"{label}: logged in licences.md",
+                        "Add a provenance row for this asset in licences.md")
             ai_music_ok = False
             if kind == "music" and prov == "ai-generated":
                 appr = a.get("owner_approval")
@@ -416,17 +580,22 @@ class Gate:
             if kind in ("music", "sfx") and prov in THIRD_PARTY:
                 third_party_audio = True
             f = a.get("file")
-            fp = self.path(f) if f else None
+            fp, perr = self._safe_root_path(f) if isinstance(f, str) and f.strip() else (None, None)
+            if perr:
+                self.ok(f"{n}_file", False, f"{label}: unsafe file path: {perr}", "Keep asset paths relative inside the episode root without symlinks")
+                continue
             if self.strict():
                 self.ok(f"{n}_file", bool(fp and fp.is_file()), f"{label}: file exists", "Point file at the asset in the episode")
-                if fp and fp.is_file() and a.get("sha256"):
-                    self.ok(f"{n}_sha", self.sha(fp) == a["sha256"], f"{label}: sha256 matches the log", "The asset changed after it was logged; re-log it")
             if prov in ("self-synthesised", "self-made"):
                 if prov == "self-synthesised":
                     gs = a.get("generator_script")
                     self.ok(f"{n}_gen", bool(gs) and bool(re.fullmatch(r"[0-9a-f]{64}", str(a.get("generator_sha256", "")))), f"{label}: generator script and its sha256 logged", "Log generator_script and generator_sha256 (and the seed or params)")
-                    if self.strict() and gs and self.path(gs).is_file() and a.get("generator_sha256"):
-                        self.ok(f"{n}_genhash", self.sha(self.path(gs)) == a["generator_sha256"], f"{label}: generator script hash matches", "Re-log the generator after changing it")
+                    if self.strict() and gs and a.get("generator_sha256"):
+                        gs_fp, gs_err = self._safe_root_path(str(gs))
+                        if gs_err:
+                            self.ok(f"{n}_genhash", False, f"{label}: unsafe generator_script path: {gs_err}", "Keep generator_script relative inside the episode root without symlinks")
+                        elif gs_fp and gs_fp.is_file():
+                            self.ok(f"{n}_genhash", hmac.compare_digest(self.sha(gs_fp).lower(), str(a["generator_sha256"]).lower()), f"{label}: generator script hash matches", "Re-log the generator after changing it")
                 else:
                     self.ok(f"{n}_made", bool(a.get("source_note")), f"{label}: how it was made is noted", "Add source_note")
             elif ai_music_ok:
@@ -438,7 +607,11 @@ class Gate:
                 self.ok(f"{n}_lic", str(a.get("licence_url", "")).startswith("https://") and bool(self.date(a.get("retrieved_on"))), f"{label}: licence URL and retrieval date logged", "Log licence_url and retrieved_on")
                 if self.strict():
                     lf = a.get("licence_file")
-                    self.ok(f"{n}_licfile", bool(lf) and self.path(lf).is_file(), f"{label}: saved copy of the licence text exists", "Save the licence text next to the log and set licence_file")
+                    if lf:
+                        lf_fp, lf_err = self._safe_root_path(str(lf))
+                        self.ok(f"{n}_licfile", (lf_err is None) and bool(lf_fp and lf_fp.is_file()), f"{label}: saved copy of the licence text exists" if not lf_err else f"{label}: unsafe licence_file path: {lf_err}", "Save the licence text inside the episode root without symlinks and set licence_file")
+                    else:
+                        self.ok(f"{n}_licfile", False, f"{label}: saved copy of the licence text exists", "Save the licence text next to the log and set licence_file")
                 if prov in ("cc-by", "cc-by-sa"):
                     credit = str(a.get("attribution_text", ""))
                     where = a.get("credit_shown_in")
@@ -467,7 +640,8 @@ class Gate:
             return
         ev = c.get("evidence_file")
         chk_on = self.date(c.get("checked_on"))
-        self.ok("evidence", isinstance(ev, str) and bool(ev.strip()) and self.path(ev).is_file() and bool(chk_on) and chk_on <= self.today, "Checks result evidence file and date recorded", "Save a screenshot or text of the Studio Checks result and set evidence_file and checked_on (<= today)")
+        ev_fp, ev_err = self._safe_root_path(ev) if isinstance(ev, str) and ev.strip() else (None, "missing")
+        self.ok("evidence", (ev_err is None) and bool(ev_fp and ev_fp.is_file()) and bool(chk_on) and chk_on <= self.today, "Checks result evidence file and date recorded" if ev_err is None or ev_err == "missing" else f"unsafe evidence_file path: {ev_err}", "Save a screenshot or text of the Studio Checks result inside the episode root without symlinks and set evidence_file and checked_on (<= today)")
         self.ok("by_owner", c.get("performed_by") == "owner", "the private upload and the read were done by the owner or with his yes", "Record performed_by: owner")
         if st in ("clean", "claim_released"):
             self.add("result", "PASS", f"copyright check {st}")
@@ -775,8 +949,9 @@ class Gate:
             self.ok(f"{lg}_autodub_gone", x.get("auto_dub_exists") is False or x.get("auto_dub_deleted") is True, "no auto dub in that language (or it was deleted first, as YouTube requires)", "Delete the auto dub of that language in Studio before uploading ours")
             af = x.get("audio_file")
             if self.strict():
-                if self.ok(f"{lg}_file", bool(af) and self.path(af).is_file(), f"{lg} dub audio file exists", "Point audio_file at the reviewed dub"):
-                    pr = self.probe(self.path(af))
+                af_fp, af_err = self._safe_root_path(af) if isinstance(af, str) and af.strip() else (None, "missing")
+                if self.ok(f"{lg}_file", (af_err is None) and bool(af_fp and af_fp.is_file()), f"{lg} dub audio file exists" if af_err is None or af_err == "missing" else f"{lg} unsafe audio_file path: {af_err}", "Point audio_file at the reviewed dub inside the episode root without symlinks"):
+                    pr = self.probe(af_fp)
                     tol = float(hs("publish_gate.dub_duration_tolerance_s"))
                     if dur and "error" not in pr:
                         self.add(f"{lg}_len", "PASS" if abs(pr["duration"] - dur) <= tol else "WARN", f"{lg} dub is {pr['duration']:.1f} s against the video's {dur:.1f} s (tolerance {tol:g} s, provisional)")

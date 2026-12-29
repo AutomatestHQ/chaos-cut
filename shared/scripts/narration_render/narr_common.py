@@ -11,10 +11,13 @@ from __future__ import annotations
 
 import csv
 import re
-import subprocess
+import sys
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
+if str(HERE.parent) not in sys.path:
+    sys.path.insert(0, str(HERE.parent))
+import ffmpeg_pcm  # noqa: E402
 DEFAULT_LEXICON = HERE / "pronunciation-lexicon.tsv"
 # The approved best-of-6 seed set (skills/tts-best-of-n-take-selection). 9999 first: it is the chain default.
 SEEDS = [9999, 1234, 2024, 3141, 4096, 7777]
@@ -149,7 +152,4 @@ def edit_distance(a: list[str], b: list[str]) -> int:
 
 def load16(path: str):
     """Decode any audio file to 16 kHz mono float32 with ffmpeg (numpy array). Avoids PyAV entirely."""
-    import numpy as np
-    raw = subprocess.run(["ffmpeg", "-nostdin", "-v", "error", "-i", str(path), "-ac", "1", "-ar", "16000", "-f", "f32le", "-"],
-                         capture_output=True, check=True, timeout=180).stdout
-    return np.frombuffer(raw, dtype=np.float32)
+    return ffmpeg_pcm.decode_audio_16k_mono_f32(path, timeout=180, use_nice=False)
