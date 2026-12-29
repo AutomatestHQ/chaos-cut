@@ -167,6 +167,7 @@ py-modules = [
   "video_skill_capsule_and_prompt_gate",
   "queryable_scene_and_transcript_cut_engine",
   "grounded_transcript_span_and_hitl_viz",
+  "bento_showcase_and_meshopt_lod_engine",
 ]
 
 [tool.setuptools.package-data]
