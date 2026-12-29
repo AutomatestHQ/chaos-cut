@@ -4,7 +4,7 @@
  *
  * Implements [01]..[20] badge counters, [T01]..[T20] typography baseline alignment,
  * live monospace CSS snippet pill, >= 1.35s readability-hold gate per state,
- * <bdi dir="ltr"> mixed Arabic-English inline token protection, concentric radii,
+ * <bdi dir="ltr"> mixed Arabic-English contiguous LTR run protection, concentric radii,
  * logical CSS properties only, and Studio-only preview speed scaling.
  */
 
@@ -23,7 +23,6 @@ import {
   resolveStudioPreviewFrame,
   segmentMixedScriptBdi,
   type StudioPreviewSpeed,
-  type SupportedFps,
 } from "../caliber/CaliberV21MotionPrimitives";
 
 export const BEFORE_AFTER_MIN_STATE_HOLD_SEC = 1.35 as const;
@@ -84,7 +83,7 @@ export function validateBeforeAfterHold(
 
 export function resolveBeforeAfterPhase(
   frame: number,
-  fps: SupportedFps,
+  fps: number,
   timing: {
     startFrame: number;
     beforeHoldSec: number;
@@ -96,14 +95,23 @@ export function resolveBeforeAfterPhase(
 ): {
   phase: "before" | "transition" | "after";
   flipProgress: number;
+  flipStartFrame: number;
+  afterEndFrame: number;
   beforeOpacity: number;
   afterOpacity: number;
   clipPath: string;
   holdValid: boolean;
 } {
+  if (!Number.isFinite(fps) || fps <= 0) {
+    throw new RangeError("fps must be a finite number > 0");
+  }
+  const safeFrame = Number.isFinite(frame) ? frame : 0;
+  const safeStart = Number.isFinite(timing.startFrame) ? timing.startFrame : 0;
+  const safeBeforeHold = Number.isFinite(timing.beforeHoldSec) ? Math.max(0, timing.beforeHoldSec) : 0;
+  const safeAfterHold = Number.isFinite(timing.afterHoldSec) ? Math.max(0, timing.afterHoldSec) : 0;
   const holdCheck = validateBeforeAfterHold(timing.beforeHoldSec, timing.afterHoldSec);
-  const beforeFrames = Math.max(0, timing.beforeHoldSec * fps);
-  const flipStartFrame = timing.startFrame + beforeFrames;
+
+  const flipStartFrame = safeStart + Math.round(safeBeforeHold * fps);
   const gate = applyFrequencyZeroGate(
     false,
     Boolean(timing.reducedMotion),
@@ -112,12 +120,15 @@ export function resolveBeforeAfterPhase(
     timing.transitionMs ?? 280,
   );
   const transitionFrames = gate.durationMs === 0 ? 0 : (gate.durationMs / 1000.0) * fps;
-  const elapsed = frame - flipStartFrame;
+  const afterEndFrame = flipStartFrame + Math.ceil(transitionFrames) + Math.round(safeAfterHold * fps);
+  const elapsed = safeFrame - flipStartFrame;
 
   if (elapsed < 0) {
     return {
       phase: "before",
       flipProgress: 0,
+      flipStartFrame,
+      afterEndFrame,
       beforeOpacity: 1,
       afterOpacity: 0,
       clipPath: timing.direction === "rtl" ? "inset(0 0% 0 100%)" : "inset(0 100% 0 0%)",
@@ -128,13 +139,15 @@ export function resolveBeforeAfterPhase(
     return {
       phase: "after",
       flipProgress: 1,
+      flipStartFrame,
+      afterEndFrame,
       beforeOpacity: 0,
       afterOpacity: 1,
       clipPath: "inset(0 0% 0 0%)",
       holdValid: holdCheck.ok,
     };
   }
-  const reveal = evaluateMaskedDirectionalReveal(frame, fps, {
+  const reveal = evaluateMaskedDirectionalReveal(safeFrame, fps, {
     startFrame: flipStartFrame,
     durationMs: gate.durationMs,
     direction: timing.direction ?? "ltr",
@@ -143,6 +156,8 @@ export function resolveBeforeAfterPhase(
   return {
     phase: "transition",
     flipProgress: reveal.progress,
+    flipStartFrame,
+    afterEndFrame,
     beforeOpacity: Number((1 - reveal.progress).toFixed(4)),
     afterOpacity: Number(reveal.progress.toFixed(4)),
     clipPath: reveal.clipPath,
@@ -150,19 +165,26 @@ export function resolveBeforeAfterPhase(
   };
 }
 
+const ARABIC_LETTER_RE = /[\u0621-\u064A\u066E-\u06D5\u06EE-\u06EF\u06FA-\u06FC\uFB50-\uFDFF\uFE70-\uFEFC]/;
+
 function renderMixedScriptText(text: string): React.ReactNode {
   const segments = segmentMixedScriptBdi(text);
-  return segments.map((seg, idx) =>
-    seg.isLtrToken ? (
+  return segments.map((seg, idx) => {
+    if (!seg.isLtrToken) {
+      return <React.Fragment key={`txt-${idx}`}>{seg.text}</React.Fragment>;
+    }
+    const prev = idx > 0 ? segments[idx - 1] : undefined;
+    const next = idx + 1 < segments.length ? segments[idx + 1] : undefined;
+    const needLeadSpace = Boolean(prev && prev.text.length > 0 && ARABIC_LETTER_RE.test(prev.text[prev.text.length - 1]));
+    const needTrailSpace = Boolean(next && next.text.length > 0 && ARABIC_LETTER_RE.test(next.text[0]));
+    return (
       <React.Fragment key={`bdi-${idx}`}>
-        {idx > 0 && !segments[idx - 1].text.endsWith(" ") ? " " : null}
+        {needLeadSpace ? " " : null}
         <bdi dir="ltr">{seg.text}</bdi>
-        {idx + 1 < segments.length && !segments[idx + 1].text.startsWith(" ") ? " " : null}
+        {needTrailSpace ? " " : null}
       </React.Fragment>
-    ) : (
-      <React.Fragment key={`txt-${idx}`}>{seg.text}</React.Fragment>
-    ),
-  );
+    );
+  });
 }
 
 export const BeforeAfterUiPolishCard: React.FC<BeforeAfterUiPolishCardProps> = ({
@@ -189,7 +211,7 @@ export const BeforeAfterUiPolishCard: React.FC<BeforeAfterUiPolishCardProps> = (
 }) => {
   const rawFrame = useCurrentFrame();
   const { fps: videoFps } = useVideoConfig();
-  const fps: SupportedFps = videoFps >= 45 ? 60 : 30;
+  const fps = Number.isFinite(videoFps) && videoFps > 0 ? videoFps : 30;
   const effectiveFrame = resolveStudioPreviewFrame(rawFrame, previewSpeed, isStudio);
 
   const palette = CALIBER_V21_SURFACES[scheme];
@@ -205,7 +227,7 @@ export const BeforeAfterUiPolishCard: React.FC<BeforeAfterUiPolishCardProps> = (
   });
 
   const pulse = evaluateConfirmPulse(effectiveFrame, fps, {
-    startFrame: startFrame + Math.round(beforeHoldSec * fps),
+    startFrame: phaseState.flipStartFrame,
     durationMs: 220,
     peakScale: 1.03,
     reducedMotion,
@@ -236,6 +258,7 @@ export const BeforeAfterUiPolishCard: React.FC<BeforeAfterUiPolishCardProps> = (
     gap: 10,
     minBlockSize: 132,
     boxSizing: "border-box",
+    overflowWrap: "anywhere",
   };
 
   return (
@@ -248,6 +271,7 @@ export const BeforeAfterUiPolishCard: React.FC<BeforeAfterUiPolishCardProps> = (
       style={{
         inlineSize: "100%",
         maxBlockSize: "100svh",
+        overflowY: "auto",
         borderRadius: outerRadiusPx,
         paddingBlock: outerPaddingPx,
         paddingInline: outerPaddingPx,
@@ -267,6 +291,7 @@ export const BeforeAfterUiPolishCard: React.FC<BeforeAfterUiPolishCardProps> = (
       <header
         style={{
           display: "flex",
+          flexWrap: "wrap",
           alignItems: "baseline",
           justifyContent: "space-between",
           gap: 12,
@@ -322,6 +347,8 @@ export const BeforeAfterUiPolishCard: React.FC<BeforeAfterUiPolishCardProps> = (
                 fontWeight: 600,
                 fontVariantNumeric: "tabular-nums slashed-zero",
                 color: palette.ink,
+                direction: "ltr",
+                unicodeBidi: "isolate",
               }}
             >
               {metricValue}
@@ -340,6 +367,7 @@ export const BeforeAfterUiPolishCard: React.FC<BeforeAfterUiPolishCardProps> = (
           letterSpacing: "-0.015em",
           color: palette.ink,
           textAlign: "start",
+          overflowWrap: "anywhere",
         }}
       >
         {renderMixedScriptText(title)}
@@ -350,6 +378,9 @@ export const BeforeAfterUiPolishCard: React.FC<BeforeAfterUiPolishCardProps> = (
           display: "inline-flex",
           alignItems: "center",
           alignSelf: "flex-start",
+          maxInlineSize: "100%",
+          overflowX: "auto",
+          overflowWrap: "anywhere",
           paddingBlock: 6,
           paddingInline: 12,
           borderRadius: 8,
@@ -361,6 +392,7 @@ export const BeforeAfterUiPolishCard: React.FC<BeforeAfterUiPolishCardProps> = (
           fontVariantNumeric: "tabular-nums slashed-zero",
           color: palette.ink,
           direction: "ltr",
+          boxSizing: "border-box",
         }}
       >
         <code>{cssSnippet}</code>
@@ -370,14 +402,14 @@ export const BeforeAfterUiPolishCard: React.FC<BeforeAfterUiPolishCardProps> = (
         <div
           style={{
             display: "grid",
-            gridTemplateColumns: "repeat(2, minmax(0, 1fr))",
+            gridTemplateColumns: "repeat(auto-fit, minmax(min(100%, 240px), 1fr))",
             gap: 12,
           }}
         >
           <div
             style={{
               ...panelBaseStyle,
-              opacity: phaseState.phase === "after" ? 0.78 : 1,
+              boxShadow: phaseState.phase === "before" ? palette.shadowSm : "none",
             }}
           >
             <span
@@ -388,7 +420,7 @@ export const BeforeAfterUiPolishCard: React.FC<BeforeAfterUiPolishCardProps> = (
                 letterSpacing: "0.01em",
               }}
             >
-              {beforeLabel}
+              {renderMixedScriptText(beforeLabel)}
             </span>
             <p
               style={{
@@ -407,21 +439,31 @@ export const BeforeAfterUiPolishCard: React.FC<BeforeAfterUiPolishCardProps> = (
           <div
             style={{
               ...panelBaseStyle,
+              position: "relative",
               borderInlineStart: `3px solid ${palette.emeraldRing}`,
-              boxShadow: palette.shadowSm,
-              opacity: Math.max(0.45, phaseState.afterOpacity),
-              clipPath: phaseState.phase === "before" ? "inset(0 0% 0 0%)" : phaseState.clipPath,
+              boxShadow: phaseState.phase === "before" ? "none" : palette.shadowSm,
             }}
           >
+            <div
+              aria-hidden="true"
+              style={{
+                blockSize: 3,
+                inlineSize: "100%",
+                borderRadius: 2,
+                backgroundColor: palette.emeraldRing,
+                transformOrigin: direction === "rtl" ? "100% 50%" : "0% 50%",
+                transform: `scaleX(${Math.max(0.08, phaseState.flipProgress).toFixed(4)})`,
+              }}
+            />
             <span
               style={{
                 fontSize: 13,
                 fontWeight: 600,
-                color: scheme === "dark" ? palette.voxelCore : palette.emeraldText,
+                color: palette.emeraldText,
                 letterSpacing: "0.01em",
               }}
             >
-              {afterLabel}
+              {renderMixedScriptText(afterLabel)}
             </span>
             <p
               style={{
@@ -439,16 +481,17 @@ export const BeforeAfterUiPolishCard: React.FC<BeforeAfterUiPolishCardProps> = (
           </div>
         </div>
       ) : (
-        <div style={{ position: "relative", minBlockSize: 140 }}>
+        <div style={{ display: "grid", minBlockSize: 140 }}>
           <div
             style={{
               ...panelBaseStyle,
+              gridArea: "1 / 1",
               opacity: phaseState.beforeOpacity,
               transform: `translate3d(0, ${(phaseState.flipProgress * -6).toFixed(2)}px, 0)`,
             }}
           >
             <span style={{ fontSize: 13, fontWeight: 600, color: palette.mutedInk }}>
-              {beforeLabel}
+              {renderMixedScriptText(beforeLabel)}
             </span>
             <p
               style={{
@@ -467,10 +510,7 @@ export const BeforeAfterUiPolishCard: React.FC<BeforeAfterUiPolishCardProps> = (
           <div
             style={{
               ...panelBaseStyle,
-              position: "absolute",
-              insetBlockStart: 0,
-              insetInlineStart: 0,
-              insetInlineEnd: 0,
+              gridArea: "1 / 1",
               borderInlineStart: `3px solid ${palette.emeraldRing}`,
               boxShadow: palette.shadowSm,
               opacity: phaseState.afterOpacity,
@@ -482,10 +522,10 @@ export const BeforeAfterUiPolishCard: React.FC<BeforeAfterUiPolishCardProps> = (
               style={{
                 fontSize: 13,
                 fontWeight: 600,
-                color: scheme === "dark" ? palette.voxelCore : palette.emeraldText,
+                color: palette.emeraldText,
               }}
             >
-              {afterLabel}
+              {renderMixedScriptText(afterLabel)}
             </span>
             <p
               style={{

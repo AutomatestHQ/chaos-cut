@@ -19,6 +19,7 @@ if str(SCRIPTS_DIR) not in sys.path:
     sys.path.insert(0, str(SCRIPTS_DIR))
 
 import astryx_token_bleed_and_motion_spec_gate as astryx_gate  # noqa: E402
+import rapid_catalog_layout as rcl  # noqa: E402
 import remotion_math  # noqa: E402
 
 PRIMITIVES_TS = REPO_ROOT / "remotion" / "src" / "caliber" / "CaliberV21MotionPrimitives.ts"
@@ -65,6 +66,7 @@ REQUIRED_8_STATES = [
 ]
 
 BANNED_HEX_RE = re.compile(r"#(?:F2F7FC|FFB547|005596)\b", re.IGNORECASE)
+HOME_PREFIX = "/" + "home/"
 PROD_STRIP_TOKENS = ("dialkit", "__caliber_tuner__", "impeccable.style")
 BARE_100VH_RE = re.compile(r"\b100(?:\.0+)?vh\b", re.IGNORECASE)
 SCALE_ZERO_RE = re.compile(r"\bscale(?:3d|x|y|z)?\(\s*0+(?:\.0+)?\s*[,)]", re.IGNORECASE)
@@ -165,14 +167,41 @@ def _canonical_chaos_vr_pack() -> dict[str, Any]:
     }
 
 
+def _json_equal(a: Any, b: Any) -> bool:
+    if isinstance(a, bool) or isinstance(b, bool):
+        return type(a) is type(b) and a == b
+    if isinstance(a, (int, float)) and isinstance(b, (int, float)):
+        return a == b
+    if type(a) is not type(b):
+        return False
+    if isinstance(a, dict):
+        return set(a) == set(b) and all(_json_equal(a[k], b[k]) for k in a)
+    if isinstance(a, list):
+        return len(a) == len(b) and all(_json_equal(x, y) for x, y in zip(a, b))
+    return a == b
+
+
+def _canon_key(val: Any) -> str:
+    def _tag(obj: Any) -> Any:
+        if isinstance(obj, bool):
+            return ["bool", obj]
+        if isinstance(obj, (int, float)):
+            return ["num", float(obj)]
+        if isinstance(obj, dict):
+            return ["obj", {k: _tag(v) for k, v in sorted(obj.items())}]
+        if isinstance(obj, list):
+            return ["arr", [_tag(x) for x in obj]]
+        return ["val", obj]
+
+    return json.dumps(_tag(val), separators=(",", ":"))
+
+
 def _validate_against_schema(value: Any, schema: dict[str, Any], path: str = "$") -> list[str]:
-    """Minimal pure-stdlib JSON Schema Draft 2020-12 validator covering keywords used by the overlay schema."""
+    """Pure-stdlib JSON Schema Draft 2020-12 validator covering keywords used by the overlay schema."""
     errs: list[str] = []
-    if "const" in schema:
-        expected = schema["const"]
-        if type(value) is not type(expected) or value != expected:
-            errs.append(f"{path}: expected const {expected!r}, got {value!r}")
-    if "enum" in schema and not any(type(value) is type(item) and value == item for item in schema["enum"]):
+    if "const" in schema and not _json_equal(value, schema["const"]):
+        errs.append(f"{path}: expected const {schema['const']!r}, got {value!r}")
+    if "enum" in schema and not any(_json_equal(value, item) for item in schema["enum"]):
         errs.append(f"{path}: {value!r} not in enum {schema['enum']!r}")
 
     expected_type = schema.get("type")
@@ -198,7 +227,7 @@ def _validate_against_schema(value: Any, schema: dict[str, Any], path: str = "$"
         if "maxItems" in schema and len(value) > schema["maxItems"]:
             errs.append(f"{path}: len {len(value)} > maxItems {schema['maxItems']}")
         if schema.get("uniqueItems"):
-            seen = [json.dumps(item, sort_keys=True) for item in value]
+            seen = [_canon_key(item) for item in value]
             if len(seen) != len(set(seen)):
                 errs.append(f"{path}: items must be unique")
         if "items" in schema:
@@ -209,8 +238,11 @@ def _validate_against_schema(value: Any, schema: dict[str, Any], path: str = "$"
             return [f"{path}: expected string"]
         if "minLength" in schema and len(value) < schema["minLength"]:
             errs.append(f"{path}: len {len(value)} < minLength {schema['minLength']}")
-        if "pattern" in schema and re.search(schema["pattern"], value) is None:
-            errs.append(f"{path}: {value!r} does not match pattern {schema['pattern']!r}")
+        if "pattern" in schema:
+            pat = schema["pattern"]
+            matched = re.search(pat[:-1] + r"\Z", value) if pat.endswith("$") else re.search(pat, value)
+            if matched is None:
+                errs.append(f"{path}: {value!r} does not match pattern {pat!r}")
     elif expected_type == "integer":
         if type(value) is not int:
             return [f"{path}: expected integer"]
@@ -233,6 +265,22 @@ def _validate_against_schema(value: Any, schema: dict[str, Any], path: str = "$"
     return errs
 
 
+def validate_chaos_vr_overlay_pack(pack: dict[str, Any], schema: dict[str, Any]) -> list[str]:
+    """Validate overlay pack against schema plus unique component.name & motionLaw.id invariants."""
+    errs = _validate_against_schema(pack, schema)
+    comps = pack.get("components")
+    if isinstance(comps, list):
+        names = [c.get("name") for c in comps if isinstance(c, dict)]
+        if len(names) != len(set(names)):
+            errs.append("$.components: duplicate component name")
+    laws = pack.get("motionLaws")
+    if isinstance(laws, list):
+        ids = [law.get("id") for law in laws if isinstance(law, dict)]
+        if len(ids) != len(set(ids)):
+            errs.append("$.motionLaws: duplicate motion law id")
+    return errs
+
+
 class TestCaliberV21RemotionAndSchema(unittest.TestCase):
     def test_authored_files_hygiene_and_prod_strip(self) -> None:
         for path in (PRIMITIVES_TS, CARD_TSX, SCHEMA_JSON):
@@ -246,7 +294,7 @@ class TestCaliberV21RemotionAndSchema(unittest.TestCase):
             low = text.lower()
             for tok in PROD_STRIP_TOKENS:
                 self.assertNotIn(tok, low, f"Leaked prod-strip token {tok!r} in {path}")
-            self.assertNotIn("/home/", text, f"Private path leaked in {path}")
+            self.assertNotIn(HOME_PREFIX, text, f"Private path leaked in {path}")
 
     def test_primitives_and_card_contracts(self) -> None:
         prim_text = PRIMITIVES_TS.read_text(encoding="utf-8")
@@ -259,6 +307,14 @@ class TestCaliberV21RemotionAndSchema(unittest.TestCase):
         self.assertIn("caliber-v1", prim_text)
         self.assertIn("bdi dir=", prim_text)
 
+        # WCAG AA contrast checks for light/dark text tokens exported in CALIBER_V21_SURFACES.
+        self.assertGreaterEqual(rcl.wcag_contrast_ratio("#2D6A1E", "#F8FAFC"), 4.5)
+        self.assertGreaterEqual(rcl.wcag_contrast_ratio("#4ADE32", "#162033"), 4.5)
+        self.assertGreaterEqual(rcl.wcag_contrast_ratio("#4ADE32", "#0F172A"), 4.5)
+        self.assertGreaterEqual(rcl.wcag_contrast_ratio("#FFFFFF", "#00335C"), 4.5)
+        self.assertGreaterEqual(rcl.wcag_contrast_ratio("#0F172A", "#4ADE32"), 4.5)
+        self.assertIn('emeraldText: "#4ADE32"', prim_text)
+
         card_text = CARD_TSX.read_text(encoding="utf-8")
         self.assertIn("BEFORE_AFTER_MIN_STATE_HOLD_SEC = 1.35", card_text)
         self.assertIn("tabular-nums slashed-zero", card_text)
@@ -266,16 +322,20 @@ class TestCaliberV21RemotionAndSchema(unittest.TestCase):
         self.assertIn("lineHeight: 1.15", card_text)
         self.assertIn('textAlign: "start"', card_text)
         self.assertIn('maxBlockSize: "100svh"', card_text)
+        self.assertIn('gridArea: "1 / 1"', card_text)
+        self.assertIn("auto-fit, minmax(min(100%, 240px), 1fr)", card_text)
         self.assertIn('<bdi dir="ltr">', card_text)
         self.assertIn("concentricOuterRadius", card_text)
         self.assertNotIn("dangerouslySetInnerHTML", card_text)
+        self.assertNotIn("opacity: Math.max(0.45", card_text)
         self.assertNotIn(":hover", card_text)
 
-        # Ensure only locked font families appear in TSX.
-        found_fonts = set()
-        for m in re.finditer(r"'([A-Z][A-Za-z0-9 ]+)'", card_text):
-            if re.search(r"fontFamily[^\n]{0,120}'" + re.escape(m.group(1)) + "'", card_text):
-                found_fonts.add(m.group(1))
+        # Non-vacuous font lock check (resolves bodyFont/monoFont vars + direct literals).
+        font_block = "\n".join(
+            re.findall(r"(?:bodyFont|monoFont|fontFamily)\s*[=:][^;]+", card_text, re.S)
+        )
+        found_fonts = set(re.findall(r"'([A-Z][A-Za-z0-9 ]+)'", font_block))
+        self.assertTrue(found_fonts, "Expected at least one declared font family in TSX")
         self.assertTrue(found_fonts.issubset(LOCKED_FONT_NAMES), found_fonts)
 
         # Zero banned React effects or physical directional CSS props via repo AST gate.
@@ -287,11 +347,20 @@ class TestCaliberV21RemotionAndSchema(unittest.TestCase):
 
     @unittest.skipUnless(shutil.which("node"), "node runtime required for TS primitive execution")
     def test_primitives_runtime_behavior_30_and_60_fps(self) -> None:
+        # Extract pure helper section of BeforeAfterUiPolishCard.tsx (above React component) to test real runtime logic.
+        card_src = CARD_TSX.read_text(encoding="utf-8")
+        helper_src = (
+            card_src.split("const ARABIC_LETTER_RE", 1)[0]
+            .replace('import React from "react";\n', "")
+            .replace('import { useCurrentFrame, useVideoConfig } from "remotion";\n', "")
+            .replace('"../caliber/CaliberV21MotionPrimitives"', json.dumps(PRIMITIVES_TS.as_uri()))
+        )
         js = f"""
 import assert from "node:assert/strict";
 import {{
   CALIBER_V21_MOTION_LAWS,
   CALIBER_KIT_COMPONENTS,
+  CALIBER_V21_SURFACES,
   REQUIRED_8_STATES,
   sampleDeterministicSpring,
   evaluateConfirmPulse,
@@ -313,6 +382,8 @@ import {{
 assert.equal(CALIBER_V21_MOTION_LAWS.length, 10);
 assert.equal(CALIBER_KIT_COMPONENTS.length, 12);
 assert.equal(REQUIRED_8_STATES.length, 8);
+assert.equal(CALIBER_V21_SURFACES.light.emeraldText, "#2D6A1E");
+assert.equal(CALIBER_V21_SURFACES.dark.emeraldText, "#4ADE32");
 
 // Rubber-band physics d' = 0.55*d*R / (d + 0.55*R)
 const rb = rubberBandBoundary(100, 400);
@@ -329,7 +400,8 @@ assert.ok(pulseMid.scale > 1.0 && pulseMid.scale <= 1.04);
 assert.equal(evaluateConfirmPulse(4, 30, {{ reducedMotion: true }}).scale, 1);
 assert.equal(evaluateConfirmPulse(4, 30, {{ highFrequency: true }}).scale, 1);
 
-// SharedElementMorph transform-only, non-zero scale
+// SharedElementMorph validates all coords unconditionally & clamps scale >= 0.5
+assert.throws(() => evaluateSharedElementMorph(2, 60, {{ x: NaN, y: 0, scaleX: 1, scaleY: 1 }}, {{ x: 10, y: 0, scaleX: 1, scaleY: 1 }}), RangeError);
 const morph0 = evaluateSharedElementMorph(0, 60, {{ x: 0, y: 0, scaleX: 0, scaleY: 0 }}, {{ x: 40, y: 20, scaleX: 1, scaleY: 1 }});
 assert.ok(morph0.scaleX >= 0.5 && morph0.scaleY >= 0.5);
 const morphEnd = evaluateSharedElementMorph(30, 60, {{ x: 0, y: 0, scaleX: 0.9, scaleY: 0.9 }}, {{ x: 40, y: 20, scaleX: 1, scaleY: 1 }});
@@ -357,34 +429,47 @@ assert.equal(applyFrequencyZeroGate(true, false, "anim", "now").durationMs, 0);
 assert.equal(applyFrequencyZeroGate(false, true, "anim", "now").durationMs, 0);
 assert.equal(applyFrequencyZeroGate(false, false, "anim", "now", 200).durationMs, 200);
 
-// Center-stagger <= 300ms
-const delays = computeCenterStaggerDelaysMs(5, 600);
-assert.equal(delays[2], 0);
-assert.equal(delays[0], delays[4]);
-assert.ok(Math.max(...delays) <= 300);
+// Center-stagger <= 300ms for both odd & even item counts
+const oddDelays = computeCenterStaggerDelaysMs(5, 600);
+assert.equal(oddDelays[2], 0);
+assert.equal(oddDelays[0], oddDelays[4]);
+assert.ok(Math.max(...oddDelays) <= 300);
+const evenDelays = computeCenterStaggerDelaysMs(4, 300);
+assert.deepEqual(evenDelays, [300, 0, 0, 300]);
+assert.deepEqual(computeCenterStaggerDelaysMs(2, 300), [0, 0]);
 
-// Fitts, Hicks, Doherty
+// Fitts, Hicks, Doherty (including unknown platform & sync > settle)
 assert.equal(guardFittsHitTarget("android_dp", 48).ok, true);
 assert.equal(guardFittsHitTarget("android_dp", 44).ok, false);
 assert.equal(guardFittsHitTarget("ios_pt", 44).ok, true);
 assert.equal(guardFittsHitTarget("web_px", 40).ok, true);
 assert.equal(guardFittsHitTarget("desktop_px", 36).ok, true);
+assert.throws(() => guardFittsHitTarget("watch_px", 48), RangeError);
 assert.equal(guardHicksPrimaryCta(1).ok, true);
 assert.equal(guardHicksPrimaryCta(2).ok, false);
 assert.equal(guardDohertyFlowBudget(100, 400).ok, true);
 assert.equal(guardDohertyFlowBudget(101, 400).ok, false);
 assert.equal(guardDohertyFlowBudget(100, 401).ok, false);
+assert.equal(guardDohertyFlowBudget(100, 50).ok, false);
 
 // Studio-only preview speed scaling
 assert.equal(resolveStudioPreviewFrame(20, 0.25, true), 5);
 assert.equal(resolveStudioPreviewFrame(20, 0.05, true), 1);
 assert.equal(resolveStudioPreviewFrame(20, 0.05, false), 20);
 
-// Mixed-script <bdi dir="ltr"> padding
-const bidi = wrapMixedScriptBdi("اختبار Remotion 60fps سريع");
-assert.ok(bidi.includes(' <bdi dir="ltr">Remotion</bdi> '));
-assert.ok(bidi.includes(' <bdi dir="ltr">60fps</bdi> '));
+// Mixed-script <bdi dir="ltr"> single-run grouping (all R1 repros)
+assert.equal(wrapMixedScriptBdi("اختبار Remotion 60fps سريع"), 'اختبار <bdi dir="ltr">Remotion 60fps</bdi> سريع');
+assert.equal(wrapMixedScriptBdi("استخدم flex-direction: row و gap: 12px!"), 'استخدم <bdi dir="ltr">flex-direction: row</bdi> و <bdi dir="ltr">gap: 12px</bdi>!');
+assert.equal(wrapMixedScriptBdi("اضبط padding-inline: 16px."), 'اضبط <bdi dir="ltr">padding-inline: 16px</bdi>.');
+assert.equal(wrapMixedScriptBdi("اكتب CSS."), 'اكتب <bdi dir="ltr">CSS</bdi>.');
+assert.equal(wrapMixedScriptBdi("عرض 1.5rem جاهز"), 'عرض <bdi dir="ltr">1.5rem</bdi> جاهز');
+assert.equal(wrapMixedScriptBdi("زمن 1.35s هنا"), 'زمن <bdi dir="ltr">1.35s</bdi> هنا');
+assert.equal(wrapMixedScriptBdi("useEffect() ممنوع"), '<bdi dir="ltr">useEffect()</bdi> ممنوع');
+assert.equal(wrapMixedScriptBdi("اختبار،Remotion،هنا"), 'اختبار،<bdi dir="ltr">Remotion</bdi>،هنا');
+assert.equal(wrapMixedScriptBdi("القيمة (CSS) هنا"), 'القيمة (<bdi dir="ltr">CSS</bdi>) هنا');
 
+// Spring parity + cache safety + upper frame guard
+assert.throws(() => sampleDeterministicSpring(999999, 60), RangeError);
 console.log(JSON.stringify({{
   s30_0: sampleDeterministicSpring(0, 30, {{ damping: 16, stiffness: 220, mass: 0.7 }}),
   s30_5: sampleDeterministicSpring(5, 30, {{ damping: 16, stiffness: 220, mass: 0.7 }}),
@@ -405,6 +490,54 @@ console.log(JSON.stringify({{
         self.assertAlmostEqual(out["s30_5"], remotion_math.spring(5, 30, 16, 220, 0.7), places=6)
         self.assertAlmostEqual(out["s60_10"], remotion_math.spring(10, 60, 16, 220, 0.7), places=6)
 
+        # Execute real pure helpers extracted from BeforeAfterUiPolishCard.tsx via node --input-type=module-typescript
+        card_check_js = f"""
+import assert from "node:assert/strict";
+{helper_src}
+
+assert.equal(BEFORE_AFTER_MIN_STATE_HOLD_SEC, 1.35);
+assert.equal(formatCatalogTipBadge(1), "[01]");
+assert.equal(formatCatalogTipBadge(20), "[20]");
+assert.throws(() => formatCatalogTipBadge(0), RangeError);
+assert.throws(() => formatCatalogTipBadge(21), RangeError);
+assert.equal(formatPolishRuleId(7), "[T07]");
+assert.equal(validateBeforeAfterHold(1.35, 1.35).ok, true);
+assert.equal(validateBeforeAfterHold(1.2, 1.35).ok, false);
+assert.equal(validateBeforeAfterHold(1.35, NaN).ok, false);
+
+const b30 = resolveBeforeAfterPhase(40, 30, {{ startFrame: 0, beforeHoldSec: 1.35, afterHoldSec: 1.35 }});
+assert.equal(b30.phase, "before");
+assert.equal(b30.flipStartFrame, 41);
+assert.equal(b30.holdValid, true);
+
+const t30 = resolveBeforeAfterPhase(43, 30, {{ startFrame: 0, beforeHoldSec: 1.35, afterHoldSec: 1.35, direction: "rtl" }});
+assert.equal(t30.phase, "transition");
+assert.match(t30.clipPath, /^inset\\(0 0% 0 [0-9.]+%\\)$/);
+
+const rm = resolveBeforeAfterPhase(41, 30, {{ startFrame: 0, beforeHoldSec: 1.35, afterHoldSec: 1.35, reducedMotion: true }});
+assert.equal(rm.phase, "after");
+assert.equal(rm.clipPath, "inset(0 0% 0 0%)");
+
+const f120 = resolveBeforeAfterPhase(100, 120, {{ startFrame: 0, beforeHoldSec: 1.35, afterHoldSec: 1.35 }});
+assert.equal(f120.phase, "before");
+assert.equal(f120.flipStartFrame, 162);
+
+const badNaN = resolveBeforeAfterPhase(NaN, 30, {{ startFrame: 0, beforeHoldSec: 1.35, afterHoldSec: 1.35 }});
+assert.equal(badNaN.phase, "before");
+assert.throws(() => resolveBeforeAfterPhase(0, 0, {{ startFrame: 0, beforeHoldSec: 1.35, afterHoldSec: 1.35 }}), RangeError);
+console.log("card_helpers_ok");
+"""
+        proc2 = subprocess.run(
+            ["node", "--input-type=module-typescript", "-e", card_check_js],
+            cwd=REPO_ROOT,
+            capture_output=True,
+            text=True,
+            check=False,
+            timeout=30,
+        )
+        self.assertEqual(proc2.returncode, 0, proc2.stderr or proc2.stdout)
+        self.assertIn("card_helpers_ok", proc2.stdout)
+
     def test_chaos_vr_overlay_schema_accepts_canonical_and_rejects_violations(self) -> None:
         schema = json.loads(SCHEMA_JSON.read_text(encoding="utf-8"))
         self.assertEqual(schema["$schema"], "https://json-schema.org/draft/2020-12/schema")
@@ -412,52 +545,84 @@ console.log(JSON.stringify({{
         self.assertEqual(schema["properties"]["overlayEnvVar"]["const"], "CHAOSCUT_BRAND_OVERLAY_PATH")
 
         good = _canonical_chaos_vr_pack()
-        self.assertEqual(_validate_against_schema(good, schema), [])
+        self.assertEqual(validate_chaos_vr_overlay_pack(good, schema), [])
 
-        # Reject forbidden Krypton Sapphire in Chaos VR lower rail.
+        # Reject forbidden Krypton Sapphire and legacy light-blue / amber surfaces.
         bad_sapphire = copy.deepcopy(good)
         bad_sapphire["emblem"]["lowerRailHex"] = "#005596"
-        self.assertTrue(_validate_against_schema(bad_sapphire, schema))
+        self.assertTrue(validate_chaos_vr_overlay_pack(bad_sapphire, schema))
 
-        # Reject legacy light-blue / amber surfaces.
         bad_surface = copy.deepcopy(good)
         bad_surface["surfaces"]["light"]["raised"] = "#F2F7FC"
-        self.assertTrue(_validate_against_schema(bad_surface, schema))
+        self.assertTrue(validate_chaos_vr_overlay_pack(bad_surface, schema))
         bad_amber = copy.deepcopy(good)
         bad_amber["surfaces"]["dark"]["border"] = "#FFB547"
-        self.assertTrue(_validate_against_schema(bad_amber, schema))
+        self.assertTrue(validate_chaos_vr_overlay_pack(bad_amber, schema))
 
-        # Reject non-MLZ Bezier/Arc path commands.
-        bad_path = copy.deepcopy(good)
-        bad_path["emblem"]["svgPaths"] = ["M0 0 C10 10 20 20 30 30 Z"]
-        self.assertTrue(_validate_against_schema(bad_path, schema))
+        # Reject missing or malformed svgPaths (non-MLZ, incomplete, trailing newline).
+        bad_no_paths = copy.deepcopy(good)
+        del bad_no_paths["emblem"]["svgPaths"]
+        self.assertTrue(validate_chaos_vr_overlay_pack(bad_no_paths, schema))
+        for bad_d in (
+            "M0 0 C10 10 20 20 30 30 Z",
+            "MLZ",
+            "M10 10",
+            "M10...,,,++-- L Z Z Z",
+            "M10 10 L20 20 Z\n",
+        ):
+            bad_path = copy.deepcopy(good)
+            bad_path["emblem"]["svgPaths"] = [bad_d]
+            self.assertTrue(validate_chaos_vr_overlay_pack(bad_path, schema), f"Should reject {bad_d!r}")
 
-        # Reject FrequencyZeroGate (17) non-zero duration.
+        # Reject motion law violations (17 non-zero, >400ms, >100ms sync, rtl false, reduced != 0, dup id).
         bad_law17 = copy.deepcopy(good)
         bad_law17["motionLaws"][6]["duration_ms"] = 120
-        self.assertTrue(_validate_against_schema(bad_law17, schema))
+        self.assertTrue(validate_chaos_vr_overlay_pack(bad_law17, schema))
+        bad_dur = copy.deepcopy(good)
+        bad_dur["motionLaws"][0]["duration_ms"] = 401
+        self.assertTrue(validate_chaos_vr_overlay_pack(bad_dur, schema))
+        bad_sync = copy.deepcopy(good)
+        bad_sync["motionLaws"][0]["sync_feedback_ms"] = 101
+        self.assertTrue(validate_chaos_vr_overlay_pack(bad_sync, schema))
+        bad_rtl = copy.deepcopy(good)
+        bad_rtl["motionLaws"][0]["rtl_logical"] = False
+        self.assertTrue(validate_chaos_vr_overlay_pack(bad_rtl, schema))
+        bad_rm = copy.deepcopy(good)
+        bad_rm["motionLaws"][0]["reduced_motion_ms"] = 10
+        self.assertTrue(validate_chaos_vr_overlay_pack(bad_rm, schema))
+        bad_dup_law = copy.deepcopy(good)
+        bad_dup_law["motionLaws"][1] = copy.deepcopy(bad_dup_law["motionLaws"][0])
+        self.assertTrue(validate_chaos_vr_overlay_pack(bad_dup_law, schema))
 
-        # Reject Hick's Law violation (>1 primary CTA) and Fitts floor violation.
+        # Reject Hick's Law, Fitts floor, and duplicate component names (even with differing fields).
         bad_hicks = copy.deepcopy(good)
         bad_hicks["components"][0]["primary_cta_count"] = 2
-        self.assertTrue(_validate_against_schema(bad_hicks, schema))
+        self.assertTrue(validate_chaos_vr_overlay_pack(bad_hicks, schema))
         bad_fitts = copy.deepcopy(good)
         bad_fitts["components"][0]["min_hit"]["android_dp"] = 44
-        self.assertTrue(_validate_against_schema(bad_fitts, schema))
+        self.assertTrue(validate_chaos_vr_overlay_pack(bad_fitts, schema))
+        bad_dup_comp = copy.deepcopy(good)
+        extra_dup = copy.deepcopy(good["components"][1])
+        extra_dup["primary_cta_count"] = 0
+        bad_dup_comp["components"].append(extra_dup)
+        self.assertTrue(validate_chaos_vr_overlay_pack(bad_dup_comp, schema))
 
-        # Reject launch waterfall depth > 2, bare 100vh, em-dash allowed, unknown key, rerender true.
+        # Reject launch waterfall depth > 2, bare 100vh, emDashBanned false, unknown key, rerender true.
         bad_depth = copy.deepcopy(good)
         bad_depth["launch"]["waterfall_depth"] = 3
-        self.assertTrue(_validate_against_schema(bad_depth, schema))
+        self.assertTrue(validate_chaos_vr_overlay_pack(bad_depth, schema))
         bad_vh = copy.deepcopy(good)
         bad_vh["responsive"]["mobileViewportUnit"] = "100vh"
-        self.assertTrue(_validate_against_schema(bad_vh, schema))
+        self.assertTrue(validate_chaos_vr_overlay_pack(bad_vh, schema))
+        bad_em = copy.deepcopy(good)
+        bad_em["emDashBanned"] = False
+        self.assertTrue(validate_chaos_vr_overlay_pack(bad_em, schema))
         bad_extra = copy.deepcopy(good)
         bad_extra["unknownField"] = True
-        self.assertTrue(_validate_against_schema(bad_extra, schema))
+        self.assertTrue(validate_chaos_vr_overlay_pack(bad_extra, schema))
         bad_rerender = copy.deepcopy(good)
         bad_rerender["rerenderLockedEpisodes"] = True
-        self.assertTrue(_validate_against_schema(bad_rerender, schema))
+        self.assertTrue(validate_chaos_vr_overlay_pack(bad_rerender, schema))
 
 
 if __name__ == "__main__":

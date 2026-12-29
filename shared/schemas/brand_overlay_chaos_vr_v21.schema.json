@@ -57,7 +57,8 @@
         "moatDp",
         "emeraldRingHex",
         "voxelCoreHex",
-        "forbiddenTokens"
+        "forbiddenTokens",
+        "svgPaths"
       ],
       "properties": {
         "archetype": {
@@ -110,9 +111,10 @@
         "svgPaths": {
           "type": "array",
           "minItems": 1,
+          "uniqueItems": true,
           "items": {
             "type": "string",
-            "pattern": "^M[0-9.,+\\-\\sLZ]+$"
+            "pattern": "^M\\s*[+-]?\\d+(?:\\.\\d+)?[\\s,]+[+-]?\\d+(?:\\.\\d+)?(?:\\s*L\\s*[+-]?\\d+(?:\\.\\d+)?[\\s,]+[+-]?\\d+(?:\\.\\d+)?)+\\s*Z$"
           }
         }
       }
@@ -170,6 +172,7 @@
       "type": "array",
       "minItems": 10,
       "maxItems": 10,
+      "uniqueItems": true,
       "items": {
         "type": "object",
         "additionalProperties": false,
@@ -243,6 +246,7 @@
     "components": {
       "type": "array",
       "minItems": 12,
+      "uniqueItems": true,
       "items": {
         "type": "object",
         "additionalProperties": false,

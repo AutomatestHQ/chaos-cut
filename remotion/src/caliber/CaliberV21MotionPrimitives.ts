@@ -37,7 +37,7 @@ export const CALIBER_V21_SURFACES = {
     shadowSm: "0 1px 3px rgba(2, 6, 23, 0.35), 0 4px 10px rgba(2, 6, 23, 0.25)",
     shadowMd: "0 8px 20px rgba(2, 6, 23, 0.42), 0 20px 44px rgba(2, 6, 23, 0.36)",
     emeraldRing: "#3C8527",
-    emeraldText: "#2D6A1E",
+    emeraldText: "#4ADE32",
     voxelCore: "#4ADE32",
     titaniumUpper: "#526378",
   },
@@ -86,6 +86,7 @@ export const DOHERTY_SYNC_FEEDBACK_MAX_MS = 100 as const;
 export const DOHERTY_SETTLE_MAX_MS = 400 as const;
 export const CHOREOGRAPH_MAX_STAGGER_MS = 300 as const;
 export const RUBBER_BAND_DEFAULT_COEFF = 0.55 as const;
+const MAX_SPRING_FRAME = 36000;
 
 export const STUDIO_PREVIEW_SPEEDS = [1, 0.25, 0.05] as const;
 export type StudioPreviewSpeed = (typeof STUDIO_PREVIEW_SPEEDS)[number];
@@ -188,6 +189,14 @@ interface SpringState {
   lastMs: number;
 }
 
+interface SpringCacheEntry {
+  values: number[];
+  state: SpringState;
+}
+
+const SPRING_CACHE = new Map<string, SpringCacheEntry>();
+const SPRING_CACHE_MAX_KEYS = 64;
+
 function advanceSpringStep(
   state: SpringState,
   to: number,
@@ -226,11 +235,11 @@ function advanceSpringStep(
 
 /**
  * Frame-deterministic damped harmonic oscillator matching Remotion spring()
- * and shared/scripts/remotion_math.py at both 30 fps and 60 fps.
+ * and shared/scripts/remotion_math.py at any positive fps (memoized O(1) amortized).
  */
 export function sampleDeterministicSpring(
   frame: number,
-  fps: SupportedFps,
+  fps: number,
   config: Partial<SpringConfig> = {},
 ): number {
   const fRaw = assertFiniteNumber(frame, "frame");
@@ -242,22 +251,34 @@ export function sampleDeterministicSpring(
     throw new RangeError("damping >= 0, stiffness > 0, and mass > 0 are required");
   }
   if (fRaw <= 0) return 0;
+  if (fRaw > MAX_SPRING_FRAME) {
+    throw new RangeError(`frame exceeds maximum spring sample ceiling (${MAX_SPRING_FRAME})`);
+  }
+
+  const key = `${safeFps}|${damping}|${stiffness}|${mass}`;
+  let entry = SPRING_CACHE.get(key);
+  if (!entry) {
+    if (SPRING_CACHE.size >= SPRING_CACHE_MAX_KEYS) {
+      const oldest = SPRING_CACHE.keys().next().value;
+      if (oldest !== undefined) SPRING_CACHE.delete(oldest);
+    }
+    entry = { values: [], state: { cur: 0, vel: 0, lastMs: 0 } };
+    SPRING_CACHE.set(key, entry);
+  }
 
   const lo = Math.floor(fRaw);
   const frac = fRaw - lo;
   const targetStep = frac > 0 ? lo + 1 : lo;
-
-  let state: SpringState = { cur: 0, vel: 0, lastMs: 0 };
-  let prevVal = 0;
-  for (let i = 0; i <= targetStep; i++) {
-    prevVal = state.cur;
-    const nowMs = (i / safeFps) * 1000.0;
-    state = advanceSpringStep(state, 1.0, nowMs, damping, mass, stiffness);
+  while (entry.values.length <= targetStep) {
+    const idx = entry.values.length;
+    const nowMs = (idx / safeFps) * 1000.0;
+    entry.state = advanceSpringStep(entry.state, 1.0, nowMs, damping, mass, stiffness);
+    entry.values.push(entry.state.cur);
   }
   if (frac > 0) {
-    return prevVal + (state.cur - prevVal) * frac;
+    return entry.values[lo] + (entry.values[lo + 1] - entry.values[lo]) * frac;
   }
-  return state.cur;
+  return entry.values[lo];
 }
 
 function resolveBoundedDurationMs(durationMs: number | undefined, fallbackMs: number): number {
@@ -269,12 +290,12 @@ function resolveBoundedDurationMs(durationMs: number | undefined, fallbackMs: nu
 
 function resolveProgress(
   frame: number,
-  fps: SupportedFps,
+  fps: number,
   startFrame: number,
   durationMs: number,
 ): number {
   const safeFps = assertPositiveFps(fps);
-  const elapsed = frame - startFrame;
+  const elapsed = assertFiniteNumber(frame, "frame") - assertFiniteNumber(startFrame, "startFrame");
   if (durationMs <= 0) return elapsed >= 0 ? 1 : 0;
   if (elapsed <= 0) return 0;
   const totalFrames = (durationMs / 1000.0) * safeFps;
@@ -307,7 +328,7 @@ export function applyFrequencyZeroGate<T>(
  */
 export function evaluateConfirmPulse(
   frame: number,
-  fps: SupportedFps,
+  fps: number,
   options: {
     startFrame?: number;
     durationMs?: number;
@@ -338,7 +359,7 @@ export function evaluateConfirmPulse(
  */
 export function evaluateSharedElementMorph(
   frame: number,
-  fps: SupportedFps,
+  fps: number,
   from: { x: number; y: number; scaleX: number; scaleY: number },
   to: { x: number; y: number; scaleX: number; scaleY: number },
   options: {
@@ -348,14 +369,16 @@ export function evaluateSharedElementMorph(
     springConfig?: Partial<SpringConfig>;
   } = {},
 ): { x: number; y: number; scaleX: number; scaleY: number; opacity: number; transform: string } {
+  const fx = assertFiniteNumber(from.x, "from.x");
+  const fy = assertFiniteNumber(from.y, "from.y");
+  const tx = assertFiniteNumber(to.x, "to.x");
+  const ty = assertFiniteNumber(to.y, "to.y");
   const safeFromSX = Math.max(0.5, assertFiniteNumber(from.scaleX, "from.scaleX"));
   const safeFromSY = Math.max(0.5, assertFiniteNumber(from.scaleY, "from.scaleY"));
   const safeToSX = Math.max(0.5, assertFiniteNumber(to.scaleX, "to.scaleX"));
   const safeToSY = Math.max(0.5, assertFiniteNumber(to.scaleY, "to.scaleY"));
 
   if (options.reducedMotion) {
-    const tx = assertFiniteNumber(to.x, "to.x");
-    const ty = assertFiniteNumber(to.y, "to.y");
     return {
       x: tx,
       y: ty,
@@ -366,8 +389,9 @@ export function evaluateSharedElementMorph(
     };
   }
 
+  const startFrame = options.startFrame ?? 0;
   const durationMs = resolveBoundedDurationMs(options.durationMs, 320);
-  const p = resolveProgress(frame, fps, options.startFrame ?? 0, durationMs);
+  const p = resolveProgress(frame, fps, startFrame, durationMs);
   const s =
     p <= 0
       ? 0
@@ -375,13 +399,13 @@ export function evaluateSharedElementMorph(
         ? 1
         : clamp01(
             sampleDeterministicSpring(
-              frame - (options.startFrame ?? 0),
+              frame - startFrame,
               fps,
               options.springConfig ?? { damping: 24, stiffness: 260, mass: 1 },
             ),
           );
-  const x = Number((from.x + (to.x - from.x) * s).toFixed(4));
-  const y = Number((from.y + (to.y - from.y) * s).toFixed(4));
+  const x = Number((fx + (tx - fx) * s).toFixed(4));
+  const y = Number((fy + (ty - fy) * s).toFixed(4));
   const scaleX = Number((safeFromSX + (safeToSX - safeFromSX) * s).toFixed(5));
   const scaleY = Number((safeFromSY + (safeToSY - safeFromSY) * s).toFixed(5));
   return {
@@ -399,7 +423,7 @@ export function evaluateSharedElementMorph(
  */
 export function evaluateOpticalIconSwap(
   frame: number,
-  fps: SupportedFps,
+  fps: number,
   options: { startFrame?: number; durationMs?: number; minScale?: number; reducedMotion?: boolean } = {},
 ): {
   outgoingOpacity: number;
@@ -466,7 +490,7 @@ export function rubberBandBoundary(
  */
 export function evaluateMaskedDirectionalReveal(
   frame: number,
-  fps: SupportedFps,
+  fps: number,
   options: { startFrame?: number; durationMs?: number; direction?: "ltr" | "rtl"; reducedMotion?: boolean } = {},
 ): { progress: number; clipPath: string; opacity: number } {
   if (options.reducedMotion) {
@@ -490,7 +514,7 @@ export function evaluateMaskedDirectionalReveal(
  */
 export function evaluateStagedFocusScrim(
   frame: number,
-  fps: SupportedFps,
+  fps: number,
   options: { startFrame?: number; durationMs?: number; maxOpacity?: number; reducedMotion?: boolean } = {},
 ): { scrimOpacity: number; contentScale: number; contentTransform: string; hasExplicitCloseControl: true } {
   const maxOpacity = Math.max(0.1, Math.min(0.85, assertFiniteNumber(options.maxOpacity ?? 0.48, "maxOpacity")));
@@ -516,6 +540,7 @@ export function evaluateStagedFocusScrim(
 
 /**
  * Center-out choreographed stagger delays capped at <= 300ms total.
+ * Odd counts put the single center item at 0ms; even counts put the center pair at 0ms.
  */
 export function computeCenterStaggerDelaysMs(
   itemCount: number,
@@ -525,12 +550,13 @@ export function computeCenterStaggerDelaysMs(
     throw new RangeError("itemCount must be a non-negative integer");
   }
   if (itemCount === 0) return [];
-  if (itemCount === 1) return [0];
+  if (itemCount <= 2) return Array(itemCount).fill(0);
   const cap = Math.max(0, Math.min(assertFiniteNumber(totalCapMs, "totalCapMs"), CHOREOGRAPH_MAX_STAGGER_MS));
-  const center = (itemCount - 1) / 2;
-  const maxDist = Math.max(center, 1);
+  const loCenter = Math.floor((itemCount - 1) / 2);
+  const hiCenter = Math.ceil((itemCount - 1) / 2);
+  const maxDist = loCenter;
   return Array.from({ length: itemCount }, (_, idx) => {
-    const dist = Math.abs(idx - center);
+    const dist = Math.min(Math.abs(idx - loCenter), Math.abs(idx - hiCenter));
     return Number(((dist / maxDist) * cap).toFixed(2));
   });
 }
@@ -542,6 +568,9 @@ export function guardFittsHitTarget(
   platform: FittsPlatform,
   size: number,
 ): { ok: boolean; minRequired: number; effectiveSize: number } {
+  if (!Object.prototype.hasOwnProperty.call(CALIBER_V21_FITTS_FLOORS, platform)) {
+    throw new RangeError(`Unsupported Fitts platform: ${String(platform)}`);
+  }
   const minRequired = CALIBER_V21_FITTS_FLOORS[platform];
   const effectiveSize = assertFiniteNumber(size, "size");
   return { ok: effectiveSize >= minRequired, minRequired, effectiveSize };
@@ -558,7 +587,7 @@ export function guardHicksPrimaryCta(
 }
 
 /**
- * [20] DohertyFlowBudget: <= 100ms sync feedback and <= 400ms total settle.
+ * [20] DohertyFlowBudget: <= 100ms sync feedback, <= 400ms total settle, and sync <= settle.
  */
 export function guardDohertyFlowBudget(
   syncFeedbackMs: number,
@@ -568,11 +597,15 @@ export function guardDohertyFlowBudget(
   const settle = assertFiniteNumber(settleMs, "settleMs");
   const syncOk = sync >= 0 && sync <= DOHERTY_SYNC_FEEDBACK_MAX_MS;
   const settleOk = settle >= 0 && settle <= DOHERTY_SETTLE_MAX_MS;
-  return { ok: syncOk && settleOk, syncOk, settleOk };
+  return { ok: syncOk && settleOk && sync <= settle, syncOk, settleOk };
 }
 
 const RTL_CHAR_RE = /[\u0591-\u07FF\u08A0-\u08FF\uFB1D-\uFDFD\uFE70-\uFEFC]/;
-const LTR_TOKEN_RE = /([A-Za-z][A-Za-z0-9._:/+#-]*|\d+(?:[.,:/-]\d+)*(?:%|ms|px|dp|pt|fps)?)/g;
+const ARABIC_LETTER_RE = /[\u0621-\u064A\u066E-\u06D5\u06EE-\u06EF\u06FA-\u06FC\uFB50-\uFDFF\uFE70-\uFEFC]/;
+const LTR_ATOM =
+  "(?:[A-Za-z][A-Za-z0-9._:/+#-]*(?:\\(\\))?|\\d+(?:[.,:/-]\\d+)*(?:%|rem|em|ch|ex|ms|px|dp|pt|fps|svh|dvh|lvh|vw|vh|s)?)";
+const LTR_RUN_RE = new RegExp(`${LTR_ATOM}(?:[ \\t]+${LTR_ATOM})*`, "g");
+const TRAILING_PUNCT_RE = /[.,:;!?]+$/;
 
 export interface BidiSegment {
   text: string;
@@ -580,8 +613,10 @@ export interface BidiSegment {
 }
 
 /**
- * Splits mixed Arabic-English text into safe segments so callers can render
- * real <bdi dir="ltr"> spans with U+0020 space padding and 0px baseline shift.
+ * Groups contiguous LTR words/numbers/units (including CSS declarations like
+ * "flex-direction: row" and "1.5rem") into ONE <bdi dir="ltr"> run so RTL lines
+ * preserve left-to-right reading order (matches bidiRuns.ts semantics).
+ * Keeps trailing sentence punctuation outside the LTR run and preserves exact spacing.
  */
 export function segmentMixedScriptBdi(text: string): BidiSegment[] {
   if (!text) return [];
@@ -590,15 +625,27 @@ export function segmentMixedScriptBdi(text: string): BidiSegment[] {
   }
   const segments: BidiSegment[] = [];
   let lastIndex = 0;
-  LTR_TOKEN_RE.lastIndex = 0;
-  let match: RegExpExecArray | null = LTR_TOKEN_RE.exec(text);
+  LTR_RUN_RE.lastIndex = 0;
+  let match: RegExpExecArray | null = LTR_RUN_RE.exec(text);
   while (match !== null) {
     if (match.index > lastIndex) {
       segments.push({ text: text.slice(lastIndex, match.index), isLtrToken: false });
     }
-    segments.push({ text: match[0], isLtrToken: true });
+    let core = match[0];
+    let suffix = "";
+    const trailing = core.match(TRAILING_PUNCT_RE);
+    if (trailing && !core.endsWith("()")) {
+      suffix = trailing[0];
+      core = core.slice(0, core.length - suffix.length);
+    }
+    if (core) {
+      segments.push({ text: core, isLtrToken: true });
+    }
+    if (suffix) {
+      segments.push({ text: suffix, isLtrToken: false });
+    }
     lastIndex = match.index + match[0].length;
-    match = LTR_TOKEN_RE.exec(text);
+    match = LTR_RUN_RE.exec(text);
   }
   if (lastIndex < text.length) {
     segments.push({ text: text.slice(lastIndex), isLtrToken: false });
@@ -607,27 +654,30 @@ export function segmentMixedScriptBdi(text: string): BidiSegment[] {
 }
 
 /**
- * Wraps inline Latin/numeric technical tokens in mixed RTL/Arabic text with
- * single-span <bdi dir="ltr">...</bdi> padded by real U+0020 spaces.
+ * Wraps each contiguous LTR run in mixed RTL/Arabic text with a single
+ * <bdi dir="ltr">...</bdi> span. Only adds U+0020 when directly touching an
+ * Arabic letter with no intervening whitespace or punctuation.
  */
 export function wrapMixedScriptBdi(text: string): string {
   if (!text || !RTL_CHAR_RE.test(text)) {
     return text;
   }
-  const raw = segmentMixedScriptBdi(text);
+  const segments = segmentMixedScriptBdi(text);
   let out = "";
-  for (let i = 0; i < raw.length; i++) {
-    const seg = raw[i];
+  for (let i = 0; i < segments.length; i++) {
+    const seg = segments[i];
     if (!seg.isLtrToken) {
       out += seg.text;
       continue;
     }
-    if (out.length > 0 && !out.endsWith(" ")) {
+    const prevChar = out.length > 0 ? out[out.length - 1] : "";
+    if (prevChar && ARABIC_LETTER_RE.test(prevChar)) {
       out += " ";
     }
     out += `<bdi dir="ltr">${seg.text}</bdi>`;
-    const next = raw[i + 1];
-    if (next && !next.text.startsWith(" ")) {
+    const next = segments[i + 1];
+    const nextChar = next && next.text.length > 0 ? next.text[0] : "";
+    if (nextChar && ARABIC_LETTER_RE.test(nextChar)) {
       out += " ";
     }
   }
