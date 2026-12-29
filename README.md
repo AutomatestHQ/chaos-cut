@@ -298,6 +298,7 @@ chaos-cut/
 │   ├── test_grounded_transcript_span_and_hitl_viz.py
 │   ├── test_bento_showcase_and_meshopt_lod_engine.py
 │   ├── test_caliber_v21_remotion_and_before_after_card.py
+│   ├── test_meshic_pattern_and_cold_open_engine.py
 │   ├── test_packaging_calver.py
 │   └── test_oss_demo_smoke.py
 ```
