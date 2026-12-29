@@ -296,6 +296,7 @@ chaos-cut/
 │   ├── test_video_skill_capsule_and_prompt_gate.py
 │   ├── test_queryable_scene_and_transcript_cut_engine.py
 │   ├── test_grounded_transcript_span_and_hitl_viz.py
+│   ├── test_bento_showcase_and_meshopt_lod_engine.py
 │   ├── test_packaging_calver.py
 │   └── test_oss_demo_smoke.py
 ```
