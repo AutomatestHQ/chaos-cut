@@ -67,6 +67,7 @@ BANNED_LEGACY_HEX = frozenset(
     }
 )
 _TEMPLATE_SCAN_SPECS = (
+    ("remotion/src", {".ts", ".tsx", ".css", ".json"}),
     ("shared/remotion", {".ts", ".tsx", ".css", ".json"}),
     ("shared/remotion-template", {".ts", ".tsx", ".css", ".json"}),
     ("shared/brand-logos", {".svg", ".json"}),
@@ -592,6 +593,58 @@ def _check_navy_dark_slab(
     _walk(tree, set())
 
 
+_IMG_TAG_RE = re.compile(r"<img\b[^>]*>", re.I | re.S)
+_IMG_ATTR_RE = re.compile(r"""\b([A-Za-z][A-Za-z0-9_-]*)\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s"'=<>`]+))""")
+
+
+def _positive_svg_dim(raw: str | None) -> bool:
+    s = str(raw or "").strip().lower()
+    if not s or s.endswith("%"):
+        return False
+    if s.endswith("px"):
+        s = s[:-2].strip()
+    try:
+        val = float(s)
+    except ValueError:
+        return False
+    return math.isfinite(val) and val > 0.0
+
+
+def _audit_zero_cls_markdown_svgs(root: Path) -> list[str]:
+    """Enforce Zero-CLS explicit positive width/height on SVG <img> embeds in README.md and docs/**/*.md."""
+    findings: list[str] = []
+    md_files: list[Path] = []
+    readme = root / "README.md"
+    if readme.is_file() and not readme.is_symlink():
+        md_files.append(readme)
+    docs_dir = root / "docs"
+    if docs_dir.is_dir() and not docs_dir.is_symlink():
+        for p in sorted(docs_dir.rglob("*.md")):
+            if not p.is_symlink() and p.is_file():
+                md_files.append(p)
+    for md in md_files:
+        rel = md.relative_to(root).as_posix()
+        try:
+            txt = md.read_text(encoding="utf-8", errors="ignore")
+        except OSError as exc:
+            findings.append(f"{rel}: failed to read file: {exc}")
+            continue
+        for match in _IMG_TAG_RE.finditer(txt):
+            tag = match.group(0)
+            attrs: dict[str, str] = {}
+            for am in _IMG_ATTR_RE.finditer(tag):
+                k = am.group(1).lower()
+                v = am.group(2) if am.group(2) is not None else (am.group(3) if am.group(3) is not None else am.group(4))
+                attrs[k] = v or ""
+            src = attrs.get("src", "")
+            src_no_frag = src.split("#", 1)[0].split("?", 1)[0].lower()
+            if not src_no_frag.endswith(".svg"):
+                continue
+            if not (_positive_svg_dim(attrs.get("width")) and _positive_svg_dim(attrs.get("height"))):
+                findings.append(f"{rel}: Zero-CLS violation on SVG <img> ({src!r}) missing explicit numeric width/height")
+    return findings
+
+
 def _audit_svg_tree(
     svg: Path,
     root: Path,
@@ -600,6 +653,7 @@ def _audit_svg_tree(
     expected_product: str | None = None,
     require_white_tile: bool = True,
     require_dual_region_lockup: bool = False,
+    require_zero_cls_dims: bool = False,
 ) -> list[str]:
     rel = svg.relative_to(root).as_posix()
     findings: list[str] = []
@@ -621,6 +675,9 @@ def _audit_svg_tree(
         findings.append(f'{rel}: root <svg> expected data-product="{expected_product}"')
     if not (tree.attrib.get("viewBox") or "").strip():
         findings.append(f"{rel}: root <svg> missing viewBox")
+    if require_zero_cls_dims:
+        if not (_positive_svg_dim(tree.attrib.get("width")) and _positive_svg_dim(tree.attrib.get("height"))):
+            findings.append(f"{rel}: root <svg> missing explicit positive Zero-CLS width/height attributes")
 
     color_chunks: list[str] = []
     has_white_tile = False
@@ -775,6 +832,7 @@ def audit_caliber_brand(root: Path = ROOT, *, require_caliber_duo: bool | None =
                 expected_product="chaos-cut",
                 require_white_tile=True,
                 require_dual_region_lockup="lockup" in svg.stem,
+                require_zero_cls_dims=True,
             )
         )
 
@@ -1060,6 +1118,9 @@ def audit_caliber_brand(root: Path = ROOT, *, require_caliber_duo: bool | None =
         check_duo = require_caliber_duo
     if check_duo:
         findings.extend(_audit_caliber_duo_assets(root))
+
+    # 8. Zero-CLS explicit dimensions on README/docs SVG <img> embeds
+    findings.extend(_audit_zero_cls_markdown_svgs(root))
 
     return findings
 
@@ -1537,6 +1598,7 @@ def _audit_caliber_duo_assets(root: Path) -> list[str]:
                 expected_product=None,
                 require_white_tile=True,
                 require_dual_region_lockup=False,
+                require_zero_cls_dims=True,
             )
             findings.extend(svg_findings)
             if any(f.startswith(f"{rel_p}: failed to read file:") for f in svg_findings):
