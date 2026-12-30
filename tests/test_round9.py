@@ -147,7 +147,7 @@ class VramUnitsDefinedOnce(unittest.TestCase):
         self.assertEqual(schema["properties"]["peakVramCeilingGb"]["maximum"], house_standards.vram_limits()["peak_ceiling_gb"])
 
 class DepsAndReadmeLayout(unittest.TestCase):
-    """Course Producer O14: ctranslate2 declared and pinned to the lock; README layout lists cards/ and every test file."""
+    """Course Producer O14: ctranslate2 declared and pinned to the lock; docs/ARCHITECTURE.md layout lists cards/ and every test file."""
 
     def test_ctranslate2_is_declared_and_matches_the_lock(self) -> None:
         py = (ROOT / "pyproject.toml").read_text(encoding="utf-8")
@@ -158,8 +158,8 @@ class DepsAndReadmeLayout(unittest.TestCase):
             self.assertIn(f"{pkg}=={m.group(1)}", lock, pkg)
 
     def test_readme_layout_lists_cards_and_every_test(self) -> None:
-        readme = (ROOT / "README.md").read_text(encoding="utf-8")
-        layout = readme.split("## Repository Layout", 1)[1].split("```", 2)[1]
+        arch = (ROOT / "docs/ARCHITECTURE.md").read_text(encoding="utf-8")
+        layout = arch.split("## Repository Layout", 1)[1].split("```", 2)[1]
         self.assertIn("cards/", layout)
         self.assertIn("aspects/", layout); self.assertIn("media-types/", layout)
         listed = set(re.findall(r"(test_[A-Za-z0-9_]+[.]py)", layout))

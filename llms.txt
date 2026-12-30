@@ -1,0 +1,43 @@
+# Chaos Cut
+
+> Commercial-safe, brand-neutral AI video production engine (v4.0.0) by Automatest for 6 GB VRAM Linux workstations, combining ffmpeg, permissive open-source AI, fframes, Motion Canvas, and Remotion.
+
+Chaos Cut builds `1080x1920` Shorts and `1920x1080` training broadcasts within a `<= 4.8 GB` RTX 3060 stage ceiling under the Apache-2.0 license. Part of the Automatest suite alongside Chaos Engine, Chaos Control, Chaos Terminal, and SHAFT Engine.
+
+## Core Documentation
+
+- [README.md](README.md): Overview, dual-theme hero demos, quickstart (deterministic and agentic), production modes, and common CLI commands.
+- [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md): Brand overlay lookup order, full repository layout tree, core skill map (full 74-skill router in `SKILL.md`), shared Remotion/Python controllers, 21 field-tested stage skills, and all 220 unit test files.
+- [AGENTS.md](AGENTS.md): Autonomous agent operating contract, `<= 4.8 GB` VRAM budget, commercial SPDX firewall, standing anime/lip-sync rules, FFmpeg loop safety guard, and verification gates.
+- [SKILL.md](SKILL.md): Level 0 router mapping tasks to Level 1 media cards (`cards/media-types/`), Level 2 aspect cards (`cards/aspects/`), and Level 3 skills (`skills/*/`).
+- [shared/house-standards.json](shared/house-standards.json): Single source of truth for house numeric standards.
+- [references/house/standard-way-of-working.md](references/house/standard-way-of-working.md): Shared invariants across all production modes.
+- [references/house/agent-working-model.md](references/house/agent-working-model.md): Compute host, review, and slice conventions for agents.
+- [references/house/router.md](references/house/router.md): Aspect-card index for targeted edits.
+
+## Setup & Dependency Locks
+
+- [docs/setup/INSTALL.md](docs/setup/INSTALL.md): Profile-based setup (`minimal`, `gpu`, `extras`, `all`) for Ubuntu/Debian/Mint, Fedora, Arch, macOS, and WSL2.
+- [docs/setup/PREREQUISITES.md](docs/setup/PREREQUISITES.md): Rendered inventory of pinned tools, libraries, models, and fonts with licenses, sizes, and sources.
+- [docs/setup/DEPENDENCY-POLICY.md](docs/setup/DEPENDENCY-POLICY.md): Policy requiring passing A/B records in `docs/setup/ab-records/` before replacing any verified pin.
+- [docs/setup/ACCOUNTS.md](docs/setup/ACCOUNTS.md): Required and optional account/secret names only (zero secrets stored in Git).
+- [docs/setup/dependencies.json](docs/setup/dependencies.json): Machine-readable dependency pin registry.
+- [docs/setup/models.lock.json](docs/setup/models.lock.json): SHA-256 verified model, binary, and font lockfile.
+
+## Key Runtime Entrypoints
+
+- `scripts/setup/bootstrap.sh --profile minimal|gpu|extras|all [--dry-run] [--allow-sudo]`: Idempotent environment bootstrap.
+- `python3 scripts/setup/doctor.py --profile <p>`: PASS/FAIL prerequisite check with one-line fixes.
+- `python3 scripts/setup/fetch_models.py --profile <p>`: SHA-256 verified model, binary, and font fetcher.
+- `python3 shared/scripts/video_producer_ctl.py list-modes`: Inspect production modes (`retro-shorts`, `automatest-shorts`, `automatest-training`).
+- `python3 shared/scripts/brand_overlay.py --status`: Inspect active brand overlay resolution (`CHAOSCUT_BRAND_OVERLAY`, `AUTOMATEST_BRAIN_DIR`, `CHAOSCUT_BRAND_OVERLAY_PATH`).
+- `python3 shared/scripts/digital_twin_runner.py audit-licenses`: Commercial SPDX license firewall audit.
+- `python3 shared/scripts/shift_left_preflight.py`: Fast consistency, layout, em-dash, FFmpeg loop safety, and subprocess timeout preflight.
+- [shared/scripts/narration_render/README.md](shared/scripts/narration_render/README.md): Workstation narration render recipe.
+
+## Brand, License & Ecosystem
+
+- [docs/brand/BRAND.md](docs/brand/BRAND.md): Caliber Design System v2.1 specification.
+- [LICENSE](LICENSE): Apache-2.0 license text.
+- [Automatest Docs Portal](https://docs.automatest.org/): Ecosystem documentation portal (`https://docs.automatest.org/llms.txt`).
+- [Automatest](https://www.automatest.org/): Organization homepage.
