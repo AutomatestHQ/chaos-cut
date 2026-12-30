@@ -1251,7 +1251,11 @@ def _check_unauthorized_publish_flag(
     if "publish" in obj:
         pub_val = obj.get("publish")
         if allow_section_dict and isinstance(pub_val, dict):
-            has_owner_approval = (
+            explicitly_denied = (
+                obj.get("publish_approved_by_owner") is False
+                or pub_val.get("publish_approved_by_owner") is False
+            )
+            has_owner_approval = (not explicitly_denied) and (
                 obj.get("publish_approved_by_owner") is True
                 or pub_val.get("publish_approved_by_owner") is True
                 or (
@@ -1271,12 +1275,17 @@ def _check_unauthorized_publish_flag(
                         errs.append(
                             f"publish_without_yes: {label} sets publish.{key}=true without explicit owner approval"
                         )
-            status_val = pub_val.get("status")
-            if isinstance(status_val, str) and status_val.strip().lower() in ("published", "public", "live"):
-                if not has_owner_approval:
+            if "status" in pub_val and pub_val["status"] is not None:
+                status_val = pub_val["status"]
+                if not isinstance(status_val, str):
                     errs.append(
-                        f"publish_without_yes: {label} sets publish.status={status_val!r} without explicit owner approval"
+                        f"publish_without_yes: {label} publish.status must be a string, got {type(status_val).__name__} ({status_val!r})"
                     )
+                elif status_val.strip().lower() in ("published", "public", "live", "scheduled", "uploaded"):
+                    if not has_owner_approval:
+                        errs.append(
+                            f"publish_without_yes: {label} sets publish.status={status_val!r} without explicit owner approval"
+                        )
             return errs
         if not isinstance(pub_val, bool):
             return [

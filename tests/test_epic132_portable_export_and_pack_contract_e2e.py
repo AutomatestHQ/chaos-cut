@@ -521,6 +521,27 @@ class TestEpic132E2E(unittest.TestCase):
                 cp_sec_bad.stdout,
             )
 
+            # Scheduled status without approval & explicit publish_approved_by_owner=false veto
+            for bad_pub in (
+                {"status": "scheduled", "owner_approval_quote": None},
+                {"status": True},
+                {"status": "published", "publish_approved_by_owner": False, "owner_approval_quote": "old quote"},
+            ):
+                sec_plan["publish"] = bad_pub
+                (sec_p / "plan/plan.yaml").write_text(yaml.safe_dump(sec_plan, sort_keys=False), encoding="utf-8")
+                cp_bad = subprocess.run(
+                    [sys.executable, str(PACK_CHECK), "--pack-dir", str(sec_p), "--stage", "pre-delivery", "--json"],
+                    cwd=REPO_ROOT,
+                    capture_output=True,
+                    text=True,
+                    timeout=60,
+                )
+                self.assertNotEqual(cp_bad.returncode, 0, f"expected fail for {bad_pub}: {cp_bad.stdout}")
+                self.assertTrue(
+                    any("publish_without_yes" in f for f in json.loads(cp_bad.stdout)["fails"]),
+                    cp_bad.stdout,
+                )
+
 
 if __name__ == "__main__":
     unittest.main()
