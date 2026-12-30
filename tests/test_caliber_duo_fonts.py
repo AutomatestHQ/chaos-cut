@@ -47,10 +47,18 @@ class TestCaliberDuoFonts(unittest.TestCase):
             self.assertIn('viewBox="0 0 876.8 240"', text)
             self.assertNotIn("#005596", text.upper())
         readme = (REPO_ROOT / "README.md").read_text(encoding="utf-8")
-        self.assertIn("<picture>", readme)
-        self.assertIn("assets/brand/chaos-cut-lockup-dark.svg", readme)
-        self.assertIn("assets/brand/chaos-cut-lockup-light.svg", readme)
-        self.assertIn("# Chaos Cut ", readme)
+        self.assertNotIn("<picture>", readme)
+        self.assertNotIn("<source ", readme)
+        self.assertIn("assets/brand/chaos-cut-lockup-light.svg#gh-light-mode-only", readme)
+        self.assertIn("assets/brand/chaos-cut-lockup-dark.svg#gh-dark-mode-only", readme)
+        self.assertIn('width="263" height="72"', readme)
+        self.assertIn('</a><a href="https://github.com/AutomatestHQ/chaos-cut#gh-dark-mode-only">', readme)
+        endorsement = (
+            '<sub>by <a href="https://www.automatest.org/">'
+            "<strong>Automatest</strong></a></sub>"
+        )
+        self.assertIn(endorsement, readme)
+        self.assertNotIn("\n# Chaos Cut ", readme)
 
     def test_manifest_woff2_ttf_and_css_complete(self) -> None:
         fd = REPO_ROOT / "shared" / "fonts" / "caliber-duo"
