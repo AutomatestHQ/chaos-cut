@@ -3,22 +3,47 @@
 """Media-safe off-index undo, SIGINT(130) 0600 checkpoints, and swarm worktree planner (pure stdlib)."""
 from __future__ import annotations
 
+import argparse
+import ctypes
+import errno
+try:
+    import fcntl
+except ImportError:
+    fcntl = None  # type: ignore[assignment]
 import fnmatch
 import hashlib
+import importlib.util
 import json
+import math
 import os
 import re
 import shutil
 import signal
 import stat
+import sys
 import uuid
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Any, Callable, Iterable, Mapping, Sequence
 
 SIGINT_EXIT_CODE = 130
+HOLD_EXIT_CODE = 75
 MAX_BLOB_BYTES = 8 * 1024 * 1024
 ALLOWED_RUNTIMES = frozenset({"workstation-gpu", "cloud-cpu"})
+RESIDENT_COMPANION_SERVICES = frozenset(
+    {
+        "chaos-vr-companion",
+        "chaos-terminal",
+        "chaos-control-desktop",
+        "chaos-hub-tunnel",
+    }
+)
+_DEFAULT_HOUSE_STANDARDS_PATH = Path(__file__).resolve().parents[1] / "shared" / "house-standards.json"
+_HOUSE_STANDARDS_MODULE_PATH = Path(__file__).resolve().parents[1] / "shared" / "scripts" / "house_standards.py"
+_VERSION_DIR_RE = re.compile(r"^v([1-9][0-9]*)$")
+_TX_LOCK_NAME = ".tx.lock"
+_RENAME_NOREPLACE = 1
+_STREAM_CHUNK_BYTES = 65536
 TEXT_EXTS = frozenset({".json", ".srt", ".vtt", ".edl", ".txt", ".md", ".yaml", ".yml", ".csv", ".ass"})
 BAD_EXTS = frozenset({".mp4", ".mov", ".wav", ".mkv", ".webm", ".flac", ".m4a", ".env", ".pem", ".key", ".p12", ".pfx", ".jks"})
 SECRET_NAME_GLOBS = (
@@ -148,6 +173,34 @@ def _read_regular_nofollow(
         return None, f"open_failed:{exc.errno}", 0, -1
     try:
         return _read_fd_bounded(fd, max_bytes=max_bytes)
+    finally:
+        os.close(fd)
+
+
+def _sha256_regular_nofollow(
+    path: Path | str,
+    *,
+    dir_fd: int | None = None,
+) -> str:
+    """Stream SHA-256 of a regular file without following symlinks or capping at MAX_BLOB_BYTES."""
+    flags = os.O_RDONLY | getattr(os, "O_NOFOLLOW", 0) | getattr(os, "O_NONBLOCK", 0)
+    try:
+        fd = os.open(str(path), flags, dir_fd=dir_fd)
+    except OSError as exc:
+        if exc.errno == errno.ELOOP:
+            raise PermissionError(f"symlink file refused: {path}") from exc
+        raise
+    try:
+        st = os.fstat(fd)
+        if not stat.S_ISREG(st.st_mode):
+            raise ValueError(f"non-regular file refused: {path}")
+        digest = hashlib.sha256()
+        while True:
+            chunk = os.read(fd, _STREAM_CHUNK_BYTES)
+            if not chunk:
+                break
+            digest.update(chunk)
+        return digest.hexdigest()
     finally:
         os.close(fd)
 
@@ -664,3 +717,1001 @@ def plan_swarm_worktrees(
     if not plans:
         raise ValueError("variants required")
     return plans
+
+
+class _PreflightRefusalError(RuntimeError):
+    """Internal RuntimeError subclass signaling a hold/refusal (CLI exit 75)."""
+
+    def __init__(self, message: str, *, payload: dict[str, Any]) -> None:
+        super().__init__(message)
+        self.payload = payload
+
+
+class RenderTransactionAbortedError(RuntimeError):
+    """Raised when an atomic render transaction aborts and rolls back."""
+
+    def __init__(
+        self,
+        message: str,
+        *,
+        reason: str,
+        rollback: dict[str, list[str]],
+        preserved_versions: dict[str, Any],
+        checkpoint_path: str | None = None,
+    ) -> None:
+        super().__init__(message)
+        self.reason = reason
+        self.rollback = rollback
+        self.preserved_versions = preserved_versions
+        self.checkpoint_path = checkpoint_path
+
+
+def _is_finite_number(val: Any) -> bool:
+    return isinstance(val, (int, float)) and not isinstance(val, bool) and math.isfinite(val)
+
+
+def _require_finite_number(mapping: Mapping[str, Any], key: str, path_label: str) -> float:
+    if key not in mapping:
+        raise KeyError(f"missing house-standards key: {path_label}.{key}")
+    val = mapping[key]
+    if not _is_finite_number(val):
+        raise ValueError(f"non-numeric or non-finite house-standards key: {path_label}.{key}={val!r}")
+    return float(val)
+
+
+def _load_default_house_standards_module() -> Any | None:
+    if not _HOUSE_STANDARDS_MODULE_PATH.is_file():
+        return None
+    spec = importlib.util.spec_from_file_location("_chaoscut_house_standards", _HOUSE_STANDARDS_MODULE_PATH)
+    if spec is None or spec.loader is None:
+        return None
+    mod = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(mod)
+    return mod
+
+
+def load_workstation_limits(house_standards_path: Path | None = None) -> dict[str, Any]:
+    """Load workstation VRAM and thermal guard limits from shared/house-standards.json."""
+    cfg_path = _DEFAULT_HOUSE_STANDARDS_PATH if house_standards_path is None else Path(house_standards_path)
+    raw = json.loads(cfg_path.read_text(encoding="utf-8"))
+    if not isinstance(raw, dict):
+        raise ValueError("house-standards root must be a JSON object")
+    ws = raw.get("workstation")
+    if not isinstance(ws, dict):
+        raise KeyError("missing house-standards section: workstation")
+    vram = ws.get("vram")
+    if not isinstance(vram, dict):
+        raise KeyError("missing house-standards section: workstation.vram")
+    thermal = ws.get("thermal")
+    if not isinstance(thermal, dict):
+        raise KeyError("missing house-standards section: workstation.thermal")
+
+    gpu_vram_gb = _require_finite_number(ws, "gpu_vram_gb", "workstation")
+    peak_ceiling_gb = _require_finite_number(vram, "peak_ceiling_gb", "workstation.vram")
+    gate_mib_per_gb = _require_finite_number(vram, "gate_mib_per_gb", "workstation.vram")
+    guard_margin_mib = _require_finite_number(vram, "guard_margin_mib", "workstation.vram")
+    pause_c = _require_finite_number(thermal, "pause_c", "workstation.thermal")
+    resume_c = _require_finite_number(thermal, "resume_c", "workstation.thermal")
+    abort_c = _require_finite_number(thermal, "abort_c", "workstation.thermal")
+    workers_raw = _require_finite_number(thermal, "workers_when_shared", "workstation.thermal")
+
+    if gpu_vram_gb <= 0:
+        raise ValueError(f"workstation.gpu_vram_gb must be > 0, got {gpu_vram_gb!r}")
+    if peak_ceiling_gb <= 0:
+        raise ValueError(f"workstation.vram.peak_ceiling_gb must be > 0, got {peak_ceiling_gb!r}")
+    if gate_mib_per_gb <= 0:
+        raise ValueError(f"workstation.vram.gate_mib_per_gb must be > 0, got {gate_mib_per_gb!r}")
+    if guard_margin_mib < 0:
+        raise ValueError(f"workstation.vram.guard_margin_mib must be >= 0, got {guard_margin_mib!r}")
+    if not (0 < resume_c < pause_c < abort_c):
+        raise ValueError(
+            "workstation.thermal thresholds must satisfy 0 < resume_c < pause_c < abort_c, "
+            f"got resume_c={resume_c!r}, pause_c={pause_c!r}, abort_c={abort_c!r}"
+        )
+    if int(workers_raw) != workers_raw or int(workers_raw) < 1:
+        raise ValueError(f"workstation.thermal.workers_when_shared must be an integer >= 1, got {workers_raw!r}")
+
+    use_hs_helper = cfg_path.resolve() == _DEFAULT_HOUSE_STANDARDS_PATH.resolve()
+    hs_mod = _load_default_house_standards_module() if use_hs_helper else None
+    if hs_mod is not None and Path(hs_mod.PATH).resolve() == cfg_path.resolve():
+        derived = hs_mod.vram_limits()
+        vram_gate_mib = int(derived["gate_mib"])
+        vram_guard_mib = int(derived["guard_mib"])
+    else:
+        vram_gate_mib = int(round(peak_ceiling_gb * gate_mib_per_gb))
+        vram_guard_mib = int(round(vram_gate_mib - guard_margin_mib))
+
+    if vram_gate_mib <= 0:
+        raise ValueError(f"derived vram_gate_mib must be > 0, got {vram_gate_mib!r}")
+    if vram_guard_mib <= 0:
+        raise ValueError(f"derived vram_guard_mib must be > 0, got {vram_guard_mib!r}")
+
+    gpu_vram_ceiling_mib = int(round(gpu_vram_gb * 1024))
+
+    return {
+        "house_standards_path": str(cfg_path),
+        "gpu_vram_gb": gpu_vram_gb,
+        "peak_ceiling_gb": peak_ceiling_gb,
+        "gate_mib_per_gb": gate_mib_per_gb,
+        "guard_margin_mib": guard_margin_mib,
+        "vram_gate_mib": vram_gate_mib,
+        "vram_guard_mib": vram_guard_mib,
+        "gpu_vram_ceiling_mib": gpu_vram_ceiling_mib,
+        "pause_c": pause_c,
+        "resume_c": resume_c,
+        "abort_c": abort_c,
+        "workers_when_shared": int(workers_raw),
+    }
+
+
+def _normalize_service_name(name: str) -> str:
+    cleaned = name.strip()
+    if cleaned.endswith(".service"):
+        cleaned = cleaned[: -len(".service")]
+    return cleaned
+
+
+def _validate_planned_stop_services(planned_stop_services: Iterable[str]) -> tuple[str, ...]:
+    if isinstance(planned_stop_services, (str, bytes, bytearray)):
+        raise ValueError("planned_stop_services must be an iterable of service names, not a bare string or bytes")
+    items = tuple(planned_stop_services)
+    for item in items:
+        if not isinstance(item, str):
+            raise ValueError(f"planned_stop_services elements must be str, got {type(item).__name__}")
+    return items
+
+
+def _is_service_active(entry: Mapping[str, Any]) -> bool:
+    has_active = "active" in entry and entry["active"] is not None
+    has_state = "state" in entry and entry["state"] is not None
+    if has_active and not isinstance(entry["active"], bool):
+        raise ValueError(f"service entry 'active' must be a bool, got {entry['active']!r}")
+    if has_state and not isinstance(entry["state"], str):
+        raise ValueError(f"service entry 'state' must be a string, got {entry['state']!r}")
+    if has_active and has_state:
+        active_bool = bool(entry["active"])
+        state_active = entry["state"].strip().lower() == "active"
+        if active_bool != state_active:
+            raise ValueError(
+                f"contradictory service state: active={entry['active']!r}, state={entry['state']!r}"
+            )
+        return active_bool
+    if has_active:
+        return bool(entry["active"])
+    if has_state:
+        return entry["state"].strip().lower() == "active"
+    return False
+
+
+def _normalize_service_map(
+    states: Mapping[str, Mapping[str, Any]] | None,
+    label: str,
+) -> dict[str, Mapping[str, Any]] | None:
+    if states is None:
+        return None
+    if not isinstance(states, Mapping):
+        raise ValueError(f"{label} must be a mapping")
+    norm: dict[str, Mapping[str, Any]] = {}
+    for k, v in states.items():
+        if not isinstance(k, str):
+            raise ValueError(f"{label} key must be str, got {type(k).__name__}")
+        if not isinstance(v, Mapping):
+            raise ValueError(f"{label}[{k!r}] must be a mapping")
+        nk = _normalize_service_name(k)
+        if nk in norm:
+            raise ValueError(f"duplicate normalized service key in {label}: {nk!r}")
+        _is_service_active(v)
+        norm[nk] = v
+    return norm
+
+
+def verify_companion_services_undisturbed(
+    before_states: Mapping[str, Mapping[str, Any]] | None,
+    after_states: Mapping[str, Mapping[str, Any]] | None = None,
+    *,
+    planned_stop_services: Iterable[str] = (),
+) -> dict[str, Any]:
+    """Verify resident companion services are neither targeted for stop nor disturbed."""
+    stops = _validate_planned_stop_services(planned_stop_services)
+    refused_stops = sorted(
+        {
+            _normalize_service_name(s)
+            for s in stops
+            if _normalize_service_name(s) in RESIDENT_COMPANION_SERVICES
+        }
+    )
+    norm_before = _normalize_service_map(before_states, "before_states") or {}
+    norm_after = _normalize_service_map(after_states, "after_states")
+
+    disturbed: list[dict[str, Any]] = []
+    if norm_after is not None:
+        for svc in sorted(RESIDENT_COMPANION_SERVICES):
+            b_entry = norm_before.get(svc)
+            if b_entry is None or not _is_service_active(b_entry):
+                continue
+            a_entry = norm_after.get(svc)
+            if a_entry is None:
+                disturbed.append({"service": svc, "reason": "missing_after", "before_pid": b_entry.get("pid")})
+                continue
+            if not _is_service_active(a_entry):
+                disturbed.append(
+                    {
+                        "service": svc,
+                        "reason": "stopped_or_inactive",
+                        "before_state": b_entry.get("state", "active"),
+                        "after_state": a_entry.get("state", "inactive"),
+                        "before_pid": b_entry.get("pid"),
+                        "after_pid": a_entry.get("pid"),
+                    }
+                )
+                continue
+            if "pid" in b_entry and b_entry.get("pid") is not None:
+                b_pid = b_entry.get("pid")
+                a_pid = a_entry.get("pid")
+                if type(a_pid) is not type(b_pid) or a_pid != b_pid:
+                    disturbed.append(
+                        {
+                            "service": svc,
+                            "reason": "pid_changed",
+                            "before_pid": b_pid,
+                            "after_pid": a_pid,
+                        }
+                    )
+
+    reasons: list[str] = []
+    if refused_stops:
+        reasons.append("protected_companion_service_stop_refused")
+    if disturbed:
+        reasons.append("protected_companion_service_disturbed")
+        for item in disturbed:
+            reasons.append(f"companion_service_disturbed:{item['service']}:{item['reason']}")
+
+    return {
+        "ok": len(reasons) == 0,
+        "protected_services": sorted(RESIDENT_COMPANION_SERVICES),
+        "refused_stops": refused_stops,
+        "disturbed": disturbed,
+        "reasons": reasons,
+    }
+
+
+def _require_bool(val: Any, name: str) -> bool:
+    if not isinstance(val, bool):
+        raise ValueError(f"{name} must be a bool, got {type(val).__name__} ({val!r})")
+    return val
+
+
+def check_gpu_preflight(
+    *,
+    vram_total_mib: float | None,
+    vram_used_mib: float | None,
+    requested_vram_mib: float,
+    cpu_temp_c: float | None,
+    gpu_temp_c: float | None,
+    llama_coder_active: bool = False,
+    allow_active_llama_coder: bool = False,
+    planned_stop_services: Iterable[str] = (),
+    house_standards_path: Path | None = None,
+) -> dict[str, Any]:
+    """Fail-closed VRAM, thermal, Decision #7 llama-coder, and companion service pre-flight guard."""
+    llama_active = _require_bool(llama_coder_active, "llama_coder_active")
+    allow_llama = _require_bool(allow_active_llama_coder, "allow_active_llama_coder")
+    limits = load_workstation_limits(house_standards_path)
+    stops = _validate_planned_stop_services(planned_stop_services)
+    reasons: list[str] = []
+
+    fields: tuple[tuple[str, Any], ...] = (
+        ("vram_total_mib", vram_total_mib),
+        ("vram_used_mib", vram_used_mib),
+        ("requested_vram_mib", requested_vram_mib),
+        ("cpu_temp_c", cpu_temp_c),
+        ("gpu_temp_c", gpu_temp_c),
+    )
+    valid: dict[str, bool] = {}
+    for name, val in fields:
+        if not _is_finite_number(val):
+            reasons.append(f"invalid_telemetry:{name}")
+            valid[name] = False
+        elif float(val) < 0:
+            reasons.append(f"invalid_telemetry:{name}_negative")
+            valid[name] = False
+        else:
+            valid[name] = True
+
+    if valid["requested_vram_mib"] and float(requested_vram_mib) <= 0:
+        reasons.append("invalid_telemetry:requested_vram_mib_non_positive")
+        valid["requested_vram_mib"] = False
+    if valid["vram_total_mib"] and float(vram_total_mib) <= 0:
+        reasons.append("invalid_telemetry:vram_total_mib_non_positive")
+        valid["vram_total_mib"] = False
+
+    projected_vram_mib: float | None = None
+    if valid["vram_total_mib"] and valid["vram_used_mib"] and valid["requested_vram_mib"]:
+        projected_vram_mib = float(vram_used_mib) + float(requested_vram_mib)
+        if projected_vram_mib > limits["vram_guard_mib"]:
+            reasons.append("vram_guard_exceeded")
+        if projected_vram_mib > float(vram_total_mib):
+            reasons.append("vram_total_exceeded")
+        if projected_vram_mib > limits["gpu_vram_ceiling_mib"]:
+            reasons.append("gpu_vram_ceiling_exceeded")
+
+    temps: list[float] = []
+    if valid["cpu_temp_c"]:
+        temps.append(float(cpu_temp_c))  # type: ignore[arg-type]
+    if valid["gpu_temp_c"]:
+        temps.append(float(gpu_temp_c))  # type: ignore[arg-type]
+    max_temp_c = max(temps) if temps else None
+    if max_temp_c is not None:
+        if max_temp_c >= limits["abort_c"]:
+            reasons.append("thermal_abort_threshold_exceeded")
+        elif max_temp_c >= limits["pause_c"]:
+            reasons.append("thermal_pause_threshold_exceeded")
+
+    if llama_active and not allow_llama:
+        reasons.append("llama_coder_active_decision7_violation")
+
+    companions = verify_companion_services_undisturbed({}, planned_stop_services=stops)
+    if companions["refused_stops"]:
+        reasons.append("protected_companion_service_stop_refused")
+
+    return {
+        "ok": len(reasons) == 0,
+        "reasons": reasons,
+        "limits": limits,
+        "projected_vram_mib": projected_vram_mib,
+        "max_temp_c": max_temp_c,
+        "refused_stops": companions["refused_stops"],
+        "telemetry": {
+            "vram_total_mib": vram_total_mib,
+            "vram_used_mib": vram_used_mib,
+            "requested_vram_mib": requested_vram_mib,
+            "cpu_temp_c": cpu_temp_c,
+            "gpu_temp_c": gpu_temp_c,
+            "llama_coder_active": llama_active,
+            "allow_active_llama_coder": allow_llama,
+        },
+    }
+
+
+def discover_versions(renders_dir: Path) -> list[int]:
+    """Return sorted integer versions for canonical vN directories under renders_dir (refuses symlinks)."""
+    if renders_dir.is_symlink():
+        raise PermissionError(f"renders_dir symlink refused: {renders_dir}")
+    if not renders_dir.exists():
+        return []
+    if not renders_dir.is_dir():
+        raise NotADirectoryError(f"renders_dir is not a directory: {renders_dir}")
+    versions: list[int] = []
+    with os.scandir(renders_dir) as it:
+        for entry in it:
+            if entry.name == _TX_LOCK_NAME:
+                continue
+            m = _VERSION_DIR_RE.match(entry.name)
+            if m is None:
+                continue
+            if entry.is_symlink():
+                raise PermissionError(f"version symlink refused: {entry.name}")
+            if not entry.is_dir(follow_symlinks=False):
+                raise ValueError(f"version entry is not a directory: {entry.name}")
+            versions.append(int(m.group(1)))
+    return sorted(versions)
+
+
+def allocate_next_version(renders_dir: Path) -> tuple[int, Path]:
+    """Allocate the next immutable vN version number and target directory path."""
+    versions = discover_versions(renders_dir)
+    next_ver = (max(versions) + 1) if versions else 1
+    return next_ver, renders_dir / f"v{next_ver}"
+
+
+def _collect_regular_files_strict(root_dir: Path, *, exclude_root_names: frozenset[str] = frozenset()) -> dict[str, str]:
+    """Collect relative paths -> sha256 for all regular files under root_dir, refusing symlinks/special files."""
+    if root_dir.is_symlink():
+        raise PermissionError(f"directory symlink refused: {root_dir}")
+    collected: dict[str, str] = {}
+    for cur_root, dirs, names in os.walk(root_dir, followlinks=False):
+        cur_path = Path(cur_root)
+        dirs.sort()
+        for d in dirs:
+            if (cur_path / d).is_symlink():
+                rel_d = (cur_path.relative_to(root_dir) / d).as_posix()
+                raise PermissionError(f"symlink directory refused: {rel_d}")
+        rel_dir = cur_path.relative_to(root_dir)
+        rel_dir_parts = () if rel_dir == Path(".") else rel_dir.parts
+        dfd = _open_dir_nofollow(root_dir, rel_dir_parts, create=False)
+        try:
+            for name in sorted(names):
+                rel = (rel_dir / name).as_posix() if rel_dir != Path(".") else name
+                if rel_dir == Path(".") and name in exclude_root_names:
+                    continue
+                if not _is_safe_rel_path(rel):
+                    raise ValueError(f"unsafe output relative path: {rel!r}")
+                lst = os.lstat(name, dir_fd=dfd)
+                if stat.S_ISLNK(lst.st_mode):
+                    raise PermissionError(f"symlink file refused: {rel}")
+                if not stat.S_ISREG(lst.st_mode):
+                    raise ValueError(f"non-regular file refused: {rel}")
+                collected[rel] = _sha256_regular_nofollow(name, dir_fd=dfd)
+        finally:
+            os.close(dfd)
+    return collected
+
+
+def verify_immutable_versions(
+    renders_dir: Path,
+    expected_hashes: Mapping[int, Mapping[str, str]] | None = None,
+) -> dict[str, Any]:
+    """Verify every committed vN directory matches its immutable manifest and optional expected SHA-256 map."""
+    errors: list[str] = []
+    hashes: dict[int, dict[str, str]] = {}
+    try:
+        versions = discover_versions(renders_dir)
+    except (PermissionError, NotADirectoryError, ValueError, OSError) as exc:
+        return {"ok": False, "versions": [], "hashes": {}, "errors": [str(exc)]}
+
+    for ver in versions:
+        vdir = renders_dir / f"v{ver}"
+        try:
+            vfd = _open_dir_nofollow(vdir, (), create=False)
+        except OSError as exc:
+            errors.append(f"v{ver}: cannot open directory: {exc}")
+            continue
+        try:
+            raw_m, err, _, _ = _read_regular_nofollow("manifest.json", MAX_BLOB_BYTES, dir_fd=vfd)
+        finally:
+            os.close(vfd)
+        if err is not None or raw_m is None:
+            errors.append(f"v{ver}: invalid or missing manifest.json ({err})")
+            continue
+        try:
+            manifest = json.loads(raw_m.decode("utf-8"))
+        except (UnicodeDecodeError, json.JSONDecodeError) as exc:
+            errors.append(f"v{ver}: malformed manifest.json ({exc})")
+            continue
+        if not isinstance(manifest, dict):
+            errors.append(f"v{ver}: manifest.json must be a JSON object")
+            continue
+        if manifest.get("immutable") is not True:
+            errors.append(f"v{ver}: manifest.immutable is not true")
+        m_ver = manifest.get("version")
+        if not isinstance(m_ver, int) or isinstance(m_ver, bool) or m_ver != ver:
+            errors.append(f"v{ver}: manifest.version mismatch ({m_ver!r})")
+        m_files = manifest.get("files")
+        if not isinstance(m_files, dict):
+            errors.append(f"v{ver}: manifest.files must be an object")
+            continue
+        valid_manifest_files: dict[str, str] = {}
+        manifest_ok = True
+        for rel, digest in m_files.items():
+            if not _is_safe_rel_path(rel) or rel == "manifest.json":
+                errors.append(f"v{ver}: unsafe manifest file key {rel!r}")
+                manifest_ok = False
+                continue
+            if not isinstance(digest, str) or not _SHA256_RE.match(digest):
+                errors.append(f"v{ver}: invalid sha256 for {rel!r}")
+                manifest_ok = False
+                continue
+            valid_manifest_files[rel] = digest
+
+        try:
+            actual_files = _collect_regular_files_strict(vdir, exclude_root_names=frozenset({"manifest.json"}))
+        except (PermissionError, ValueError, OSError) as exc:
+            errors.append(f"v{ver}: {exc}")
+            continue
+
+        if manifest_ok:
+            for rel, digest in sorted(valid_manifest_files.items()):
+                if rel not in actual_files:
+                    errors.append(f"v{ver}: missing file {rel}")
+                elif actual_files[rel] != digest:
+                    errors.append(f"v{ver}: hash mismatch for {rel}")
+            for rel in sorted(actual_files):
+                if rel not in valid_manifest_files:
+                    errors.append(f"v{ver}: extra untrusted file {rel}")
+
+        hashes[ver] = dict(actual_files)
+        if expected_hashes is not None and ver in expected_hashes:
+            if dict(expected_hashes[ver]) != actual_files:
+                errors.append(f"v{ver}: does not match expected_hashes")
+
+    if expected_hashes is not None:
+        for exp_ver in sorted(expected_hashes):
+            if exp_ver not in hashes:
+                errors.append(f"v{exp_ver}: expected version missing")
+
+    return {"ok": len(errors) == 0, "versions": versions, "hashes": hashes, "errors": errors}
+
+
+def _set_tree_files_readonly(root_dir: Path) -> None:
+    """Clear write bits on all regular files under root_dir via dir_fd + O_NOFOLLOW + fchmod."""
+    flags = os.O_RDONLY | getattr(os, "O_NOFOLLOW", 0) | getattr(os, "O_NONBLOCK", 0)
+    for cur_root, dirs, names in os.walk(root_dir, followlinks=False):
+        cur_path = Path(cur_root)
+        dirs[:] = [d for d in dirs if not (cur_path / d).is_symlink()]
+        rel_dir = cur_path.relative_to(root_dir)
+        rel_dir_parts = () if rel_dir == Path(".") else rel_dir.parts
+        dfd = _open_dir_nofollow(root_dir, rel_dir_parts, create=False)
+        try:
+            for name in names:
+                try:
+                    fd = os.open(name, flags, dir_fd=dfd)
+                except OSError as exc:
+                    if exc.errno == errno.ELOOP:
+                        raise PermissionError(f"symlink file refused during readonly lock: {name}") from exc
+                    raise
+                try:
+                    st = os.fstat(fd)
+                    if not stat.S_ISREG(st.st_mode):
+                        raise ValueError(f"non-regular file refused during readonly lock: {name}")
+                    os.fchmod(fd, stat.S_IMODE(st.st_mode) & ~0o222)
+                finally:
+                    os.close(fd)
+        finally:
+            os.close(dfd)
+
+
+def _acquire_tx_lock(renders_dir: Path) -> int:
+    """Acquire an exclusive flock on renders_dir/.tx.lock without following symlinks."""
+    if fcntl is None:
+        raise NotImplementedError("exclusive transaction file locking requires POSIX fcntl")
+    rfd = _open_dir_nofollow(renders_dir, (), create=False)
+    try:
+        flags = os.O_CREAT | os.O_RDWR | getattr(os, "O_NOFOLLOW", 0) | getattr(os, "O_NONBLOCK", 0)
+        try:
+            lock_fd = os.open(_TX_LOCK_NAME, flags, 0o600, dir_fd=rfd)
+        except OSError as exc:
+            if exc.errno == errno.ELOOP:
+                raise PermissionError(f"transaction lock symlink refused: {renders_dir / _TX_LOCK_NAME}") from exc
+            raise
+    finally:
+        os.close(rfd)
+    try:
+        st = os.fstat(lock_fd)
+        if not stat.S_ISREG(st.st_mode):
+            raise ValueError(f"transaction lock is not a regular file: {renders_dir / _TX_LOCK_NAME}")
+        fcntl.flock(lock_fd, fcntl.LOCK_EX)
+        return lock_fd
+    except BaseException:
+        os.close(lock_fd)
+        raise
+
+
+def _release_tx_lock(lock_fd: int) -> None:
+    try:
+        if fcntl is not None:
+            fcntl.flock(lock_fd, fcntl.LOCK_UN)
+    finally:
+        os.close(lock_fd)
+
+
+def _rename_noreplace_in_dir(parent_dir: Path, src_name: str, dst_name: str) -> None:
+    """Atomically rename src_name -> dst_name without replacing an existing entry."""
+    dfd = _open_dir_nofollow(parent_dir, (), create=False)
+    try:
+        used_renameat2 = False
+        if sys.platform.startswith("linux"):
+            try:
+                libc = ctypes.CDLL(None, use_errno=True)
+                renameat2 = getattr(libc, "renameat2", None)
+            except OSError:
+                renameat2 = None
+            if renameat2 is not None:
+                renameat2.argtypes = [ctypes.c_int, ctypes.c_char_p, ctypes.c_int, ctypes.c_char_p, ctypes.c_uint]
+                renameat2.restype = ctypes.c_int
+                ctypes.set_errno(0)
+                rc = renameat2(dfd, os.fsencode(src_name), dfd, os.fsencode(dst_name), _RENAME_NOREPLACE)
+                if rc == 0:
+                    used_renameat2 = True
+                else:
+                    err = ctypes.get_errno()
+                    if err == errno.EEXIST:
+                        raise FileExistsError(err, os.strerror(err), str(parent_dir / dst_name))
+                    if err not in (errno.ENOSYS, errno.EINVAL):
+                        raise OSError(err, os.strerror(err), str(parent_dir / dst_name))
+        if not used_renameat2:
+            try:
+                os.lstat(dst_name, dir_fd=dfd)
+            except FileNotFoundError:
+                pass
+            else:
+                raise FileExistsError(f"target version already exists: {parent_dir / dst_name}")
+            os.rename(src_name, dst_name, src_dir_fd=dfd, dst_dir_fd=dfd)
+        _fsync_fd(dfd)
+    finally:
+        os.close(dfd)
+
+
+def _remove_staging_dir_safe(staging_dir: Path) -> None:
+    """Best-effort removal of a transaction staging directory without following symlinks."""
+    if staging_dir.is_symlink():
+        staging_dir.unlink()
+        return
+    if not staging_dir.exists():
+        return
+    for cur_root, dirs, _names in os.walk(staging_dir, topdown=True, followlinks=False):
+        cur_path = Path(cur_root)
+        dirs[:] = [d for d in dirs if not (cur_path / d).is_symlink()]
+        try:
+            os.chmod(cur_path, 0o700)
+        except OSError:
+            pass
+    shutil.rmtree(staging_dir, ignore_errors=False)
+
+
+def atomic_render_transaction(
+    stage_dir: Path,
+    store_dir: Path,
+    renders_dir: Path,
+    render_fn: Callable[[Path, int], Any] | None = None,
+    *,
+    checkpoint_path: Path | None = None,
+    runtime_profile: str = "workstation-gpu",
+    stage_name: str = "render",
+    dry_run: bool = False,
+    preflight_telemetry: Mapping[str, Any] | None = None,
+    companion_before: Mapping[str, Mapping[str, Any]] | None = None,
+    companion_after_fn: Callable[[], Mapping[str, Mapping[str, Any]]] | None = None,
+    planned_stop_services: Iterable[str] = (),
+    house_standards_path: Path | None = None,
+) -> dict[str, Any]:
+    """Execute an atomic, versioned vN render transaction with fail-closed preflight and rollback."""
+    if runtime_profile not in ALLOWED_RUNTIMES:
+        raise ValueError(f"bad runtime: {runtime_profile}")
+    for label, p in (("stage_dir", stage_dir), ("store_dir", store_dir), ("renders_dir", renders_dir)):
+        if p.is_symlink():
+            raise PermissionError(f"{label} symlink refused: {p}")
+    if not stage_dir.exists() or not stage_dir.is_dir():
+        raise FileNotFoundError(f"stage_dir not found: {stage_dir}")
+
+    stage = stage_dir.resolve()
+    store = store_dir.resolve()
+    renders = renders_dir.resolve()
+    if ".git" in store.parts:
+        raise ValueError("store_dir must not reside inside .git")
+    if ".git" in renders.parts:
+        raise ValueError("renders_dir must not reside inside .git")
+    _validate_disjoint_dirs(stage, store)
+    if renders == stage or renders.is_relative_to(stage) or stage.is_relative_to(renders):
+        raise ValueError("renders_dir and stage_dir must be disjoint (not equal or nested)")
+    if renders == store or renders.is_relative_to(store) or store.is_relative_to(renders):
+        raise ValueError("renders_dir and store_dir must be disjoint (not equal or nested)")
+
+    if not dry_run and ((companion_before is None) != (companion_after_fn is None)):
+        raise ValueError("companion_before and companion_after_fn must both be provided or both omitted")
+
+    stops = _validate_planned_stop_services(planned_stop_services)
+    merged_stops = list(stops)
+    comp_check = verify_companion_services_undisturbed(companion_before, planned_stop_services=stops)
+    if not comp_check["ok"]:
+        raise _PreflightRefusalError(
+            f"companion service check failed: {', '.join(comp_check['reasons'])}",
+            payload={"ok": False, "reasons": comp_check["reasons"], "companions": comp_check},
+        )
+
+    preflight: dict[str, Any] | None = None
+    if preflight_telemetry is not None:
+        pt = dict(preflight_telemetry)
+        if "planned_stop_services" in pt and pt["planned_stop_services"] is not None:
+            merged_stops.extend(_validate_planned_stop_services(pt.pop("planned_stop_services")))
+        hs_path = house_standards_path if house_standards_path is not None else pt.pop("house_standards_path", None)
+        llama_active = _require_bool(pt.get("llama_coder_active", False), "llama_coder_active")
+        allow_llama = _require_bool(pt.get("allow_active_llama_coder", False), "allow_active_llama_coder")
+        preflight = check_gpu_preflight(
+            vram_total_mib=pt.get("vram_total_mib"),
+            vram_used_mib=pt.get("vram_used_mib"),
+            requested_vram_mib=pt.get("requested_vram_mib"),  # type: ignore[arg-type]
+            cpu_temp_c=pt.get("cpu_temp_c"),
+            gpu_temp_c=pt.get("gpu_temp_c"),
+            llama_coder_active=llama_active,
+            allow_active_llama_coder=allow_llama,
+            planned_stop_services=merged_stops,
+            house_standards_path=hs_path,
+        )
+        if not preflight["ok"]:
+            raise _PreflightRefusalError(
+                f"gpu preflight refused: {', '.join(preflight['reasons'])}",
+                payload={"ok": False, "reasons": preflight["reasons"], "preflight": preflight},
+            )
+
+    if dry_run:
+        existing = verify_immutable_versions(renders)
+        if not existing["ok"]:
+            raise ValueError(f"existing render versions invalid: {'; '.join(existing['errors'])}")
+        version, target_dir = allocate_next_version(renders)
+        return {
+            "ok": True,
+            "dry_run": True,
+            "next_version": version,
+            "target_dir": str(target_dir),
+            "existing_versions": existing["versions"],
+            "preflight": preflight,
+            "companions": comp_check,
+        }
+
+    if not renders.exists():
+        renders.mkdir(parents=True, mode=0o755, exist_ok=True)
+    lock_fd = _acquire_tx_lock(renders)
+    try:
+        existing = verify_immutable_versions(renders)
+        if not existing["ok"]:
+            raise ValueError(f"existing render versions invalid: {'; '.join(existing['errors'])}")
+
+        version, target_dir = allocate_next_version(renders)
+        snap = snapshot_stage_files(stage, store)
+        staging_name = f".staging-v{version}-{os.getpid()}-{uuid.uuid4().hex[:10]}"
+        staging_dir = renders / staging_name
+        os.mkdir(staging_dir, 0o700)
+
+        final_companions = comp_check
+        try:
+            if render_fn is not None:
+                render_fn(staging_dir, version)
+
+            if companion_before is not None and companion_after_fn is not None:
+                after_states = companion_after_fn()
+                final_companions = verify_companion_services_undisturbed(
+                    companion_before,
+                    after_states,
+                    planned_stop_services=merged_stops,
+                )
+                if not final_companions["ok"]:
+                    raise RuntimeError(
+                        f"companion service disturbed during render: {', '.join(final_companions['reasons'])}"
+                    )
+
+            produced = _collect_regular_files_strict(staging_dir, exclude_root_names=frozenset({"manifest.json"}))
+            if not produced:
+                raise RuntimeError("render produced no output files")
+
+            manifest_payload = {
+                "version": version,
+                "immutable": True,
+                "status": "committed",
+                "stage_name": stage_name,
+                "runtime_profile": runtime_profile,
+                "files": produced,
+            }
+            sfd = _open_dir_nofollow(staging_dir, (), create=False)
+            try:
+                _atomic_write_in_dir_fd(
+                    sfd,
+                    "manifest.json",
+                    json.dumps(manifest_payload, indent=2, sort_keys=True).encode("utf-8"),
+                    mode=0o600,
+                )
+            finally:
+                os.close(sfd)
+
+            if target_dir.exists() or target_dir.is_symlink():
+                raise FileExistsError(f"target version already exists: {target_dir}")
+
+            _set_tree_files_readonly(staging_dir)
+            _rename_noreplace_in_dir(renders, staging_name, f"v{version}")
+
+            return {
+                "ok": True,
+                "dry_run": False,
+                "version": version,
+                "target_dir": str(target_dir),
+                "manifest_path": str(target_dir / "manifest.json"),
+                "files": produced,
+                "existing_versions": existing["versions"],
+                "snapshot_id": snap.snapshot_id,
+                "preflight": preflight,
+                "companions": final_companions,
+            }
+        except BaseException as exc:
+            cleanup_note = ""
+            try:
+                _remove_staging_dir_safe(staging_dir)
+            except OSError as cleanup_exc:
+                cleanup_note = f"; staging_cleanup_error={type(cleanup_exc).__name__}: {cleanup_exc}"
+            rb = rollback_stage_files(Path(snap.manifest_path), expected_stage_dir=stage)
+            preserved = verify_immutable_versions(renders, expected_hashes=existing["hashes"])
+            reason = f"{type(exc).__name__}: {exc}{cleanup_note}"
+            cp_str: str | None = None
+            if checkpoint_path is not None:
+                write_stage_checkpoint(
+                    checkpoint_path,
+                    stage_name=stage_name,
+                    runtime_profile=runtime_profile,
+                    completed_steps=[
+                        f"snapshot:{snap.snapshot_id}",
+                        f"verified_prior:{len(existing['versions'])}",
+                    ],
+                    exit_code=SIGINT_EXIT_CODE,
+                    notes=f"aborted v{version}: {reason}",
+                )
+                cp_str = str(checkpoint_path)
+            raise RenderTransactionAbortedError(
+                f"render transaction v{version} aborted and rolled back: {exc}{cleanup_note}",
+                reason=reason,
+                rollback=rb,
+                preserved_versions=preserved,
+                checkpoint_path=cp_str,
+            ) from exc
+    finally:
+        _release_tx_lock(lock_fd)
+
+
+def _load_json_arg(raw: str | None) -> Mapping[str, Mapping[str, Any]] | None:
+    if raw is None:
+        return None
+    try:
+        parsed = json.loads(raw)
+    except json.JSONDecodeError:
+        p = Path(raw)
+        data, err, _, _ = _read_regular_nofollow(p, MAX_BLOB_BYTES)
+        if err is not None or data is None:
+            if err == f"open_failed:{errno.ELOOP}":
+                raise PermissionError(f"symlink JSON argument refused: {raw!r}")
+            raise ValueError(f"invalid JSON argument ({err}): {raw!r}")
+        parsed = json.loads(data.decode("utf-8"))
+    if not isinstance(parsed, dict):
+        raise ValueError("JSON service state mapping must be an object")
+    for k, v in parsed.items():
+        if not isinstance(k, str) or not isinstance(v, dict):
+            raise ValueError(f"JSON service state entry for {k!r} must be an object")
+    return parsed
+
+
+def _emit(payload: Mapping[str, Any], *, as_json: bool) -> None:
+    if as_json:
+        print(json.dumps(payload, sort_keys=True))
+    else:
+        print(json.dumps(payload, indent=2, sort_keys=True))
+
+
+def main(argv: Sequence[str] | None = None) -> int:
+    """CLI entrypoint for GPU pre-flight checks, atomic vN render transactions, and version verification."""
+    ap = argparse.ArgumentParser(description=__doc__)
+    sub = ap.add_subparsers(dest="command", required=True)
+
+    pf = sub.add_parser("preflight", help="Run fail-closed VRAM/thermal/companion pre-flight guard")
+    pf.add_argument("--vram-total-mib", type=float, default=None)
+    pf.add_argument("--vram-used-mib", type=float, default=None)
+    pf.add_argument("--requested-vram-mib", type=float, required=True)
+    pf.add_argument("--cpu-temp-c", type=float, default=None)
+    pf.add_argument("--gpu-temp-c", type=float, default=None)
+    pf.add_argument("--llama-coder-active", action="store_true")
+    pf.add_argument("--allow-active-llama-coder", action="store_true")
+    pf.add_argument("--planned-stop", action="append", default=[])
+    pf.add_argument("--house-standards", type=Path, default=None)
+    pf.add_argument("--json", action="store_true")
+
+    tx = sub.add_parser("render-tx", help="Run an atomic versioned vN render transaction")
+    tx.add_argument("--stage-dir", type=Path, required=True)
+    tx.add_argument("--store-dir", type=Path, required=True)
+    tx.add_argument("--renders-dir", type=Path, required=True)
+    tx.add_argument("--checkpoint", type=Path, default=None)
+    tx.add_argument("--stage-name", default="render")
+    tx.add_argument("--runtime", default="workstation-gpu")
+    tx.add_argument("--dry-run", action="store_true")
+    tx.add_argument("--simulate-fail", action="store_true")
+    tx.add_argument("--output-name", default="output.bin")
+    tx.add_argument("--vram-total-mib", type=float, default=None)
+    tx.add_argument("--vram-used-mib", type=float, default=None)
+    tx.add_argument("--requested-vram-mib", type=float, default=None)
+    tx.add_argument("--cpu-temp-c", type=float, default=None)
+    tx.add_argument("--gpu-temp-c", type=float, default=None)
+    tx.add_argument("--llama-coder-active", action="store_true")
+    tx.add_argument("--allow-active-llama-coder", action="store_true")
+    tx.add_argument("--planned-stop", action="append", default=[])
+    tx.add_argument("--companion-before-json", default=None)
+    tx.add_argument("--companion-after-json", default=None)
+    tx.add_argument("--house-standards", type=Path, default=None)
+    tx.add_argument("--json", action="store_true")
+
+    vv = sub.add_parser("verify-versions", help="Verify immutable vN render directories")
+    vv.add_argument("--renders-dir", type=Path, required=True)
+    vv.add_argument("--json", action="store_true")
+
+    args = ap.parse_args(argv)
+
+    if args.command == "preflight":
+        try:
+            res = check_gpu_preflight(
+                vram_total_mib=args.vram_total_mib,
+                vram_used_mib=args.vram_used_mib,
+                requested_vram_mib=args.requested_vram_mib,
+                cpu_temp_c=args.cpu_temp_c,
+                gpu_temp_c=args.gpu_temp_c,
+                llama_coder_active=args.llama_coder_active,
+                allow_active_llama_coder=args.allow_active_llama_coder,
+                planned_stop_services=args.planned_stop,
+                house_standards_path=args.house_standards,
+            )
+        except Exception as exc:
+            _emit({"ok": False, "error": str(exc)}, as_json=args.json)
+            return HOLD_EXIT_CODE
+        _emit(res, as_json=args.json)
+        return 0 if res["ok"] else HOLD_EXIT_CODE
+
+    if args.command == "verify-versions":
+        res = verify_immutable_versions(args.renders_dir)
+        _emit(res, as_json=args.json)
+        return 0 if res["ok"] else 1
+
+    if args.command == "render-tx":
+        try:
+            if not _is_safe_rel_path(args.output_name) or args.output_name == "manifest.json":
+                raise ValueError(f"unsafe output_name: {args.output_name!r}")
+            comp_before = _load_json_arg(args.companion_before_json)
+            comp_after = _load_json_arg(args.companion_after_json)
+            if (comp_before is None) != (comp_after is None):
+                raise ValueError(
+                    "--companion-before-json and --companion-after-json must both be provided or both omitted"
+                )
+            has_telemetry = any(
+                v is not None
+                for v in (
+                    args.vram_total_mib,
+                    args.vram_used_mib,
+                    args.requested_vram_mib,
+                    args.cpu_temp_c,
+                    args.gpu_temp_c,
+                )
+            ) or args.llama_coder_active
+            preflight_telemetry: dict[str, Any] | None = None
+            if has_telemetry:
+                preflight_telemetry = {
+                    "vram_total_mib": args.vram_total_mib,
+                    "vram_used_mib": args.vram_used_mib,
+                    "requested_vram_mib": args.requested_vram_mib,
+                    "cpu_temp_c": args.cpu_temp_c,
+                    "gpu_temp_c": args.gpu_temp_c,
+                    "llama_coder_active": args.llama_coder_active,
+                    "allow_active_llama_coder": args.allow_active_llama_coder,
+                }
+
+            def _cli_render(staging_dir: Path, version: int) -> None:
+                if args.simulate_fail:
+                    (args.stage_dir / ".tx-simulated-dirty.txt").write_text("dirty\n", encoding="utf-8")
+                    (staging_dir / "partial.part").write_bytes(b"incomplete")
+                    raise RuntimeError("simulated mid-render failure")
+                out_path = staging_dir / args.output_name
+                out_path.parent.mkdir(parents=True, exist_ok=True)
+                out_path.write_text(f"render v{version} stage={args.stage_name}\n", encoding="utf-8")
+
+            after_fn = (lambda: comp_after) if (comp_before is not None and comp_after is not None) else None
+            res = atomic_render_transaction(
+                args.stage_dir,
+                args.store_dir,
+                args.renders_dir,
+                _cli_render,
+                checkpoint_path=args.checkpoint,
+                runtime_profile=args.runtime,
+                stage_name=args.stage_name,
+                dry_run=args.dry_run,
+                preflight_telemetry=preflight_telemetry,
+                companion_before=comp_before,
+                companion_after_fn=after_fn,
+                planned_stop_services=args.planned_stop,
+                house_standards_path=args.house_standards,
+            )
+            _emit(res, as_json=args.json)
+            return 0
+        except _PreflightRefusalError as exc:
+            _emit(exc.payload, as_json=args.json)
+            return HOLD_EXIT_CODE
+        except RenderTransactionAbortedError as exc:
+            _emit(
+                {
+                    "ok": False,
+                    "reason": exc.reason,
+                    "rollback": exc.rollback,
+                    "preserved_versions": exc.preserved_versions,
+                    "checkpoint_path": exc.checkpoint_path,
+                },
+                as_json=args.json,
+            )
+            return SIGINT_EXIT_CODE
+        except Exception as exc:
+            _emit({"ok": False, "error": str(exc)}, as_json=args.json)
+            return 1
+
+    return 1
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

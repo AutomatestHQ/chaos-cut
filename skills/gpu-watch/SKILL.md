@@ -30,6 +30,7 @@ Every sample reads CPU utilisation (overall and per core, averaged over `worksta
 - **Pause (SIGSTOP of the lease's own process group, SIGCONT with hysteresis):** CPU, GPU or NVMe temperature at the pause level, or free RAM below the RAM pause line. The RAM line sits above earlyoom's SIGTERM line (read from its config) plus a margin, so the pause fires first. RAM that does not recover while paused ends in a SIGTERM of the newest lease only.
 - **Abort (SIGTERM, grace, SIGKILL):** CPU, GPU or NVMe temperature at the abort level, or a fan reading 0 RPM while a temperature it cools is above `abort.fan_zero_temp_c` (debounced; the profile's `fan_map` says which fan cools which sensor, because the workstation's GPU fan idles at 0 RPM by design).
 - Signals go only to the lease's own group or process tree, never to pid 1, the watcher or protected daemons (earlyoom, systemd).
+- **Atomic render & companion protection:** Use `scripts/render_undo_and_swarm_worktree.py` (`preflight`, `render-tx`, `verify-versions`) for fail-closed VRAM/thermal/Decision #7 `llama-coder.service` checks, immutable `vN` output versioning, and atomic off-index rollback. Never stop or disturb protected resident companion services (`chaos-vr-companion`, `chaos-terminal`, `chaos-control-desktop`, `chaos-hub-tunnel`).
 - Read it live: `gpuwatch protect`, `curl -s 127.0.0.1:<workstation.watch.api_port>/protect` (and `/queue`, `/now`).
 
 ## Device independence
