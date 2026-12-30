@@ -213,31 +213,31 @@ def run_preflight() -> list[str]:
         if proc.returncode != 0:
             errors.append(f"{Path(cmd[1]).name} failed: {(proc.stdout + proc.stderr).strip()}")
 
-    # 6. README.md Repository Layout lists cards/ and every tests/test_*.py file (mirrors test_round9)
-    readme_path = REPO_ROOT / "README.md"
-    if not readme_path.is_file():
-        errors.append("README.md is missing")
+    # 6. docs/ARCHITECTURE.md Repository Layout lists cards/ and every tests/test_*.py file (mirrors test_round9)
+    arch_path = REPO_ROOT / "docs/ARCHITECTURE.md"
+    if not arch_path.is_file():
+        errors.append("docs/ARCHITECTURE.md is missing")
     else:
-        readme_txt = readme_path.read_text(encoding="utf-8")
-        if "## Repository Layout" not in readme_txt:
-            errors.append("README.md missing '## Repository Layout' section")
+        arch_txt = arch_path.read_text(encoding="utf-8")
+        if "## Repository Layout" not in arch_txt:
+            errors.append("docs/ARCHITECTURE.md missing '## Repository Layout' section")
         else:
-            layout_parts = readme_txt.split("## Repository Layout", 1)[1].split("```", 2)
+            layout_parts = arch_txt.split("## Repository Layout", 1)[1].split("```", 2)
             if len(layout_parts) < 2:
-                errors.append("README.md '## Repository Layout' missing fenced code block")
+                errors.append("docs/ARCHITECTURE.md '## Repository Layout' missing fenced code block")
             else:
                 layout = layout_parts[1]
                 for token in ("cards/", "aspects/", "media-types/"):
                     if token not in layout:
-                        errors.append(f"README.md Repository Layout missing {token!r}")
+                        errors.append(f"docs/ARCHITECTURE.md Repository Layout missing {token!r}")
                 listed = set(re.findall(r"(test_[A-Za-z0-9_]+\.py)", layout))
                 actual = {p.name for p in (REPO_ROOT / "tests").glob("test_*.py")}
-                missing_in_readme = sorted(actual - listed)
-                extra_in_readme = sorted(listed - actual)
-                if missing_in_readme:
-                    errors.append(f"README.md Repository Layout missing test files: {missing_in_readme}")
-                if extra_in_readme:
-                    errors.append(f"README.md Repository Layout lists nonexistent test files: {extra_in_readme}")
+                missing_in_arch = sorted(actual - listed)
+                extra_in_arch = sorted(listed - actual)
+                if missing_in_arch:
+                    errors.append(f"docs/ARCHITECTURE.md Repository Layout missing test files: {missing_in_arch}")
+                if extra_in_arch:
+                    errors.append(f"docs/ARCHITECTURE.md Repository Layout lists nonexistent test files: {extra_in_arch}")
 
     # 7. Every subprocess.run/check_output/check_call in scripts must pass timeout= (or '# timeout-exempt:')
     for p in _git_ls_files(
