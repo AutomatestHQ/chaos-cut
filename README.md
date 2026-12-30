@@ -305,6 +305,11 @@ chaos-cut/
 │   ├── test_epic128_pcm_asr_bon_e2e.py
 │   ├── test_epic129_caliber_remotion_e2e.py
 │   ├── test_epic130_supply_chain_e2e.py
+│   ├── test_epic131_gpu_scheduler_render_undo_e2e.py
+│   ├── test_epic132_portable_export_and_pack_contract_e2e.py
+│   ├── test_studio_byte_cap_proxy_and_gif_engine.py
+│   ├── test_cinema_ou3d_and_surround_qc.py
+│   ├── test_vr_spectator_broll_and_hud_plate_engine.py
 │   └── test_oss_demo_smoke.py
 ```
 

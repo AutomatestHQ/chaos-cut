@@ -171,6 +171,9 @@ py-modules = [
   "bento_showcase_and_meshopt_lod_engine",
   "meshic_pattern_and_cold_open_engine",
   "pbr_3d_lookdev_and_tonemap_engine",
+  "studio_byte_cap_proxy_and_gif_engine",
+  "cinema_ou3d_and_surround_qc",
+  "vr_spectator_broll_and_hud_plate_engine",
 ]
 
 [tool.setuptools.package-data]

@@ -32,6 +32,8 @@ gpusched run --name NAME --device gpu|cpu --vram MiB --mem MiB -- <job>         
 bash skills/gpu-job-on-shared-workstation/scripts/thermal_watch.sh --preflight        # wait until below the pause point
 setsid <job> & bash skills/gpu-job-on-shared-workstation/scripts/thermal_watch.sh $!   # pause/resume/abort the whole process tree
 bash shared/scripts/workstation_focus_desktop.sh status                                       # inspect desktop contention / swap / Qwen busy state (apply renices Zoom/Chrome/IDEs)
+python3 scripts/render_undo_and_swarm_worktree.py preflight --requested-vram-mib N --json     # fail-closed VRAM/thermal/companion check (house keys in shared/house-standards.json)
+python3 scripts/render_undo_and_swarm_worktree.py render-tx --stage-dir DIR --store-dir STORE --renders-dir RENDERS --dry-run --json  # immutable vN + atomic rollback
 ```
 
 ## Thermal guard (agy anime-broadcast lessons; `references/house/agy-anime-lessons.md`)
@@ -69,7 +71,8 @@ Folded from `skills/workstation-fan-control` (fan worker, 2026-12-11; the skill 
 
 ## QA checks
 - [ ] CPU and GPU stayed under `workstation.thermal` `pause_c` (or the guard paused the WHOLE tree and resumed it)
-- [ ] resident service state restored as the owner wants it
+- [ ] resident service state restored as the owner wants it; protected resident companion services (`chaos-vr-companion`, `chaos-terminal`, `chaos-control-desktop`, `chaos-hub-tunnel`) were never stopped or disturbed, and `llama-coder.service` stayed disabled by default (Decision #7)
+- [ ] failed renders rolled back via `scripts/render_undo_and_swarm_worktree.py` with prior immutable `vN` outputs verified intact
 - [ ] power profile switched only by the gpu-watch governor (owner t80u): `workstation.watch.power` rules, restored when idle, never `never_auto` profiles
 
 ## Level 3 detail (scripts, templates, field lessons)

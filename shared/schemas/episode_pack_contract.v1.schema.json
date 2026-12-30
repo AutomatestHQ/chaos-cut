@@ -1,0 +1,327 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://www.automatest.org/schemas/episode_pack_contract.v1.schema.json",
+  "title": "ChaosCut Episode-Pack Contract & Stage-Gates Schema v1",
+  "description": "Fail-closed JSON Schema draft 2020-12 for required-inputs.yaml, vertical-short.stage-gates.json, and the episode lifecycle stage order with zero silent skip paths.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "required_inputs",
+    "stage_gates",
+    "lifecycle"
+  ],
+  "properties": {
+    "required_inputs": {
+      "$ref": "#/$defs/requiredInputsContract"
+    },
+    "stage_gates": {
+      "$ref": "#/$defs/stageGatesContract"
+    },
+    "lifecycle": {
+      "$ref": "#/$defs/lifecycleContract"
+    }
+  },
+  "$defs": {
+    "requiredInputItem": {
+      "type": "object",
+      "required": [
+        "id",
+        "path",
+        "producer",
+        "generator",
+        "rules"
+      ],
+      "properties": {
+        "id": {
+          "type": "string",
+          "minLength": 1
+        },
+        "path": {
+          "type": "string",
+          "minLength": 1
+        },
+        "alt_paths": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "minLength": 1
+          }
+        },
+        "required_fields": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "minLength": 1
+          }
+        },
+        "producer": {
+          "type": "string",
+          "minLength": 1
+        },
+        "generator": {
+          "type": "string",
+          "minLength": 1
+        },
+        "rules": {
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "oneOf": [
+              {
+                "type": "string",
+                "minLength": 1
+              },
+              {
+                "type": "object",
+                "minProperties": 1,
+                "maxProperties": 1,
+                "additionalProperties": {
+                  "type": "string",
+                  "minLength": 1
+                }
+              }
+            ]
+          }
+        }
+      },
+      "additionalProperties": true
+    },
+    "requiredInputsContract": {
+      "type": "object",
+      "required": [
+        "schema",
+        "stages"
+      ],
+      "properties": {
+        "schema": {
+          "const": "chaoscut/episode-pack-contract/v1"
+        },
+        "stages": {
+          "type": "object",
+          "required": [
+            "pre-render",
+            "qa",
+            "pre-delivery"
+          ],
+          "properties": {
+            "pre-render": {
+              "type": "array",
+              "minItems": 1,
+              "items": {
+                "$ref": "#/$defs/requiredInputItem"
+              }
+            },
+            "qa": {
+              "type": "array",
+              "minItems": 1,
+              "items": {
+                "$ref": "#/$defs/requiredInputItem"
+              }
+            },
+            "pre-delivery": {
+              "type": "array",
+              "minItems": 1,
+              "items": {
+                "$ref": "#/$defs/requiredInputItem"
+              }
+            }
+          },
+          "additionalProperties": {
+            "type": "array",
+            "items": {
+              "$ref": "#/$defs/requiredInputItem"
+            }
+          }
+        }
+      },
+      "additionalProperties": true
+    },
+    "stageGateRisk": {
+      "type": "object",
+      "required": [
+        "id",
+        "severity"
+      ],
+      "properties": {
+        "id": {
+          "type": "string",
+          "minLength": 1
+        },
+        "severity": {
+          "enum": [
+            "blocker",
+            "major"
+          ]
+        }
+      },
+      "additionalProperties": true
+    },
+    "stageGateDefinition": {
+      "type": "object",
+      "required": [
+        "id",
+        "layer",
+        "cost_s",
+        "check",
+        "covers",
+        "fix_hint",
+        "status"
+      ],
+      "properties": {
+        "id": {
+          "type": "string",
+          "minLength": 1
+        },
+        "layer": {
+          "type": "string",
+          "minLength": 1
+        },
+        "cost_s": {
+          "type": "number",
+          "minimum": 0
+        },
+        "when": {
+          "type": "string",
+          "minLength": 1
+        },
+        "check": {
+          "type": "object",
+          "minProperties": 1
+        },
+        "covers": {
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "type": "string",
+            "minLength": 1
+          }
+        },
+        "fix_hint": {
+          "type": "string",
+          "minLength": 10
+        },
+        "status": {
+          "enum": [
+            "existing",
+            "planned",
+            "pending-merge"
+          ]
+        }
+      },
+      "additionalProperties": true
+    },
+    "stageGateStage": {
+      "type": "object",
+      "required": [
+        "id",
+        "gates"
+      ],
+      "properties": {
+        "id": {
+          "enum": [
+            "ingest",
+            "aroll",
+            "captions",
+            "matte",
+            "compose",
+            "packaging",
+            "render"
+          ]
+        },
+        "cost": {
+          "type": "string",
+          "minLength": 1
+        },
+        "gates": {
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "$ref": "#/$defs/stageGateDefinition"
+          }
+        }
+      },
+      "additionalProperties": true
+    },
+    "stageGatesContract": {
+      "type": "object",
+      "required": [
+        "schema",
+        "workflow",
+        "work_type",
+        "risks",
+        "stages",
+        "final_gate"
+      ],
+      "properties": {
+        "schema": {
+          "const": "chaos-engine/stage-gates/v1"
+        },
+        "workflow": {
+          "type": "string",
+          "minLength": 1
+        },
+        "work_type": {
+          "type": "string",
+          "minLength": 1
+        },
+        "risks": {
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "$ref": "#/$defs/stageGateRisk"
+          }
+        },
+        "stages": {
+          "type": "array",
+          "minItems": 7,
+          "items": {
+            "$ref": "#/$defs/stageGateStage"
+          }
+        },
+        "final_gate": {
+          "type": "object",
+          "required": [
+            "gates"
+          ],
+          "properties": {
+            "gates": {
+              "type": "array",
+              "minItems": 1,
+              "items": {
+                "$ref": "#/$defs/stageGateDefinition"
+              }
+            }
+          },
+          "additionalProperties": true
+        }
+      },
+      "additionalProperties": true
+    },
+    "lifecycleContract": {
+      "type": "object",
+      "required": [
+        "stage_order",
+        "silent_skips_allowed",
+        "fail_closed"
+      ],
+      "properties": {
+        "stage_order": {
+          "const": [
+            "ingest",
+            "pre-render",
+            "qa",
+            "pre-delivery",
+            "publish"
+          ]
+        },
+        "silent_skips_allowed": {
+          "const": false
+        },
+        "fail_closed": {
+          "const": true
+        }
+      },
+      "additionalProperties": false
+    }
+  }
+}

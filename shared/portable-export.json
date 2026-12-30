@@ -15,5 +15,107 @@
   ],
   "excluded_legacy_skills": [
     "ai-video-restore-relight"
+  ],
+  "chaosengine_hosts": [
+    {
+      "id": "claude",
+      "name": "Claude Code",
+      "mode": "hook-integrated",
+      "max_bundles": 100,
+      "max_files_per_bundle": 80,
+      "root_max_files": 90,
+      "portable_mime_required": true,
+      "l1_budget_enforced": true
+    },
+    {
+      "id": "codex",
+      "name": "Codex",
+      "mode": "hook-integrated",
+      "max_bundles": 100,
+      "max_files_per_bundle": 80,
+      "root_max_files": 90,
+      "portable_mime_required": true,
+      "l1_budget_enforced": true
+    },
+    {
+      "id": "grok",
+      "name": "Grok CLI",
+      "mode": "hook-integrated",
+      "max_bundles": 100,
+      "max_files_per_bundle": 80,
+      "root_max_files": 90,
+      "portable_mime_required": true,
+      "l1_budget_enforced": true
+    },
+    {
+      "id": "gemini",
+      "name": "Gemini CLI",
+      "mode": "hook-integrated",
+      "max_bundles": 100,
+      "max_files_per_bundle": 80,
+      "root_max_files": 90,
+      "portable_mime_required": true,
+      "l1_budget_enforced": true
+    },
+    {
+      "id": "copilot",
+      "name": "GitHub Copilot",
+      "mode": "hook-integrated",
+      "max_bundles": 100,
+      "max_files_per_bundle": 80,
+      "root_max_files": 90,
+      "portable_mime_required": true,
+      "l1_budget_enforced": true
+    },
+    {
+      "id": "cursor",
+      "name": "Cursor",
+      "mode": "hook-integrated",
+      "max_bundles": 100,
+      "max_files_per_bundle": 80,
+      "root_max_files": 90,
+      "portable_mime_required": true,
+      "l1_budget_enforced": true
+    },
+    {
+      "id": "opencode",
+      "name": "OpenCode",
+      "mode": "hook-integrated",
+      "max_bundles": 100,
+      "max_files_per_bundle": 80,
+      "root_max_files": 90,
+      "portable_mime_required": true,
+      "l1_budget_enforced": true
+    },
+    {
+      "id": "antigravity",
+      "name": "Antigravity",
+      "mode": "hook-integrated",
+      "max_bundles": 100,
+      "max_files_per_bundle": 80,
+      "root_max_files": 90,
+      "portable_mime_required": true,
+      "l1_budget_enforced": true
+    },
+    {
+      "id": "grok-bot",
+      "name": "Grok Bot",
+      "mode": "bot-paste",
+      "max_bundles": 100,
+      "max_files_per_bundle": 80,
+      "root_max_files": 90,
+      "portable_mime_required": true,
+      "l1_budget_enforced": true
+    },
+    {
+      "id": "openbot",
+      "name": "OpenBot",
+      "mode": "bot-paste",
+      "max_bundles": 100,
+      "max_files_per_bundle": 80,
+      "root_max_files": 90,
+      "portable_mime_required": true,
+      "l1_budget_enforced": true
+    }
   ]
 }
