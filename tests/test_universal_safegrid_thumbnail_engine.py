@@ -42,7 +42,7 @@ class TestUniversalSafeGridThumbnailEngine(unittest.TestCase):
         self.assertTrue(cfg["stripTrademarkSymbols"])
         self.assertTrue(cfg["mentionedOnly3pLogoFirewall"])
         dumped = json.dumps(cfg).lower()
-        for forbidden in ("drive_folder_id", "drive_file_id", "mohab", "ahmed"):
+        for forbidden in ("drive_folder_id", "drive_file_id", "gdrive_id", "oauth", "token"):
             self.assertNotIn(forbidden, dumped)
 
     def test_vertical_9x16_geometry_and_gate_pass(self) -> None:
@@ -282,6 +282,125 @@ class TestUniversalSafeGridThumbnailEngine(unittest.TestCase):
                 )
             self.assertEqual(rc2, 0)
             self.assertTrue(json.loads(buf2.getvalue())["passed"])
+
+    def test_font_path_traversal_and_symlink_and_missing_font_fail_closed(self) -> None:
+        with self.assertRaises(ValueError):
+            engine.resolve_font_paths({"fonts": {"primary": "../../outside.ttf"}})
+        with self.assertRaises(ValueError):
+            engine.resolve_font_paths({"fonts": {"primary": "/etc/passwd"}})
+
+        with tempfile.TemporaryDirectory() as td:
+            real_font = engine.resolve_font_paths()[0]
+            link_font = Path(td) / "linked.ttf"
+            os.symlink(real_font, link_font)
+            cov = engine.check_font_coverage("HELLO", [real_font, link_font])
+            self.assertFalse(cov["passed"])
+            self.assertEqual(cov["missing_fonts"], [str(link_font)])
+
+    def test_ttf_cmap_parser_bounds_and_notdef_handling(self) -> None:
+        import struct as _st
+
+        with tempfile.TemporaryDirectory() as td:
+            # Truncated cmap_length < 4 must not raise struct.error
+            trunc = Path(td) / "trunc.ttf"
+            hdr = _st.pack(">IHHHH", 0x00010000, 1, 0, 0, 0)
+            rec = b"cmap" + _st.pack(">III", 0, 28, 2)
+            trunc.write_bytes(hdr + rec + b"\x00\x00")
+            self.assertEqual(engine._parse_ttf_cmap_codepoints(trunc), set())
+
+            # Format 12 group with start_glyph_id == 0 for single cp must exclude .notdef
+            f12 = Path(td) / "fmt12.ttf"
+            sub = _st.pack(">HHIIII", 12, 0, 28, 0, 1, 0x0041) + _st.pack(">II", 0x0042, 0)
+            # group: start=0x41 -> gid=0 (.notdef), end=0x42 -> gid=1 (valid)
+            cmap_tbl = _st.pack(">HH", 0, 1) + _st.pack(">HHI", 3, 10, 12) + sub
+            f12_bytes = _st.pack(">IHHHH", 0x00010000, 1, 0, 0, 0) + b"cmap" + _st.pack(">III", 0, 28, len(cmap_tbl)) + cmap_tbl
+            f12.write_bytes(f12_bytes)
+            cps = engine._parse_ttf_cmap_codepoints(f12)
+            self.assertNotIn(0x0041, cps)
+            self.assertIn(0x0042, cps)
+
+    def test_safegrid_fail_closed_on_missing_rects_empty_exclusions_and_cli_errors(self) -> None:
+        spec = engine.build_thumbnail_spec(aspect="16:9", hook_text="SAFE")
+        spec["geometry"]["rects"].pop("brandCornerBug")
+        spec["geometry"]["exclusions"] = {}
+        spec["geometry"]["subjectCrownY"] = -10
+        ev = engine.evaluate_thumbnail_safegrid(spec)
+        self.assertFalse(ev.passed)
+        self.assertTrue(any("brandCornerBug" in e for e in ev.errors))
+        self.assertTrue(any("exclusions_present" in e for e in ev.errors))
+        self.assertTrue(any("crown_bounds" in e for e in ev.errors))
+
+        # Degenerate zero-area rect must not falsely report intersection
+        zero = engine.Rect(500, 500, 500, 500)
+        box = engine.Rect(0, 0, 1000, 1000)
+        self.assertFalse(zero.intersects(box))
+
+        # Non-ASCII logo firewall matching + lowercase sm preservation
+        self.assertEqual(engine.strip_trademark_markers("small tool SM"), "small tool")
+        ar_allow = engine.evaluate_logo_firewall("بايثون™", ["بايثون"], "DEMO // TOPIC")
+        self.assertTrue(ar_allow.allowed_3p)
+
+        # CLI handles non-dict JSON manifest cleanly without traceback
+        with tempfile.TemporaryDirectory() as td:
+            arr_p = Path(td) / "arr.json"
+            arr_p.write_text("[1, 2, 3]", encoding="utf-8")
+            err_buf = io.StringIO()
+            with contextlib.redirect_stderr(err_buf):
+                rc_bad = engine.main(["--validate-manifest", str(arr_p)])
+            self.assertEqual(rc_bad, 1)
+            self.assertFalse(json.loads(err_buf.getvalue())["passed"])
+
+            # Reference portrait path traversal rejected
+            bad_ref = {
+                "pose_lock": "FORBIDDEN",
+                "reference_portraits": [{"file": "../../etc/passwd", "sha256": _VALID_SHA}],
+            }
+            checks = engine.validate_likeness_manifest(bad_ref)
+            self.assertFalse(all(c.passed for c in checks))
+
+            # Canonical exclusions/crops, zero-area exclusions, headroom mode, bug overlap, neutral pose repeat
+            spec9 = engine.build_thumbnail_spec(
+                aspect="9:16",
+                hook_text="TEST",
+                episode_pose_id="ep1",
+                prior_pose_id="ep1",
+            )
+            spec9["geometry"]["exclusions"]["ig_pin_reel_badge"] = {"x0": 900, "y0": 240, "x1": 900, "y1": 395}
+            spec9["geometry"]["headroomExtension"]["mode"] = "vertical_flip_mirror"
+            ev9 = engine.evaluate_thumbnail_safegrid(spec9)
+            self.assertFalse(ev9.passed)
+            self.assertTrue(any("ig_pin_reel_badge" in e for e in ev9.errors))
+            self.assertTrue(any("crown_bounds" in e for e in ev9.errors))
+            self.assertTrue(any("pose_not_repeated" in e for e in ev9.errors))
+
+            # Custom repo_root isolation & internal symlink directory refusal
+            custom_root = Path(td) / "custom_repo"
+            real_fonts = custom_root / "real_fonts"
+            real_fonts.mkdir(parents=True)
+            (custom_root / "shared").mkdir()
+            os.symlink(real_fonts, custom_root / "shared" / "fonts")
+            with self.assertRaises(ValueError):
+                engine.resolve_font_paths(
+                    {"fonts": {"primary": "shared/fonts/a.ttf", "displayFallback": "shared/fonts/b.ttf"}},
+                    repo_root=custom_root,
+                )
+
+            # Brand.json <-> NEUTRAL_THUMBNAIL_CONFIG_DEFAULTS parity
+            brand_doc = json.loads((engine.REPO_ROOT / "shared/brand/brand.json").read_text(encoding="utf-8"))
+            self.assertEqual(brand_doc["thumbnail_system_v5"], engine.NEUTRAL_THUMBNAIL_CONFIG_DEFAULTS)
+
+            # Bare string mentioned_entities raises TypeError
+            with self.assertRaises(TypeError):
+                engine.evaluate_logo_firewall("P", "Playwright")
+
+            # Deeply nested JSON handled cleanly by CLI without uncaught RecursionError
+            deep_p = Path(td) / "deep.json"
+            deep_p.write_text("[" * 1200 + "0" + "]" * 1200, encoding="utf-8")
+            deep_err = io.StringIO()
+            with contextlib.redirect_stderr(deep_err):
+                rc_deep = engine.main(["--validate-manifest", str(deep_p)])
+            self.assertEqual(rc_deep, 1)
+            self.assertFalse(json.loads(deep_err.getvalue())["passed"])
 
 
 if __name__ == "__main__":
