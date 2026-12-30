@@ -1139,6 +1139,64 @@ def render_md(rep: dict) -> str:
     return "\n".join(lines) + "\n"
 
 
+def build_publish_trace_cell(
+    manifest: dict,
+    rep: dict,
+    final: Path | None,
+    *,
+    root: Path | None = None,
+    partition: str = "dev",
+):
+    """Build an immutable SHA-256 TraceCell manifest from a publish_gate run (Wave OVM #139)."""
+    import brand_overlay_paths
+    import studio_trace_dataset_and_caption_judge_gate as ovm_gate
+
+    video_id = str(manifest.get("video_id") or "unknown-episode").strip() or "unknown-episode"
+    aspect = str(manifest.get("aspect_ratio") or "").strip()
+    if aspect not in ovm_gate.VALID_ASPECTS:
+        fmt = str(manifest.get("format") or "").strip().lower()
+        aspect = "16:9" if (fmt == "long" or "16:9" in fmt or "16x9" in fmt or "landscape" in fmt) else "9:16"
+    render_sha = ""
+    if final is not None:
+        if brand_overlay_paths.has_symlink_component(final):
+            raise ValueError(f"refusing_symlink_final_file:{final}")
+        if root is not None:
+            resolved_root = root.resolve()
+            resolved_final = final.resolve()
+            if not resolved_final.is_relative_to(resolved_root):
+                raise ValueError(f"final_file_outside_root:{final}")
+        if final.exists():
+            if not final.is_file():
+                raise ValueError(f"final_file_not_regular_file:{final}")
+            import verify_models as _vm
+
+            render_sha, _ = _vm.sha256_regular_nofollow(final)
+        elif isinstance(manifest.get("final_sha256"), str):
+            cand_sha = manifest["final_sha256"].strip().lower()
+            if cand_sha and not SHA256_HEX_RE.fullmatch(cand_sha):
+                raise ValueError(f"invalid_manifest_final_sha256:{cand_sha!r}")
+            render_sha = cand_sha
+    elif isinstance(manifest.get("final_sha256"), str):
+        cand_sha = manifest["final_sha256"].strip().lower()
+        if cand_sha and not SHA256_HEX_RE.fullmatch(cand_sha):
+            raise ValueError(f"invalid_manifest_final_sha256:{cand_sha!r}")
+        render_sha = cand_sha
+    take_id = f"{rep.get('phase', 'pre-delivery')}:{rep.get('verdict', 'FAIL')}:{rep.get('date', '')}"
+    cell_id = f"publish-gate:{video_id}:{rep.get('phase', 'pre-delivery')}"
+    return ovm_gate.build_trace_cell(
+        cell_id,
+        partition,
+        [
+            {
+                "episode_slug": video_id,
+                "aspect": aspect,
+                "take_id": take_id,
+                "render_sha256": render_sha,
+            }
+        ],
+    )
+
+
 def main(argv=None) -> int:
     ap = argparse.ArgumentParser(description=__doc__.split("\n")[0])
     ap.add_argument("manifest", type=Path)
@@ -1152,6 +1210,8 @@ def main(argv=None) -> int:
     ap.add_argument("--json", action="store_true")
     ap.add_argument("--log", type=Path)
     ap.add_argument("--require-trusted-c2pa", action="store_true", help="Fail closed on missing c2patool, unsigned MP4, or signingCredential.untrusted")
+    ap.add_argument("--trace-cell-out", type=Path, help="Optional output path for immutable Wave OVM SHA-256 TraceCell JSON manifest")
+    ap.add_argument("--trace-partition", choices=["dev", "held_out_final"], default="dev", help="Dataset partition for --trace-cell-out")
     a = ap.parse_args(argv)
     req_trusted = bool(a.require_trusted_c2pa or os.environ.get("CHAOSCUT_REQUIRE_TRUSTED_C2PA", "").strip() == "1")
     try:
@@ -1180,6 +1240,15 @@ def main(argv=None) -> int:
     next_act = "FIX_PUBLISH_GATE_FAILS" if counts["FAIL"] else ("DELIVER_THEN_RUN_RETROSPECTIVE" if a.phase == "pre-delivery" else "READY_FOR_OWNER_PUBLISH_YES")
     rep = {"schema": "video-producer/publish-gate-report/v1", "video_id": m.get("video_id"), "phase": a.phase, "date": today.isoformat(), "final": str(fin) if fin else None,
            "counts": counts, "verdict": "FAIL" if counts["FAIL"] else "PASS", "next_action": next_act, "results": g.results}
+    if a.trace_cell_out:
+        import studio_trace_dataset_and_caption_judge_gate as ovm_gate
+
+        try:
+            cell = build_publish_trace_cell(m, rep, fin, root=root, partition=a.trace_partition)
+            ovm_gate.export_trace_cell_manifest(cell, a.trace_cell_out)
+        except (OSError, ValueError) as e:
+            print(f"ERROR: cannot export TraceCell manifest: {e}", file=sys.stderr)
+            return 2
     try:
         out.mkdir(parents=True, exist_ok=True)
         (out / "publish_gate_report.json").write_text(json.dumps(rep, indent=1, ensure_ascii=False), encoding="utf-8")
