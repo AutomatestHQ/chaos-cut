@@ -1239,12 +1239,45 @@ def _scan_taint_marker_files(pack_dir: Path) -> list[Path]:
     return hits
 
 
-def _check_unauthorized_publish_flag(label: str, obj: dict[str, Any] | None) -> list[str]:
-    """Enforce publish-without-yes blocker: publish must be bool, and true requires publish_approved_by_owner=true."""
+def _check_unauthorized_publish_flag(
+    label: str,
+    obj: dict[str, Any] | None,
+    *,
+    allow_section_dict: bool = False,
+) -> list[str]:
+    """Enforce publish-without-yes blocker: publish must be bool (or plan.yaml section dict), and true/live requires owner approval."""
     if not isinstance(obj, dict):
         return []
     if "publish" in obj:
         pub_val = obj.get("publish")
+        if allow_section_dict and isinstance(pub_val, dict):
+            has_owner_approval = (
+                obj.get("publish_approved_by_owner") is True
+                or pub_val.get("publish_approved_by_owner") is True
+                or (
+                    isinstance(pub_val.get("owner_approval_quote"), str)
+                    and bool(pub_val["owner_approval_quote"].strip())
+                )
+            )
+            errs: list[str] = []
+            for key in ("publish", "enabled", "allow"):
+                if key in pub_val:
+                    flag = pub_val[key]
+                    if not isinstance(flag, bool):
+                        errs.append(
+                            f"publish_without_yes: {label} publish.{key} must be a boolean, got {type(flag).__name__} ({flag!r})"
+                        )
+                    elif flag is True and not has_owner_approval:
+                        errs.append(
+                            f"publish_without_yes: {label} sets publish.{key}=true without explicit owner approval"
+                        )
+            status_val = pub_val.get("status")
+            if isinstance(status_val, str) and status_val.strip().lower() in ("published", "public", "live"):
+                if not has_owner_approval:
+                    errs.append(
+                        f"publish_without_yes: {label} sets publish.status={status_val!r} without explicit owner approval"
+                    )
+            return errs
         if not isinstance(pub_val, bool):
             return [
                 f"publish_without_yes: {label} must set 'publish' as a boolean, got {type(pub_val).__name__} ({pub_val!r})"
@@ -1291,7 +1324,7 @@ def _check_ingest_stage(pack_dir: Path, plan: dict[str, Any] | None) -> tuple[li
         if lic_err:
             fails.append(f"ingest: bgm_and_licences invalid: {lp.name}: {lic_err}")
 
-    fails.extend(_check_unauthorized_publish_flag("plan/plan.yaml", plan))
+    fails.extend(_check_unauthorized_publish_flag("plan/plan.yaml", plan, allow_section_dict=True))
 
     mp = _find_first(pack_dir, PUBLISH_MANIFEST_ALT_PATHS)
     if mp and mp.is_file():
@@ -1392,7 +1425,7 @@ def _check_publish_stage(pack_dir: Path, plan: dict[str, Any] | None) -> tuple[l
             else:
                 fails.extend(_check_unauthorized_publish_flag(mp.name, manifest))
 
-    fails.extend(_check_unauthorized_publish_flag("plan/plan.yaml", plan))
+    fails.extend(_check_unauthorized_publish_flag("plan/plan.yaml", plan, allow_section_dict=True))
     return fails, waived
 
 
@@ -1462,7 +1495,7 @@ def validate_pack(
     contract = yaml.safe_load(CONTRACT_YAML.read_text(encoding="utf-8")) or {}
     stage_defs = contract.get("stages") or {}
 
-    plan_pub_fails = _check_unauthorized_publish_flag("plan/plan.yaml", plan)
+    plan_pub_fails = _check_unauthorized_publish_flag("plan/plan.yaml", plan, allow_section_dict=True)
     manifest_pub_fails = _check_manifest_publish_flag(stage, pack_dir)
 
     for st in stages_to_check:

@@ -491,6 +491,36 @@ class TestEpic132E2E(unittest.TestCase):
             self.assertNotEqual(cp_ci2.returncode, 0, cp_ci2.stdout)
             self.assertTrue(any("ep132.NON-DELIVERABLE.txt" in f for f in json.loads(cp_ci2.stdout)["fails"]))
 
+            # 10. plan.yaml publish section dict ({} / draft) allowed; live/enabled without approval fails closed
+            sec_p = root / "plan_publish_section_pack"
+            _create_complete_episode_pack(sec_p)
+            sec_plan = yaml.safe_load((sec_p / "plan/plan.yaml").read_text(encoding="utf-8"))
+            sec_plan["publish"] = {"status": "draft", "owner_approval_quote": None}
+            (sec_p / "plan/plan.yaml").write_text(yaml.safe_dump(sec_plan, sort_keys=False), encoding="utf-8")
+            cp_sec_ok = subprocess.run(
+                [sys.executable, str(PACK_CHECK), "--pack-dir", str(sec_p), "--stage", "all", "--json"],
+                cwd=REPO_ROOT,
+                capture_output=True,
+                text=True,
+                timeout=60,
+            )
+            self.assertEqual(cp_sec_ok.returncode, 0, cp_sec_ok.stdout + cp_sec_ok.stderr)
+
+            sec_plan["publish"] = {"status": "published", "owner_approval_quote": None}
+            (sec_p / "plan/plan.yaml").write_text(yaml.safe_dump(sec_plan, sort_keys=False), encoding="utf-8")
+            cp_sec_bad = subprocess.run(
+                [sys.executable, str(PACK_CHECK), "--pack-dir", str(sec_p), "--stage", "pre-delivery", "--json"],
+                cwd=REPO_ROOT,
+                capture_output=True,
+                text=True,
+                timeout=60,
+            )
+            self.assertNotEqual(cp_sec_bad.returncode, 0, cp_sec_bad.stdout)
+            self.assertTrue(
+                any("publish_without_yes" in f for f in json.loads(cp_sec_bad.stdout)["fails"]),
+                cp_sec_bad.stdout,
+            )
+
 
 if __name__ == "__main__":
     unittest.main()
