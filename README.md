@@ -1,26 +1,66 @@
-<picture>
-  <source media="(prefers-color-scheme: dark)" srcset="assets/brand/chaos-cut-lockup-dark.svg" />
-  <source media="(prefers-color-scheme: light)" srcset="assets/brand/chaos-cut-lockup-light.svg" />
-  <img alt="Chaos Cut by Automatest" src="assets/brand/chaos-cut-lockup-light.svg" width="438" height="120" />
-</picture>
+<div align="center">
 
-# Chaos Cut `v4.0.0` - Commercial-Safe AI Video & Studio Engine
+<p align="center">
+  <a href="https://github.com/AutomatestHQ/chaos-cut#gh-light-mode-only"><img src="assets/brand/chaos-cut-lockup-light.svg#gh-light-mode-only" alt="Chaos Cut" width="263" height="72"></a><a href="https://github.com/AutomatestHQ/chaos-cut#gh-dark-mode-only"><img src="assets/brand/chaos-cut-lockup-dark.svg#gh-dark-mode-only" alt="Chaos Cut" width="263" height="72"></a>
+  <br>
+  <sub>by <a href="https://www.automatest.org/"><strong>Automatest</strong></a></sub>
+</p>
 
-[![By Automatest](https://img.shields.io/badge/By-Automatest-005596?labelColor=00335C&style=flat-square)](https://www.automatest.org/) [![Caliber v2.0](https://img.shields.io/badge/Design-Caliber%20v2.0-C4162A?labelColor=00335C&style=flat-square)](docs/brand/BRAND.md)
+<p align="center">
+  <strong>Commercial-safe AI video engine.</strong><br>
+  Modular <code>v4.0.0</code> studio pipeline for 6 GB VRAM Linux workstations using ffmpeg, permissive open-source AI, fframes, Motion Canvas, and Remotion.
+</p>
 
-![Chaos Cut Studio Pipeline](docs/brand/chaoscut-pipeline.svg)
+<p align="center">
+  <a href="https://github.com/AutomatestHQ/chaos-cut/actions/workflows/ci.yml"><img src="https://img.shields.io/github/actions/workflow/status/AutomatestHQ/chaos-cut/ci.yml?branch=main&style=flat-square&labelColor=0F172A&label=ci" alt="CI"></a>
+  <a href="docs/brand/BRAND.md"><img src="https://img.shields.io/badge/design-Caliber%20v2.1-C4162A?style=flat-square&labelColor=0F172A" alt="Caliber Design System v2.1"></a>
+  <a href="LICENSE"><img src="https://img.shields.io/badge/license-Apache--2.0-526378?style=flat-square&labelColor=0F172A" alt="License: Apache-2.0"></a>
+  <a href="https://www.automatest.org/"><img src="https://img.shields.io/badge/ecosystem-Automatest-00335C?style=flat-square&labelColor=0F172A" alt="Automatest Ecosystem"></a>
+</p>
 
-**Chaos Cut** by **[Automatest](https://www.automatest.org/)** (formerly *Video Producer*) is a commercial-safe, modular AI video production engine built for **6 GB VRAM Linux Mint workstations** (`<= 4.8 GB` hard stage ceiling on RTX 3060), combining **ffmpeg**, **100% permissive open-source AI** (`MIT`, `Apache-2.0`, `BSD-3-Clause`, `LGPL-2.1+`), **fframes**, **Motion Canvas**, and **Remotion** broadcast compositions.
+<p align="center">
+  <a href="docs/media/hero-light.gif#gh-light-mode-only"><img src="docs/media/hero-light.gif#gh-light-mode-only" alt="Chaos Cut live workflow demo" width="820" height="461"></a><a href="docs/media/hero-dark.gif#gh-dark-mode-only"><img src="docs/media/hero-dark.gif#gh-dark-mode-only" alt="Chaos Cut live workflow demo" width="820" height="461"></a>
+</p>
 
-Part of the **[Automatest](https://www.automatest.org/)** engineering & creator suite alongside **[Chaos Engine](https://github.com/AutomatestHQ/chaos-engine)**, **[Chaos Control](https://github.com/AutomatestHQ/chaos-control)**, **[Chaos Terminal](https://github.com/AutomatestHQ/chaos-terminal)**, and **[SHAFT Engine](https://github.com/AutomatestHQ/shaft)**.
+</div>
 
-## Setup on a new machine
+**Chaos Cut** (formerly *Video Producer*) builds `1080x1920` Shorts and `1920x1080` training broadcasts within a `<= 4.8 GB` RTX 3060 stage ceiling, combining **ffmpeg**, **100% permissive open-source AI** (`MIT`, `Apache-2.0`, `BSD-3-Clause`, `LGPL-2.1+`), **fframes**, **Motion Canvas**, and **Remotion**.
 
-The repo is self-contained: [docs/setup/INSTALL.md](docs/setup/INSTALL.md) (step by step, Ubuntu/Debian first, notes for Fedora, Arch, macOS, WSL2), [docs/setup/PREREQUISITES.md](docs/setup/PREREQUISITES.md) (every tool, library, model and font with pin, licence, size, source), [docs/setup/ACCOUNTS.md](docs/setup/ACCOUNTS.md) (accounts and secrets by name only).
+Part of the **[Automatest](https://www.automatest.org/)** engineering and creator suite alongside **[Chaos Engine](https://github.com/AutomatestHQ/chaos-engine)**, **[Chaos Control](https://github.com/AutomatestHQ/chaos-control)**, **[Chaos Terminal](https://github.com/AutomatestHQ/chaos-terminal)**, and **[SHAFT Engine](https://github.com/AutomatestHQ/shaft)**.
 
+```mermaid
+flowchart LR
+  A["Ingest + ASR"] --> B["Clean + Matte<br/>(6 GB VRAM cap)"]
+  B --> C["Brand Overlay<br/>(Optional)"]
+  C --> D["Compose<br/>(Remotion / fframes)"]
+  D --> E["Audio Bus<br/>+ SPDX Gate"]
+  E --> F["17-pt QA<br/>+ Delivery"]
+```
+
+## Quickstart
+
+### Deterministic (1-liner)
+
+```bash
+git clone https://github.com/AutomatestHQ/chaos-cut.git && bash chaos-cut/scripts/setup/bootstrap.sh --profile minimal --dry-run
+```
+
+<details>
+<summary>Setup profiles &amp; Windows WSL2 note</summary>
+
+- Ubuntu/Debian first; on Windows run the same command inside WSL2 (see [docs/setup/INSTALL.md](docs/setup/INSTALL.md) for Fedora, Arch, macOS, and WSL2).
 - One entry point: `scripts/setup/bootstrap.sh --profile minimal|gpu|extras|all [--dry-run] [--allow-sudo]`
 - Models, binaries, fonts (sha256-verified): `python3 scripts/setup/fetch_models.py --profile <p>`
 - Check everything: `python3 scripts/setup/doctor.py --profile <p>` (PASS/FAIL with a one-line fix)
+- Full inventory: [docs/setup/PREREQUISITES.md](docs/setup/PREREQUISITES.md) and [docs/setup/ACCOUNTS.md](docs/setup/ACCOUNTS.md)
+
+</details>
+
+### Agentic (1-liner)
+
+```text
+Clone https://github.com/AutomatestHQ/chaos-cut.git, inspect my OS, run `bash chaos-cut/scripts/setup/bootstrap.sh --profile minimal --dry-run`, then check `python3 chaos-cut/scripts/setup/doctor.py --profile minimal` before installing anything or committing secrets.
+```
 
 ## Brand-Neutral Engine With Optional Brand Overlays
 
@@ -326,7 +366,7 @@ Script and audio in the owner's own voice ("draft a script in my voice and speak
 
 The Task Router table in the top-level `SKILL.md` maps every task type to the skill(s) to load and covers every `skills/*/SKILL.md` (checked by `tests/test_skill_router.py`).
 
-## Quickstart CLI Commands
+## Common CLI Commands
 
 ```bash
 # 1. Inspect registered production modes (including neutral aliases tech-shorts & studio-training)
