@@ -202,24 +202,37 @@ class VelloPipeBinaryE2ETests(unittest.TestCase):
 
     def test_legacy_positional_cli_matches_python_raster_plate(self) -> None:
         exe = self._require_binary()
-        proc = subprocess.run(
-            [str(exe), "160", "320", "2"],
-            capture_output=True,
-            check=False,
-            shell=False,
-            timeout=30,
-        )
-        self.assertEqual(proc.returncode, 0, proc.stderr.decode("utf-8", "replace"))
-        expected_frame = raster_plate(width=160, height=320)
-        self.assertEqual(len(proc.stdout), len(expected_frame) * 2)
-        self.assertEqual(proc.stdout[: len(expected_frame)], expected_frame)
-        self.assertEqual(proc.stdout[len(expected_frame) :], expected_frame)
+        cases = [
+            (160, 320, 2),
+            (320, 320, 1),
+            (240, 200, 1),
+            (200, 100, 1),
+        ]
+        for width, height, frames in cases:
+            with self.subTest(size=f"{width}x{height}x{frames}"):
+                proc = subprocess.run(
+                    [str(exe), str(width), str(height), str(frames), "--checksum"],
+                    capture_output=True,
+                    check=False,
+                    shell=False,
+                    timeout=30,
+                )
+                stderr_txt = proc.stderr.decode("utf-8", "replace")
+                self.assertEqual(proc.returncode, 0, stderr_txt)
+                expected_frame = raster_plate(width=width, height=height)
+                expected_stream = expected_frame * frames
+                self.assertEqual(len(proc.stdout), len(expected_frame) * frames)
+                self.assertEqual(proc.stdout[: len(expected_frame)], expected_frame)
+                self.assertEqual(proc.stdout, expected_stream)
+                stream_sha = hashlib.sha256(expected_stream).hexdigest()
+                self.assertIn(f"sha256:{stream_sha}", stderr_txt)
 
     def test_anti_pixel_bomb_and_malformed_payloads_exit_nonzero(self) -> None:
         exe = self._require_binary()
         bad_payloads: list[tuple[str, dict | bytes, str]] = [
             ("oversized_5000x5000", {"width": 5000, "height": 5000}, "raw"),
             ("pixel_bomb_4096x4096", {"width": 4096, "height": 4096}, "raw"),
+            ("total_raw_bytes_dos", {"width": 4096, "height": 2160, "frames": 10}, "raw"),
             ("zero_width", {"width": 0, "height": 100}, "raw"),
             ("excessive_frames", {"width": 32, "height": 32, "frames": 9999}, "raw"),
             ("png_multi_frame", {"width": 32, "height": 32, "frames": 2}, "png"),

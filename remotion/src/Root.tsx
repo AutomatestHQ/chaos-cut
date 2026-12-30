@@ -23,6 +23,7 @@ import {
 export interface CaliberKitPreviewProps {
   readonly layout?: CaliberVideoLayout;
   readonly scheme?: CaliberThemeScheme;
+  readonly direction?: "ltr" | "rtl";
   readonly reducedMotion?: boolean;
   readonly caption?: string;
 }
@@ -30,6 +31,7 @@ export interface CaliberKitPreviewProps {
 export const CaliberKitPreviewComposition: React.FC<CaliberKitPreviewProps> = ({
   layout = "1080x1920",
   scheme = "dark",
+  direction = "ltr",
   reducedMotion = false,
   caption = "اختبار Caliber v2.1 مع 60fps بدون اهتزاز",
 }) => {
@@ -38,15 +40,17 @@ export const CaliberKitPreviewComposition: React.FC<CaliberKitPreviewProps> = ({
 
   return (
     <AbsoluteFill
+      dir={direction}
       data-brand={tokens.brandName}
       data-layout={layout}
       style={{
         backgroundColor: tokens.canvas,
         color: tokens.ink,
-        fontFamily: tokens.fontLatin,
+        fontFamily: direction === "rtl" ? tokens.fontArabic : tokens.fontLatin,
       }}
     >
       <SharedElementMorph
+        direction={direction}
         from={{ x: isPortrait ? 144 : 96, y: isPortrait ? 340 : 120, scaleX: 0.94, scaleY: 0.94 }}
         to={{ x: isPortrait ? 144 : 128, y: isPortrait ? 380 : 144, scaleX: 1, scaleY: 1 }}
         width={isPortrait ? 792 : 640}

@@ -70,10 +70,10 @@ export const ConfirmPulse: React.FC<ConfirmPulseProps> = ({
     reducedMotion,
     highFrequency,
   });
-  const dims =
-    width !== undefined && height !== undefined
-      ? assertZeroClsDimensions(width, height)
-      : undefined;
+  const validatedWidth =
+    width !== undefined ? assertZeroClsDimensions(width, 1).width : undefined;
+  const validatedHeight =
+    height !== undefined ? assertZeroClsDimensions(1, height).height : undefined;
 
   return (
     <div
@@ -87,8 +87,8 @@ export const ConfirmPulse: React.FC<ConfirmPulseProps> = ({
         alignItems: "center",
         justifyContent: "center",
         boxSizing: "border-box",
-        inlineSize: dims ? dims.width : undefined,
-        blockSize: dims ? dims.height : undefined,
+        inlineSize: validatedWidth,
+        blockSize: validatedHeight,
         backgroundColor: tokens.raised,
         color: tokens.ink,
         border: `1px solid ${tokens.border}`,
@@ -115,6 +115,7 @@ export interface SharedElementMorphProps {
   readonly to: MorphRect;
   readonly width: number;
   readonly height: number;
+  readonly direction?: "ltr" | "rtl";
   readonly startFrame?: number;
   readonly durationMs?: number;
   readonly reducedMotion?: boolean;
@@ -127,13 +128,15 @@ export interface SharedElementMorphProps {
 
 /**
  * [12] SharedElementMorph: transform/opacity-only spring morph with explicit Zero-CLS dimensions.
- * Collapses to target state in 0ms when reducedMotion is enabled.
+ * Handles both LTR and RTL coordinate directions cleanly without right-edge clipping, and
+ * collapses to target state in 0ms when reducedMotion is enabled.
  */
 export const SharedElementMorph: React.FC<SharedElementMorphProps> = ({
   from,
   to,
   width,
   height,
+  direction = "ltr",
   startFrame = 0,
   durationMs = 320,
   reducedMotion = false,
@@ -154,13 +157,18 @@ export const SharedElementMorph: React.FC<SharedElementMorphProps> = ({
     reducedMotion,
     springConfig,
   });
+  const isRtl = direction === "rtl";
+  const tx = isRtl ? -morph.x : morph.x;
+  const logicalTransform = `translate3d(${tx}px, ${morph.y}px, 0) scale(${morph.scaleX}, ${morph.scaleY})`;
 
   return (
     <div
+      dir={direction}
       data-caliber-primitive="SharedElementMorph"
       data-design-system={CALIBER_DESIGN_SYSTEM}
       data-geometry={CALIBER_GEOMETRY}
       data-brand={tokens.brandName}
+      data-direction={direction}
       data-reduced-motion-ms={CALIBER_REDUCED_MOTION_MS}
       style={{
         position: "absolute",
@@ -172,10 +180,10 @@ export const SharedElementMorph: React.FC<SharedElementMorphProps> = ({
         backgroundColor: tokens.raised,
         color: tokens.ink,
         border: `1px solid ${tokens.border}`,
-        fontFamily: tokens.fontLatin,
+        fontFamily: isRtl ? tokens.fontArabic : tokens.fontLatin,
         opacity: morph.opacity,
-        transform: morph.transform,
-        transformOrigin: "0% 0%",
+        transform: logicalTransform,
+        transformOrigin: isRtl ? "100% 0%" : "0% 0%",
         ...style,
       }}
     >

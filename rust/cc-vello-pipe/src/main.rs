@@ -7,7 +7,7 @@ use std::process::ExitCode;
 
 use cc_vello_pipe::{
     compose_frame, default_night_navy_scene, encode_png_rgba, parse_scene_json, sha256_hex,
-    PipeError, MAX_SCENE_JSON_BYTES,
+    PipeError, Sha256Hasher, MAX_SCENE_JSON_BYTES,
 };
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -137,7 +137,11 @@ fn run(args: &[String]) -> Result<(), PipeError> {
     match cfg.format {
         OutputFormat::Raw => {
             if cfg.emit_checksum {
-                let digest = sha256_hex(&frame);
+                let mut hasher = Sha256Hasher::new();
+                for _ in 0..scene.frames {
+                    hasher.update(&frame);
+                }
+                let digest = hasher.finalize_hex();
                 writeln!(io::stderr(), "sha256:{digest}")?;
             }
             for _ in 0..scene.frames {

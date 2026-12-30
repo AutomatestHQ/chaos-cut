@@ -20,6 +20,7 @@ from __future__ import annotations
 import argparse
 import colorsys
 import hashlib
+from html.parser import HTMLParser
 import json
 import math
 import re
@@ -593,8 +594,10 @@ def _check_navy_dark_slab(
     _walk(tree, set())
 
 
-_IMG_TAG_RE = re.compile(r"<img\b[^>]*>", re.I | re.S)
-_IMG_ATTR_RE = re.compile(r"""\b([A-Za-z][A-Za-z0-9_-]*)\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s"'=<>`]+))""")
+_FENCED_CODE_RE = re.compile(r"(?m)^[ \t]*(```+|~~~+)[^\n]*\n.*?\n[ \t]*\1[ \t]*$", re.S)
+_INLINE_CODE_RE = re.compile(r"`[^`\n]+`")
+_HTML_COMMENT_RE = re.compile(r"<!--.*?-->", re.S)
+_HTML_INT_DIM_RE = re.compile(r"^\d+$")
 
 
 def _positive_svg_dim(raw: str | None) -> bool:
@@ -610,8 +613,84 @@ def _positive_svg_dim(raw: str | None) -> bool:
     return math.isfinite(val) and val > 0.0
 
 
+def _positive_html_int_dim(raw: str | None) -> bool:
+    s = str(raw or "").strip()
+    return bool(_HTML_INT_DIM_RE.fullmatch(s) and int(s) > 0)
+
+
+def _is_svg_url(raw: str) -> bool:
+    clean = raw.strip().split("#", 1)[0].split("?", 1)[0].rstrip("/").lower()
+    return clean.endswith(".svg")
+
+
+def _srcset_has_svg(srcset: str) -> str | None:
+    for entry in srcset.split(","):
+        parts = entry.strip().split()
+        if parts and _is_svg_url(parts[0]):
+            return parts[0]
+    return None
+
+
+class _ZeroClsSvgHtmlParser(HTMLParser):
+    def __init__(self, rel: str) -> None:
+        super().__init__(convert_charrefs=True)
+        self.rel = rel
+        self.findings: list[str] = []
+        self._picture_stack: list[dict[str, object]] = []
+
+    @staticmethod
+    def _first_wins_attrs(attrs_list: list[tuple[str, str | None]]) -> dict[str, str]:
+        out: dict[str, str] = {}
+        for k, v in attrs_list:
+            kl = k.lower()
+            if kl not in out:
+                out[kl] = "" if v is None else v
+        return out
+
+    def handle_starttag(self, tag: str, attrs_list: list[tuple[str, str | None]]) -> None:
+        t = tag.lower()
+        attrs = self._first_wins_attrs(attrs_list)
+        if t == "picture":
+            self._picture_stack.append({"svg_sources": [], "img_has_dims": False})
+        elif t == "source" and self._picture_stack:
+            svg_src = _srcset_has_svg(attrs.get("srcset", ""))
+            if svg_src:
+                has_dims = _positive_html_int_dim(attrs.get("width")) and _positive_html_int_dim(attrs.get("height"))
+                self._picture_stack[-1]["svg_sources"].append((svg_src, has_dims))  # type: ignore[union-attr]
+        elif t == "img":
+            src = attrs.get("src", "")
+            has_dims = _positive_html_int_dim(attrs.get("width")) and _positive_html_int_dim(attrs.get("height"))
+            if self._picture_stack and has_dims:
+                self._picture_stack[-1]["img_has_dims"] = True
+            if _is_svg_url(src) and not has_dims:
+                self.findings.append(
+                    f"{self.rel}: Zero-CLS violation on SVG <img> ({src!r}) missing explicit positive integer width/height"
+                )
+
+    def handle_startendtag(self, tag: str, attrs_list: list[tuple[str, str | None]]) -> None:
+        self.handle_starttag(tag, attrs_list)
+        if tag.lower() == "picture":
+            self.handle_endtag(tag)
+
+    def handle_endtag(self, tag: str) -> None:
+        if tag.lower() == "picture" and self._picture_stack:
+            ctx = self._picture_stack.pop()
+            img_has_dims = bool(ctx["img_has_dims"])
+            for svg_src, src_has_dims in ctx["svg_sources"]:  # type: ignore[union-attr]
+                if not (src_has_dims or img_has_dims):
+                    self.findings.append(
+                        f"{self.rel}: Zero-CLS violation on <picture> SVG <source> ({svg_src!r}) missing explicit positive integer width/height"
+                    )
+
+
+def _strip_markdown_code_and_comments(md: str) -> str:
+    no_fenced = _FENCED_CODE_RE.sub("", md)
+    no_inline = _INLINE_CODE_RE.sub("", no_fenced)
+    return _HTML_COMMENT_RE.sub("", no_inline)
+
+
 def _audit_zero_cls_markdown_svgs(root: Path) -> list[str]:
-    """Enforce Zero-CLS explicit positive width/height on SVG <img> embeds in README.md and docs/**/*.md."""
+    """Enforce Zero-CLS explicit positive integer width/height on SVG <img> and <picture><source> embeds in README.md and docs/**/*.md."""
     findings: list[str] = []
     md_files: list[Path] = []
     readme = root / "README.md"
@@ -625,23 +704,19 @@ def _audit_zero_cls_markdown_svgs(root: Path) -> list[str]:
     for md in md_files:
         rel = md.relative_to(root).as_posix()
         try:
-            txt = md.read_text(encoding="utf-8", errors="ignore")
+            txt = md.read_text(encoding="utf-8")
+        except UnicodeDecodeError as exc:
+            findings.append(f"{rel}: invalid UTF-8: {exc}")
+            continue
         except OSError as exc:
             findings.append(f"{rel}: failed to read file: {exc}")
             continue
-        for match in _IMG_TAG_RE.finditer(txt):
-            tag = match.group(0)
-            attrs: dict[str, str] = {}
-            for am in _IMG_ATTR_RE.finditer(tag):
-                k = am.group(1).lower()
-                v = am.group(2) if am.group(2) is not None else (am.group(3) if am.group(3) is not None else am.group(4))
-                attrs[k] = v or ""
-            src = attrs.get("src", "")
-            src_no_frag = src.split("#", 1)[0].split("?", 1)[0].lower()
-            if not src_no_frag.endswith(".svg"):
-                continue
-            if not (_positive_svg_dim(attrs.get("width")) and _positive_svg_dim(attrs.get("height"))):
-                findings.append(f"{rel}: Zero-CLS violation on SVG <img> ({src!r}) missing explicit numeric width/height")
+        parser = _ZeroClsSvgHtmlParser(rel)
+        parser.feed(_strip_markdown_code_and_comments(txt))
+        parser.close()
+        while parser._picture_stack:
+            parser.handle_endtag("picture")
+        findings.extend(parser.findings)
     return findings
 
 

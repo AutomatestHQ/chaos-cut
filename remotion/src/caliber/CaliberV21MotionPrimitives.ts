@@ -17,12 +17,15 @@ const BANNED_LEGACY_RGB24 = [
   0x0a6fbf, 0x0060a8, 0x006ec0, 0x0162ab, 0x00e5ff, 0x474747, 0x484848, 0x083344,
   0x06b6d4, 0x0b1220, 0x07111f, 0x102a31, 0x00263f, 0xaf0505, 0xffb547, 0xffc46b,
   0x7fd8c4, 0x4cc2ff, 0x8cc8ff, 0x7cc4fa, 0xf5fdff, 0xdff5f4, 0x0ea5e9, 0x14b8a6,
-  0x005596,
 ] as const;
+
+const SHAFT_SAPPHIRE_RGB24 = 0x005596;
 
 export const CALIBER_BANNED_LEGACY_HEXES: readonly string[] = Object.freeze(
   BANNED_LEGACY_RGB24.map((rgb) => `#${rgb.toString(16).toUpperCase().padStart(6, "0")}`),
 );
+
+export const CALIBER_SHAFT_SAPPHIRE_HEX = `#${SHAFT_SAPPHIRE_RGB24.toString(16).toUpperCase().padStart(6, "0")}`;
 
 const BANNED_LEGACY_HEX_SET = new Set<string>(CALIBER_BANNED_LEGACY_HEXES);
 const HEX6_RE = /^#[0-9A-Fa-f]{6}$/;
@@ -117,7 +120,7 @@ export const CALIBER_NEUTRAL_BRAND_TOKENS: Readonly<Record<CaliberThemeScheme, C
   },
 } as const;
 
-function validateBrandHex(value: string, label: string): string {
+function validateBrandHex(value: string, label: string, allowShaftSapphire: boolean): string {
   const trimmed = String(value).trim();
   if (!HEX6_RE.test(trimmed)) {
     throw new RangeError(`${label} must be a 6-digit hex color (#RRGGBB), got ${value}`);
@@ -126,16 +129,21 @@ function validateBrandHex(value: string, label: string): string {
   if (BANNED_LEGACY_HEX_SET.has(upper)) {
     throw new RangeError(`${label} uses banned Caliber legacy hex ${upper}`);
   }
+  if (!allowShaftSapphire && upper === CALIBER_SHAFT_SAPPHIRE_HEX) {
+    throw new RangeError(`${label} uses Krypton Sapphire (${upper}), which is reserved for SHAFT overlays`);
+  }
   return upper;
 }
 
 /**
  * Resolve neutral Caliber v2.1 overlay brand tokens (Obsidian-First dark default or Calm Canvas light).
- * Validates every supplied color token against the 33-hex legacy blocklist and enforces reduced_motion_ms === 0.
+ * Validates every supplied color token against the 32-hex legacy blocklist and Chaos* Sapphire partition,
+ * and enforces reduced_motion_ms === 0.
  */
 export function resolveOverlayBrandTokens(
   scheme: CaliberThemeScheme = "dark",
   overrides: Partial<CaliberOverlayBrandTokens> = {},
+  options: { readonly allowShaftSapphire?: boolean } = {},
 ): CaliberOverlayBrandTokens {
   const baseScheme = overrides.scheme ?? scheme;
   if (baseScheme !== "dark" && baseScheme !== "light") {
@@ -149,18 +157,19 @@ export function resolveOverlayBrandTokens(
   if (!brandName) {
     throw new RangeError("brandName must be a non-empty string");
   }
+  const allowSapphire = Boolean(options.allowShaftSapphire);
   return {
     brandName,
     scheme: baseScheme,
-    canvas: validateBrandHex(overrides.canvas ?? base.canvas, "canvas"),
-    raised: validateBrandHex(overrides.raised ?? base.raised, "raised"),
-    ink: validateBrandHex(overrides.ink ?? base.ink, "ink"),
-    mutedInk: validateBrandHex(overrides.mutedInk ?? base.mutedInk, "mutedInk"),
-    border: validateBrandHex(overrides.border ?? base.border, "border"),
-    accent: validateBrandHex(overrides.accent ?? base.accent, "accent"),
-    accentSoft: validateBrandHex(overrides.accentSoft ?? base.accentSoft, "accentSoft"),
-    emeraldRing: validateBrandHex(overrides.emeraldRing ?? base.emeraldRing, "emeraldRing"),
-    emeraldText: validateBrandHex(overrides.emeraldText ?? base.emeraldText, "emeraldText"),
+    canvas: validateBrandHex(overrides.canvas ?? base.canvas, "canvas", allowSapphire),
+    raised: validateBrandHex(overrides.raised ?? base.raised, "raised", allowSapphire),
+    ink: validateBrandHex(overrides.ink ?? base.ink, "ink", allowSapphire),
+    mutedInk: validateBrandHex(overrides.mutedInk ?? base.mutedInk, "mutedInk", allowSapphire),
+    border: validateBrandHex(overrides.border ?? base.border, "border", allowSapphire),
+    accent: validateBrandHex(overrides.accent ?? base.accent, "accent", allowSapphire),
+    accentSoft: validateBrandHex(overrides.accentSoft ?? base.accentSoft, "accentSoft", allowSapphire),
+    emeraldRing: validateBrandHex(overrides.emeraldRing ?? base.emeraldRing, "emeraldRing", allowSapphire),
+    emeraldText: validateBrandHex(overrides.emeraldText ?? base.emeraldText, "emeraldText", allowSapphire),
     fontLatin: overrides.fontLatin ?? base.fontLatin,
     fontArabic: overrides.fontArabic ?? base.fontArabic,
     fontMono: overrides.fontMono ?? base.fontMono,
@@ -236,7 +245,7 @@ export function computeRtlCaptionBoundingBox(
     youtubeHosted?: boolean;
   } = {},
 ): RtlCaptionBoundingBox {
-  const heightPx = Math.round(assertFiniteNumber(opts.heightPx ?? (layout === "1080x1920" ? 160 : 128), "heightPx"));
+  const heightPx = Math.round(assertFiniteNumber(opts.heightPx ?? (layout === "1080x1920" ? 160 : 152), "heightPx"));
   if (heightPx <= 0) {
     throw new RangeError("heightPx must be > 0");
   }

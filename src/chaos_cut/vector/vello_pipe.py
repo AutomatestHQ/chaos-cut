@@ -1,4 +1,4 @@
-"""CPU RGBA compositor. Uses cc-vello-pipe when built; otherwise a deterministic Python raster."""
+"""CPU RGBA compositor helpers. `render_scene_pipe` invokes the Rust `cc-vello-pipe` binary; `raster_frames` provides a deterministic Python fallback."""
 from __future__ import annotations
 
 import json
@@ -12,6 +12,7 @@ from typing import Any
 from .typst_compiler import raster_plate
 
 REPO_ROOT = Path(__file__).resolve().parents[3]
+MAX_TOTAL_RAW_BYTES = 256 * 1024 * 1024
 
 
 class VelloPipeError(RuntimeError):
@@ -51,8 +52,8 @@ def render_scene_pipe(
     if fmt not in ("raw", "png"):
         raise ValueError(f"Unsupported format {fmt!r}; expected 'raw' or 'png'")
     exe = Path(binary) if binary is not None else find_vello_pipe_binary()
-    if exe is None or not exe.is_file():
-        raise FileNotFoundError("cc-vello-pipe binary not found; build rust/cc-vello-pipe first")
+    if exe is None or not exe.is_file() or not os.access(exe, os.X_OK):
+        raise FileNotFoundError("cc-vello-pipe executable not found; build rust/cc-vello-pipe first")
     if isinstance(scene, bytes):
         payload = scene
     elif isinstance(scene, str):
@@ -76,6 +77,12 @@ def render_scene_pipe(
         raise VelloPipeError(
             f"cc-vello-pipe exited with code {proc.returncode}: {stderr_text.strip()}",
             returncode=proc.returncode,
+            stderr=stderr_text,
+        )
+    if len(proc.stdout) > MAX_TOTAL_RAW_BYTES:
+        raise VelloPipeError(
+            f"cc-vello-pipe stdout {len(proc.stdout)} exceeds cap {MAX_TOTAL_RAW_BYTES}",
+            returncode=0,
             stderr=stderr_text,
         )
     return proc.stdout, stderr_text

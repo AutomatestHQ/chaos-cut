@@ -520,6 +520,8 @@ jobs:
             cd "$D" && npm ci --include=optional --ignore-scripts --no-audit --no-fund && npx tsc --noEmit -p . && ./node_modules/.bin/remotion bundle "$D/src/remotion-kit/entry.ts" --out-dir "$D/bundle-out" >/dev/null
           fi
           test -f "$D/bundle-out/index.html"
+          cd "$GITHUB_WORKSPACE"
+          REQUIRE_REMOTION_SSR=1 REMOTION_NODE_DIR="$D" python3 -m unittest tests.test_epic129_caliber_remotion_e2e.TestEpic147NeutralMotionKitAndZeroClsE2E.test_real_react_ssr_render_of_motion_kit_and_root_components -v
 
       - name: Type-check web/studio-muxer (tsc --noEmit)
         if: ${{ matrix.shard == 0 }}
@@ -650,6 +652,8 @@ jobs:
             cd "$D" && npm ci --include=optional --ignore-scripts --no-audit --no-fund && npx tsc --noEmit -p . && ./node_modules/.bin/remotion bundle "$D/src/remotion-kit/entry.ts" --out-dir "$D/bundle-out" >/dev/null
           fi
           test -f "$D/bundle-out/index.html"
+          cd "$GITHUB_WORKSPACE"
+          REQUIRE_REMOTION_SSR=1 REMOTION_NODE_DIR="$D" python3 -m unittest tests.test_epic129_caliber_remotion_e2e.TestEpic147NeutralMotionKitAndZeroClsE2E.test_real_react_ssr_render_of_motion_kit_and_root_components -v
 
       - name: Type-check web/studio-muxer (tsc --noEmit)
         if: ${{ needs.shift-left-gates.outputs.use_shards != 'true' }}
@@ -982,8 +986,11 @@ jobs:
             echo "cargo not found on runner" >&2
             exit 1
           fi
-          if command -v rustup >/dev/null 2>&1; then
-            rustup component add rustfmt clippy
+          if ! cargo fmt --version >/dev/null 2>&1 && command -v rustup >/dev/null 2>&1; then
+            rustup component add rustfmt
+          fi
+          if ! cargo clippy --version >/dev/null 2>&1 && command -v rustup >/dev/null 2>&1; then
+            rustup component add clippy
           fi
           rustc --version
           cargo --version

@@ -13,9 +13,12 @@ pub const MAX_WIDTH: u32 = 4096;
 pub const MAX_HEIGHT: u32 = 4096;
 pub const MAX_PIXELS_PER_FRAME: usize = 4096 * 2160;
 pub const MAX_FRAMES: u32 = 3600;
+pub const MAX_TOTAL_RAW_BYTES: usize = 256 * 1024 * 1024;
 pub const MAX_LAYERS: usize = 256;
 pub const MAX_SCENE_JSON_BYTES: usize = 1024 * 1024;
 pub const MAX_JSON_DEPTH: usize = 32;
+pub const MAX_JSON_ARRAY_ITEMS: usize = 1024;
+pub const MAX_JSON_OBJECT_KEYS: usize = 256;
 
 const BAYER_4X4: [[u16; 4]; 4] = [[0, 8, 2, 10], [12, 4, 14, 6], [3, 11, 1, 9], [15, 7, 13, 5]];
 
@@ -195,9 +198,18 @@ pub fn validate_dimensions(width: u32, height: u32, frames: u32) -> Result<usize
             "pixel count {pixels} exceeds anti-pixel-bomb cap {MAX_PIXELS_PER_FRAME}"
         )));
     }
-    pixels
+    let frame_bytes = pixels
         .checked_mul(4)
-        .ok_or_else(|| PipeError::InvalidInput("RGBA byte size overflow".to_string()))
+        .ok_or_else(|| PipeError::InvalidInput("RGBA byte size overflow".to_string()))?;
+    let total_bytes = frame_bytes
+        .checked_mul(frames as usize)
+        .ok_or_else(|| PipeError::InvalidInput("total output byte size overflow".to_string()))?;
+    if total_bytes > MAX_TOTAL_RAW_BYTES {
+        return Err(PipeError::InvalidInput(format!(
+            "total raw output {total_bytes} bytes exceeds anti-DoS cap {MAX_TOTAL_RAW_BYTES}"
+        )));
+    }
+    Ok(frame_bytes)
 }
 
 /// Builds the default Night Navy positional plate scene with anti-pixel-bomb validation.
@@ -205,7 +217,7 @@ pub fn default_night_navy_scene(width: u32, height: u32, frames: u32) -> Result<
     validate_dimensions(width, height, frames)?;
     let cx = (width / 2) as i32;
     let cy = (height / 2) as i32;
-    let slot_y = height.saturating_sub(280) as i32;
+    let slot_y = (height as i32) - 280;
     let slot_w = width.saturating_sub(160);
     let mut layers = vec![Layer::Crosshair {
         cx,
@@ -414,9 +426,9 @@ pub fn encode_png_rgba(width: u32, height: u32, rgba: &[u8]) -> Result<Vec<u8>, 
     ihdr[10] = 0; // deflate
     ihdr[11] = 0; // adaptive filter
     ihdr[12] = 0; // non-interlaced
-    write_png_chunk(&mut png, b"IHDR", &ihdr);
-    write_png_chunk(&mut png, b"IDAT", &zlib);
-    write_png_chunk(&mut png, b"IEND", &[]);
+    write_png_chunk(&mut png, b"IHDR", &ihdr)?;
+    write_png_chunk(&mut png, b"IDAT", &zlib)?;
+    write_png_chunk(&mut png, b"IEND", &[])?;
     Ok(png)
 }
 
@@ -470,14 +482,20 @@ fn crc32(bytes: &[u8]) -> u32 {
     !crc
 }
 
-fn write_png_chunk(out: &mut Vec<u8>, chunk_type: &[u8; 4], payload: &[u8]) {
-    let len = payload.len() as u32;
+fn write_png_chunk(
+    out: &mut Vec<u8>,
+    chunk_type: &[u8; 4],
+    payload: &[u8],
+) -> Result<(), PipeError> {
+    let len = u32::try_from(payload.len())
+        .map_err(|_| PipeError::InvalidInput("PNG chunk exceeds 4 GiB limit".to_string()))?;
     out.extend_from_slice(&len.to_be_bytes());
     let start = out.len();
     out.extend_from_slice(chunk_type);
     out.extend_from_slice(payload);
     let crc = crc32(&out[start..]);
     out.extend_from_slice(&crc.to_be_bytes());
+    Ok(())
 }
 
 // ---------------------------------------------------------------------------
@@ -495,30 +513,91 @@ const SHA256_K: [u32; 64] = [
     0x748f82ee, 0x78a5636f, 0x84c87814, 0x8cc70208, 0x90befffa, 0xa4506ceb, 0xbef9a3f7, 0xc67178f2,
 ];
 
+pub struct Sha256Hasher {
+    h: [u32; 8],
+    buf: [u8; 64],
+    buf_len: usize,
+    total_bytes: u64,
+}
+
+impl Sha256Hasher {
+    pub fn new() -> Self {
+        Self {
+            h: [
+                0x6a09e667, 0xbb67ae85, 0x3c6ef372, 0xa54ff53a, 0x510e527f, 0x9b05688c, 0x1f83d9ab,
+                0x5be0cd19,
+            ],
+            buf: [0u8; 64],
+            buf_len: 0,
+            total_bytes: 0,
+        }
+    }
+
+    pub fn update(&mut self, mut data: &[u8]) {
+        self.total_bytes = self.total_bytes.wrapping_add(data.len() as u64);
+        if self.buf_len > 0 {
+            let need = 64 - self.buf_len;
+            let take = need.min(data.len());
+            self.buf[self.buf_len..self.buf_len + take].copy_from_slice(&data[..take]);
+            self.buf_len += take;
+            data = &data[take..];
+            if self.buf_len == 64 {
+                let block = self.buf;
+                sha256_compress(&mut self.h, &block);
+                self.buf_len = 0;
+            }
+        }
+        let (chunks, rem) = data.as_chunks::<64>();
+        for block in chunks {
+            sha256_compress(&mut self.h, block);
+        }
+        if !rem.is_empty() {
+            self.buf[..rem.len()].copy_from_slice(rem);
+            self.buf_len = rem.len();
+        }
+    }
+
+    pub fn finalize_bytes(mut self) -> [u8; 32] {
+        let bit_len = self.total_bytes.wrapping_mul(8);
+        let rem_len = self.buf_len;
+        let mut pad = [0u8; 128];
+        pad[..rem_len].copy_from_slice(&self.buf[..rem_len]);
+        pad[rem_len] = 0x80;
+        let total_pad_len = if rem_len < 56 { 64 } else { 128 };
+        pad[total_pad_len - 8..total_pad_len].copy_from_slice(&bit_len.to_be_bytes());
+        sha256_compress(&mut self.h, &pad[..64]);
+        if total_pad_len == 128 {
+            sha256_compress(&mut self.h, &pad[64..128]);
+        }
+        let mut out = [0u8; 32];
+        for (i, word) in self.h.iter().enumerate() {
+            out[i * 4..(i + 1) * 4].copy_from_slice(&word.to_be_bytes());
+        }
+        out
+    }
+
+    pub fn finalize_hex(self) -> String {
+        const HEX: &[u8; 16] = b"0123456789abcdef";
+        let digest = self.finalize_bytes();
+        let mut out = String::with_capacity(64);
+        for b in digest {
+            out.push(char::from(HEX[(b >> 4) as usize]));
+            out.push(char::from(HEX[(b & 0x0F) as usize]));
+        }
+        out
+    }
+}
+
+impl Default for Sha256Hasher {
+    fn default() -> Self {
+        Self::new()
+    }
+}
+
 pub fn sha256_bytes(data: &[u8]) -> [u8; 32] {
-    let mut h: [u32; 8] = [
-        0x6a09e667, 0xbb67ae85, 0x3c6ef372, 0xa54ff53a, 0x510e527f, 0x9b05688c, 0x1f83d9ab,
-        0x5be0cd19,
-    ];
-    let bit_len = (data.len() as u64).wrapping_mul(8);
-    let (chunks, rem) = data.as_chunks::<64>();
-    for block in chunks {
-        sha256_compress(&mut h, block);
-    }
-    let mut pad = [0u8; 128];
-    pad[..rem.len()].copy_from_slice(rem);
-    pad[rem.len()] = 0x80;
-    let total_pad_len = if rem.len() < 56 { 64 } else { 128 };
-    pad[total_pad_len - 8..total_pad_len].copy_from_slice(&bit_len.to_be_bytes());
-    sha256_compress(&mut h, &pad[..64]);
-    if total_pad_len == 128 {
-        sha256_compress(&mut h, &pad[64..128]);
-    }
-    let mut out = [0u8; 32];
-    for (i, word) in h.iter().enumerate() {
-        out[i * 4..(i + 1) * 4].copy_from_slice(&word.to_be_bytes());
-    }
-    out
+    let mut hasher = Sha256Hasher::new();
+    hasher.update(data);
+    hasher.finalize_bytes()
 }
 
 fn sha256_compress(h: &mut [u32; 8], block: &[u8]) {
@@ -689,20 +768,40 @@ impl<'a> JsonParser<'a> {
                         b'r' => out.push('\r'),
                         b't' => out.push('\t'),
                         b'u' => {
-                            if self.pos + 4 > self.src.len() {
+                            let code = self.parse_hex4()?;
+                            if (0xD800..=0xDBFF).contains(&code) {
+                                if self.pos + 2 > self.src.len()
+                                    || self.src[self.pos] != b'\\'
+                                    || self.src[self.pos + 1] != b'u'
+                                {
+                                    return Err(PipeError::InvalidInput(
+                                        "unpaired high surrogate in \\u escape".into(),
+                                    ));
+                                }
+                                self.pos += 2;
+                                let low = self.parse_hex4()?;
+                                if !(0xDC00..=0xDFFF).contains(&low) {
+                                    return Err(PipeError::InvalidInput(
+                                        "invalid low surrogate in \\u escape".into(),
+                                    ));
+                                }
+                                let cp = 0x10000
+                                    + (((u32::from(code) - 0xD800) << 10)
+                                        | (u32::from(low) - 0xDC00));
+                                let ch = char::from_u32(cp).ok_or_else(|| {
+                                    PipeError::InvalidInput("invalid surrogate pair scalar".into())
+                                })?;
+                                out.push(ch);
+                            } else if (0xDC00..=0xDFFF).contains(&code) {
                                 return Err(PipeError::InvalidInput(
-                                    "truncated \\u escape".to_string(),
+                                    "unpaired low surrogate in \\u escape".into(),
                                 ));
+                            } else {
+                                let ch = char::from_u32(u32::from(code)).ok_or_else(|| {
+                                    PipeError::InvalidInput("invalid unicode scalar in \\u".into())
+                                })?;
+                                out.push(ch);
                             }
-                            let hex_str = std::str::from_utf8(&self.src[self.pos..self.pos + 4])
-                                .map_err(|_| PipeError::InvalidInput("bad \\u escape".into()))?;
-                            let code = u32::from_str_radix(hex_str, 16)
-                                .map_err(|_| PipeError::InvalidInput("bad \\u hex".into()))?;
-                            self.pos += 4;
-                            let ch = char::from_u32(code).ok_or_else(|| {
-                                PipeError::InvalidInput("invalid unicode scalar in \\u".into())
-                            })?;
-                            out.push(ch);
                         }
                         _ => {
                             return Err(PipeError::InvalidInput(format!(
@@ -733,6 +832,24 @@ impl<'a> JsonParser<'a> {
         Err(PipeError::InvalidInput(
             "unterminated JSON string".to_string(),
         ))
+    }
+
+    fn parse_hex4(&mut self) -> Result<u16, PipeError> {
+        if self.pos + 4 > self.src.len() {
+            return Err(PipeError::InvalidInput("truncated \\u escape".to_string()));
+        }
+        let slice = &self.src[self.pos..self.pos + 4];
+        if !slice.iter().all(|b| b.is_ascii_hexdigit()) {
+            return Err(PipeError::InvalidInput(
+                "invalid hex digits in \\u escape".into(),
+            ));
+        }
+        let hex_str = std::str::from_utf8(slice)
+            .map_err(|_| PipeError::InvalidInput("bad \\u escape".into()))?;
+        let code = u16::from_str_radix(hex_str, 16)
+            .map_err(|_| PipeError::InvalidInput("bad \\u hex".into()))?;
+        self.pos += 4;
+        Ok(code)
     }
 
     fn parse_integer(&mut self) -> Result<JsonVal, PipeError> {
@@ -776,6 +893,11 @@ impl<'a> JsonParser<'a> {
             return Ok(JsonVal::Arr(items));
         }
         loop {
+            if items.len() >= MAX_JSON_ARRAY_ITEMS {
+                return Err(PipeError::InvalidInput(format!(
+                    "JSON array exceeds cap of {MAX_JSON_ARRAY_ITEMS} items"
+                )));
+            }
             items.push(self.parse_value(depth)?);
             self.skip_ws();
             match self.peek() {
@@ -803,6 +925,11 @@ impl<'a> JsonParser<'a> {
             return Ok(JsonVal::Obj(map));
         }
         loop {
+            if map.len() >= MAX_JSON_OBJECT_KEYS {
+                return Err(PipeError::InvalidInput(format!(
+                    "JSON object exceeds cap of {MAX_JSON_OBJECT_KEYS} keys"
+                )));
+            }
             self.skip_ws();
             let key = self.parse_string()?;
             self.skip_ws();
@@ -1244,16 +1371,39 @@ mod tests {
         assert!(validate_dimensions(0, 100, 1).is_err());
         assert!(validate_dimensions(5000, 100, 1).is_err());
         assert!(validate_dimensions(4096, 4096, 1).is_err());
+        assert!(validate_dimensions(4096, 2160, 10).is_err());
         assert!(validate_dimensions(1080, 1920, 0).is_err());
         assert!(validate_dimensions(1080, 1920, MAX_FRAMES + 1).is_err());
 
-        // Malformed JSON / unknown keys / bad colors / oversized JSON
+        // Malformed JSON / unknown keys / bad colors / oversized JSON / bad \u escapes
         assert!(parse_scene_json(b"").is_err());
         assert!(parse_scene_json(b"{not json}").is_err());
         assert!(parse_scene_json(br#"{"width": 16, "height": 16, "evil": 1}"#).is_err());
         assert!(parse_scene_json(br#"{"width": 16, "height": 16, "background": "red"}"#).is_err());
         assert!(parse_scene_json(br#"{"width": 4096, "height": 4096}"#).is_err());
+        assert!(
+            parse_scene_json(br#"{"width": 16, "height": 16, "background": "\u+0230F172A"}"#)
+                .is_err()
+        );
+        assert!(
+            parse_scene_json(br#"{"width": 16, "height": 16, "background": "\uD83D"}"#).is_err()
+        );
         let huge = vec![b' '; MAX_SCENE_JSON_BYTES + 1];
         assert!(parse_scene_json(&huge).is_err());
+
+        // Valid \u surrogate pair parses cleanly in JSON parser (rejected later by hex validator)
+        let parsed = JsonParser::new(br#""\uD83D\uDE00""#)
+            .parse_root()
+            .expect("surrogate pair");
+        match parsed {
+            JsonVal::Str(s) => assert_eq!(s, "😀"),
+            _ => panic!("expected string"),
+        }
+
+        // Incremental Sha256Hasher matches one-shot sha256_hex across multiple frames
+        let mut h = Sha256Hasher::new();
+        h.update(b"ab");
+        h.update(b"c");
+        assert_eq!(h.finalize_hex(), sha256_hex(b"abc"));
     }
 }
