@@ -7,7 +7,7 @@ Chaos Cut builds `1080x1920` Shorts and `1920x1080` training broadcasts within a
 ## Core Documentation
 
 - [README.md](README.md): Overview, dual-theme hero demos, quickstart (deterministic and agentic), production modes, and common CLI commands.
-- [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md): Brand overlay lookup order, full repository layout tree, 75 modular skills, shared Remotion/Python controllers, 21 field-tested stage skills, and all 220 unit test files.
+- [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md): Brand overlay lookup order, full repository layout tree, core skill map (full 74-skill router in `SKILL.md`), shared Remotion/Python controllers, 21 field-tested stage skills, and all 220 unit test files.
 - [AGENTS.md](AGENTS.md): Autonomous agent operating contract, `<= 4.8 GB` VRAM budget, commercial SPDX firewall, standing anime/lip-sync rules, FFmpeg loop safety guard, and verification gates.
 - [SKILL.md](SKILL.md): Level 0 router mapping tasks to Level 1 media cards (`cards/media-types/`), Level 2 aspect cards (`cards/aspects/`), and Level 3 skills (`skills/*/`).
 - [shared/house-standards.json](shared/house-standards.json): Single source of truth for house numeric standards.

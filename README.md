@@ -78,7 +78,7 @@ Overlay lookup order (`CHAOSCUT_BRAND_OVERLAY` -> `AUTOMATEST_BRAIN_DIR` -> `CHA
 
 ## Architecture & Skill Routing
 
-The full repository layout tree, all 75 modular skills, shared Remotion/Python controllers, 21 field-tested stage skills, and all 220 unit test files live in **[docs/ARCHITECTURE.md](docs/ARCHITECTURE.md)**.
+The full repository layout tree, core skill map (full 74-skill router in [SKILL.md](SKILL.md)), shared Remotion/Python controllers, 21 field-tested stage skills, and all 220 unit test files live in **[docs/ARCHITECTURE.md](docs/ARCHITECTURE.md)**.
 
 | Area | Entry Point | Notes |
 | :--- | :--- | :--- |
