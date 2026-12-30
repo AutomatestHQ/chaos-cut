@@ -310,6 +310,7 @@ chaos-cut/
 │   ├── test_studio_byte_cap_proxy_and_gif_engine.py
 │   ├── test_cinema_ou3d_and_surround_qc.py
 │   ├── test_vr_spectator_broll_and_hud_plate_engine.py
+│   ├── test_universal_safegrid_thumbnail_engine.py
 │   └── test_oss_demo_smoke.py
 ```
 

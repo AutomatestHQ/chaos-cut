@@ -43,5 +43,51 @@
       1495
     ]
   },
+  "thumbnail_system_v5": {
+    "schemaVersion": "5.0.0",
+    "poseLock": "FORBIDDEN",
+    "likenessManifest": "likeness/presenter_likeness_manifest_v1.json",
+    "fallbackTopicBadge": "DEMO // TOPIC",
+    "stripTrademarkSymbols": true,
+    "mentionedOnly3pLogoFirewall": true,
+    "fonts": {
+      "primary": "shared/fonts/IBMPlexSansArabic-Bold.ttf",
+      "displayFallback": "shared/fonts/caliber-duo/CaliberDisplay-Bold.ttf"
+    },
+    "vertical9x16": {
+      "width": 1080,
+      "height": 1920,
+      "cropWindowsY": {
+        "reels_shorts_tiktok_9x16": [0, 1920],
+        "ig_profile_grid_3x4": [240, 1680],
+        "social_feed_4x5": [285, 1635],
+        "square_search_embed_1x1": [420, 1500]
+      },
+      "exclusions": {
+        "ig_pin_reel_badge": {"x0": 885, "y0": 240, "x1": 1080, "y1": 395},
+        "ig_eye_views_counter": {"x0": 24, "y0": 1568, "x1": 495, "y1": 1680}
+      },
+      "anchors": {
+        "brandCornerBug": {"x": 76, "y": 312, "maxW": 220, "maxH": 72},
+        "subjectCrownMinY": 345,
+        "topicLogo": {"centerX": 540, "baselineBottomY": 1396, "maxW": 560, "maxH": 160},
+        "hookPill": {"topY": 1416, "height": 80, "bottomY": 1496, "maxW": 920}
+      }
+    },
+    "landscape16x9": {
+      "width": 1920,
+      "height": 1080,
+      "safeMargin": {"x0": 96, "y0": 72, "x1": 1824, "y1": 1008},
+      "exclusions": {
+        "youtube_timestamp": {"x0": 1660, "y0": 940, "x1": 1920, "y1": 1080}
+      },
+      "anchors": {
+        "brandCornerBug": {"x": 96, "y": 72, "maxW": 280, "maxH": 90},
+        "subjectCrownMinY": 96,
+        "topicLogo": {"centerX": 1420, "baselineBottomY": 740, "maxW": 560, "maxH": 180},
+        "hookPill": {"topY": 780, "height": 110, "bottomY": 890, "maxW": 840}
+      }
+    }
+  },
   "_overlay_note": "Neutral open-source placeholder. Point CHAOSCUT_BRAND_OVERLAY, AUTOMATEST_BRAIN_DIR, or CHAOSCUT_BRAND_OVERLAY_PATH to a private brand overlay for production brand kits."
 }
