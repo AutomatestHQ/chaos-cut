@@ -311,6 +311,12 @@ chaos-cut/
 │   ├── test_cinema_ou3d_and_surround_qc.py
 │   ├── test_vr_spectator_broll_and_hud_plate_engine.py
 │   ├── test_universal_safegrid_thumbnail_engine.py
+│   ├── test_strata_studio_vram_lease_and_caption_guard.py
+│   ├── test_studio_trace_dataset_and_caption_judge_gate.py
+│   ├── test_multimodal_render_trajectory_and_eval_judge.py
+│   ├── test_studio_done_gate_and_qa_tamper_guard.py
+│   ├── test_studio_disney_12principles_remotion_gate.py
+│   ├── test_wave_e_studio_guards_e2e.py
 │   └── test_oss_demo_smoke.py
 ```
 

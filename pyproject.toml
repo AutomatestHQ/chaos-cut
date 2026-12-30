@@ -175,6 +175,11 @@ py-modules = [
   "cinema_ou3d_and_surround_qc",
   "vr_spectator_broll_and_hud_plate_engine",
   "universal_safegrid_thumbnail_engine",
+  "strata_studio_vram_lease_and_caption_guard",
+  "studio_trace_dataset_and_caption_judge_gate",
+  "multimodal_render_trajectory_and_eval_judge",
+  "studio_done_gate_and_qa_tamper_guard",
+  "studio_disney_12principles_remotion_gate",
 ]
 
 [tool.setuptools.package-data]
