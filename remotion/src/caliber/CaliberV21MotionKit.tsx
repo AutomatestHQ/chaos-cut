@@ -164,30 +164,40 @@ export const SharedElementMorph: React.FC<SharedElementMorphProps> = ({
   return (
     <div
       dir={direction}
-      data-caliber-primitive="SharedElementMorph"
-      data-design-system={CALIBER_DESIGN_SYSTEM}
-      data-geometry={CALIBER_GEOMETRY}
-      data-brand={tokens.brandName}
-      data-direction={direction}
-      data-reduced-motion-ms={CALIBER_REDUCED_MOTION_MS}
       style={{
         position: "absolute",
-        insetInlineStart: 0,
-        insetBlockStart: 0,
-        inlineSize: dims.width,
-        blockSize: dims.height,
-        boxSizing: "border-box",
-        backgroundColor: tokens.raised,
-        color: tokens.ink,
-        border: `1px solid ${tokens.border}`,
-        fontFamily: isRtl ? tokens.fontArabic : tokens.fontLatin,
-        opacity: morph.opacity,
-        transform: logicalTransform,
-        transformOrigin: isRtl ? "100% 0%" : "0% 0%",
-        ...style,
+        inset: 0,
+        pointerEvents: "none",
       }}
     >
-      {children}
+      <div
+        dir={direction}
+        data-caliber-primitive="SharedElementMorph"
+        data-design-system={CALIBER_DESIGN_SYSTEM}
+        data-geometry={CALIBER_GEOMETRY}
+        data-brand={tokens.brandName}
+        data-direction={direction}
+        data-reduced-motion-ms={CALIBER_REDUCED_MOTION_MS}
+        style={{
+          position: "absolute",
+          insetInlineStart: 0,
+          insetBlockStart: 0,
+          inlineSize: dims.width,
+          blockSize: dims.height,
+          boxSizing: "border-box",
+          pointerEvents: "auto",
+          backgroundColor: tokens.raised,
+          color: tokens.ink,
+          border: `1px solid ${tokens.border}`,
+          fontFamily: isRtl ? tokens.fontArabic : tokens.fontLatin,
+          opacity: morph.opacity,
+          transform: logicalTransform,
+          transformOrigin: isRtl ? "100% 0%" : "0% 0%",
+          ...style,
+        }}
+      >
+        {children}
+      </div>
     </div>
   );
 };

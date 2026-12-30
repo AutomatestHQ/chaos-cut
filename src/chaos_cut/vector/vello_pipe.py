@@ -6,6 +6,7 @@ import os
 import shutil
 import signal
 import subprocess
+import threading
 from pathlib import Path
 from typing import Any
 
@@ -13,6 +14,7 @@ from .typst_compiler import raster_plate
 
 REPO_ROOT = Path(__file__).resolve().parents[3]
 MAX_TOTAL_RAW_BYTES = 256 * 1024 * 1024
+MAX_STDERR_BYTES = 64 * 1024
 
 
 class VelloPipeError(RuntimeError):
@@ -64,28 +66,92 @@ def render_scene_pipe(
     argv = [str(exe), "--scene-stdin", "--format", fmt]
     if checksum:
         argv.append("--checksum")
-    proc = subprocess.run(
+    proc = subprocess.Popen(
         argv,
-        input=payload,
-        capture_output=True,
-        check=False,
+        stdin=subprocess.PIPE,
+        stdout=subprocess.PIPE,
+        stderr=subprocess.PIPE,
+        start_new_session=True,
         shell=False,
-        timeout=timeout,
     )
-    stderr_text = proc.stderr.decode("utf-8", errors="replace")
+    assert proc.stdin is not None and proc.stdout is not None and proc.stderr is not None
+    stdout_chunks: list[bytes] = []
+    stderr_chunks: list[bytes] = []
+    oversize = False
+
+    def _write_stdin() -> None:
+        assert proc.stdin is not None
+        try:
+            proc.stdin.write(payload)
+            proc.stdin.flush()
+        except BrokenPipeError:
+            pass
+        finally:
+            proc.stdin.close()
+
+    def _read_stdout() -> None:
+        nonlocal oversize
+        assert proc.stdout is not None
+        total = 0
+        try:
+            while True:
+                chunk = proc.stdout.read(65536)
+                if not chunk:
+                    break
+                total += len(chunk)
+                if total > MAX_TOTAL_RAW_BYTES:
+                    oversize = True
+                    reap_process_group(proc)
+                    break
+                stdout_chunks.append(chunk)
+        finally:
+            proc.stdout.close()
+
+    def _read_stderr() -> None:
+        assert proc.stderr is not None
+        total = 0
+        try:
+            while True:
+                chunk = proc.stderr.read(4096)
+                if not chunk:
+                    break
+                if total < MAX_STDERR_BYTES:
+                    keep = chunk[: MAX_STDERR_BYTES - total]
+                    stderr_chunks.append(keep)
+                    total += len(keep)
+        finally:
+            proc.stderr.close()
+
+    t_in = threading.Thread(target=_write_stdin, daemon=True)
+    t_out = threading.Thread(target=_read_stdout, daemon=True)
+    t_err = threading.Thread(target=_read_stderr, daemon=True)
+    t_in.start()
+    t_out.start()
+    t_err.start()
+    try:
+        proc.wait(timeout=timeout)
+    except subprocess.TimeoutExpired:
+        reap_process_group(proc)
+        raise
+    finally:
+        t_in.join(timeout=5)
+        t_out.join(timeout=5)
+        t_err.join(timeout=5)
+
+    stderr_text = b"".join(stderr_chunks).decode("utf-8", errors="replace")
+    if oversize:
+        raise VelloPipeError(
+            f"cc-vello-pipe stdout exceeded cap {MAX_TOTAL_RAW_BYTES} bytes",
+            returncode=proc.returncode,
+            stderr=stderr_text,
+        )
     if proc.returncode != 0:
         raise VelloPipeError(
             f"cc-vello-pipe exited with code {proc.returncode}: {stderr_text.strip()}",
             returncode=proc.returncode,
             stderr=stderr_text,
         )
-    if len(proc.stdout) > MAX_TOTAL_RAW_BYTES:
-        raise VelloPipeError(
-            f"cc-vello-pipe stdout {len(proc.stdout)} exceeds cap {MAX_TOTAL_RAW_BYTES}",
-            returncode=0,
-            stderr=stderr_text,
-        )
-    return proc.stdout, stderr_text
+    return b"".join(stdout_chunks), stderr_text
 
 
 def raster_frames(count: int, *, width: int = 1080, height: int = 1920) -> list[bytes]:

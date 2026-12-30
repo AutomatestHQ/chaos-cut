@@ -978,19 +978,13 @@ jobs:
       - name: Check out repository
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
 
-      - name: Ensure Rust toolchain (cargo, rustfmt, clippy)
+      - name: Verify Rust toolchain (cargo, rustfmt, clippy)
         run: |
           set -euo pipefail
           export PATH="$HOME/.cargo/bin:$PATH"
           if ! command -v cargo >/dev/null 2>&1; then
             echo "cargo not found on runner" >&2
             exit 1
-          fi
-          if ! cargo fmt --version >/dev/null 2>&1 && command -v rustup >/dev/null 2>&1; then
-            rustup component add rustfmt
-          fi
-          if ! cargo clippy --version >/dev/null 2>&1 && command -v rustup >/dev/null 2>&1; then
-            rustup component add clippy
           fi
           rustc --version
           cargo --version

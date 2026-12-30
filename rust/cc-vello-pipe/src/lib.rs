@@ -1388,8 +1388,29 @@ mod tests {
         assert!(
             parse_scene_json(br#"{"width": 16, "height": 16, "background": "\uD83D"}"#).is_err()
         );
+        assert!(
+            parse_scene_json(br#"{"width": 16, "height": 16, "background": "\uDC00"}"#).is_err()
+        );
         let huge = vec![b' '; MAX_SCENE_JSON_BYTES + 1];
         assert!(parse_scene_json(&huge).is_err());
+
+        // Enforce JSON array/object/depth parser caps early
+        let big_arr = format!("[{}]", vec!["0"; MAX_JSON_ARRAY_ITEMS + 1].join(","));
+        assert!(JsonParser::new(big_arr.as_bytes()).parse_root().is_err());
+        let big_obj = format!(
+            "{{{}}}",
+            (0..=MAX_JSON_OBJECT_KEYS)
+                .map(|i| format!("\"k{i}\":0"))
+                .collect::<Vec<_>>()
+                .join(",")
+        );
+        assert!(JsonParser::new(big_obj.as_bytes()).parse_root().is_err());
+        let deep = format!(
+            "{}{}",
+            "[".repeat(MAX_JSON_DEPTH + 2),
+            "]".repeat(MAX_JSON_DEPTH + 2)
+        );
+        assert!(JsonParser::new(deep.as_bytes()).parse_root().is_err());
 
         // Valid \u surrogate pair parses cleanly in JSON parser (rejected later by hex validator)
         let parsed = JsonParser::new(br#""\uD83D\uDE00""#)

@@ -594,9 +594,7 @@ def _check_navy_dark_slab(
     _walk(tree, set())
 
 
-_FENCED_CODE_RE = re.compile(r"(?m)^[ \t]*(```+|~~~+)[^\n]*\n.*?\n[ \t]*\1[ \t]*$", re.S)
-_INLINE_CODE_RE = re.compile(r"`[^`\n]+`")
-_HTML_COMMENT_RE = re.compile(r"<!--.*?-->", re.S)
+_FENCE_OPEN_RE = re.compile(r"^[ ]{0,3}(`{3,}|~{3,})([^\n]*)$")
 _HTML_INT_DIM_RE = re.compile(r"^\d+$")
 
 
@@ -684,9 +682,118 @@ class _ZeroClsSvgHtmlParser(HTMLParser):
 
 
 def _strip_markdown_code_and_comments(md: str) -> str:
-    no_fenced = _FENCED_CODE_RE.sub("", md)
-    no_inline = _INLINE_CODE_RE.sub("", no_fenced)
-    return _HTML_COMMENT_RE.sub("", no_inline)
+    """Single-pass scanner stripping CommonMark fenced/inline code and HTML comments without clobbering HTML tags."""
+    out: list[str] = []
+    i = 0
+    n = len(md)
+    at_line_start = True
+    fence_char = ""
+    fence_len = 0
+    in_comment = False
+
+    while i < n:
+        if in_comment:
+            end_idx = md.find("-->", i)
+            if end_idx == -1:
+                break
+            chunk = md[i : end_idx + 3]
+            at_line_start = chunk.endswith("\n")
+            i = end_idx + 3
+            in_comment = False
+            continue
+
+        if fence_char:
+            line_end = md.find("\n", i)
+            if line_end == -1:
+                line = md[i:]
+                next_i = n
+            else:
+                line = md[i:line_end]
+                next_i = line_end + 1
+            stripped = line.rstrip(" \t\r")
+            lead_spaces = len(stripped) - len(stripped.lstrip(" "))
+            rest = stripped[lead_spaces:]
+            if lead_spaces <= 3 and len(rest) >= fence_len and set(rest) == {fence_char}:
+                fence_char = ""
+                fence_len = 0
+            i = next_i
+            at_line_start = True
+            continue
+
+        if at_line_start:
+            line_end = md.find("\n", i)
+            line = md[i:] if line_end == -1 else md[i:line_end]
+            m = _FENCE_OPEN_RE.match(line)
+            if m:
+                marker, info = m.group(1), m.group(2)
+                if not (marker[0] == "`" and "`" in info):
+                    fence_char = marker[0]
+                    fence_len = len(marker)
+                    i = n if line_end == -1 else line_end + 1
+                    at_line_start = True
+                    continue
+
+        ch = md[i]
+        if ch == "<":
+            if md.startswith("<!--", i):
+                in_comment = True
+                i += 4
+                at_line_start = False
+                continue
+            if i + 1 < n and (md[i + 1].isalpha() or md[i + 1] in "/!"):
+                # Copy full HTML tag verbatim (respecting quoted attribute values) so backticks inside attrs never start code spans.
+                j = i + 1
+                quote: str | None = None
+                while j < n:
+                    c2 = md[j]
+                    if quote:
+                        if c2 == quote:
+                            quote = None
+                    elif c2 in ("'", '"'):
+                        quote = c2
+                    elif c2 == ">":
+                        j += 1
+                        break
+                    j += 1
+                out.append(md[i:j])
+                at_line_start = md[i:j].endswith("\n")
+                i = j
+                continue
+
+        if ch == "`":
+            tick_end = i
+            while tick_end < n and md[tick_end] == "`":
+                tick_end += 1
+            tick_len = tick_end - i
+            line_end = md.find("\n", tick_end)
+            search_limit = n if line_end == -1 else line_end
+            close_pos = -1
+            k = tick_end
+            while k < search_limit:
+                if md[k] == "`":
+                    run_end = k
+                    while run_end < search_limit and md[run_end] == "`":
+                        run_end += 1
+                    if run_end - k == tick_len:
+                        close_pos = run_end
+                        break
+                    k = run_end
+                else:
+                    k += 1
+            if close_pos != -1:
+                i = close_pos
+                at_line_start = False
+                continue
+            out.append(md[i:tick_end])
+            i = tick_end
+            at_line_start = False
+            continue
+
+        out.append(ch)
+        at_line_start = ch == "\n"
+        i += 1
+
+    return "".join(out)
 
 
 def _audit_zero_cls_markdown_svgs(root: Path) -> list[str]:

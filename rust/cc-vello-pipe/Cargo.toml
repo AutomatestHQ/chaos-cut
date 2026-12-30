@@ -2,6 +2,7 @@
 name = "cc-vello-pipe"
 version = "0.2.0"
 edition = "2021"
+rust-version = "1.88"
 license = "Apache-2.0"
 description = "Bounded deterministic CPU RGBA frame compositor and pipe for ChaosCut."
 

@@ -847,6 +847,9 @@ console.log(JSON.stringify({{
                 ("quoted_gt_in_alt", '<img alt="a > b" src="logo.svg">\n'),
                 ("picture_source_svg", '<picture><source media="(prefers-color-scheme: dark)" srcset="dark.svg"><img src="light.png"></picture>\n'),
                 ("percent_dims", '<img src="logo.svg" width="100%" height="40">\n'),
+                ("cross_comment_fence_swallow", '<!--\n```\n-->\n<img src="unbounded.svg">\n<!--\n```\n-->\n'),
+                ("backtick_in_html_attr", '<img src="a.svg" alt="`" width="10" height="10"> <img src="unbounded.svg"> <span title="`">\n'),
+                ("empty_fence_before_svg", '```\n```\n<img src="unbounded.svg">\n'),
             ]
             for name, md_text in bad_cases:
                 with self.subTest(case=name):
