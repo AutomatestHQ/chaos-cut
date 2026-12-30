@@ -20,6 +20,7 @@ from __future__ import annotations
 import argparse
 import colorsys
 import hashlib
+from html.parser import HTMLParser
 import json
 import math
 import re
@@ -67,6 +68,7 @@ BANNED_LEGACY_HEX = frozenset(
     }
 )
 _TEMPLATE_SCAN_SPECS = (
+    ("remotion/src", {".ts", ".tsx", ".css", ".json"}),
     ("shared/remotion", {".ts", ".tsx", ".css", ".json"}),
     ("shared/remotion-template", {".ts", ".tsx", ".css", ".json"}),
     ("shared/brand-logos", {".svg", ".json"}),
@@ -592,6 +594,239 @@ def _check_navy_dark_slab(
     _walk(tree, set())
 
 
+_FENCE_OPEN_RE = re.compile(r"^[ ]{0,3}(`{3,}|~{3,})([^\n]*)$")
+_HTML_INT_DIM_RE = re.compile(r"^\d+$")
+
+
+def _positive_svg_dim(raw: str | None) -> bool:
+    s = str(raw or "").strip().lower()
+    if not s or s.endswith("%"):
+        return False
+    if s.endswith("px"):
+        s = s[:-2].strip()
+    try:
+        val = float(s)
+    except ValueError:
+        return False
+    return math.isfinite(val) and val > 0.0
+
+
+def _positive_html_int_dim(raw: str | None) -> bool:
+    s = str(raw or "").strip()
+    return bool(_HTML_INT_DIM_RE.fullmatch(s) and int(s) > 0)
+
+
+def _is_svg_url(raw: str) -> bool:
+    clean = raw.strip().split("#", 1)[0].split("?", 1)[0].rstrip("/").lower()
+    return clean.endswith(".svg")
+
+
+def _srcset_has_svg(srcset: str) -> str | None:
+    for entry in srcset.split(","):
+        parts = entry.strip().split()
+        if parts and _is_svg_url(parts[0]):
+            return parts[0]
+    return None
+
+
+class _ZeroClsSvgHtmlParser(HTMLParser):
+    def __init__(self, rel: str) -> None:
+        super().__init__(convert_charrefs=True)
+        self.rel = rel
+        self.findings: list[str] = []
+        self._picture_stack: list[dict[str, object]] = []
+
+    @staticmethod
+    def _first_wins_attrs(attrs_list: list[tuple[str, str | None]]) -> dict[str, str]:
+        out: dict[str, str] = {}
+        for k, v in attrs_list:
+            kl = k.lower()
+            if kl not in out:
+                out[kl] = "" if v is None else v
+        return out
+
+    def handle_starttag(self, tag: str, attrs_list: list[tuple[str, str | None]]) -> None:
+        t = tag.lower()
+        attrs = self._first_wins_attrs(attrs_list)
+        if t == "picture":
+            self._picture_stack.append({"svg_sources": [], "img_has_dims": False})
+        elif t == "source" and self._picture_stack:
+            svg_src = _srcset_has_svg(attrs.get("srcset", ""))
+            if svg_src:
+                has_dims = _positive_html_int_dim(attrs.get("width")) and _positive_html_int_dim(attrs.get("height"))
+                self._picture_stack[-1]["svg_sources"].append((svg_src, has_dims))  # type: ignore[union-attr]
+        elif t == "img":
+            src = attrs.get("src", "")
+            has_dims = _positive_html_int_dim(attrs.get("width")) and _positive_html_int_dim(attrs.get("height"))
+            if self._picture_stack and has_dims:
+                self._picture_stack[-1]["img_has_dims"] = True
+            if _is_svg_url(src) and not has_dims:
+                self.findings.append(
+                    f"{self.rel}: Zero-CLS violation on SVG <img> ({src!r}) missing explicit positive integer width/height"
+                )
+
+    def handle_startendtag(self, tag: str, attrs_list: list[tuple[str, str | None]]) -> None:
+        self.handle_starttag(tag, attrs_list)
+        if tag.lower() == "picture":
+            self.handle_endtag(tag)
+
+    def handle_endtag(self, tag: str) -> None:
+        if tag.lower() == "picture" and self._picture_stack:
+            ctx = self._picture_stack.pop()
+            img_has_dims = bool(ctx["img_has_dims"])
+            for svg_src, src_has_dims in ctx["svg_sources"]:  # type: ignore[union-attr]
+                if not (src_has_dims or img_has_dims):
+                    self.findings.append(
+                        f"{self.rel}: Zero-CLS violation on <picture> SVG <source> ({svg_src!r}) missing explicit positive integer width/height"
+                    )
+
+
+def _strip_markdown_code_and_comments(md: str) -> str:
+    """Single-pass scanner stripping CommonMark fenced/inline code and HTML comments without clobbering HTML tags."""
+    out: list[str] = []
+    i = 0
+    n = len(md)
+    at_line_start = True
+    fence_char = ""
+    fence_len = 0
+    in_comment = False
+
+    while i < n:
+        if in_comment:
+            end_idx = md.find("-->", i)
+            if end_idx == -1:
+                break
+            chunk = md[i : end_idx + 3]
+            at_line_start = chunk.endswith("\n")
+            i = end_idx + 3
+            in_comment = False
+            continue
+
+        if fence_char:
+            line_end = md.find("\n", i)
+            if line_end == -1:
+                line = md[i:]
+                next_i = n
+            else:
+                line = md[i:line_end]
+                next_i = line_end + 1
+            stripped = line.rstrip(" \t\r")
+            lead_spaces = len(stripped) - len(stripped.lstrip(" "))
+            rest = stripped[lead_spaces:]
+            if lead_spaces <= 3 and len(rest) >= fence_len and set(rest) == {fence_char}:
+                fence_char = ""
+                fence_len = 0
+            i = next_i
+            at_line_start = True
+            continue
+
+        if at_line_start:
+            line_end = md.find("\n", i)
+            line = md[i:] if line_end == -1 else md[i:line_end]
+            m = _FENCE_OPEN_RE.match(line)
+            if m:
+                marker, info = m.group(1), m.group(2)
+                if not (marker[0] == "`" and "`" in info):
+                    fence_char = marker[0]
+                    fence_len = len(marker)
+                    i = n if line_end == -1 else line_end + 1
+                    at_line_start = True
+                    continue
+
+        ch = md[i]
+        if ch == "<":
+            if md.startswith("<!--", i):
+                in_comment = True
+                i += 4
+                at_line_start = False
+                continue
+            if i + 1 < n and (md[i + 1].isalpha() or md[i + 1] in "/!"):
+                # Copy full HTML tag verbatim (respecting quoted attribute values) so backticks inside attrs never start code spans.
+                j = i + 1
+                quote: str | None = None
+                while j < n:
+                    c2 = md[j]
+                    if quote:
+                        if c2 == quote:
+                            quote = None
+                    elif c2 in ("'", '"'):
+                        quote = c2
+                    elif c2 == ">":
+                        j += 1
+                        break
+                    j += 1
+                out.append(md[i:j])
+                at_line_start = md[i:j].endswith("\n")
+                i = j
+                continue
+
+        if ch == "`":
+            tick_end = i
+            while tick_end < n and md[tick_end] == "`":
+                tick_end += 1
+            tick_len = tick_end - i
+            line_end = md.find("\n", tick_end)
+            search_limit = n if line_end == -1 else line_end
+            close_pos = -1
+            k = tick_end
+            while k < search_limit:
+                if md[k] == "`":
+                    run_end = k
+                    while run_end < search_limit and md[run_end] == "`":
+                        run_end += 1
+                    if run_end - k == tick_len:
+                        close_pos = run_end
+                        break
+                    k = run_end
+                else:
+                    k += 1
+            if close_pos != -1:
+                i = close_pos
+                at_line_start = False
+                continue
+            out.append(md[i:tick_end])
+            i = tick_end
+            at_line_start = False
+            continue
+
+        out.append(ch)
+        at_line_start = ch == "\n"
+        i += 1
+
+    return "".join(out)
+
+
+def _audit_zero_cls_markdown_svgs(root: Path) -> list[str]:
+    """Enforce Zero-CLS explicit positive integer width/height on SVG <img> and <picture><source> embeds in README.md and docs/**/*.md."""
+    findings: list[str] = []
+    md_files: list[Path] = []
+    readme = root / "README.md"
+    if readme.is_file() and not readme.is_symlink():
+        md_files.append(readme)
+    docs_dir = root / "docs"
+    if docs_dir.is_dir() and not docs_dir.is_symlink():
+        for p in sorted(docs_dir.rglob("*.md")):
+            if not p.is_symlink() and p.is_file():
+                md_files.append(p)
+    for md in md_files:
+        rel = md.relative_to(root).as_posix()
+        try:
+            txt = md.read_text(encoding="utf-8")
+        except UnicodeDecodeError as exc:
+            findings.append(f"{rel}: invalid UTF-8: {exc}")
+            continue
+        except OSError as exc:
+            findings.append(f"{rel}: failed to read file: {exc}")
+            continue
+        parser = _ZeroClsSvgHtmlParser(rel)
+        parser.feed(_strip_markdown_code_and_comments(txt))
+        parser.close()
+        while parser._picture_stack:
+            parser.handle_endtag("picture")
+        findings.extend(parser.findings)
+    return findings
+
+
 def _audit_svg_tree(
     svg: Path,
     root: Path,
@@ -600,6 +835,7 @@ def _audit_svg_tree(
     expected_product: str | None = None,
     require_white_tile: bool = True,
     require_dual_region_lockup: bool = False,
+    require_zero_cls_dims: bool = False,
 ) -> list[str]:
     rel = svg.relative_to(root).as_posix()
     findings: list[str] = []
@@ -621,6 +857,9 @@ def _audit_svg_tree(
         findings.append(f'{rel}: root <svg> expected data-product="{expected_product}"')
     if not (tree.attrib.get("viewBox") or "").strip():
         findings.append(f"{rel}: root <svg> missing viewBox")
+    if require_zero_cls_dims:
+        if not (_positive_svg_dim(tree.attrib.get("width")) and _positive_svg_dim(tree.attrib.get("height"))):
+            findings.append(f"{rel}: root <svg> missing explicit positive Zero-CLS width/height attributes")
 
     color_chunks: list[str] = []
     has_white_tile = False
@@ -775,6 +1014,7 @@ def audit_caliber_brand(root: Path = ROOT, *, require_caliber_duo: bool | None =
                 expected_product="chaos-cut",
                 require_white_tile=True,
                 require_dual_region_lockup="lockup" in svg.stem,
+                require_zero_cls_dims=True,
             )
         )
 
@@ -1060,6 +1300,9 @@ def audit_caliber_brand(root: Path = ROOT, *, require_caliber_duo: bool | None =
         check_duo = require_caliber_duo
     if check_duo:
         findings.extend(_audit_caliber_duo_assets(root))
+
+    # 8. Zero-CLS explicit dimensions on README/docs SVG <img> embeds
+    findings.extend(_audit_zero_cls_markdown_svgs(root))
 
     return findings
 
@@ -1537,6 +1780,7 @@ def _audit_caliber_duo_assets(root: Path) -> list[str]:
                 expected_product=None,
                 require_white_tile=True,
                 require_dual_region_lockup=False,
+                require_zero_cls_dims=True,
             )
             findings.extend(svg_findings)
             if any(f.startswith(f"{rel_p}: failed to read file:") for f in svg_findings):

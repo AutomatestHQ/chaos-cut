@@ -9,6 +9,46 @@
 
 export const CALIBER_GEOMETRY = "caliber-v1" as const;
 export const CALIBER_DESIGN_SYSTEM = "caliber-v2.1" as const;
+export const CALIBER_REDUCED_MOTION_MS = 0 as const;
+export const CALIBER_NEUTRAL_BRAND_NAME = "Example Studio" as const;
+
+const BANNED_LEGACY_RGB24 = [
+  0x06080d, 0x10141c, 0x161c28, 0xf2f7ff, 0xff3b4d, 0x2f7dff, 0x61d4ff, 0x1b5fd6,
+  0x0a6fbf, 0x0060a8, 0x006ec0, 0x0162ab, 0x00e5ff, 0x474747, 0x484848, 0x083344,
+  0x06b6d4, 0x0b1220, 0x07111f, 0x102a31, 0x00263f, 0xaf0505, 0xffb547, 0xffc46b,
+  0x7fd8c4, 0x4cc2ff, 0x8cc8ff, 0x7cc4fa, 0xf5fdff, 0xdff5f4, 0x0ea5e9, 0x14b8a6,
+] as const;
+
+const SHAFT_SAPPHIRE_RGB24 = 0x005596;
+
+export const CALIBER_BANNED_LEGACY_HEXES: readonly string[] = Object.freeze(
+  BANNED_LEGACY_RGB24.map((rgb) => `#${rgb.toString(16).toUpperCase().padStart(6, "0")}`),
+);
+
+export const CALIBER_SHAFT_SAPPHIRE_HEX = `#${SHAFT_SAPPHIRE_RGB24.toString(16).toUpperCase().padStart(6, "0")}`;
+
+const BANNED_LEGACY_HEX_SET = new Set<string>(CALIBER_BANNED_LEGACY_HEXES);
+const HEX6_RE = /^#[0-9A-Fa-f]{6}$/;
+
+export type CaliberThemeScheme = "dark" | "light";
+
+export interface CaliberOverlayBrandTokens {
+  readonly brandName: string;
+  readonly scheme: CaliberThemeScheme;
+  readonly canvas: string;
+  readonly raised: string;
+  readonly ink: string;
+  readonly mutedInk: string;
+  readonly border: string;
+  readonly accent: string;
+  readonly accentSoft: string;
+  readonly emeraldRing: string;
+  readonly emeraldText: string;
+  readonly fontLatin: string;
+  readonly fontArabic: string;
+  readonly fontMono: string;
+  readonly reduced_motion_ms: 0;
+}
 
 export const CALIBER_V21_SURFACES = {
   light: {
@@ -42,6 +82,239 @@ export const CALIBER_V21_SURFACES = {
     titaniumUpper: "#526378",
   },
 } as const;
+
+export const CALIBER_NEUTRAL_BRAND_TOKENS: Readonly<Record<CaliberThemeScheme, CaliberOverlayBrandTokens>> = {
+  dark: {
+    brandName: CALIBER_NEUTRAL_BRAND_NAME,
+    scheme: "dark",
+    canvas: CALIBER_V21_SURFACES.dark.canvas,
+    raised: CALIBER_V21_SURFACES.dark.raised,
+    ink: CALIBER_V21_SURFACES.dark.ink,
+    mutedInk: CALIBER_V21_SURFACES.dark.mutedInk,
+    border: CALIBER_V21_SURFACES.dark.border,
+    accent: CALIBER_V21_SURFACES.dark.accent,
+    accentSoft: CALIBER_V21_SURFACES.dark.accentSoft,
+    emeraldRing: CALIBER_V21_SURFACES.dark.emeraldRing,
+    emeraldText: CALIBER_V21_SURFACES.dark.emeraldText,
+    fontLatin: "'IBM Plex Sans', sans-serif",
+    fontArabic: "'IBM Plex Sans Arabic', 'IBM Plex Sans', sans-serif",
+    fontMono: "'IBM Plex Mono', monospace",
+    reduced_motion_ms: CALIBER_REDUCED_MOTION_MS,
+  },
+  light: {
+    brandName: CALIBER_NEUTRAL_BRAND_NAME,
+    scheme: "light",
+    canvas: CALIBER_V21_SURFACES.light.canvas,
+    raised: CALIBER_V21_SURFACES.light.raised,
+    ink: CALIBER_V21_SURFACES.light.ink,
+    mutedInk: CALIBER_V21_SURFACES.light.mutedInk,
+    border: CALIBER_V21_SURFACES.light.border,
+    accent: CALIBER_V21_SURFACES.light.accent,
+    accentSoft: CALIBER_V21_SURFACES.light.accentSoft,
+    emeraldRing: CALIBER_V21_SURFACES.light.emeraldRing,
+    emeraldText: CALIBER_V21_SURFACES.light.emeraldText,
+    fontLatin: "'IBM Plex Sans', sans-serif",
+    fontArabic: "'IBM Plex Sans Arabic', 'IBM Plex Sans', sans-serif",
+    fontMono: "'IBM Plex Mono', monospace",
+    reduced_motion_ms: CALIBER_REDUCED_MOTION_MS,
+  },
+} as const;
+
+function validateBrandHex(value: string, label: string, allowShaftSapphire: boolean): string {
+  const trimmed = String(value).trim();
+  if (!HEX6_RE.test(trimmed)) {
+    throw new RangeError(`${label} must be a 6-digit hex color (#RRGGBB), got ${value}`);
+  }
+  const upper = trimmed.toUpperCase();
+  if (BANNED_LEGACY_HEX_SET.has(upper)) {
+    throw new RangeError(`${label} uses banned Caliber legacy hex ${upper}`);
+  }
+  if (!allowShaftSapphire && upper === CALIBER_SHAFT_SAPPHIRE_HEX) {
+    throw new RangeError(`${label} uses Krypton Sapphire (${upper}), which is reserved for SHAFT overlays`);
+  }
+  return upper;
+}
+
+/**
+ * Resolve neutral Caliber v2.1 overlay brand tokens (Obsidian-First dark default or Calm Canvas light).
+ * Validates every supplied color token against the 32-hex legacy blocklist and Chaos* Sapphire partition,
+ * and enforces reduced_motion_ms === 0.
+ */
+export function resolveOverlayBrandTokens(
+  scheme: CaliberThemeScheme = "dark",
+  overrides: Partial<CaliberOverlayBrandTokens> = {},
+  options: { readonly allowShaftSapphire?: boolean } = {},
+): CaliberOverlayBrandTokens {
+  const baseScheme = overrides.scheme ?? scheme;
+  if (baseScheme !== "dark" && baseScheme !== "light") {
+    throw new RangeError(`Unsupported theme scheme: ${String(baseScheme)}`);
+  }
+  if (overrides.reduced_motion_ms !== undefined && overrides.reduced_motion_ms !== 0) {
+    throw new RangeError(`reduced_motion_ms must be 0, got ${String(overrides.reduced_motion_ms)}`);
+  }
+  const base = CALIBER_NEUTRAL_BRAND_TOKENS[baseScheme];
+  const brandName = (overrides.brandName ?? base.brandName).trim();
+  if (!brandName) {
+    throw new RangeError("brandName must be a non-empty string");
+  }
+  const allowSapphire = Boolean(options.allowShaftSapphire);
+  return {
+    brandName,
+    scheme: baseScheme,
+    canvas: validateBrandHex(overrides.canvas ?? base.canvas, "canvas", allowSapphire),
+    raised: validateBrandHex(overrides.raised ?? base.raised, "raised", allowSapphire),
+    ink: validateBrandHex(overrides.ink ?? base.ink, "ink", allowSapphire),
+    mutedInk: validateBrandHex(overrides.mutedInk ?? base.mutedInk, "mutedInk", allowSapphire),
+    border: validateBrandHex(overrides.border ?? base.border, "border", allowSapphire),
+    accent: validateBrandHex(overrides.accent ?? base.accent, "accent", allowSapphire),
+    accentSoft: validateBrandHex(overrides.accentSoft ?? base.accentSoft, "accentSoft", allowSapphire),
+    emeraldRing: validateBrandHex(overrides.emeraldRing ?? base.emeraldRing, "emeraldRing", allowSapphire),
+    emeraldText: validateBrandHex(overrides.emeraldText ?? base.emeraldText, "emeraldText", allowSapphire),
+    fontLatin: overrides.fontLatin ?? base.fontLatin,
+    fontArabic: overrides.fontArabic ?? base.fontArabic,
+    fontMono: overrides.fontMono ?? base.fontMono,
+    reduced_motion_ms: 0,
+  };
+}
+
+export type CaliberVideoLayout = "1080x1920" | "1920x1080";
+
+/**
+ * Safe-zone margins synchronized with shared/house-standards.json
+ * (safe_zones_1080x1920, framing.screen_center_1080x1920, safe_zones_1920x1080).
+ */
+export const CALIBER_SAFE_ZONE_MARGINS = {
+  "1080x1920": {
+    width: 1080,
+    height: 1920,
+    top: 180,
+    bottom: 420,
+    left: 0,
+    right: 144,
+    stageXBounds: [144, 936] as readonly [number, number],
+    stageWidth: 792,
+    bodyYBounds: [339, 1581] as readonly [number, number],
+  },
+  "1920x1080": {
+    width: 1920,
+    height: 1080,
+    top: 48,
+    bottom: 48,
+    left: 64,
+    right: 64,
+    youtubeHostedBottomMin: 96,
+  },
+} as const;
+
+export interface ZeroClsDimensions {
+  readonly width: number;
+  readonly height: number;
+}
+
+export function assertZeroClsDimensions(width: number, height: number): ZeroClsDimensions {
+  const w = assertFiniteNumber(width, "width");
+  const h = assertFiniteNumber(height, "height");
+  if (w <= 0 || h <= 0) {
+    throw new RangeError(`Zero-CLS dimensions must be > 0, got ${w}x${h}`);
+  }
+  return { width: w, height: h };
+}
+
+export interface RtlCaptionBoundingBox {
+  readonly layout: CaliberVideoLayout;
+  readonly x: number;
+  readonly y: number;
+  readonly width: number;
+  readonly height: number;
+  readonly safeLeft: number;
+  readonly safeRight: number;
+  readonly safeTop: number;
+  readonly safeBottom: number;
+  readonly zeroCls: true;
+}
+
+/**
+ * Computes an explicit Zero-CLS caption bounding box strictly inside the
+ * 1080x1920 or 1920x1080 safe-zone margins for mixed Arabic/English RTL/LTR layouts.
+ */
+export function computeRtlCaptionBoundingBox(
+  layout: CaliberVideoLayout,
+  opts: {
+    heightPx?: number;
+    maxWidthPx?: number;
+    youtubeHosted?: boolean;
+  } = {},
+): RtlCaptionBoundingBox {
+  const heightPx = Math.round(assertFiniteNumber(opts.heightPx ?? (layout === "1080x1920" ? 160 : 152), "heightPx"));
+  if (heightPx <= 0) {
+    throw new RangeError("heightPx must be > 0");
+  }
+  if (layout === "1080x1920") {
+    const z = CALIBER_SAFE_ZONE_MARGINS["1080x1920"];
+    const safeLeft = z.stageXBounds[0];
+    const safeRight = z.stageXBounds[1];
+    const safeTop = z.top;
+    const safeBottom = z.height - z.bottom;
+    const maxAllowedW = safeRight - safeLeft;
+    const maxAllowedH = safeBottom - safeTop;
+    if (heightPx > maxAllowedH) {
+      throw new RangeError(`heightPx ${heightPx} exceeds portrait safe-zone height ${maxAllowedH}`);
+    }
+    const width =
+      opts.maxWidthPx !== undefined
+        ? Math.min(maxAllowedW, Math.round(assertFiniteNumber(opts.maxWidthPx, "maxWidthPx")))
+        : maxAllowedW;
+    if (width <= 0) {
+      throw new RangeError("maxWidthPx must be > 0");
+    }
+    const x = Math.round(safeLeft + (maxAllowedW - width) / 2);
+    const y = safeBottom - heightPx;
+    return {
+      layout,
+      x,
+      y,
+      width,
+      height: heightPx,
+      safeLeft,
+      safeRight,
+      safeTop,
+      safeBottom,
+      zeroCls: true,
+    };
+  }
+  const z = CALIBER_SAFE_ZONE_MARGINS["1920x1080"];
+  const safeLeft = z.left;
+  const safeRight = z.width - z.right;
+  const safeTop = z.top;
+  const bottomInset = opts.youtubeHosted === false ? z.bottom : Math.max(z.bottom, z.youtubeHostedBottomMin);
+  const safeBottom = z.height - bottomInset;
+  const maxAllowedW = safeRight - safeLeft;
+  const maxAllowedH = safeBottom - safeTop;
+  if (heightPx > maxAllowedH) {
+    throw new RangeError(`heightPx ${heightPx} exceeds landscape safe-zone height ${maxAllowedH}`);
+  }
+  const width =
+    opts.maxWidthPx !== undefined
+      ? Math.min(maxAllowedW, Math.round(assertFiniteNumber(opts.maxWidthPx, "maxWidthPx")))
+      : maxAllowedW;
+  if (width <= 0) {
+    throw new RangeError("maxWidthPx must be > 0");
+  }
+  const x = Math.round(safeLeft + (maxAllowedW - width) / 2);
+  const y = safeBottom - heightPx;
+  return {
+    layout,
+    x,
+    y,
+    width,
+    height: heightPx,
+    safeLeft,
+    safeRight,
+    safeTop,
+    safeBottom,
+    zeroCls: true,
+  };
+}
 
 export const REQUIRED_8_STATES = [
   "default",

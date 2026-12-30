@@ -628,5 +628,382 @@ class TestEpic129LoudnormMasterE2E(unittest.TestCase):
             self.assertLessEqual(measured_tp, target_tp)
 
 
+class TestEpic147NeutralMotionKitAndZeroClsE2E(unittest.TestCase):
+    def test_zero_brand_coupling_and_caliber_ast_hygiene_in_remotion_src(self) -> None:
+        remotion_src = REPO_ROOT / "remotion" / "src"
+        ts_files = sorted(
+            p for p in remotion_src.rglob("*") if p.is_file() and p.suffix in {".ts", ".tsx"}
+        )
+        self.assertGreaterEqual(len(ts_files), 4)
+        private_brand_re = re.compile(r"\b(?:automatest|one\s+more\s+game|omg|qissat)\b", re.IGNORECASE)
+        for path in ts_files:
+            src = path.read_text(encoding="utf-8")
+            self.assertIsNone(private_brand_re.search(src), f"Private brand string leaked in {path}")
+            self.assertIsNone(SCALE_ZERO_RE.search(src), f"scale(0) found in {path}")
+            self.assertIsNone(BARE_100VH_RE.search(src), f"bare 100vh found in {path}")
+            self.assertNotIn("\u2014", src, f"U+2014 em-dash found in {path}")
+            found_hexes = {h.upper() for h in re.findall(r"#[0-9A-Fa-f]{6}\b", src)}
+            banned_hits = sorted(found_hexes & set(check_caliber_brand.BANNED_LEGACY_HEX))
+            self.assertEqual(banned_hits, [], f"banned legacy hexes in {path}: {banned_hits}")
+            fx = astryx_gate.audit_remotion_react_effects(src)
+            self.assertTrue(fx["ok"], f"{path}: {fx}")
+            self.assertEqual(fx["violations"], [], f"{path}: {fx}")
+            rtl_issues = astryx_gate.audit_rtl_logical_props_and_arabic_spans(src)
+            self.assertEqual(rtl_issues, [], f"{path}: {rtl_issues}")
+
+        kit_src = (remotion_src / "caliber" / "CaliberV21MotionKit.tsx").read_text(encoding="utf-8")
+        index_src = (remotion_src / "index.ts").read_text(encoding="utf-8")
+        for symbol in ("ConfirmPulse", "SharedElementMorph", "OpticalIconSwap", "CaliberZeroClsCaption"):
+            self.assertIn(f"export const {symbol}", kit_src)
+            self.assertIn(symbol, index_src)
+        self.assertIn("reduced_motion_ms: 0", (remotion_src / "caliber" / "CaliberV21MotionPrimitives.ts").read_text(encoding="utf-8"))
+
+    @unittest.skipUnless(HAS_NODE, "node runtime required")
+    def test_named_primitives_overlay_tokens_reduced_motion_and_still_frames(self) -> None:
+        primitives_uri = (REPO_ROOT / "remotion" / "src" / "caliber" / "CaliberV21MotionPrimitives.ts").as_uri()
+        sz_9x16 = house_standards.get("safe_zones_1080x1920")
+        sz_16x9 = house_standards.get("safe_zones_1920x1080")
+        sc_9x16 = house_standards.get("framing.screen_center_1080x1920")
+        script = f"""
+import assert from "node:assert/strict";
+import {{
+  CALIBER_REDUCED_MOTION_MS,
+  CALIBER_NEUTRAL_BRAND_NAME,
+  CALIBER_BANNED_LEGACY_HEXES,
+  CALIBER_SHAFT_SAPPHIRE_HEX,
+  CALIBER_SAFE_ZONE_MARGINS,
+  resolveOverlayBrandTokens,
+  assertZeroClsDimensions,
+  computeRtlCaptionBoundingBox,
+  evaluateConfirmPulse,
+  evaluateSharedElementMorph,
+  evaluateOpticalIconSwap,
+  wrapMixedScriptBdi,
+}} from {json.dumps(primitives_uri)};
+
+assert.equal(CALIBER_REDUCED_MOTION_MS, 0);
+assert.equal(CALIBER_NEUTRAL_BRAND_NAME, "Example Studio");
+assert.equal(CALIBER_BANNED_LEGACY_HEXES.length, 32);
+
+// Default Obsidian-First dark & Calm Canvas light tokens stay strictly neutral.
+const darkTok = resolveOverlayBrandTokens("dark");
+assert.equal(darkTok.brandName, "Example Studio");
+assert.equal(darkTok.canvas, "#0F172A");
+assert.equal(darkTok.border, "#64748B");
+assert.equal(darkTok.reduced_motion_ms, 0);
+assert.match(darkTok.fontLatin, /IBM Plex Sans/);
+assert.match(darkTok.fontArabic, /IBM Plex Sans Arabic/);
+assert.match(darkTok.fontMono, /IBM Plex Mono/);
+
+const lightTok = resolveOverlayBrandTokens("light");
+assert.equal(lightTok.canvas, "#FFFFFF");
+assert.equal(lightTok.border, "#CBD5E1");
+assert.equal(lightTok.reduced_motion_ms, 0);
+
+// Custom overlay tokens apply cleanly while rejecting legacy hexes & Chaos* Sapphire partition.
+const customTok = resolveOverlayBrandTokens("dark", {{ brandName: "Overlay Partner", accent: "#C4162A" }});
+assert.equal(customTok.brandName, "Overlay Partner");
+assert.equal(customTok.accent, "#C4162A");
+for (const banned of CALIBER_BANNED_LEGACY_HEXES) {{
+  assert.throws(() => resolveOverlayBrandTokens("dark", {{ accent: banned }}), RangeError);
+}}
+assert.throws(() => resolveOverlayBrandTokens("dark", {{ accent: CALIBER_SHAFT_SAPPHIRE_HEX }}), RangeError);
+assert.equal(
+  resolveOverlayBrandTokens("light", {{ accent: CALIBER_SHAFT_SAPPHIRE_HEX }}, {{ allowShaftSapphire: true }}).accent,
+  CALIBER_SHAFT_SAPPHIRE_HEX,
+);
+assert.throws(() => assertZeroClsDimensions(0, 100), RangeError);
+assert.throws(() => assertZeroClsDimensions(100, -4), RangeError);
+
+// Spring curves & reduced-motion static fallback across 30fps and 60fps.
+const pulseMid30 = evaluateConfirmPulse(4, 30, {{ startFrame: 0, durationMs: 240 }});
+const pulseRm30 = evaluateConfirmPulse(4, 30, {{ startFrame: 0, durationMs: 240, reducedMotion: true }});
+assert.ok(pulseMid30.scale > 1.0 && pulseMid30.scale <= 1.04);
+assert.equal(pulseRm30.scale, 1);
+
+const morphMid60 = evaluateSharedElementMorph(
+  6, 60,
+  {{ x: 144, y: 360, scaleX: 0.92, scaleY: 0.92 }},
+  {{ x: 220, y: 420, scaleX: 1.0, scaleY: 1.0 }},
+  {{ startFrame: 0, durationMs: 320 }},
+);
+const morphRm60 = evaluateSharedElementMorph(
+  6, 60,
+  {{ x: 144, y: 360, scaleX: 0.92, scaleY: 0.92 }},
+  {{ x: 220, y: 420, scaleX: 1.0, scaleY: 1.0 }},
+  {{ startFrame: 0, durationMs: 320, reducedMotion: true }},
+);
+assert.ok(morphMid60.x > 144 && morphMid60.x < 220);
+assert.equal(morphRm60.x, 220);
+assert.equal(morphRm60.y, 420);
+
+const swapMid = evaluateOpticalIconSwap(3, 30, {{ startFrame: 0, durationMs: 180 }});
+const swapRm = evaluateOpticalIconSwap(3, 30, {{ startFrame: 0, durationMs: 180, reducedMotion: true }});
+assert.ok(swapMid.incomingOpacity > 0 && swapMid.incomingOpacity < 1);
+assert.equal(swapRm.outgoingOpacity, 0);
+assert.equal(swapRm.incomingOpacity, 1);
+
+// Safe-zone parity with shared/house-standards.json for 1080x1920 and 1920x1080.
+const exp9 = {json.dumps(sz_9x16)};
+const exp16 = {json.dumps(sz_16x9)};
+const expSc = {json.dumps(sc_9x16)};
+assert.equal(CALIBER_SAFE_ZONE_MARGINS["1080x1920"].top, exp9.top);
+assert.equal(CALIBER_SAFE_ZONE_MARGINS["1080x1920"].bottom, exp9.bottom);
+assert.equal(CALIBER_SAFE_ZONE_MARGINS["1080x1920"].right, exp9.right);
+assert.deepEqual([...CALIBER_SAFE_ZONE_MARGINS["1080x1920"].stageXBounds], expSc.stage_x_bounds_px);
+assert.equal(CALIBER_SAFE_ZONE_MARGINS["1920x1080"].left, exp16.left);
+assert.equal(CALIBER_SAFE_ZONE_MARGINS["1920x1080"].right, exp16.right);
+assert.equal(CALIBER_SAFE_ZONE_MARGINS["1920x1080"].youtubeHostedBottomMin, exp16.youtube_hosted_bottom_min);
+
+const box9 = computeRtlCaptionBoundingBox("1080x1920", {{ heightPx: 160 }});
+assert.ok(box9.x >= box9.safeLeft && box9.x + box9.width <= box9.safeRight);
+assert.ok(box9.y >= box9.safeTop && box9.y + box9.height <= box9.safeBottom);
+assert.equal(box9.zeroCls, true);
+
+const box16 = computeRtlCaptionBoundingBox("1920x1080", {{ heightPx: 128, youtubeHosted: true }});
+assert.ok(box16.x >= box16.safeLeft && box16.x + box16.width <= box16.safeRight);
+assert.ok(box16.y >= box16.safeTop && box16.y + box16.height <= box16.safeBottom);
+assert.equal(box16.safeBottom, 1080 - exp16.youtube_hosted_bottom_min);
+
+const bdiText = wrapMixedScriptBdi("عرض Caliber v2.1 مع 60fps بدون اهتزاز");
+assert.equal(bdiText, 'عرض <bdi dir="ltr">Caliber v2.1</bdi> مع <bdi dir="ltr">60fps</bdi> بدون اهتزاز');
+
+console.log(JSON.stringify({{
+  darkTok,
+  lightTok,
+  pulseMid30,
+  pulseRm30,
+  morphMid60,
+  morphRm60,
+  box9,
+  box16,
+}}));
+"""
+        proc = subprocess.run(
+            ["node", "--input-type=module", "-e", script],
+            cwd=REPO_ROOT,
+            capture_output=True,
+            text=True,
+            check=False,
+            timeout=30,
+        )
+        self.assertEqual(proc.returncode, 0, proc.stderr or proc.stdout)
+        state = json.loads(proc.stdout.strip().splitlines()[-1])
+
+        if HAS_PIL and HAS_NUMPY:
+            import numpy as np
+            from PIL import Image, ImageDraw
+
+            def _hex_rgb(h: str) -> tuple[int, int, int]:
+                return (int(h[1:3], 16), int(h[3:5], 16), int(h[5:7], 16))
+
+            with tempfile.TemporaryDirectory() as td:
+                root = Path(td)
+                for layout_name, size, box, tok in (
+                    ("9x16_dark", (1080, 1920), state["box9"], state["darkTok"]),
+                    ("16x9_light", (1920, 1080), state["box16"], state["lightTok"]),
+                ):
+                    w, h = size
+                    bg = _hex_rgb(tok["canvas"])
+                    raised = _hex_rgb(tok["raised"])
+                    border = _hex_rgb(tok["border"])
+                    accent = _hex_rgb(tok["accent"])
+
+                    def _render_still(path: Path, morph: dict, pulse: dict) -> np.ndarray:
+                        img = Image.new("RGB", (w, h), bg)
+                        draw = ImageDraw.Draw(img)
+                        mx = int(round(morph["x"]))
+                        my = int(round(morph["y"]))
+                        mw = int(round(220 * morph["scaleX"]))
+                        mh = int(round(96 * morph["scaleY"]))
+                        draw.rectangle((mx, my, mx + mw, my + mh), fill=raised, outline=border, width=2)
+                        bw = int(round(88 * pulse["scale"]))
+                        bh = int(round(40 * pulse["scale"]))
+                        draw.rectangle((mx + 16, my + 16, mx + 16 + bw, my + 16 + bh), fill=accent)
+                        cx0, cy0 = box["x"], box["y"]
+                        cx1, cy1 = cx0 + box["width"] - 1, cy0 + box["height"] - 1
+                        draw.rectangle((cx0, cy0, cx1, cy1), fill=raised, outline=border, width=2)
+                        img.save(path, format="PNG")
+                        return np.asarray(img)
+
+                    anim_arr = _render_still(root / f"{layout_name}_anim.png", state["morphMid60"], state["pulseMid30"])
+                    rm_arr = _render_still(root / f"{layout_name}_rm.png", state["morphRm60"], state["pulseRm30"])
+                    self.assertEqual(anim_arr.shape, (h, w, 3))
+                    self.assertEqual(rm_arr.shape, (h, w, 3))
+                    self.assertGreater(int(np.count_nonzero(anim_arr != rm_arr)), 100)
+                    self.assertTrue(np.all(anim_arr[box["safeBottom"] :, :, :] == bg))
+                    self.assertTrue(np.all(anim_arr[:, box["safeRight"] :, :] == bg))
+
+    def test_zero_cls_dual_theme_svg_dimensions_gate(self) -> None:
+        self.assertEqual(check_caliber_brand.audit_caliber_brand(REPO_ROOT), [])
+
+        with tempfile.TemporaryDirectory() as td:
+            root = Path(td)
+            # Bypass regressions: unquoted self-closing, duplicate attrs (first-wins), quoted '>', <picture><source>, non-int dims
+            bad_cases = [
+                ("missing_dims", '<img src="assets/brand/chaos-cut-lockup-light.svg#gh-light-mode-only" alt="Chaos Cut">\n'),
+                ("self_closing_unquoted", '<img src=logo.svg/>\n'),
+                ("duplicate_first_wins", '<img src="logo.svg" width="0" width="100" height="40">\n'),
+                ("quoted_gt_in_alt", '<img alt="a > b" src="logo.svg">\n'),
+                ("picture_source_svg", '<picture><source media="(prefers-color-scheme: dark)" srcset="dark.svg"><img src="light.png"></picture>\n'),
+                ("percent_dims", '<img src="logo.svg" width="100%" height="40">\n'),
+                ("cross_comment_fence_swallow", '<!--\n```\n-->\n<img src="unbounded.svg">\n<!--\n```\n-->\n'),
+                ("backtick_in_html_attr", '<img src="a.svg" alt="`" width="10" height="10"> <img src="unbounded.svg"> <span title="`">\n'),
+                ("empty_fence_before_svg", '```\n```\n<img src="unbounded.svg">\n'),
+            ]
+            for name, md_text in bad_cases:
+                with self.subTest(case=name):
+                    (root / "README.md").write_text(md_text, encoding="utf-8")
+                    md_findings = check_caliber_brand._audit_zero_cls_markdown_svgs(root)
+                    self.assertTrue(any("Zero-CLS violation" in f for f in md_findings), f"{name}: {md_findings}")
+
+            # Valid embeds + fenced code / HTML comments must NOT false-positive.
+            (root / "README.md").write_text(
+                '```html\n<img src="example-in-code-block.svg">\n```\n'
+                '<!-- <img src="commented.svg"> -->\n'
+                '<img src="assets/brand/chaos-cut-lockup-light.svg#gh-light-mode-only" alt="a > b" width="263" height="72"/>\n'
+                '<picture><source srcset="dark.svg"><img src="light.png" width="263" height="72"></picture>\n',
+                encoding="utf-8",
+            )
+            self.assertEqual(check_caliber_brand._audit_zero_cls_markdown_svgs(root), [])
+
+            svg_no_dims = root / "bad.svg"
+            svg_no_dims.write_text(
+                '<svg viewBox="0 0 100 100" data-geometry="caliber-v1" data-product="chaos-cut">'
+                '<rect width="100" height="100" fill="#FFFFFF"/></svg>',
+                encoding="utf-8",
+            )
+            svg_findings = check_caliber_brand._audit_svg_tree(
+                svg_no_dims,
+                root,
+                is_shaft=False,
+                expected_product="chaos-cut",
+                require_white_tile=True,
+                require_zero_cls_dims=True,
+            )
+            self.assertTrue(any("Zero-CLS width/height" in f for f in svg_findings), svg_findings)
+
+    @unittest.skipUnless(HAS_NODE, "node runtime required")
+    def test_real_react_ssr_render_of_motion_kit_and_root_components(self) -> None:
+        node_dir_raw = os.environ.get("REMOTION_NODE_DIR", "").strip()
+        node_modules = Path(node_dir_raw) / "node_modules" if node_dir_raw else None
+        if not (node_modules and (node_modules / "esbuild").exists() and (node_modules / "react-dom").exists()):
+            if os.environ.get("REQUIRE_REMOTION_SSR") == "1":
+                self.fail(f"REQUIRE_REMOTION_SSR=1 but REMOTION_NODE_DIR={node_dir_raw!r} lacks esbuild/react-dom")
+            self.skipTest("Set REMOTION_NODE_DIR to a Remotion node_modules workspace to run real React SSR E2E")
+
+        with tempfile.TemporaryDirectory() as td:
+            out_cjs = Path(td) / "kit_ssr.cjs"
+            harness = f"""
+import assert from "node:assert/strict";
+import fs from "node:fs";
+import path from "node:path";
+import {{ createRequire }} from "node:module";
+
+const req = createRequire(import.meta.url);
+const nm = {json.dumps(str(node_modules))};
+const esbuild = req(path.join(nm, "esbuild"));
+const React = req(path.join(nm, "react"));
+const ReactDOMServer = req(path.join(nm, "react-dom/server"));
+
+// Build the actual remotion/src/Root.tsx & CaliberV21MotionKit.tsx with a frame-controlled Remotion shim.
+let curFrame = 4;
+let curFps = 30;
+globalThis.__CE_REMOTION_SHIM__ = {{
+  useCurrentFrame: () => curFrame,
+  useVideoConfig: () => ({{ fps: curFps, width: 1080, height: 1920, durationInFrames: 90 }}),
+  AbsoluteFill: ({{ children, style, ...rest }}) => React.createElement("div", {{ ...rest, style: {{ position: "absolute", inset: 0, ...style }} }}, children),
+  Composition: () => null,
+}};
+
+const shimPlugin = {{
+  name: "remotion-ssr-shim",
+  setup(build) {{
+    build.onResolve({{ filter: /^remotion$/ }}, () => ({{ path: "remotion", namespace: "shim" }}));
+    build.onLoad({{ filter: /.*/, namespace: "shim" }}, () => ({{
+      contents: "module.exports = globalThis.__CE_REMOTION_SHIM__;",
+      loader: "js",
+    }}));
+    build.onResolve({{ filter: /^react(\\/.*)?$/ }}, (args) => ({{
+      path: req.resolve(path.join(nm, args.path)),
+    }}));
+  }},
+}};
+
+const entrySrc = `
+export * from ${{JSON.stringify(path.join({json.dumps(str(REPO_ROOT))}, "remotion/src/caliber/CaliberV21MotionKit.tsx"))}};
+export * from ${{JSON.stringify(path.join({json.dumps(str(REPO_ROOT))}, "remotion/src/Root.tsx"))}};
+`;
+await esbuild.build({{
+  stdin: {{ contents: entrySrc, resolveDir: {json.dumps(str(REPO_ROOT))}, loader: "tsx" }},
+  bundle: true,
+  platform: "node",
+  format: "cjs",
+  jsx: "automatic",
+  outfile: {json.dumps(str(out_cjs))},
+  plugins: [shimPlugin],
+}});
+
+const kit = req({json.dumps(str(out_cjs))});
+
+// 1. Portrait 9:16 LTR animated mid-frame vs reducedMotion static fallback
+curFrame = 4;
+curFps = 30;
+const htmlAnimLtr = ReactDOMServer.renderToStaticMarkup(
+  React.createElement(kit.CaliberKitPreviewComposition, {{ layout: "1080x1920", scheme: "dark", direction: "ltr", reducedMotion: false }})
+);
+const htmlRmLtr = ReactDOMServer.renderToStaticMarkup(
+  React.createElement(kit.CaliberKitPreviewComposition, {{ layout: "1080x1920", scheme: "dark", direction: "ltr", reducedMotion: true }})
+);
+assert.notEqual(htmlAnimLtr, htmlRmLtr);
+assert.match(htmlAnimLtr, /data-caliber-primitive="ConfirmPulse"/);
+assert.match(htmlAnimLtr, /data-caliber-primitive="SharedElementMorph"/);
+assert.match(htmlAnimLtr, /data-caliber-primitive="OpticalIconSwap"/);
+assert.match(htmlAnimLtr, /data-caliber-primitive="CaliberZeroClsCaption"/);
+assert.match(htmlAnimLtr, /data-brand="Example Studio"/);
+assert.match(htmlAnimLtr, /data-reduced-motion-ms="0"/);
+assert.match(htmlAnimLtr, /<bdi dir="ltr"[^>]*>Caliber v2\\.1<\\/bdi>/);
+assert.match(htmlAnimLtr, /<bdi dir="ltr"[^>]*>60fps<\\/bdi>/);
+assert.match(htmlAnimLtr, /transform-origin:0% 0%/);
+assert.match(htmlRmLtr, /transform:scale\\(1\\)/);
+
+// 2. Portrait 9:16 RTL SharedElementMorph negates X and anchors transform-origin:100% 0% (no right-edge clip)
+const htmlRtl = ReactDOMServer.renderToStaticMarkup(
+  React.createElement(kit.CaliberKitPreviewComposition, {{ layout: "1080x1920", scheme: "dark", direction: "rtl", reducedMotion: true }})
+);
+assert.match(htmlRtl, /data-direction="rtl"/);
+assert.match(htmlRtl, /translate3d\\(-144px, 380px, 0\\)/);
+assert.match(htmlRtl, /transform-origin:100% 0%/);
+
+// 3. Landscape 16:9 Calm Canvas light mode renders exact safe-zone attributes
+const html16 = ReactDOMServer.renderToStaticMarkup(
+  React.createElement(kit.CaliberKitPreviewComposition, {{ layout: "1920x1080", scheme: "light", direction: "ltr", reducedMotion: true }})
+);
+assert.match(html16, /data-layout="1920x1080"/);
+assert.match(html16, /data-safe-x="64"/);
+assert.match(html16, /data-safe-w="1792"/);
+assert.match(html16, /data-safe-h="152"/);
+assert.match(html16, /background-color:#FFFFFF/i);
+
+// 4. ConfirmPulse rejects invalid single-axis zero width
+assert.throws(() =>
+  ReactDOMServer.renderToStaticMarkup(React.createElement(kit.ConfirmPulse, {{ width: 0 }}, "x")),
+  RangeError,
+);
+
+console.log("remotion_ssr_e2e_ok");
+"""
+            proc = subprocess.run(
+                ["node", "--input-type=module", "-e", harness],
+                cwd=REPO_ROOT,
+                capture_output=True,
+                text=True,
+                check=False,
+                timeout=60,
+            )
+            self.assertEqual(proc.returncode, 0, proc.stderr or proc.stdout)
+            self.assertIn("remotion_ssr_e2e_ok", proc.stdout)
+
+
 if __name__ == "__main__":
     unittest.main()

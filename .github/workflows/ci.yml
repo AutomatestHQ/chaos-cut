@@ -503,9 +503,10 @@ jobs:
             case "$f" in *remotion.config.ts) ;; *) cp "$f" "$D/src/";; esac
           done
           cp skills/presenter-framing-vertical/templates/*.tsx skills/short-cold-open/templates/ColdOpen.tsx skills/end-card-stinger/templates/EndCard.tsx skills/motion-graphics-beats/templates/Beats.tsx "$D/src/"
-          mkdir -p "$D/src/shared/remotion" "$D/src/shared/remotion-template" "$D/src/shared/brand-logos"
+          mkdir -p "$D/src/shared/remotion" "$D/src/shared/remotion-template" "$D/src/shared/brand-logos" "$D/src/remotion-kit"
           cp shared/remotion/*.tsx "$D/src/shared/remotion/"
           cp shared/remotion-template/*.tsx "$D/src/shared/remotion-template/"
+          cp -r remotion/src/* "$D/src/remotion-kit/"
           cp shared/brand-logos/registry.json "$D/src/shared/brand-logos/registry.json"
           cp shared/house-standards.json "$D/src/shared/house-standards.json"
           cp shared/house-standards.json "$D/public/brand/house-standards.json"
@@ -514,10 +515,13 @@ jobs:
           echo '{"words": []}' > "$D/public/data/words.json"
           if [ "${RUNNER_ENVIRONMENT:-}" = "self-hosted" ]; then
             python3 -c "$CI_CACHE_PY" node remotion "$D"
-            cd "$D" && ./node_modules/.bin/tsc --noEmit -p .
+            cd "$D" && ./node_modules/.bin/tsc --noEmit -p . && ./node_modules/.bin/remotion bundle "$D/src/remotion-kit/entry.ts" --out-dir "$D/bundle-out" >/dev/null
           else
-            cd "$D" && npm ci --include=optional --ignore-scripts --no-audit --no-fund && npx tsc --noEmit -p .
+            cd "$D" && npm ci --include=optional --ignore-scripts --no-audit --no-fund && npx tsc --noEmit -p . && ./node_modules/.bin/remotion bundle "$D/src/remotion-kit/entry.ts" --out-dir "$D/bundle-out" >/dev/null
           fi
+          test -f "$D/bundle-out/index.html"
+          cd "$GITHUB_WORKSPACE"
+          REQUIRE_REMOTION_SSR=1 REMOTION_NODE_DIR="$D" python3 -m unittest tests.test_epic129_caliber_remotion_e2e.TestEpic147NeutralMotionKitAndZeroClsE2E.test_real_react_ssr_render_of_motion_kit_and_root_components -v
 
       - name: Type-check web/studio-muxer (tsc --noEmit)
         if: ${{ matrix.shard == 0 }}
@@ -631,9 +635,10 @@ jobs:
             case "$f" in *remotion.config.ts) ;; *) cp "$f" "$D/src/";; esac
           done
           cp skills/presenter-framing-vertical/templates/*.tsx skills/short-cold-open/templates/ColdOpen.tsx skills/end-card-stinger/templates/EndCard.tsx skills/motion-graphics-beats/templates/Beats.tsx "$D/src/"
-          mkdir -p "$D/src/shared/remotion" "$D/src/shared/remotion-template" "$D/src/shared/brand-logos"
+          mkdir -p "$D/src/shared/remotion" "$D/src/shared/remotion-template" "$D/src/shared/brand-logos" "$D/src/remotion-kit"
           cp shared/remotion/*.tsx "$D/src/shared/remotion/"
           cp shared/remotion-template/*.tsx "$D/src/shared/remotion-template/"
+          cp -r remotion/src/* "$D/src/remotion-kit/"
           cp shared/brand-logos/registry.json "$D/src/shared/brand-logos/registry.json"
           cp shared/house-standards.json "$D/src/shared/house-standards.json"
           cp shared/house-standards.json "$D/public/brand/house-standards.json"
@@ -642,10 +647,13 @@ jobs:
           echo '{"words": []}' > "$D/public/data/words.json"
           if [ "${RUNNER_ENVIRONMENT:-}" = "self-hosted" ]; then
             python3 -c "$CI_CACHE_PY" node remotion "$D"
-            cd "$D" && ./node_modules/.bin/tsc --noEmit -p .
+            cd "$D" && ./node_modules/.bin/tsc --noEmit -p . && ./node_modules/.bin/remotion bundle "$D/src/remotion-kit/entry.ts" --out-dir "$D/bundle-out" >/dev/null
           else
-            cd "$D" && npm ci --include=optional --ignore-scripts --no-audit --no-fund && npx tsc --noEmit -p .
+            cd "$D" && npm ci --include=optional --ignore-scripts --no-audit --no-fund && npx tsc --noEmit -p . && ./node_modules/.bin/remotion bundle "$D/src/remotion-kit/entry.ts" --out-dir "$D/bundle-out" >/dev/null
           fi
+          test -f "$D/bundle-out/index.html"
+          cd "$GITHUB_WORKSPACE"
+          REQUIRE_REMOTION_SSR=1 REMOTION_NODE_DIR="$D" python3 -m unittest tests.test_epic129_caliber_remotion_e2e.TestEpic147NeutralMotionKitAndZeroClsE2E.test_real_react_ssr_render_of_motion_kit_and_root_components -v
 
       - name: Type-check web/studio-muxer (tsc --noEmit)
         if: ${{ needs.shift-left-gates.outputs.use_shards != 'true' }}
@@ -960,3 +968,50 @@ jobs:
       - name: Clean temporary CI artifacts
         if: always()
         run: rm -f "$RUNNER_TEMP"/gitleaks*
+
+  rust-vello-pipe:
+    needs: [shift-left-gates]
+    if: ${{ success() && needs.shift-left-gates.outputs.run_heavy == 'true' }}
+    runs-on: ${{ (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository) && vars.CHAOSCUT_RUNNER || 'ubuntu-latest' }}
+    timeout-minutes: 15
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+
+      - name: Verify Rust toolchain (cargo, rustfmt, clippy)
+        run: |
+          set -euo pipefail
+          export PATH="$HOME/.cargo/bin:$PATH"
+          if ! command -v cargo >/dev/null 2>&1; then
+            echo "cargo not found on runner" >&2
+            exit 1
+          fi
+          rustc --version
+          cargo --version
+          cargo fmt --version
+          cargo clippy --version
+
+      - name: Rust formatting gate (cargo fmt --check)
+        run: |
+          export PATH="$HOME/.cargo/bin:$PATH"
+          cargo fmt --manifest-path rust/cc-vello-pipe/Cargo.toml --check
+
+      - name: Rust lint gate (cargo clippy -D warnings)
+        run: |
+          export PATH="$HOME/.cargo/bin:$PATH"
+          cargo clippy --manifest-path rust/cc-vello-pipe/Cargo.toml --all-targets -- -D warnings
+
+      - name: Rust unit tests (cargo test)
+        run: |
+          export PATH="$HOME/.cargo/bin:$PATH"
+          cargo test --manifest-path rust/cc-vello-pipe/Cargo.toml
+
+      - name: Build release binary and run Python-to-Rust E2E pipe suite
+        env:
+          REQUIRE_VELLO_PIPE: "1"
+        run: |
+          set -euo pipefail
+          export PATH="$HOME/.cargo/bin:$PATH"
+          cargo build --release --manifest-path rust/cc-vello-pipe/Cargo.toml
+          CC_VELLO_PIPE_BIN="$PWD/rust/cc-vello-pipe/target/release/cc-vello-pipe" \
+            python3 -m unittest tests.test_typst_vello_plates -v

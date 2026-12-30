@@ -35,7 +35,7 @@ build/
 *.aac
 *.ass
 
-# Python & Node artifacts
+# Python, Node & Rust artifacts
 __pycache__/
 *.py[cod]
 *.egg-info/
@@ -44,6 +44,7 @@ __pycache__/
 .venv/
 venv/
 node_modules/
+rust/cc-vello-pipe/target/
 *.pyc
 *client_secret*.json
 *gdrive_oauth*.json
