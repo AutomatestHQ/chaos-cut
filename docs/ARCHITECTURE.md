@@ -308,6 +308,7 @@ chaos-cut/
 │   ├── test_epic163_caliber_optical_and_pipeline_e2e.py
 │   ├── test_heavy_build_lock.py
 │   ├── test_studio_open_ui_keyframe_strip_and_palette_gate.py
+│   ├── test_studio_tinyasr_hybrid_caption_and_qat_gate.py
 │   └── test_oss_demo_smoke.py
 ```
 
