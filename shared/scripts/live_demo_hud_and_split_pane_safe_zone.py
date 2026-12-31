@@ -25,6 +25,10 @@ class Rect:
     x1: float
     y1: float
 
+    def __post_init__(self) -> None:
+        if self.x1 < self.x0 or self.y1 < self.y0:
+            raise ValueError(f"Inverted Rect is invalid: {(self.x0, self.y0, self.x1, self.y1)!r}")
+
     def as_tuple(self) -> tuple[float, float, float, float]:
         return (self.x0, self.y0, self.x1, self.y1)
 
@@ -38,9 +42,16 @@ def rect_intersection_area(a: Rect | tuple[float, float, float, float], b: Rect 
     return max(0.0, min(ra.x1, rb.x1) - max(ra.x0, rb.x0)) * max(0.0, min(ra.y1, rb.y1) - max(ra.y0, rb.y0))
 
 
+def _normalize_rgb_hex(token: str) -> str:
+    s = str(token).strip().upper()
+    if len(s) == 9 and s.startswith("#"):
+        return s[:7]
+    return s
+
+
 def validate_caliber_v21_palette(colors: list[str] | tuple[str, ...]) -> dict:
     norm = [str(c).strip().upper() for c in colors if str(c).strip()]
-    forbidden = sorted({c for c in norm if c in LEGACY_FORBIDDEN_HEX})
+    forbidden = sorted({c for c in norm if _normalize_rgb_hex(c) in LEGACY_FORBIDDEN_HEX})
     if forbidden:
         return {"ok": False, "verdict": "LEGACY_BLUE_TOKEN_FORBIDDEN", "forbidden_hex": forbidden}
     return {"ok": True, "verdict": "PASS", "forbidden_hex": []}
@@ -78,6 +89,8 @@ def ellipsize_to_width(text: str, font_size: int, max_width: float, *, measure_f
 
 
 def check_hud_row_collision(left_rect: Rect | tuple[float, float, float, float], right_rect: Rect | tuple[float, float, float, float], *, min_center_gap: int = 32) -> dict:
+    if min_center_gap < 0:
+        raise ValueError(f"min_center_gap must be >= 0, got {min_center_gap!r}")
     lr, rr = _rect(left_rect), _rect(right_rect)
     gap, area = rr.x0 - lr.x1, rect_intersection_area(lr, rr)
     ok = gap >= min_center_gap and area == 0.0
@@ -91,6 +104,12 @@ def measure_and_fit_hud_row(
     measure_fn: MeasureFn | None = None, ellipsis_mode: str = "tail",
     left_measure_fn: MeasureFn | None = None, right_measure_fn: MeasureFn | None = None,
 ) -> dict:
+    if frame_w <= 0:
+        raise ValueError(f"frame_w must be positive, got {frame_w!r}")
+    if left_font_size <= 0 or right_font_size <= 0:
+        raise ValueError(f"font sizes must be positive, got left={left_font_size!r}, right={right_font_size!r}")
+    if min_center_gap < 0:
+        raise ValueError(f"min_center_gap must be >= 0, got {min_center_gap!r}")
     if step_px <= 0:
         raise ValueError(f"step_px must be positive, got {step_px!r}")
     if min_font_size <= 0:
@@ -111,13 +130,16 @@ def measure_and_fit_hud_row(
         strategy = "font_step_down"
         ratio = rsz / lsz if lsz > 0 else 1.0
         while lw + rw > usable and (lsz > min_font_size or rsz > min_font_size):
+            prev = (lsz, rsz)
             if lsz > min_font_size:
                 lsz = max(min_font_size, lsz - step_px)
             tr = max(min_font_size, int(round(lsz * ratio)))
             if rsz > tr:
                 rsz = tr
-            elif rsz > min_font_size and lsz == min_font_size:
+            elif rsz > min_font_size and lsz <= min_font_size:
                 rsz = max(min_font_size, rsz - step_px)
+            if (lsz, rsz) == prev:
+                break
             lw, rw = float(lfn(left_text, lsz)), float(rfn(right_text, rsz))
 
     fl, fr = left_text, right_text
@@ -150,9 +172,13 @@ def measure_and_fit_hud_row(
 
 
 def check_caption_plan_pane_occlusion(caption_rect: Rect | tuple[float, float, float, float], plan_pane_rect: Rect | tuple[float, float, float, float] | None, *, gutter_gap: int = 0) -> dict:
+    if gutter_gap < 0:
+        raise ValueError(f"gutter_gap must be >= 0, got {gutter_gap!r}")
     if plan_pane_rect is None:
         return {"ok": True, "verdict": "PASS", "overlap_px2": 0.0, "vertical_clearance_px": None}
     cr, pr = _rect(caption_rect), _rect(plan_pane_rect)
+    if min(cr.x1, pr.x1) <= max(cr.x0, pr.x0):
+        return {"ok": True, "verdict": "PASS", "overlap_px2": 0.0, "vertical_clearance_px": None}
     area = rect_intersection_area(cr, pr)
     clr = (cr.y0 - pr.y1) if cr.y0 >= pr.y1 else ((pr.y0 - cr.y1) if pr.y0 >= cr.y1 else -min(cr.y1 - pr.y0, pr.y1 - cr.y0))
     ok = area == 0.0 and clr >= float(gutter_gap)
@@ -167,6 +193,10 @@ def plan_terminal_demo_caption_safe_zone(
 ) -> dict:
     if strategy not in ("auto", "reserve_gutter", "relocate_above_pane"):
         raise ValueError(f"Unsupported strategy: {strategy!r}")
+    if gutter_gap < 0:
+        raise ValueError(f"gutter_gap must be >= 0, got {gutter_gap!r}")
+    if frame_w <= 0 or frame_h <= 0 or caption_height <= 0:
+        raise ValueError("frame_w, frame_h, and caption_height must be positive")
     naive = Rect(float(margin_x), float(frame_h - bottom_margin - caption_height), float(frame_w - margin_x), float(frame_h - bottom_margin))
     pane = _rect(plan_pane_rect) if plan_pane_rect is not None else None
     naive_chk = check_caption_plan_pane_occlusion(naive, pane, gutter_gap=gutter_gap)
@@ -175,12 +205,24 @@ def plan_terminal_demo_caption_safe_zone(
     chosen = "reserve_gutter" if strategy == "auto" else strategy
     if chosen == "reserve_gutter":
         term_bot = naive.y0 - float(gutter_gap)
-        scale_y = max(0.0, term_bot - float(top_hud_height)) / max(1.0, float(frame_h - top_hud_height))
-        my0 = float(top_hud_height) + max(0.0, pane.y0 - float(top_hud_height)) * scale_y
-        my1 = min(term_bot, float(top_hud_height) + max(0.0, pane.y1 - float(top_hud_height)) * scale_y)
+        if term_bot <= float(top_hud_height) or pane.y0 < float(top_hud_height):
+            return {
+                "ok": False,
+                "verdict": "TOP_HUD_TEXT_COLLISION",
+                "strategy_used": "reserve_gutter",
+                "caption_rect": naive.as_tuple(),
+                "mapped_plan_pane_rect": None,
+                "terminal_bottom_y": round(term_bot, 2),
+                "caption_top_y": round(naive.y0, 2),
+                "terminal_scale_y": 0.0,
+                "naive_check": naive_chk,
+            }
+        scale_y = (term_bot - float(top_hud_height)) / max(1.0, float(frame_h - top_hud_height))
+        my0 = float(top_hud_height) + (pane.y0 - float(top_hud_height)) * scale_y
+        my1 = min(term_bot, float(top_hud_height) + (pane.y1 - float(top_hud_height)) * scale_y)
         mapped = Rect(pane.x0, my0, pane.x1, my1)
         chk = check_caption_plan_pane_occlusion(naive, mapped, gutter_gap=gutter_gap)
-        ok = chk["ok"] and term_bot + float(gutter_gap) <= naive.y0 + 1e-6 and term_bot > float(top_hud_height)
+        ok = chk["ok"] and term_bot + float(gutter_gap) <= naive.y0 + 1e-6
         return {"ok": ok, "verdict": "PASS" if ok else "CAPTION_OCCLUDES_PLAN_PANE", "strategy_used": "reserve_gutter", "caption_rect": naive.as_tuple(), "mapped_plan_pane_rect": mapped.as_tuple(), "terminal_bottom_y": round(term_bot, 2), "caption_top_y": round(naive.y0, 2), "terminal_scale_y": round(scale_y, 4), "check": chk, "naive_check": naive_chk}
     cap = Rect(float(margin_x), pane.y0 - float(gutter_gap) - float(caption_height), float(frame_w - margin_x), pane.y0 - float(gutter_gap))
     fits_hud = cap.y0 >= float(top_hud_height + gutter_gap)
