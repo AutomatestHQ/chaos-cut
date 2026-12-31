@@ -288,6 +288,8 @@ class TestEpic163OfflineFullPipelineE2E(unittest.TestCase):
             self.assertEqual(srtlib.main(["check", str(ar_srt), "--duration", str(trim_log["out_video_s"] + 0.5)]), 0)
             self.assertEqual(srtlib.main(["check", str(en_srt), "--duration", str(trim_log["out_video_s"] + 0.5)]), 0)
 
+            if REQUIRE_TOOLS:
+                self.assertTrue(HAS_NODE, "node runtime required when REQUIRE_TOOLS=1")
             if HAS_NODE:
                 bdi_script = (
                     f'import assert from "node:assert/strict";'
@@ -568,6 +570,9 @@ class TestEpic163MotionPrimitivesAndOpticalAlignment(unittest.TestCase):
         self.assertIn("export const OpticalAlignedRow", kit_src)
         self.assertIn("data-optical-midline-tolerance-px={CALIBER_OPTICAL_MIDLINE_TOLERANCE_PX}", kit_src)
         self.assertIn("data-inline-polarity={isRtl ? -1 : 1}", kit_src)
+        self.assertIn("assertNonNegativeSpacing(gapPx", kit_src)
+        self.assertIn("assertNonNegativeSpacing(paddingInlinePx", kit_src)
+        self.assertIn("assertNonNegativeSpacing(paddingBlockPx", kit_src)
         self.assertIn("OpticalAlignedRow", idx_src)
         self.assertIn("type OpticalAlignedRowProps", idx_src)
 
@@ -693,11 +698,74 @@ const failDir = evaluateOpticalAlignment(
 assert.equal(failDir.withinTolerance, false);
 assert.ok(failDir.violations.includes("INVALID_DIRECTION"));
 
+// Adv R1 P1 #1: finite-overflow intermediates (1.5e308) fail closed
+const failOverflowNum = evaluateOpticalAlignment(
+  {{ x: 1.5e308, y: 1.5e308, width: 1.5e308, height: 1.5e308 }},
+  {{ x: 1.5e308, y: 1.5e308, width: 1.5e308, height: 1.5e308 }},
+  {{ direction: "ltr", containerBox: {{ x: 1.5e308, y: 1.5e308, width: 1.5e308, height: 1.5e308 }} }},
+);
+assert.equal(failOverflowNum.withinTolerance, false);
+assert.ok(Number.isNaN(failOverflowNum.verticalMidlineDeltaPx));
+assert.ok(Number.isNaN(failOverflowNum.horizontalBalanceDeltaPx));
+assert.ok(failOverflowNum.violations.includes("INVALID_OPTICAL_BOX"));
+
+// Adv R1 P2 #1: horizontal & vertical containerBox overflow fail even without requireHorizontalBalance
+const failHorizNoFlag = evaluateOpticalAlignment(
+  {{ x: -4, y: 36, width: 200, height: 48 }},
+  {{ x: 356, y: 36, width: 48, height: 48 }},
+  {{ direction: "ltr", containerBox: container }},
+);
+assert.equal(failHorizNoFlag.withinTolerance, false);
+assert.ok(failHorizNoFlag.violations.includes("OPTICAL_HORIZONTAL_BALANCE_DRIFT"));
+
+const failVertNoFlag = evaluateOpticalAlignment(
+  {{ x: 24, y: -2, width: 200, height: 48 }},
+  {{ x: 328, y: -2, width: 48, height: 48 }},
+  {{ direction: "ltr", containerBox: container }},
+);
+assert.equal(failVertNoFlag.withinTolerance, false);
+assert.ok(failVertNoFlag.violations.includes("OPTICAL_HORIZONTAL_BALANCE_DRIFT"));
+
+// Adv R1 P2 #2: unrounded delta boundary (1.50004 > 1.5) & null maxMidlineDeltaPx fail closed
+const failUnrounded = evaluateOpticalAlignment(
+  {{ x: 24, y: 36, width: 200, height: 48 }},
+  {{ x: 328, y: 37.50004, width: 48, height: 48 }},
+  {{ direction: "ltr" }},
+);
+assert.equal(failUnrounded.withinTolerance, false);
+assert.ok(failUnrounded.violations.includes("OPTICAL_VERTICAL_MIDLINE_DRIFT"));
+
+const failNullTol = evaluateOpticalAlignment(
+  {{ x: 24, y: 36, width: 200, height: 48 }},
+  {{ x: 328, y: 36, width: 48, height: 48 }},
+  {{ maxMidlineDeltaPx: null }},
+);
+assert.equal(failNullTol.withinTolerance, false);
+assert.ok(failNullTol.violations.includes("INVALID_OPTICAL_BOX"));
+
 console.log("epic163_node_optical_ok");
 """
         proc = _run(["node", "--input-type=module", "-e", script], timeout=30)
         self.assertEqual(proc.returncode, 0, proc.stderr + proc.stdout)
         self.assertIn("epic163_node_optical_ok", proc.stdout)
+
+        # Adv R1 P2 #3: verify extracted OpticalAlignedRow spacing validator rejects negative/non-finite inputs
+        kit_src = MOTION_KIT_TSX.read_text(encoding="utf-8")
+        helper_match = re.search(r"(function assertNonNegativeSpacing[\s\S]*?\n\})", kit_src)
+        self.assertIsNotNone(helper_match, "assertNonNegativeSpacing helper missing")
+        spacing_script = f"""
+import assert from "node:assert/strict";
+{helper_match.group(1)}
+assert.equal(assertNonNegativeSpacing(0, "gapPx"), 0);
+assert.equal(assertNonNegativeSpacing(12, "paddingInlinePx"), 12);
+for (const bad of [-1, -0.01, NaN, Infinity, -Infinity, null]) {{
+  assert.throws(() => assertNonNegativeSpacing(bad, "gapPx"), RangeError);
+}}
+console.log("spacing_guard_ok");
+"""
+        proc_sp = _run(["node", "--input-type=module-typescript", "-e", spacing_script], timeout=30)
+        self.assertEqual(proc_sp.returncode, 0, proc_sp.stderr + proc_sp.stdout)
+        self.assertIn("spacing_guard_ok", proc_sp.stdout)
 
     @unittest.skipUnless(HAS_NODE and HAS_MEDIA_DEPS, "node + Pillow/numpy required")
     def test_pixel_centroid_optical_alignment_plates_and_banned_hex_scan(self) -> None:

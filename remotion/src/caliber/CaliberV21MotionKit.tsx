@@ -218,6 +218,13 @@ export interface OpticalAlignedRowProps {
   readonly style?: React.CSSProperties;
 }
 
+function assertNonNegativeSpacing(value: number, label: string): number {
+  if (typeof value !== "number" || !Number.isFinite(value) || value < 0) {
+    throw new RangeError(`${label} must be a finite number >= 0, got ${String(value)}`);
+  }
+  return value;
+}
+
 /**
  * Optical midline-aligned flex row parameterized by logical RTL/LTR direction and
  * Caliber v2.1 tolerance metadata (`data-optical-midline-tolerance-px="1.5"`).
@@ -236,6 +243,9 @@ export const OpticalAlignedRow: React.FC<OpticalAlignedRowProps> = ({
   const tokens = resolveOverlayBrandTokens(scheme, brandTokens);
   const validatedHeight =
     height !== undefined ? assertZeroClsDimensions(1, height).height : undefined;
+  const safeGapPx = assertNonNegativeSpacing(gapPx, "gapPx");
+  const safePaddingInlinePx = assertNonNegativeSpacing(paddingInlinePx, "paddingInlinePx");
+  const safePaddingBlockPx = assertNonNegativeSpacing(paddingBlockPx, "paddingBlockPx");
   const isRtl = direction === "rtl";
 
   return (
@@ -256,9 +266,9 @@ export const OpticalAlignedRow: React.FC<OpticalAlignedRowProps> = ({
         justifyContent: "space-between",
         boxSizing: "border-box",
         blockSize: validatedHeight,
-        gap: gapPx,
-        paddingInline: paddingInlinePx,
-        paddingBlock: paddingBlockPx,
+        gap: safeGapPx,
+        paddingInline: safePaddingInlinePx,
+        paddingBlock: safePaddingBlockPx,
         fontFamily: isRtl ? tokens.fontArabic : tokens.fontLatin,
         color: tokens.ink,
         ...style,

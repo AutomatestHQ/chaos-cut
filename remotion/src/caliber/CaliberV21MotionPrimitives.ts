@@ -1034,17 +1034,17 @@ export function evaluateOpticalAlignment(
   }
   const logicalInlinePolarity: 1 | -1 = rawDir === "rtl" ? -1 : 1;
 
-  const rawTol = options.maxMidlineDeltaPx ?? CALIBER_OPTICAL_MIDLINE_TOLERANCE_PX;
+  const rawTol =
+    options.maxMidlineDeltaPx === undefined
+      ? CALIBER_OPTICAL_MIDLINE_TOLERANCE_PX
+      : options.maxMidlineDeltaPx;
   const tolValid = typeof rawTol === "number" && Number.isFinite(rawTol) && rawTol >= 0;
   const tolerancePx = tolValid ? rawTol : CALIBER_OPTICAL_MIDLINE_TOLERANCE_PX;
   if (!tolValid) {
     violations.push("INVALID_OPTICAL_BOX");
   }
 
-  const headerValid = isValidBox2D(headerBox);
-  const iconValid = isValidBox2D(iconBox);
-  const containerValid = options.containerBox === undefined || isValidBox2D(options.containerBox);
-  if (!headerValid || !iconValid || !containerValid) {
+  const invalidBoxResult = (): OpticalAlignmentResult => {
     if (!violations.includes("INVALID_OPTICAL_BOX")) {
       violations.push("INVALID_OPTICAL_BOX");
     }
@@ -1056,41 +1056,84 @@ export function evaluateOpticalAlignment(
       withinTolerance: false,
       violations,
     };
+  };
+
+  const headerValid = isValidBox2D(headerBox);
+  const iconValid = isValidBox2D(iconBox);
+  const containerValid = options.containerBox === undefined || isValidBox2D(options.containerBox);
+  if (!headerValid || !iconValid || !containerValid) {
+    return invalidBoxResult();
   }
 
   const headerMidY = headerBox.y + headerBox.height / 2;
   const iconMidY = iconBox.y + iconBox.height / 2;
-  const verticalMidlineDeltaPx = Number(Math.abs(headerMidY - iconMidY).toFixed(4));
+  const rawVerticalDelta = Math.abs(headerMidY - iconMidY);
+  if (
+    !Number.isFinite(headerMidY) ||
+    !Number.isFinite(iconMidY) ||
+    !Number.isFinite(rawVerticalDelta)
+  ) {
+    return invalidBoxResult();
+  }
 
-  let horizontalBalanceDeltaPx: number;
+  let rawHorizontalDelta: number;
   let containerOverflow = false;
   if (options.containerBox !== undefined) {
     const c = options.containerBox;
+    const headerRight = headerBox.x + headerBox.width;
+    const iconRight = iconBox.x + iconBox.width;
+    const headerBottom = headerBox.y + headerBox.height;
+    const iconBottom = iconBox.y + iconBox.height;
+    const cRight = c.x + c.width;
+    const cBottom = c.y + c.height;
     const pairLeft = Math.min(headerBox.x, iconBox.x);
-    const pairRight = Math.max(headerBox.x + headerBox.width, iconBox.x + iconBox.width);
+    const pairRight = Math.max(headerRight, iconRight);
+    const pairTop = Math.min(headerBox.y, iconBox.y);
+    const pairBottom = Math.max(headerBottom, iconBottom);
     const leftMargin = pairLeft - c.x;
-    const rightMargin = c.x + c.width - pairRight;
-    horizontalBalanceDeltaPx = Number(Math.abs(leftMargin - rightMargin).toFixed(4));
-    containerOverflow = leftMargin < 0 || rightMargin < 0;
+    const rightMargin = cRight - pairRight;
+    rawHorizontalDelta = Math.abs(leftMargin - rightMargin);
+    if (
+      !Number.isFinite(headerRight) ||
+      !Number.isFinite(iconRight) ||
+      !Number.isFinite(headerBottom) ||
+      !Number.isFinite(iconBottom) ||
+      !Number.isFinite(cRight) ||
+      !Number.isFinite(cBottom) ||
+      !Number.isFinite(pairLeft) ||
+      !Number.isFinite(pairRight) ||
+      !Number.isFinite(pairTop) ||
+      !Number.isFinite(pairBottom) ||
+      !Number.isFinite(leftMargin) ||
+      !Number.isFinite(rightMargin) ||
+      !Number.isFinite(rawHorizontalDelta)
+    ) {
+      return invalidBoxResult();
+    }
+    containerOverflow = leftMargin < 0 || rightMargin < 0 || pairTop < c.y || pairBottom > cBottom;
   } else {
     const headerMidX = headerBox.x + headerBox.width / 2;
     const iconMidX = iconBox.x + iconBox.width / 2;
-    horizontalBalanceDeltaPx = Number(Math.abs(headerMidX - iconMidX).toFixed(4));
+    rawHorizontalDelta = Math.abs(headerMidX - iconMidX);
+    if (
+      !Number.isFinite(headerMidX) ||
+      !Number.isFinite(iconMidX) ||
+      !Number.isFinite(rawHorizontalDelta)
+    ) {
+      return invalidBoxResult();
+    }
   }
 
-  if (verticalMidlineDeltaPx > tolerancePx) {
+  if (rawVerticalDelta > tolerancePx) {
     violations.push("OPTICAL_VERTICAL_MIDLINE_DRIFT");
   }
-  if (
-    options.requireHorizontalBalance &&
-    (horizontalBalanceDeltaPx > tolerancePx || containerOverflow)
-  ) {
+  if (containerOverflow || (options.requireHorizontalBalance && rawHorizontalDelta > tolerancePx)) {
     violations.push("OPTICAL_HORIZONTAL_BALANCE_DRIFT");
   }
 
   return {
-    verticalMidlineDeltaPx,
-    horizontalBalanceDeltaPx,
+    verticalMidlineDeltaPx: Number(rawVerticalDelta.toFixed(4)),
+    horizontalBalanceDeltaPx: Number(rawHorizontalDelta.toFixed(4)),
     logicalInlinePolarity,
     tolerancePx,
     withinTolerance: violations.length === 0,
