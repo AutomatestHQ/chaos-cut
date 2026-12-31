@@ -36,7 +36,7 @@ jobs:
           - language: javascript-typescript
             build-mode: none
           - language: rust
-            build-mode: manual
+            build-mode: none
     steps:
       - name: Check out repository
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
@@ -48,14 +48,16 @@ jobs:
           build-mode: ${{ matrix.build-mode }}
           queries: security-extended
 
-      - name: Build Rust crate (rust/cc-vello-pipe) for CodeQL tracing
+      - name: Verify Rust crate (rust/cc-vello-pipe) compiles cleanly
         if: ${{ matrix.language == 'rust' }}
+        env:
+          CARGO_TARGET_DIR: ${{ runner.temp }}/cargo-target
         run: |
           set -euo pipefail
           export PATH="$HOME/.cargo/bin:$PATH"
           rustc --version
           cargo --version
-          cargo build --manifest-path rust/cc-vello-pipe/Cargo.toml
+          cargo check --manifest-path rust/cc-vello-pipe/Cargo.toml
 
       - name: Perform CodeQL Analysis
         uses: github/codeql-action/analyze@536ab0cf61cdc964bbc218ac93b5274e7c297b2c # v4
