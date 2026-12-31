@@ -19,15 +19,11 @@ PINNED_TINYASR_ARTIFACTS: dict[str, str] = {
 
 _BLOCKED_RAW_EXTENSIONS = (".bin", ".pkl", ".pickle", ".pt", ".pth")
 _ALLOWED_WEIGHT_ORIGINS = frozenset({"original", "dequantized"})
-_CONTROL_CHAR_RE = re.compile(r"[\x00-\x1f\x7f]")
-_URI_SCHEME_RE = re.compile(r"^[a-zA-Z][a-zA-Z0-9+.-]*://")
-_FFMPEG_PROTOCOL_RE = re.compile(
-    r"^(?:http|https|pipe|tcp|udp|rtmp|rtmps|rtsp|rtsps|rtp|ftp|ftps|sftp|sctp|"
-    r"concat|concatf|subfile|crypto|data|fd|file|gopher|tls|ssl|hls|mmsh|mmst|"
-    r"srt|smb|async|cache|ipfs|ipns|tee|unix):",
-    re.IGNORECASE,
-)
+_CONTROL_CHAR_RE = re.compile(r"[\x00-\x1f\x7f-\x9f\ufeff]")
+_WINDOWS_ABS_DRIVE_RE = re.compile(r"^[a-zA-Z]:[\\/]")
+_PROTOCOL_PREFIX_RE = re.compile(r"^[a-zA-Z][a-zA-Z0-9_+.-]*[,:]")
 _HEX_COLOR_RE = re.compile(r"^#?([0-9a-fA-F]{6})$")
+_SHA256_HEX_RE = re.compile(r"[0-9a-fA-F]{64}")
 _LEGACY_BLUE_RGB = (0x00, 0x55, 0x96)
 
 SHORTS_STAGE_CENTER = (540.0, 960.0)
@@ -41,7 +37,7 @@ MAX_SOUP_CHECKPOINTS = 5
 def _parse_hex_rgb(hex_color: Any) -> tuple[int, int, int] | None:
     if not isinstance(hex_color, str):
         return None
-    match = _HEX_COLOR_RE.fullmatch(hex_color.strip())
+    match = _HEX_COLOR_RE.fullmatch(hex_color)
     if not match:
         return None
     raw = match.group(1)
@@ -49,22 +45,49 @@ def _parse_hex_rgb(hex_color: Any) -> tuple[int, int, int] | None:
 
 
 def _is_finite_number(value: Any) -> bool:
-    return not isinstance(value, bool) and isinstance(value, (int, float)) and math.isfinite(float(value))
+    if isinstance(value, bool) or not isinstance(value, (int, float)):
+        return False
+    try:
+        return math.isfinite(float(value))
+    except (OverflowError, ValueError, TypeError):
+        return False
 
 
 def _is_strict_int(value: Any) -> bool:
     return isinstance(value, int) and not isinstance(value, bool)
 
 
-def _parse_interval(item: dict[str, Any]) -> tuple[float, float]:
+def _is_unsafe_local_path(path_str: str) -> bool:
+    if not path_str or path_str.startswith("-") or "://" in path_str:
+        return True
+    normalized = path_str.replace("\\", "/")
+    if normalized.startswith("//") or ".." in normalized.split("/"):
+        return True
+    if _WINDOWS_ABS_DRIVE_RE.match(path_str):
+        return ":" in path_str[2:]
+    first_seg = re.split(r"[/\\]", path_str, maxsplit=1)[0]
+    if ":" in first_seg or _PROTOCOL_PREFIX_RE.match(path_str):
+        return True
+    return False
+
+
+def _parse_interval(item: Any, *, require_positive_length: bool = False) -> tuple[float, float]:
+    if not isinstance(item, dict) or not {"start", "end", "text"}.issubset(item):
+        raise ValueError("INVALID_SPAN_ITEM")
+    if not isinstance(item["text"], str):
+        raise ValueError("INVALID_SPAN_TEXT")
     raw_start = item["start"]
     raw_end = item["end"]
     if not (_is_finite_number(raw_start) and _is_finite_number(raw_end)):
         raise ValueError("INVALID_TIMESTAMP")
     start = float(raw_start)
     end = float(raw_end)
+    if start < 0.0:
+        raise ValueError("NEGATIVE_TIMESTAMP")
     if end < start:
         raise ValueError("INVERTED_TIMESTAMP_INTERVAL")
+    if require_positive_length and end <= start:
+        raise ValueError("ZERO_LENGTH_WHISPER_SPAN")
     return start, end
 
 
@@ -83,7 +106,7 @@ def verify_tinyasr_artifact_allowlist(
         }
 
     normalized = filename.replace("\\", "/")
-    if normalized.endswith("/") or ".." in normalized.split("/"):
+    if normalized.endswith("/") or _is_unsafe_local_path(filename):
         return {
             "allowed": False,
             "reason_code": "UNPINNED_ARTIFACT_BLOCKED",
@@ -99,7 +122,7 @@ def verify_tinyasr_artifact_allowlist(
             "filename": filename,
         }
 
-    if lower_name.endswith(_BLOCKED_RAW_EXTENSIONS):
+    if lower_name.rstrip(" .").endswith(_BLOCKED_RAW_EXTENSIONS):
         return {
             "allowed": False,
             "reason_code": "RAW_PICKLE_EXTENSION_BLOCKED",
@@ -114,16 +137,22 @@ def verify_tinyasr_artifact_allowlist(
             "filename": basename,
         }
 
-    if not isinstance(runtime_sha256, str) or _CONTROL_CHAR_RE.search(runtime_sha256):
+    if (
+        not isinstance(runtime_sha256, str)
+        or _CONTROL_CHAR_RE.search(runtime_sha256)
+        or not _SHA256_HEX_RE.fullmatch(runtime_sha256)
+    ):
         return {
             "allowed": False,
             "reason_code": "SHA256_MISMATCH_BLOCKED",
             "filename": basename,
             "expected_sha256": expected_sha,
-            "runtime_sha256": "",
+            "runtime_sha256": ""
+            if not isinstance(runtime_sha256, str) or _CONTROL_CHAR_RE.search(runtime_sha256)
+            else runtime_sha256,
         }
 
-    cleaned_sha = runtime_sha256.strip().lower()
+    cleaned_sha = runtime_sha256.lower()
     if cleaned_sha != expected_sha:
         return {
             "allowed": False,
@@ -175,12 +204,7 @@ def build_pyav_free_16khz_padded_ffmpeg_argv(
         raise ValueError("REMOTE_MEDIA_URL_BLOCKED")
 
     path_str = input_media_path.strip()
-    if (
-        not path_str
-        or path_str.startswith("-")
-        or _URI_SCHEME_RE.match(path_str)
-        or _FFMPEG_PROTOCOL_RE.match(path_str)
-    ):
+    if _is_unsafe_local_path(path_str):
         raise ValueError("REMOTE_MEDIA_URL_BLOCKED")
 
     if dereverb_stem_verified is not True:
@@ -219,43 +243,72 @@ def reconcile_code_switched_caption_spans(
     glossary_map: dict[str, str],
 ) -> list[dict[str, Any]]:
     """Reconcile Stage-0 TinyASR tokens with overlapping Whisper EN spans and glossary."""
-    lowered_map = {k.lower(): v for k, v in glossary_map.items()}
+    if (
+        not isinstance(tinyasr_tokens, list)
+        or not isinstance(whisper_en_spans, list)
+        or not isinstance(glossary_map, dict)
+    ):
+        raise ValueError("INVALID_RECONCILE_INPUT")
+
+    lowered_map: dict[str, str] = {}
+    for key, val in glossary_map.items():
+        if not isinstance(key, str) or not isinstance(val, str):
+            raise ValueError("INVALID_GLOSSARY_ENTRY")
+        low = key.lower()
+        if low in lowered_map and lowered_map[low] != val:
+            raise ValueError("GLOSSARY_CASE_COLLISION")
+        lowered_map[low] = val
+
     parsed_spans: list[tuple[float, float, dict[str, Any]]] = [
-        (*_parse_interval(span), span) for span in whisper_en_spans
+        (*_parse_interval(span, require_positive_length=True), span)
+        for span in whisper_en_spans
+    ]
+    parsed_tokens: list[tuple[float, float, dict[str, Any]]] = [
+        (*_parse_interval(token), token) for token in tinyasr_tokens
     ]
 
     reconciled: list[dict[str, Any]] = []
     used_spans: set[int] = set()
 
-    for token in tinyasr_tokens:
-        t_start, t_end = _parse_interval(token)
-        matched_idx: int | None = None
+    for t_start, t_end, token in parsed_tokens:
+        overlapping_indices = [
+            idx
+            for idx, (s_start, s_end, _span) in enumerate(parsed_spans)
+            if s_end > s_start and t_end > t_start and s_start < t_end and s_end > t_start
+        ]
 
-        for idx, (s_start, s_end, _span) in enumerate(parsed_spans):
-            if s_start < t_end and s_end > t_start:
-                matched_idx = idx
-                break
-
-        if matched_idx is not None:
-            if matched_idx in used_spans:
-                continue
-            used_spans.add(matched_idx)
-            s_start, s_end, span = parsed_spans[matched_idx]
-            reconciled.append(
-                {
-                    "text": _canonicalize_token_text(str(span["text"]), lowered_map),
-                    "start": s_start,
-                    "end": s_end,
-                    "source": "whisper_en_span",
-                }
-            )
+        if overlapping_indices:
+            for idx in overlapping_indices:
+                if idx in used_spans:
+                    continue
+                used_spans.add(idx)
+                s_start, s_end, span = parsed_spans[idx]
+                reconciled.append(
+                    {
+                        "text": _canonicalize_token_text(span["text"], lowered_map),
+                        "start": s_start,
+                        "end": s_end,
+                        "source": "whisper_en_span",
+                    }
+                )
         else:
             reconciled.append(
                 {
-                    "text": _canonicalize_token_text(str(token["text"]), lowered_map),
+                    "text": _canonicalize_token_text(token["text"], lowered_map),
                     "start": t_start,
                     "end": t_end,
                     "source": "tinyasr_stage0",
+                }
+            )
+
+    for idx, (s_start, s_end, span) in enumerate(parsed_spans):
+        if idx not in used_spans:
+            reconciled.append(
+                {
+                    "text": _canonicalize_token_text(span["text"], lowered_map),
+                    "start": s_start,
+                    "end": s_end,
+                    "source": "whisper_en_span",
                 }
             )
 
