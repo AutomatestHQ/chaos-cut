@@ -36,6 +36,7 @@ export const AUTOMATEST_CALIBER_V2 = {
   calmCanvas: "#FFFFFF",
   mutedSlate: "#CBD5E1",
   hairlineSlate: "#334155",
+  focusBorder: "#64748B",
 } as const;
 
 export const AutomatestShortComposition: React.FC<AutomatestShortProps> = ({
@@ -121,7 +122,7 @@ export const AutomatestShortComposition: React.FC<AutomatestShortProps> = ({
                 style={{
                   backgroundColor: AUTOMATEST_CALIBER_V2.elevatedSurface,
                   borderRadius: 18,
-                  border: `2px solid ${AUTOMATEST_CALIBER_V2.deepNavy}`,
+                  border: `2px solid ${AUTOMATEST_CALIBER_V2.focusBorder}`,
                   padding: "26px 30px",
                   fontFamily: "'JetBrains Mono', monospace",
                   fontSize: 30,
@@ -167,7 +168,7 @@ export const AutomatestShortComposition: React.FC<AutomatestShortProps> = ({
             height: 220,
             borderRadius: 18,
             backgroundColor: "rgba(15, 23, 42, 0.92)",
-            border: `3px solid ${isLedBlink ? AUTOMATEST_CALIBER_V2.calmCanvas : AUTOMATEST_CALIBER_V2.deepNavy}`,
+            border: `3px solid ${isLedBlink ? AUTOMATEST_CALIBER_V2.calmCanvas : AUTOMATEST_CALIBER_V2.focusBorder}`,
             overflow: "hidden",
             transform: `translateY(${breatheOffsetPx}px)`,
           }}
@@ -189,7 +190,7 @@ export const AutomatestShortComposition: React.FC<AutomatestShortProps> = ({
             right: 162,
             backgroundColor: "rgba(15, 23, 42, 0.95)",
             borderRadius: 16,
-            border: `2px solid ${AUTOMATEST_CALIBER_V2.deepNavy}`,
+            border: `2px solid ${AUTOMATEST_CALIBER_V2.focusBorder}`,
             padding: "18px 28px",
           }}
         >

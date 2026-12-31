@@ -244,6 +244,76 @@ class TestDemoHudAndSplitPaneSafeZone(unittest.TestCase):
         self.assertFalse(huge_r["ok"])
         self.assertEqual(huge_r["verdict"], "PLAN_PANE_OUT_OF_FRAME")
 
+    def test_r1_strict_int_boundary_subclass_precision_and_overflow(self) -> None:
+        # Strict int enforcement on font sizes and step_px (reject bool and float).
+        for kw_name in ("left_font_size", "right_font_size", "min_font_size", "step_px"):
+            for bad in (True, False, 0.5, 14.0):
+                with self.assertRaises(ValueError, msg=f"{kw_name}={bad!r}"):
+                    hsz.measure_and_fit_hud_row(1280, 40, LEFT_SHOT, RIGHT_SHOT, **{kw_name: bad})  # type: ignore[arg-type]
+
+        # Exact lower-edge boundary pane.y0 == frame_h fails closed for both strategies.
+        for strat in ("reserve_gutter", "relocate_above_pane"):
+            res = hsz.plan_terminal_demo_caption_safe_zone(
+                frame_w=1920, frame_h=1080, top_hud_height=76, bottom_margin=48, caption_height=96, gutter_gap=16,
+                plan_pane_rect=(0, 1080, 1920, 1200), strategy=strat,
+            )
+            self.assertFalse(res["ok"], msg=(strat, res))
+            self.assertEqual(res["verdict"], "PLAN_PANE_OUT_OF_FRAME", msg=(strat, res))
+            self.assertEqual(res["strategy_used"], strat)
+
+        # Float64 precision-loss inversion on large ints must fail before float coercion.
+        with self.assertRaises(ValueError):
+            hsz.Rect(10**20 + 1, 0, 10**20, 10)
+        with self.assertRaises(ValueError):
+            hsz.Rect(0, 10**20 + 1, 10, 10**20)
+
+        # Rect subclass bypassing __post_init__ must be re-validated in _rect().
+        class BypassRect(hsz.Rect):
+            def __post_init__(self) -> None:
+                pass
+
+        for bad_rect in (
+            BypassRect(100, 0, 10, 10),
+            BypassRect(True, 0, 10, 10),  # type: ignore[arg-type]
+            BypassRect(float("nan"), 0, 10, 10),
+            BypassRect(10**20 + 1, 0, 10**20, 10),
+        ):
+            with self.assertRaises(ValueError, msg=f"BypassRect {bad_rect!r}"):
+                hsz.rect_intersection_area(bad_rect, (0, 0, 20, 20))
+            with self.assertRaises(ValueError, msg=f"BypassRect hud {bad_rect!r}"):
+                hsz.check_hud_row_collision(bad_rect, (200, 0, 300, 20))
+            with self.assertRaises(ValueError, msg=f"BypassRect occ {bad_rect!r}"):
+                hsz.check_caption_plan_pane_occlusion(bad_rect, (0, 0, 20, 20))
+
+        # 1e308 subtraction/addition overflow fails closed across collision/intersection/occlusion/fit.
+        with self.assertRaises(ValueError):
+            hsz.check_hud_row_collision((-1e308, 0, -1e308, 10), (1e308, 0, 1e308, 10))
+        with self.assertRaises(ValueError):
+            hsz.rect_intersection_area((-1e308, 0, 1e308, 10), (-1e308, 0, 1e308, 10))
+        with self.assertRaises(ValueError):
+            hsz.check_caption_plan_pane_occlusion((0, -1e308, 10, -1e308), (0, 1e308, 10, 1e308))
+        with self.assertRaises(ValueError):
+            hsz.measure_and_fit_hud_row(1e308, -1e308, "a", "b")
+
+        # estimate_text_width_px and ellipsize_to_width reject bool/nan/inf.
+        for bad in (True, False, float("nan"), float("inf"), float("-inf")):
+            with self.assertRaises(ValueError, msg=f"estimate font_size={bad!r}"):
+                hsz.estimate_text_width_px("hello", bad)  # type: ignore[arg-type]
+            with self.assertRaises(ValueError, msg=f"estimate avg_char_ratio={bad!r}"):
+                hsz.estimate_text_width_px("hello", 20, avg_char_ratio=bad)  # type: ignore[arg-type]
+            with self.assertRaises(ValueError, msg=f"ellipsize font_size={bad!r}"):
+                hsz.ellipsize_to_width("hello", bad, 100.0)  # type: ignore[arg-type]
+            with self.assertRaises(ValueError, msg=f"ellipsize max_width={bad!r}"):
+                hsz.ellipsize_to_width("hello", 20, bad)  # type: ignore[arg-type]
+
+        # Non-finite measure_fn returns fail closed in ellipsize_to_width and measure_and_fit_hud_row.
+        for bad_w in (float("nan"), float("inf"), float("-inf")):
+            bad_fn = lambda _t, _s, _w=bad_w: _w
+            with self.assertRaises(ValueError, msg=f"ellipsize measure_fn->{bad_w!r}"):
+                hsz.ellipsize_to_width("hello world", 20, 50.0, measure_fn=bad_fn)
+            with self.assertRaises(ValueError, msg=f"fit measure_fn->{bad_w!r}"):
+                hsz.measure_and_fit_hud_row(1280, 40, LEFT_SHOT, RIGHT_SHOT, measure_fn=bad_fn)
+
     def test_caliber_v21_palette_and_end_to_end_qa(self) -> None:
         self.assertEqual(hsz.validate_caliber_v21_palette(["#0F172A", "#005596"])["verdict"], "LEGACY_BLUE_TOKEN_FORBIDDEN")
         self.assertEqual(hsz.validate_caliber_v21_palette(["#0F172A", "#005596FF"])["verdict"], "LEGACY_BLUE_TOKEN_FORBIDDEN")

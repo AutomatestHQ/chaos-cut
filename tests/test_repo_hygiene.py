@@ -307,17 +307,22 @@ class TestRepoHygiene(unittest.TestCase):
         self.assertNotRegex(ci_raw, r"vars\.CHAOSCUT_RUNNER\s*[!=]=\s*['\"]self-hosted['\"]", "ci.yml must not compare vars.CHAOSCUT_RUNNER literally to self-hosted")
         sec_doc = yaml.safe_load((REPO_ROOT / ".github/workflows/security.yml").read_text(encoding="utf-8"))
         codeql_steps = ((sec_doc.get("jobs") or {}).get("codeql") or {}).get("steps") or []
+        cargo_clean_re = re.compile(r'^\s*rm\s+-rf\s+"\$RUNNER_TEMP/cargo-target"\s*$')
+        cargo_cond_re = re.compile(r"^(?:\$\{\{\s*)?always\(\)\s*&&\s*matrix\.language\s*==\s*'rust'(?:\s*\}\})?$")
         cargo_clean_steps = [
             st for st in codeql_steps
-            if "cargo-target" in str((st or {}).get("run") or "") and "rm -rf" in str((st or {}).get("run") or "")
+            if any(
+                not ln.lstrip().startswith("#") and cargo_clean_re.match(ln)
+                for ln in str((st or {}).get("run") or "").splitlines()
+            )
         ]
-        self.assertTrue(cargo_clean_steps, "security.yml codeql job must clean $RUNNER_TEMP/cargo-target")
         self.assertTrue(
-            any(
-                "always()" in str(st.get("if") or "") and "matrix.language == 'rust'" in str(st.get("if") or "")
-                for st in cargo_clean_steps
-            ),
-            "security.yml cargo-target cleanup must run with always() && matrix.language == 'rust'",
+            cargo_clean_steps,
+            'security.yml codeql job must contain an active non-comment rm -rf "$RUNNER_TEMP/cargo-target" command',
+        )
+        self.assertTrue(
+            any(cargo_cond_re.fullmatch(str((st or {}).get("if") or "").strip()) for st in cargo_clean_steps),
+            "security.yml cargo-target cleanup must run with exact non-negated always() && matrix.language == 'rust'",
         )
         for doc_name in ("LICENSE", "NOTICE", "SECURITY.md", "CONTRIBUTING.md", "CODE_OF_CONDUCT.md"):
             self.assertTrue((REPO_ROOT / doc_name).is_file(), f"Missing OSS health file: {doc_name}")
