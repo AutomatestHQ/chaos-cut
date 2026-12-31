@@ -8,11 +8,13 @@ export * from "./caliber/CaliberV21MotionPrimitives";
 export {
   CaliberZeroClsCaption,
   ConfirmPulse,
+  OpticalAlignedRow,
   OpticalIconSwap,
   SharedElementMorph,
   type CaliberZeroClsCaptionProps,
   type ConfirmPulseProps,
   type MorphRect,
+  type OpticalAlignedRowProps,
   type OpticalIconSwapProps,
   type SharedElementMorphProps,
 } from "./caliber/CaliberV21MotionKit";

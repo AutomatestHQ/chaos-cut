@@ -11,6 +11,7 @@ export const CALIBER_GEOMETRY = "caliber-v1" as const;
 export const CALIBER_DESIGN_SYSTEM = "caliber-v2.1" as const;
 export const CALIBER_REDUCED_MOTION_MS = 0 as const;
 export const CALIBER_NEUTRAL_BRAND_NAME = "Example Studio" as const;
+export const CALIBER_OPTICAL_MIDLINE_TOLERANCE_PX = 1.5 as const;
 
 const BANNED_LEGACY_RGB24 = [
   0x06080d, 0x10141c, 0x161c28, 0xf2f7ff, 0xff3b4d, 0x2f7dff, 0x61d4ff, 0x1b5fd6,
@@ -968,4 +969,131 @@ export function wrapMixedScriptBdi(text: string): string {
     }
   }
   return out;
+}
+
+export interface Box2D {
+  readonly x: number;
+  readonly y: number;
+  readonly width: number;
+  readonly height: number;
+}
+
+export type OpticalAlignmentViolation =
+  | "OPTICAL_VERTICAL_MIDLINE_DRIFT"
+  | "OPTICAL_HORIZONTAL_BALANCE_DRIFT"
+  | "INVALID_OPTICAL_BOX"
+  | "INVALID_DIRECTION";
+
+export interface OpticalAlignmentOptions {
+  readonly direction?: "rtl" | "ltr";
+  readonly maxMidlineDeltaPx?: number;
+  readonly requireHorizontalBalance?: boolean;
+  readonly containerBox?: Box2D;
+}
+
+export interface OpticalAlignmentResult {
+  readonly verticalMidlineDeltaPx: number;
+  readonly horizontalBalanceDeltaPx: number;
+  readonly logicalInlinePolarity: 1 | -1;
+  readonly tolerancePx: number;
+  readonly withinTolerance: boolean;
+  readonly violations: readonly OpticalAlignmentViolation[];
+}
+
+function isValidBox2D(box: unknown): box is Box2D {
+  if (typeof box !== "object" || box === null) return false;
+  const b = box as Record<string, unknown>;
+  return (
+    typeof b.x === "number" &&
+    Number.isFinite(b.x) &&
+    typeof b.y === "number" &&
+    Number.isFinite(b.y) &&
+    typeof b.width === "number" &&
+    Number.isFinite(b.width) &&
+    b.width > 0 &&
+    typeof b.height === "number" &&
+    Number.isFinite(b.height) &&
+    b.height > 0
+  );
+}
+
+/**
+ * Evaluate optical vertical midline and horizontal balance alignment between a header box
+ * and its paired icon box against the Caliber v2.1 tolerance (<= 1.5px default).
+ * Fails closed with explicit violation codes on invalid boxes, invalid directions, or drift.
+ */
+export function evaluateOpticalAlignment(
+  headerBox: Box2D,
+  iconBox: Box2D,
+  options: OpticalAlignmentOptions = {},
+): OpticalAlignmentResult {
+  const violations: OpticalAlignmentViolation[] = [];
+  const rawDir = options.direction ?? "ltr";
+  if (rawDir !== "ltr" && rawDir !== "rtl") {
+    violations.push("INVALID_DIRECTION");
+  }
+  const logicalInlinePolarity: 1 | -1 = rawDir === "rtl" ? -1 : 1;
+
+  const rawTol = options.maxMidlineDeltaPx ?? CALIBER_OPTICAL_MIDLINE_TOLERANCE_PX;
+  const tolValid = typeof rawTol === "number" && Number.isFinite(rawTol) && rawTol >= 0;
+  const tolerancePx = tolValid ? rawTol : CALIBER_OPTICAL_MIDLINE_TOLERANCE_PX;
+  if (!tolValid) {
+    violations.push("INVALID_OPTICAL_BOX");
+  }
+
+  const headerValid = isValidBox2D(headerBox);
+  const iconValid = isValidBox2D(iconBox);
+  const containerValid = options.containerBox === undefined || isValidBox2D(options.containerBox);
+  if (!headerValid || !iconValid || !containerValid) {
+    if (!violations.includes("INVALID_OPTICAL_BOX")) {
+      violations.push("INVALID_OPTICAL_BOX");
+    }
+    return {
+      verticalMidlineDeltaPx: Number.NaN,
+      horizontalBalanceDeltaPx: Number.NaN,
+      logicalInlinePolarity,
+      tolerancePx,
+      withinTolerance: false,
+      violations,
+    };
+  }
+
+  const headerMidY = headerBox.y + headerBox.height / 2;
+  const iconMidY = iconBox.y + iconBox.height / 2;
+  const verticalMidlineDeltaPx = Number(Math.abs(headerMidY - iconMidY).toFixed(4));
+
+  let horizontalBalanceDeltaPx: number;
+  let containerOverflow = false;
+  if (options.containerBox !== undefined) {
+    const c = options.containerBox;
+    const pairLeft = Math.min(headerBox.x, iconBox.x);
+    const pairRight = Math.max(headerBox.x + headerBox.width, iconBox.x + iconBox.width);
+    const leftMargin = pairLeft - c.x;
+    const rightMargin = c.x + c.width - pairRight;
+    horizontalBalanceDeltaPx = Number(Math.abs(leftMargin - rightMargin).toFixed(4));
+    containerOverflow = leftMargin < 0 || rightMargin < 0;
+  } else {
+    const headerMidX = headerBox.x + headerBox.width / 2;
+    const iconMidX = iconBox.x + iconBox.width / 2;
+    horizontalBalanceDeltaPx = Number(Math.abs(headerMidX - iconMidX).toFixed(4));
+  }
+
+  if (verticalMidlineDeltaPx > tolerancePx) {
+    violations.push("OPTICAL_VERTICAL_MIDLINE_DRIFT");
+  }
+  if (
+    options.requireHorizontalBalance &&
+    (horizontalBalanceDeltaPx > tolerancePx || containerOverflow)
+  ) {
+    violations.push("OPTICAL_HORIZONTAL_BALANCE_DRIFT");
+  }
+
+  return {
+    verticalMidlineDeltaPx,
+    horizontalBalanceDeltaPx,
+    logicalInlinePolarity,
+    tolerancePx,
+    withinTolerance: violations.length === 0,
+    violations,
+  };
 }
