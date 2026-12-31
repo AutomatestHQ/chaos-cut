@@ -242,6 +242,7 @@ chaos-cut/
 │   ├── test_motion_density.py
 │   ├── test_retrospective_2026_12_18.py
 │   ├── test_typst_vello_plates.py
+│   ├── test_rust_supply_chain.py
 │   ├── test_exact_otio_bridge.py
 │   ├── test_commercial_safe_ctc_aligner.py
 │   ├── test_matting_vram_and_spdx.py

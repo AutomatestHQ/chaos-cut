@@ -995,6 +995,15 @@ jobs:
       - name: Check out repository
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
 
+      - name: Install system FFmpeg
+        if: ${{ !((github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository) && runner.environment == 'self-hosted') }}
+        run: sudo apt-get update && sudo apt-get install -y --no-install-recommends ffmpeg
+
+      - name: Audit Cargo.lock, SPDX allowlist, and Example Studio neutrality
+        run: |
+          python3 scripts/ci/check_rust_supply_chain.py
+          python3 scripts/ci/check_caliber_brand.py
+
       - name: Verify Rust toolchain (cargo, rustfmt, clippy)
         run: |
           set -euo pipefail
@@ -1013,15 +1022,15 @@ jobs:
           export PATH="$HOME/.cargo/bin:$PATH"
           cargo fmt --manifest-path rust/cc-vello-pipe/Cargo.toml --check
 
-      - name: Rust lint gate (cargo clippy -D warnings)
+      - name: Rust lint gate (cargo clippy --locked -D warnings)
         run: |
           export PATH="$HOME/.cargo/bin:$PATH"
-          cargo clippy --manifest-path rust/cc-vello-pipe/Cargo.toml --all-targets -- -D warnings
+          cargo clippy --manifest-path rust/cc-vello-pipe/Cargo.toml --locked --all-targets -- -D warnings
 
-      - name: Rust unit tests (cargo test)
+      - name: Rust unit tests (cargo test --locked)
         run: |
           export PATH="$HOME/.cargo/bin:$PATH"
-          cargo test --manifest-path rust/cc-vello-pipe/Cargo.toml
+          cargo test --manifest-path rust/cc-vello-pipe/Cargo.toml --locked
 
       - name: Build release binary and run Python-to-Rust E2E pipe suite
         env:
@@ -1029,6 +1038,6 @@ jobs:
         run: |
           set -euo pipefail
           export PATH="$HOME/.cargo/bin:$PATH"
-          cargo build --release --manifest-path rust/cc-vello-pipe/Cargo.toml
+          cargo build --release --manifest-path rust/cc-vello-pipe/Cargo.toml --locked
           CC_VELLO_PIPE_BIN="$PWD/rust/cc-vello-pipe/target/release/cc-vello-pipe" \
-            python3 -m unittest tests.test_typst_vello_plates -v
+            python3 -m unittest tests.test_typst_vello_plates tests.test_rust_supply_chain -v
