@@ -65,6 +65,10 @@ jobs:
           category: "/language:${{ matrix.language }}"
           upload: ${{ github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository }}
 
+      - name: Clean temporary Cargo target dir
+        if: ${{ always() && matrix.language == 'rust' }}
+        run: rm -rf "$RUNNER_TEMP/cargo-target"
+
   supply-chain-spdx-gate:
     name: SPDX Weight-Checksum & XML Supply-Chain Gate
     runs-on: ${{ (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository) && vars.CHAOSCUT_RUNNER || 'ubuntu-latest' }}
