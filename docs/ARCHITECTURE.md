@@ -305,6 +305,7 @@ chaos-cut/
 │   ├── test_wave_e_studio_guards_e2e.py
 │   ├── test_epic149_offline_studio_e2e_tracecell_journey.py
 │   ├── test_heavy_build_lock.py
+│   ├── test_studio_open_ui_keyframe_strip_and_palette_gate.py
 │   └── test_oss_demo_smoke.py
 ```
 
