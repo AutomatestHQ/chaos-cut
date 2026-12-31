@@ -22,6 +22,7 @@ import hashlib
 import hmac
 import importlib.util
 import json
+import math
 import os
 import re
 import shutil
@@ -68,14 +69,28 @@ def hs(key: str):
 
 
 class Gate:
-    def __init__(self, manifest: dict, root: Path, final: Path | None, phase: str, today: dt.date, out_dir: Path, plan: Path | None, *, require_trusted_c2pa: bool = False):
+    def __init__(
+        self,
+        manifest: dict,
+        root: Path,
+        final: Path | None,
+        phase: str,
+        today: dt.date,
+        out_dir: Path,
+        plan: Path | None,
+        *,
+        require_trusted_c2pa: bool = False,
+        check_loudness: bool = False,
+    ):
         self.m, self.root, self.final, self.phase, self.today, self.out_dir, self.plan = manifest, root, final, phase, today, out_dir, plan
         self.require_trusted_c2pa = require_trusted_c2pa
+        self.check_loudness = check_loudness
         self.p = PHASES[phase]
         self.results: list[dict] = []
         self.group = ""
         self._normalise(self.m)
         self._probe: dict | None = None
+        self._loudness: dict | None = None
         self._meta: dict | None = None
         self._meta_raw = None
         self._meta_error: str | None = None
@@ -896,11 +911,43 @@ class Gate:
             self.ok("no_onscreen", a.get("on_screen_ai_text") is False, "no AI disclosure text on screen (owner rule, attested)", "Owner rule: disclosure is invisible; remove on-screen AI text")
             self.ok("no_spoken", a.get("spoken_ai_disclosure") is False, "no spoken AI disclosure (owner rule, attested)", "Owner rule: nothing spoken")
         phrases = [p.lower() for p in hs("publish_gate.ai_disclosure.forbidden_phrases")]
-        hits = sorted({p for t in self.metadata_texts() for p in phrases if p in t.lower()})
+        meta_texts = self.metadata_texts()
+        hits = sorted({p for t in meta_texts for p in phrases if p in t.lower()})
         if self._meta_error:
             self.add("no_text_disclosure", "FAIL", self._meta_error, "Fix metadata_file JSON before checking AI wording")
+            self.add("no_banned_models", "FAIL", self._meta_error, "Fix metadata_file JSON before checking commercial model denylist")
             return
         self.ok("no_text_disclosure", not hits, "title, description, pinned comment and captions carry no AI disclosure wording" if not hits else f"AI disclosure wording in the metadata: {hits}", "Owner rule: nothing in title or description; remove the wording")
+        try:
+            vl_mod = self._load_validate_licences()
+        except RuntimeError as exc:
+            self.add("no_banned_models", "FAIL", str(exc), "Restore shared/scripts/validate_licences.py")
+            return
+        banned_hits: list[str] = []
+
+        def _scan_strings(node: object, label: str) -> None:
+            if isinstance(node, str):
+                if node.strip():
+                    banned_hits.extend(vl_mod.check_banned_token(node, label=label))
+            elif isinstance(node, dict):
+                for k, v in node.items():
+                    if isinstance(k, str) and k.strip():
+                        banned_hits.extend(vl_mod.check_banned_token(k, label=f"{label}.key"))
+                    _scan_strings(v, f"{label}.{k}")
+            elif isinstance(node, list):
+                for idx, item in enumerate(node):
+                    _scan_strings(item, f"{label}[{idx}]")
+
+        _scan_strings(self._meta_raw, "metadata")
+        if isinstance(a, dict):
+            _scan_strings(a, "ai")
+        banned_unique = list(dict.fromkeys(banned_hits))
+        self.ok(
+            "no_banned_models",
+            not banned_unique,
+            "metadata and AI manifest carry zero banned non-commercial model names" if not banned_unique else "; ".join(banned_unique),
+            "Remove banned non-commercial/copyleft model dependencies and re-render with commercial-safe models",
+        )
 
     def dubbing(self) -> None:
         d = self.m.get("dubbing", {})
@@ -956,6 +1003,48 @@ class Gate:
                     if dur and "error" not in pr:
                         self.add(f"{lg}_len", "PASS" if abs(pr["duration"] - dur) <= tol else "WARN", f"{lg} dub is {pr['duration']:.1f} s against the video's {dur:.1f} s (tolerance {tol:g} s, provisional)")
 
+    def _measure_final_loudness(self, p: Path) -> dict:
+        try:
+            proc = subprocess.run(
+                [
+                    "ffmpeg",
+                    "-nostdin",
+                    "-hide_banner",
+                    "-nostats",
+                    "-i",
+                    str(p),
+                    "-map",
+                    "0:a:0",
+                    "-af",
+                    "ebur128=peak=true",
+                    "-f",
+                    "null",
+                    "-",
+                ],
+                capture_output=True,
+                text=True,
+                timeout=60,
+            )
+        except (OSError, subprocess.TimeoutExpired) as exc:
+            return {"error": f"ebur128 measurement failed: {exc}"}
+        if proc.returncode != 0:
+            return {"error": (proc.stderr or "ffmpeg ebur128 failed").strip()[:200]}
+        summary_idx = proc.stderr.rfind("Summary:")
+        if summary_idx == -1:
+            return {"error": "ffmpeg ebur128 output missing Summary block"}
+        tail = proc.stderr[summary_idx:]
+        if re.search(r"(?im)^\s*(?:I:|Peak:)\s*-?inf\b", tail):
+            return {"error": "audio stream is silent (-inf LUFS/dBFS)"}
+        i_matches = re.findall(r"(?m)^\s*I:\s*([+-]?\d+(?:\.\d+)?)\s*LUFS\b", tail)
+        tp_matches = re.findall(r"(?m)^\s*Peak:\s*([+-]?\d+(?:\.\d+)?)\s*dBFS\b", tail)
+        if not i_matches or not tp_matches:
+            return {"error": "could not parse integrated LUFS and true peak from ffmpeg ebur128 summary"}
+        integrated = float(i_matches[-1])
+        true_peak = float(tp_matches[-1])
+        if not (math.isfinite(integrated) and math.isfinite(true_peak)):
+            return {"error": f"non-finite ebur128 metrics: I={integrated!r} TP={true_peak!r}"}
+        return {"integrated_lufs": integrated, "true_peak_dbtp": true_peak}
+
     def final_format(self) -> None:
         if not self.ok("file", bool(self.final and self.final.is_file()), f"final file {self.final}", "Pass --final or set final_file"):
             return
@@ -976,10 +1065,46 @@ class Gate:
                 self.add("claim_rule", "NOTE", f"over {hs('publish_gate.claim_block_over_s')} s: an active copyright claim blocks this Short on YouTube; the private check is mandatory")
         elif fmt == "long":
             self.ok("size", w > h and h >= 1080, f"size {w}x{h}, long-form is landscape at 1080p or more", "Re-render 16:9")
+        raw_vl = self.m.get("verify_loudness")
+        if raw_vl is not None and not isinstance(raw_vl, bool):
+            self.add(
+                "verify_loudness_type",
+                "FAIL",
+                f"verify_loudness must be a boolean, got {type(raw_vl).__name__}",
+                "Set verify_loudness to true or false (or omit it)",
+            )
+        if self.check_loudness or raw_vl is True:
+            target_lufs = float(hs("loudness.integrated_lufs"))
+            tol_lu = float(hs("qa_thresholds.loudness_tol_lu"))
+            tp_max = float(hs("loudness.true_peak_max_dbtp"))
+            lm = self._measure_final_loudness(self.final) if pr.get("has_audio") else {"error": "final file has no audio stream"}
+            if "error" in lm:
+                self.add("loudness", "FAIL", lm["error"], "Run skills/loudness-mastering/scripts/master_linear.sh before publish_gate")
+                self.add("true_peak", "FAIL", lm["error"], "Run skills/loudness-mastering/scripts/master_linear.sh before publish_gate")
+            else:
+                self._loudness = {
+                    "integrated_lufs": lm["integrated_lufs"],
+                    "true_peak_dbtp": lm["true_peak_dbtp"],
+                    "target_lufs": target_lufs,
+                    "loudness_tol_lu": tol_lu,
+                    "true_peak_max_dbtp": tp_max,
+                }
+                self.ok(
+                    "loudness",
+                    abs(lm["integrated_lufs"] - target_lufs) <= tol_lu,
+                    f"integrated loudness {lm['integrated_lufs']:.2f} LUFS (target {target_lufs:.1f} +/- {tol_lu:.1f} LU)",
+                    "Re-master with skills/loudness-mastering/scripts/master_linear.sh to hit house loudness.integrated_lufs",
+                )
+                self.ok(
+                    "true_peak",
+                    lm["true_peak_dbtp"] <= tp_max,
+                    f"true peak {lm['true_peak_dbtp']:.2f} dBTP (ceiling {tp_max:.1f} dBTP)",
+                    "Re-master with skills/loudness-mastering/scripts/master_linear.sh so true peak stays <= loudness.true_peak_max_dbtp",
+                )
         sha = self.m.get("final_sha256")
         actual = self.sha(self.final)
         if sha:
-            self.ok("sha", sha == actual, "final sha256 matches the manifest", "The file changed after the manifest was written; re-run the gate and update final_sha256")
+            self.ok("sha", isinstance(sha, str) and hmac.compare_digest(sha.strip().lower(), actual.lower()), "final sha256 matches the manifest", "The file changed after the manifest was written; re-run the gate and update final_sha256")
         else:
             self.add("sha", "NOTE", f"final sha256 {actual} (put it in final_sha256 to pin this exact file)")
 
@@ -1181,6 +1306,8 @@ def build_publish_trace_cell(
         if cand_sha and not SHA256_HEX_RE.fullmatch(cand_sha):
             raise ValueError(f"invalid_manifest_final_sha256:{cand_sha!r}")
         render_sha = cand_sha
+    if not render_sha:
+        raise ValueError("missing_render_sha256_for_trace_cell")
     take_id = f"{rep.get('phase', 'pre-delivery')}:{rep.get('verdict', 'FAIL')}:{rep.get('date', '')}"
     cell_id = f"publish-gate:{video_id}:{rep.get('phase', 'pre-delivery')}"
     return ovm_gate.build_trace_cell(
@@ -1210,6 +1337,7 @@ def main(argv=None) -> int:
     ap.add_argument("--json", action="store_true")
     ap.add_argument("--log", type=Path)
     ap.add_argument("--require-trusted-c2pa", action="store_true", help="Fail closed on missing c2patool, unsigned MP4, or signingCredential.untrusted")
+    ap.add_argument("--check-loudness", action="store_true", help="Measure final MP4 integrated LUFS and true peak via ffmpeg ebur128 against house-standards.json")
     ap.add_argument("--trace-cell-out", type=Path, help="Optional output path for immutable Wave OVM SHA-256 TraceCell JSON manifest")
     ap.add_argument("--trace-partition", choices=["dev", "held_out_final"], default="dev", help="Dataset partition for --trace-cell-out")
     a = ap.parse_args(argv)
@@ -1234,21 +1362,29 @@ def main(argv=None) -> int:
     if fin is not None and not fin.is_absolute():
         fin = root / fin
     out = (a.out_dir or (root / "qa" / "publish_gate")).resolve()
-    g = Gate(m, root, fin, a.phase, today, out, a.plan, require_trusted_c2pa=req_trusted)
+    g = Gate(m, root, fin, a.phase, today, out, a.plan, require_trusted_c2pa=req_trusted, check_loudness=bool(a.check_loudness))
     g.run([x for x in a.only.split(",") if x] if a.only else None)
     counts = {k: sum(1 for r in g.results if r["status"] == k) for k in ("PASS", "FAIL", "WARN", "NOTE", "INFO")}
     next_act = "FIX_PUBLISH_GATE_FAILS" if counts["FAIL"] else ("DELIVER_THEN_RUN_RETROSPECTIVE" if a.phase == "pre-delivery" else "READY_FOR_OWNER_PUBLISH_YES")
     rep = {"schema": "video-producer/publish-gate-report/v1", "video_id": m.get("video_id"), "phase": a.phase, "date": today.isoformat(), "final": str(fin) if fin else None,
            "counts": counts, "verdict": "FAIL" if counts["FAIL"] else "PASS", "next_action": next_act, "results": g.results}
+    if g._loudness is not None:
+        rep["loudness"] = g._loudness
     if a.trace_cell_out:
-        import studio_trace_dataset_and_caption_judge_gate as ovm_gate
+        if counts["FAIL"] > 0:
+            print(
+                f"TraceCell export refused (fail-closed): publish_gate verdict is FAIL ({counts['FAIL']} failure(s))",
+                file=sys.stderr,
+            )
+        else:
+            import studio_trace_dataset_and_caption_judge_gate as ovm_gate
 
-        try:
-            cell = build_publish_trace_cell(m, rep, fin, root=root, partition=a.trace_partition)
-            ovm_gate.export_trace_cell_manifest(cell, a.trace_cell_out)
-        except (OSError, ValueError) as e:
-            print(f"ERROR: cannot export TraceCell manifest: {e}", file=sys.stderr)
-            return 2
+            try:
+                cell = build_publish_trace_cell(m, rep, fin, root=root, partition=a.trace_partition)
+                ovm_gate.export_trace_cell_manifest(cell, a.trace_cell_out)
+            except (OSError, ValueError) as e:
+                print(f"ERROR: cannot export TraceCell manifest: {e}", file=sys.stderr)
+                return 2
     try:
         out.mkdir(parents=True, exist_ok=True)
         (out / "publish_gate_report.json").write_text(json.dumps(rep, indent=1, ensure_ascii=False), encoding="utf-8")

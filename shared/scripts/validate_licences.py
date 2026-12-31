@@ -7,6 +7,7 @@ import argparse
 import json
 import re
 import sys
+import unicodedata
 from pathlib import Path
 
 HOLD_REMOTION_5_CODE = "HOLD_REMOTION_5_LICENSE_REVIEW"
@@ -23,9 +24,25 @@ CLOUD_SOURCE_MARKERS = (
 )
 
 # Commercial triple-SPDX denylist (code + weights + backbone/transitive deps).
+_DASH_NORM = str.maketrans({
+    "\u2010": "-", "\u2011": "-", "\u2012": "-", "\u2013": "-", "\u2014": "-",
+    "\u2015": "-", "\u2212": "-", "\ufe58": "-", "\ufe63": "-", "\uff0d": "-",
+})
+
+
+def _normalize_for_scan(text: str) -> str:
+    """NFKC-normalize, strip invisible format/control/joiner chars, and fold Unicode dashes."""
+    nfkc = unicodedata.normalize("NFKC", str(text))
+    cleaned = "".join(
+        ch for ch in nfkc
+        if unicodedata.category(ch) not in ("Cf", "Cc") and ch not in ("\u034f", "\ufe0e", "\ufe0f")
+    )
+    return cleaned.translate(_DASH_NORM)
+
+
 BANNED_COMMERCIAL_SPDX_PATTERNS: tuple[tuple[str, re.Pattern[str], str], ...] = (
-    ("fish-speech", re.compile(r"(?i)(?:^|[^a-z0-9])fish[-_ ]?speech(?:[-_a-z0-9.]*)"), "Fish Speech v1.0 revenue/hosted cap & S2-Pro research weights"),
-    ("s2-pro", re.compile(r"(?i)(?:^|[^a-z0-9])s2[-_ ]?pro(?:$|[^a-z0-9])"), "Fish Speech S2-Pro non-commercial research weights"),
+    ("fish-speech", re.compile(r"(?i)(?:^|[^a-z0-9])fish[-_. ]?speech(?:[-_a-z0-9.]*)"), "Fish Speech v1.0 revenue/hosted cap & S2-Pro research weights"),
+    ("s2-pro", re.compile(r"(?i)(?:^|[^a-z0-9])s2[-_. ]?pro(?:$|[^a-z0-9])"), "Fish Speech S2-Pro non-commercial research weights"),
     ("audiocraft", re.compile(r"(?i)(?:^|[^a-z0-9])audiocraft(?:[-_a-z0-9.]*)"), "CC-BY-NC-4.0 weights"),
     ("musicgen", re.compile(r"(?i)(?:^|[^a-z0-9])musicgen(?:[-_a-z0-9.]*)"), "CC-BY-NC-4.0 weights"),
     ("@revideo/*", re.compile(r"(?i)@revideo/[a-z0-9._-]+"), "telemetry / GPL binary / unstable rewind traps"),
@@ -35,16 +52,24 @@ BANNED_COMMERCIAL_SPDX_PATTERNS: tuple[tuple[str, re.Pattern[str], str], ...] = 
     ("@theatre/browser-bundles", re.compile(r"(?i)@theatre/browser-bundles(?:$|[^a-z0-9._-])"), "mixed/unverified licence bundle"),
     ("theatric", re.compile(r"(?i)(?:^|[^a-z0-9])theatric(?:$|[^a-z0-9])"), "transitive AGPL-3.0 @theatre/studio runtime dep"),
     ("pedalboard", re.compile(r"(?i)(?:^|[^a-z0-9])pedalboard(?:$|[^a-z0-9])"), "GPL-3.0"),
-    ("kokoro", re.compile(r"(?i)(?:^|[^a-z0-9])kokoro(?:[-_ ]?82m)?(?:$|[^a-z0-9])"), "transitive GPL-3.0 espeak-ng G2P + no Arabic"),
-    ("espeak-ng", re.compile(r"(?i)(?:^|[^a-z0-9])espeak[-_ ]?ng(?:$|[^a-z0-9])"), "GPL-3.0"),
-    ("f5-tts", re.compile(r"(?i)(?:^|[^a-z0-9])f5[-_ ]?tts(?:$|[^a-z0-9])"), "CC-BY-NC Emilia weights"),
-    ("ben3", re.compile(r"(?i)(?:^|[^a-z0-9])ben[-_ ]?3(?:$|[^a-z0-9])"), "bundles Meta custom DINOv3 License backbone"),
-    ("dinov3", re.compile(r"(?i)(?:^|[^a-z0-9])dino[-_ ]?v3(?:$|[^a-z0-9])"), "Meta custom DINO License (non-Apache flow-down)"),
+    ("kokoro", re.compile(r"(?i)(?:^|[^a-z0-9])kokoro(?:[-_. ]?82m)?(?:$|[^a-z0-9])"), "transitive GPL-3.0 espeak-ng G2P + no Arabic"),
+    ("espeak-ng", re.compile(r"(?i)(?:^|[^a-z0-9])espeak[-_. ]?ng(?:$|[^a-z0-9])"), "GPL-3.0"),
+    ("f5-tts", re.compile(r"(?i)(?:^|[^a-z0-9])f5[-_. ]?tts(?:v?\d+(?:\.\d+)*)?(?:$|[^a-z0-9])"), "CC-BY-NC Emilia weights"),
+    ("ben3", re.compile(r"(?i)(?:^|[^a-z0-9])ben[-_. ]?3(?:$|[^a-z0-9])"), "bundles Meta custom DINOv3 License backbone"),
+    ("dinov3", re.compile(r"(?i)(?:^|[^a-z0-9])dino[-_. ]?v3(?:$|[^a-z0-9])"), "Meta custom DINO License (non-Apache flow-down)"),
     ("trellis", re.compile(r"(?i)(?:^|[^a-z0-9_])(?:microsoft/)?trellis(?:[-_.]?(?:2|v\d+|3d|large|base))?(?:$|[^a-z0-9_])"), "Inria/NVIDIA NC CUDA deps + >16 GB VRAM"),
-    ("instantmesh", re.compile(r"(?i)(?:^|[^a-z0-9])instant[-_ ]?mesh(?:$|[^a-z0-9])"), "NVIDIA FlexiCubes NC + >10 GB VRAM"),
-    ("hunyuan3d", re.compile(r"(?i)(?:^|[^a-z0-9])hunyuan[-_ ]?3d(?:[-_a-z0-9.]*)"), "regional licence exclusions + ~16 GB VRAM"),
+    ("instantmesh", re.compile(r"(?i)(?:^|[^a-z0-9])instant[-_. ]?mesh(?:$|[^a-z0-9])"), "NVIDIA FlexiCubes NC + >10 GB VRAM"),
+    ("hunyuan3d", re.compile(r"(?i)(?:^|[^a-z0-9])hunyuan[-_. ]?3d(?:[-_a-z0-9.]*)"), "regional licence exclusions + ~16 GB VRAM"),
     ("lygia", re.compile(r"(?i)(?:^|[^a-z0-9])lygia(?:$|[^a-z0-9])"), "Prosperity 3.0.0 non-OSI licence"),
-    ("wan2.2", re.compile(r"(?i)(?:^|[^a-z0-9])wan[-_ ]?2[._-]2(?:[-_a-z0-9.]*)"), "24-80 GB datacenter VRAM"),
+    ("wan2.2", re.compile(r"(?i)(?:^|[^a-z0-9])wan[-_. ]?2[._-]2(?:[-_a-z0-9.]*)"), "24-80 GB datacenter VRAM"),
+    ("rvrt", re.compile(r"(?i)(?:^|[^a-z0-9])rvrt(?:v?\d+(?:\.\d+)*)?(?:$|[^a-z0-9])"), "JingyunLiang/RVRT CC-BY-NC-4.0 non-commercial weights"),
+    ("gfpgan", re.compile(r"(?i)(?:^|[^a-z0-9])gfp[-_. ]?gan(?:v?\d+(?:\.\d+)*)?(?:$|[^a-z0-9])"), "banned non-commercial GAN face restorer"),
+    ("codeformer", re.compile(r"(?i)(?:^|[^a-z0-9])code[-_. ]?former(?:v?\d+(?:\.\d+)*)?(?:$|[^a-z0-9])"), "S-Lab License 1.0 non-commercial weights"),
+    ("real-esrgan", re.compile(r"(?i)(?:^|[^a-z0-9])real[-_. ]?esr[-_. ]?gan(?:plus|x\d+[a-z0-9]*|v?\d+(?:\.\d+)*)?(?:$|[^a-z0-9])"), "banned GAN face restorer on real presenter"),
+    ("musetalk", re.compile(r"(?i)(?:^|[^a-z0-9])muse[-_. ]?talk(?:v?\d+(?:\.\d+)*)?(?:$|[^a-z0-9])"), "banned mouth-repaint lip-sync model"),
+    ("wav2lip", re.compile(r"(?i)(?:^|[^a-z0-9])wav2lip(?:[-_. ]?(?:gan|hd)|v?\d+(?:\.\d+)*)?(?:$|[^a-z0-9])"), "non-commercial lip-sync model"),
+    ("sadtalker", re.compile(r"(?i)(?:^|[^a-z0-9])sad[-_. ]?talker(?:v?\d+(?:\.\d+)*)?(?:$|[^a-z0-9])"), "banned non-commercial lip-sync model"),
+    ("mms-fa", re.compile(r"(?i)(?:^|[^a-z0-9])mms[-_. ]?fa(?:$|[^a-z0-9])"), "torchaudio MMS_FA CC-BY-NC-4.0 forced aligner"),
 )
 
 BANNED_SPDX_LICENCE_RE = re.compile(
@@ -96,9 +121,10 @@ def check_remotion_spec(pkg_name: str, version_spec: str) -> list[str]:
 
 def check_banned_token(text: str, label: str = "asset") -> list[str]:
     """Return violations for any commercial triple-SPDX denylisted dependency/model name."""
+    norm = _normalize_for_scan(text)
     problems: list[str] = []
     for name, pat, reason in BANNED_COMMERCIAL_SPDX_PATTERNS:
-        if pat.search(text):
+        if pat.search(norm):
             problems.append(f"banned commercial dependency/model {name!r} in {label}: {reason}")
     return problems
 
@@ -134,30 +160,77 @@ def check_package_json_licences(package_json: Path) -> list[str]:
     return problems
 
 
+def _iter_asset_strings(node: object) -> list[str]:
+    out: list[str] = []
+    if isinstance(node, str):
+        if node.strip():
+            out.append(node)
+    elif isinstance(node, dict):
+        for k, v in node.items():
+            if isinstance(k, str) and k.strip():
+                out.append(k)
+            out.extend(_iter_asset_strings(v))
+    elif isinstance(node, list):
+        for item in node:
+            out.extend(_iter_asset_strings(item))
+    return out
+
+
+def _safe_subpath(root: Path, rel: str) -> tuple[Path | None, str | None]:
+    raw = str(rel or "").strip()
+    if not raw:
+        return None, "empty path"
+    rp = Path(raw)
+    if rp.is_absolute() or ".." in rp.parts:
+        return None, f"unsafe path outside episode root: {raw!r}"
+    cur = root
+    for part in rp.parts:
+        cur = cur / part
+        if cur.is_symlink():
+            return None, f"refusing symlink path component: {raw!r}"
+    try:
+        if not cur.resolve(strict=False).is_relative_to(root.resolve(strict=False)):
+            return None, f"path escapes episode root: {raw!r}"
+    except (OSError, ValueError):
+        return None, f"invalid path: {raw!r}"
+    return cur, None
+
+
 def check_asset(root: Path, asset: dict) -> list[str]:
     problems: list[str] = []
-    ident_blob = " ".join(
-        str(asset.get(k, ""))
-        for k in ("id", "file", "source", "generator", "model", "package", "name", "backbone", "url", "repo", "provenance", "notes")
+    label = str(asset.get("id") or asset.get("file") or "asset")
+    for text in _iter_asset_strings(asset):
+        problems.extend(check_banned_token(text, label=label))
+    problems = list(dict.fromkeys(problems))
+    lic_keys = (
+        "licence", "license", "code_licence", "code_license",
+        "weights_licence", "weights_license", "backbone_licence",
+        "backbone_license", "dataset_provenance",
     )
-    problems.extend(check_banned_token(ident_blob, label=str(asset.get("id") or asset.get("file") or "asset")))
-    lic_blob = " ".join(
-        str(asset.get(k, ""))
-        for k in ("licence", "license", "code_licence", "weights_licence", "backbone_licence", "dataset_provenance")
-    )
+    lic_parts: list[str] = []
+    for k in lic_keys:
+        if k in asset:
+            lic_parts.extend(_iter_asset_strings(asset.get(k)))
+    lic_blob = _normalize_for_scan(" ".join(lic_parts))
     m = BANNED_SPDX_LICENCE_RE.search(lic_blob)
     if m:
         problems.append(f"banned SPDX token {m.group(0)!r} in asset {asset.get('file') or asset.get('id')}")
     if not _is_cloud_asset(asset):
         return problems
-    provenance = root / str(asset.get("provenance_md") or "PROVENANCE.md")
-    original = asset.get("original_file") or asset.get("c2pa_original")
-    if not provenance.is_file():
+    prov_rel = str(asset.get("provenance_md") or "PROVENANCE.md")
+    provenance, prov_err = _safe_subpath(root, prov_rel)
+    if prov_err or provenance is None:
+        problems.append(f"unsafe provenance path for cloud asset {asset.get('file') or asset.get('id')}: {prov_err}")
+    elif not provenance.is_file():
         problems.append(f"missing {provenance.name} for cloud asset {asset.get('file') or asset.get('id')}")
+    original = asset.get("original_file") or asset.get("c2pa_original")
     if not original:
         problems.append("cloud asset must keep the untouched original C2PA ingredient path")
         return problems
-    original_path = root / str(original)
+    original_path, orig_err = _safe_subpath(root, str(original))
+    if orig_err or original_path is None:
+        problems.append(f"unsafe original C2PA ingredient path {original}: {orig_err}")
+        return problems
     if not original_path.is_file():
         problems.append(f"missing original C2PA ingredient {original}")
         return problems
