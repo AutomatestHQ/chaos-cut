@@ -165,6 +165,7 @@ chaos-cut/
 │   ├── test_sonic_v2_lessons.py
 │   ├── test_sonic_v3_prevention.py
 │   ├── test_sprite_motion.py
+│   ├── test_live_demo_hud_and_split_pane_safe_zone.py
 │   ├── test_text_alignment.py
 │   ├── test_transcription.py
 │   ├── test_transcription_smoke.py
