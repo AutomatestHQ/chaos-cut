@@ -373,6 +373,12 @@ def get_mutex_status(lock_path: str | Path | None = None) -> dict[str, Any]:
 def main(argv: Sequence[str] | None = None) -> int:
     ap = argparse.ArgumentParser(description="Run a command under the advisory ce-heavy-build.lock mutex (TOCTOU-safe O_NOFOLLOW).")
     ap.add_argument("--lock", type=Path, default=None, help="Explicit lock file path override")
+    ap.add_argument(
+        "--timeout",
+        type=float,
+        default=float(os.environ.get("CE_HEAVY_BUILD_LOCK_TIMEOUT_S", "7200")),
+        help="Subprocess timeout in seconds (default: 7200 or CE_HEAVY_BUILD_LOCK_TIMEOUT_S)",
+    )
     ap.add_argument("cmd", nargs=argparse.REMAINDER, help="Command to execute (prefix with --)")
     args = ap.parse_args(argv)
     cmd = list(args.cmd)
@@ -381,15 +387,18 @@ def main(argv: Sequence[str] | None = None) -> int:
     if not cmd:
         ap.print_help(sys.stderr)
         return 2
+    if args.timeout <= 0:
+        print("heavy_build_lock: --timeout must be > 0", file=sys.stderr)
+        return 2
     try:
         with heavy_build_lock(args.lock) as st:
             prio = _priority_prefix() if st.get("acquired") else []
             run_cmd = [*prio, *cmd]
-            proc = subprocess.run(run_cmd, env=dict(os.environ), check=False)
+            proc = subprocess.run(run_cmd, env=dict(os.environ), timeout=args.timeout, check=False)
             return int(proc.returncode)
-    except (PermissionError, ValueError) as exc:
+    except (PermissionError, ValueError, subprocess.TimeoutExpired) as exc:
         print(f"heavy_build_lock: {exc}", file=sys.stderr)
-        return 1
+        return 124 if isinstance(exc, subprocess.TimeoutExpired) else 1
 
 
 if __name__ == "__main__":
