@@ -464,6 +464,26 @@ class TestCaliberBrand(unittest.TestCase):
             bad_hex = kit["colors"]["emphasis"]["bad"]
             self.assertGreaterEqual(_contrast(bad_hex, kit["colors"]["surface"]), 4.5, name)
             self.assertGreaterEqual(_contrast(bad_hex, kit["colors"]["bg"]), 4.5, name)
+            self.assertNotEqual(kit["colors"]["primary"].upper(), "#" + "005596", name)
+
+    def test_brand_kit_templates_reject_sapphire(self) -> None:
+        auto_path = REPO_ROOT / "skills" / "brand-kit-manifest" / "templates" / "brand-kit.automatest.example.json"
+        auto_kit = json.loads(auto_path.read_text(encoding="utf-8"))
+        self.assertEqual(auto_kit["colors"]["primary"].upper(), "#00335C")
+
+        with tempfile.TemporaryDirectory() as td:
+            root = Path(td)
+            _copy_brand_subset(root)
+            tpl_dir = root / "skills" / "brand-kit-manifest" / "templates"
+            tpl_dir.mkdir(parents=True)
+            tampered = json.loads(auto_path.read_text(encoding="utf-8"))
+            tampered["colors"]["primary"] = "#" + "005596"
+            (tpl_dir / "brand-kit.automatest.example.json").write_text(json.dumps(tampered, indent=2), encoding="utf-8")
+            findings = caliber_mod.audit_caliber_brand(root)
+            self.assertTrue(
+                any("brand-kit.automatest.example.json: forbidden Krypton Sapphire #005596" in f for f in findings),
+                findings,
+            )
 
     def test_shared_scripts_have_no_import_cycles(self) -> None:
         import ast

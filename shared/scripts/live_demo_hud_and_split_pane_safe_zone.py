@@ -197,11 +197,27 @@ def plan_terminal_demo_caption_safe_zone(
         raise ValueError(f"gutter_gap must be >= 0, got {gutter_gap!r}")
     if frame_w <= 0 or frame_h <= 0 or caption_height <= 0:
         raise ValueError("frame_w, frame_h, and caption_height must be positive")
+    if margin_x < 0 or bottom_margin < 0 or top_hud_height < 0:
+        raise ValueError("margin_x, bottom_margin, and top_hud_height must be non-negative")
+    if frame_w <= 2 * margin_x:
+        raise ValueError(f"frame_w ({frame_w}) must exceed 2 * margin_x ({2 * margin_x})")
     naive = Rect(float(margin_x), float(frame_h - bottom_margin - caption_height), float(frame_w - margin_x), float(frame_h - bottom_margin))
     pane = _rect(plan_pane_rect) if plan_pane_rect is not None else None
     naive_chk = check_caption_plan_pane_occlusion(naive, pane, gutter_gap=gutter_gap)
+    min_caption_top_y = float(top_hud_height + gutter_gap)
     if pane is None or (strategy == "auto" and naive_chk["ok"]):
-        return {"ok": True, "verdict": "PASS", "strategy_used": "standard_bottom", "caption_rect": naive.as_tuple(), "mapped_plan_pane_rect": pane.as_tuple() if pane else None, "terminal_scale_y": 1.0, "naive_check": naive_chk}
+        fits_hud = naive.y0 >= min_caption_top_y
+        return {
+            "ok": fits_hud,
+            "verdict": "PASS" if fits_hud else "TOP_HUD_TEXT_COLLISION",
+            "strategy_used": "standard_bottom",
+            "caption_rect": naive.as_tuple(),
+            "mapped_plan_pane_rect": pane.as_tuple() if pane else None,
+            "terminal_scale_y": 1.0,
+            "caption_top_y": round(naive.y0, 2),
+            "min_caption_top_y": round(min_caption_top_y, 2),
+            "naive_check": naive_chk,
+        }
     chosen = "reserve_gutter" if strategy == "auto" else strategy
     if chosen == "reserve_gutter":
         term_bot = naive.y0 - float(gutter_gap)
