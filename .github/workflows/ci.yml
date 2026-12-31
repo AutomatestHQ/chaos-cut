@@ -286,7 +286,8 @@ env:
     all_mods = sorted(
         f"tests.{p.stem}"
         for p in pathlib.Path("tests").glob("test_*.py")
-        if pat.search(p.read_text(encoding="utf-8", errors="ignore"))
+        if p.stem != "test_epic149_offline_studio_e2e_tracecell_journey"
+        and pat.search(p.read_text(encoding="utf-8", errors="ignore"))
     )
     print(" ".join(m for i, m in enumerate(all_mods) if i % count == idx))
   LV_MEDIA_MODS_PY: |
@@ -559,6 +560,13 @@ jobs:
           fi
           python3 -m unittest $mods -v
 
+      - name: Run offline headless studio render & publish-gate TraceCell E2E journey (#149)
+        if: ${{ matrix.shard == 0 }}
+        env:
+          REQUIRE_TOOLS: "1"
+          CHAOSCUT_ALLOW_CPU_TESTS: "1"
+        run: python3 -m unittest tests.test_epic149_offline_studio_e2e_tracecell_journey -v
+
       - name: QA gate must FAIL the committed bad fixture (black picture + loud tone, no presenter inputs)
         if: ${{ matrix.shard == 0 }}
         run: |
@@ -687,6 +695,13 @@ jobs:
           echo "media modules: $mods"
           test -n "$mods"
           python3 -m unittest $mods -v
+
+      - name: Run offline headless studio render & publish-gate TraceCell E2E journey (#149)
+        if: ${{ needs.shift-left-gates.outputs.use_shards != 'true' }}
+        env:
+          REQUIRE_TOOLS: "1"
+          CHAOSCUT_ALLOW_CPU_TESTS: "1"
+        run: python3 -m unittest tests.test_epic149_offline_studio_e2e_tracecell_journey -v
 
       - name: QA gate must FAIL the committed bad fixture (black picture + loud tone, no presenter inputs)
         if: ${{ needs.shift-left-gates.outputs.use_shards != 'true' }}
