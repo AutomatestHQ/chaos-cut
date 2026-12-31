@@ -1427,4 +1427,195 @@ mod tests {
         h.update(b"c");
         assert_eq!(h.finalize_hex(), sha256_hex(b"abc"));
     }
+
+    #[test]
+    fn compositing_vertical_9x16_1080x1920_is_deterministic_with_sha256() {
+        let json = br##"{
+            "width": 1080,
+            "height": 1920,
+            "frames": 1,
+            "background": "#0F172A",
+            "layers": [
+                {"kind": "gradient_v", "x": 0, "y": 0, "w": 1080, "h": 960, "from": "#0F172A", "to": "#162033", "dither": true},
+                {"kind": "rect", "x": 80, "y": 1200, "w": 920, "h": 420, "color": "#F8FAFC", "alpha": 255, "border_color": "#64748B", "border_width": 4},
+                {"kind": "rect", "x": 120, "y": 1260, "w": 360, "h": 160, "color": "#4ADE32", "alpha": 160},
+                {"kind": "crosshair", "cx": 540, "cy": 960, "radius": 16, "color": "#F8FAFC"}
+            ]
+        }"##;
+        let scene = parse_scene_json(json).expect("valid 9:16 scene");
+        let frame_a = compose_frame(&scene).expect("compose 9:16 a");
+        let frame_b = compose_frame(&scene).expect("compose 9:16 b");
+        assert_eq!(frame_a.len(), 1080 * 1920 * 4);
+        assert_eq!(frame_a, frame_b);
+        let digest = sha256_hex(&frame_a);
+        assert_eq!(digest.len(), 64);
+        assert_eq!(digest, sha256_hex(&frame_b));
+
+        // Background below card at (10, 1900)
+        let bg_off = (1900 * 1080 + 10) * 4;
+        assert_eq!(&frame_a[bg_off..bg_off + 4], &[0x0F, 0x17, 0x2A, 255]);
+        // Border at (80, 1200)
+        let border_off = (1200 * 1080 + 80) * 4;
+        assert_eq!(
+            &frame_a[border_off..border_off + 4],
+            &[0x64, 0x74, 0x8B, 255]
+        );
+        // Card interior at (700, 1340)
+        let card_off = (1340 * 1080 + 700) * 4;
+        assert_eq!(&frame_a[card_off..card_off + 4], &[0xF8, 0xFA, 0xFC, 255]);
+        // Alpha-composited accent rect over card at (200, 1340)
+        let blend_off = (1340 * 1080 + 200) * 4;
+        let src = Rgba::new(0x4A, 0xDE, 0x32, 160);
+        let expected = src.blend_over(Rgba::new(0xF8, 0xFA, 0xFC, 255));
+        assert_eq!(
+            &frame_a[blend_off..blend_off + 4],
+            &[expected.r, expected.g, expected.b, expected.a]
+        );
+        // Crosshair center at (540, 960)
+        let cx_off = (960 * 1080 + 540) * 4;
+        assert_eq!(&frame_a[cx_off..cx_off + 4], &[0xF8, 0xFA, 0xFC, 255]);
+
+        let png = encode_png_rgba(1080, 1920, &frame_a).expect("encode 9:16 png");
+        assert_eq!(&png[0..8], &[137, 80, 78, 71, 13, 10, 26, 10]);
+        assert_eq!(u32::from_be_bytes(png[16..20].try_into().unwrap()), 1080);
+        assert_eq!(u32::from_be_bytes(png[20..24].try_into().unwrap()), 1920);
+    }
+
+    #[test]
+    fn compositing_landscape_16x9_1920x1080_is_deterministic_with_sha256() {
+        let json = br##"{
+            "width": 1920,
+            "height": 1080,
+            "frames": 1,
+            "background": "#0F172A",
+            "layers": [
+                {"kind": "gradient_v", "x": 0, "y": 0, "w": 1920, "h": 540, "from": "#0F172A", "to": "#162033", "dither": true},
+                {"kind": "rect", "x": 160, "y": 600, "w": 1600, "h": 340, "color": "#F8FAFC", "alpha": 255, "border_color": "#64748B", "border_width": 4},
+                {"kind": "rect", "x": 220, "y": 660, "w": 420, "h": 180, "color": "#4ADE32", "alpha": 160},
+                {"kind": "crosshair", "cx": 960, "cy": 540, "radius": 16, "color": "#F8FAFC"}
+            ]
+        }"##;
+        let scene = parse_scene_json(json).expect("valid 16:9 scene");
+        let frame_a = compose_frame(&scene).expect("compose 16:9 a");
+        let frame_b = compose_frame(&scene).expect("compose 16:9 b");
+        assert_eq!(frame_a.len(), 1920 * 1080 * 4);
+        assert_eq!(frame_a, frame_b);
+        let digest = sha256_hex(&frame_a);
+        assert_eq!(digest.len(), 64);
+        assert_eq!(digest, sha256_hex(&frame_b));
+
+        // Background at (20, 1050)
+        let bg_off = (1050 * 1920 + 20) * 4;
+        assert_eq!(&frame_a[bg_off..bg_off + 4], &[0x0F, 0x17, 0x2A, 255]);
+        // Border at (160, 600)
+        let border_off = (600 * 1920 + 160) * 4;
+        assert_eq!(
+            &frame_a[border_off..border_off + 4],
+            &[0x64, 0x74, 0x8B, 255]
+        );
+        // Card interior at (1200, 740)
+        let card_off = (740 * 1920 + 1200) * 4;
+        assert_eq!(&frame_a[card_off..card_off + 4], &[0xF8, 0xFA, 0xFC, 255]);
+        // Alpha-composited accent rect over card at (300, 740)
+        let blend_off = (740 * 1920 + 300) * 4;
+        let src = Rgba::new(0x4A, 0xDE, 0x32, 160);
+        let expected = src.blend_over(Rgba::new(0xF8, 0xFA, 0xFC, 255));
+        assert_eq!(
+            &frame_a[blend_off..blend_off + 4],
+            &[expected.r, expected.g, expected.b, expected.a]
+        );
+        // Crosshair center at (960, 540)
+        let cx_off = (540 * 1920 + 960) * 4;
+        assert_eq!(&frame_a[cx_off..cx_off + 4], &[0xF8, 0xFA, 0xFC, 255]);
+    }
+
+    #[test]
+    fn canvas_clipping_bounds_prevent_oob_and_wrap() {
+        let scene = Scene {
+            width: 64,
+            height: 64,
+            frames: 1,
+            background: Rgba::new(0x0F, 0x17, 0x2A, 255),
+            layers: vec![
+                // Clips top-left; unclipped origin (-10, -10), spans to (10, 10).
+                Layer::Rect {
+                    x: -10,
+                    y: -10,
+                    w: 20,
+                    h: 20,
+                    color: Rgba::new(0xF8, 0xFA, 0xFC, 255),
+                    border_color: Some(Rgba::new(0x4A, 0xDE, 0x32, 255)),
+                    border_width: 2,
+                },
+                // Clips bottom-right; spans (56, 56) to (76, 76).
+                Layer::Rect {
+                    x: 56,
+                    y: 56,
+                    w: 20,
+                    h: 20,
+                    color: Rgba::new(0x16, 0x20, 0x33, 255),
+                    border_color: None,
+                    border_width: 0,
+                },
+                // Completely off-canvas + large coordinates (must not overflow/wrap).
+                Layer::Rect {
+                    x: i32::MAX,
+                    y: i32::MAX,
+                    w: u32::MAX,
+                    h: u32::MAX,
+                    color: Rgba::new(255, 0, 0, 255),
+                    border_color: None,
+                    border_width: 0,
+                },
+                // Crosshair clipped at bottom-left corner (0, 63).
+                Layer::Crosshair {
+                    cx: 0,
+                    cy: 63,
+                    radius: 10,
+                    color: Rgba::new(255, 255, 255, 255),
+                },
+            ],
+        };
+        let frame = compose_frame(&scene).expect("clipped compose");
+        assert_eq!(frame.len(), 64 * 64 * 4);
+
+        // (0, 0) is inside the clipped top-left rect interior (not border, since x0/y0 = -10).
+        assert_eq!(&frame[0..4], &[0xF8, 0xFA, 0xFC, 255]);
+        // (9, 0) hits the right border anchored at unclipped x1 = 10.
+        let rborder_off = 9 * 4;
+        assert_eq!(
+            &frame[rborder_off..rborder_off + 4],
+            &[0x4A, 0xDE, 0x32, 255]
+        );
+        // (10, 10) is outside the top-left rect and remains background.
+        let bg_off = (10 * 64 + 10) * 4;
+        assert_eq!(&frame[bg_off..bg_off + 4], &[0x0F, 0x17, 0x2A, 255]);
+        // (63, 63) is painted by bottom-right clipped rect.
+        let br_off = (63 * 64 + 63) * 4;
+        assert_eq!(&frame[br_off..br_off + 4], &[0x16, 0x20, 0x33, 255]);
+        // Clipped crosshair corner pixel (0, 63) and arm pixel (0, 53) are white.
+        let ch_center = (63 * 64) * 4;
+        let ch_arm = (53 * 64) * 4;
+        assert_eq!(&frame[ch_center..ch_center + 4], &[255, 255, 255, 255]);
+        assert_eq!(&frame[ch_arm..ch_arm + 4], &[255, 255, 255, 255]);
+
+        // Clipped gradient extending past all edges must succeed cleanly.
+        let grad_scene = Scene {
+            width: 32,
+            height: 32,
+            frames: 1,
+            background: Rgba::new(0x0F, 0x17, 0x2A, 255),
+            layers: vec![Layer::GradientV {
+                x: -8,
+                y: -8,
+                w: 48,
+                h: 48,
+                from: Rgba::new(0x0F, 0x17, 0x2A, 255),
+                to: Rgba::new(0x16, 0x20, 0x33, 255),
+                dither: true,
+            }],
+        };
+        let gframe = compose_frame(&grad_scene).expect("clipped gradient");
+        assert_eq!(gframe.len(), 32 * 32 * 4);
+    }
 }
