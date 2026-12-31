@@ -8,8 +8,10 @@ Zero third-party dependencies. Zero copied upstream lines.
 from __future__ import annotations
 
 import math
+import os
 from pathlib import Path
 import re
+import stat
 from typing import Any, Sequence
 
 SCREEN_CENTER_9X16 = (540.0, 960.0)
@@ -57,8 +59,8 @@ _BANNED_LEGACY_HEX_PAIRS = (
 _BANNED_LEGACY_HEXES = frozenset(f"#{a}{b}" for a, b in _BANNED_LEGACY_HEX_PAIRS)
 
 _HEX_COLOR_RE = re.compile(r"^#(?:[0-9A-F]{3}|[0-9A-F]{6}|[0-9A-F]{8})$")
-_SCHEME_RE = re.compile(r"^[a-zA-Z][a-zA-Z0-9+.-]*:")
-_WINDOWS_DRIVE_RE = re.compile(r"^[A-Za-z]:[\\/]")
+_SCHEME_RE = re.compile(r"^[a-zA-Z][a-zA-Z0-9_+.-]*:")
+_UNSAFE_PLAYLIST_SUFFIXES = (".m3u", ".m3u8", ".pls", ".mpd", ".xspf", ".sdp")
 _FORBIDDEN_SCHEMES = (
     "http:",
     "https:",
@@ -111,20 +113,50 @@ def _normalize_rgb_hex(raw: str) -> str | None:
     return f"#{digits}"
 
 
+def _is_special_device_mode(mode: int) -> bool:
+    return (
+        stat.S_ISFIFO(mode)
+        or stat.S_ISCHR(mode)
+        or stat.S_ISBLK(mode)
+        or stat.S_ISSOCK(mode)
+    )
+
+
+def _reject_special_device(path_str: str) -> os.stat_result | None:
+    try:
+        lst = os.lstat(path_str)
+    except OSError:
+        lst = None
+    if lst is not None and _is_special_device_mode(lst.st_mode):
+        raise ValueError("SPECIAL_DEVICE_PATH_FORBIDDEN")
+    try:
+        st = os.stat(path_str)
+    except OSError:
+        return None
+    if _is_special_device_mode(st.st_mode):
+        raise ValueError("SPECIAL_DEVICE_PATH_FORBIDDEN")
+    return st
+
+
 def _validate_local_media_path(raw_path: Any) -> str:
     if not isinstance(raw_path, str):
         raise ValueError("INVALID_LOCAL_PATH")
+    if any(ord(ch) < 32 or ord(ch) == 127 for ch in raw_path):
+        raise ValueError("INVALID_LOCAL_PATH")
+    if "\\" in raw_path:
+        raise ValueError("INVALID_LOCAL_PATH")
     cleaned = raw_path.strip()
-    if not cleaned or "\x00" in raw_path or "\r" in raw_path or "\n" in raw_path:
+    if not cleaned:
         raise ValueError("INVALID_LOCAL_PATH")
     if cleaned.startswith("-"):
         raise ValueError("OPTION_INJECTION_FORBIDDEN")
     lowered = cleaned.lower()
-    if "://" in cleaned or lowered.startswith(_FORBIDDEN_SCHEMES):
+    if "://" in cleaned or lowered.startswith(_FORBIDDEN_SCHEMES) or _SCHEME_RE.match(cleaned):
         raise ValueError("REMOTE_MEDIA_URL_FORBIDDEN")
-    if _SCHEME_RE.match(cleaned) and not _WINDOWS_DRIVE_RE.match(cleaned):
-        raise ValueError("REMOTE_MEDIA_URL_FORBIDDEN")
-    if ".." in Path(cleaned.replace("\\", "/")).parts:
+    base = lowered.split("?", 1)[0].split("#", 1)[0]
+    if base.endswith(_UNSAFE_PLAYLIST_SUFFIXES):
+        raise ValueError("UNSAFE_PLAYLIST_FORBIDDEN")
+    if ".." in Path(cleaned).parts:
         raise ValueError("PATH_TRAVERSAL_FORBIDDEN")
     return cleaned
 
@@ -145,13 +177,13 @@ def detect_interaction_onset_from_l1_diffs(
         raise ValueError("noise_floor must be > 0")
     if se < 0.0:
         raise ValueError("settle_epsilon must be >= 0")
-    if isinstance(samples_s_mean_diff, (str, bytes)) or len(samples_s_mean_diff) < 4:
+    if not isinstance(samples_s_mean_diff, (list, tuple)) or len(samples_s_mean_diff) < 4:
         raise ValueError("At least 4 frame-diff samples are required")
 
     ordered: list[tuple[float, float]] = []
     prev_t: float | None = None
     for idx, item in enumerate(samples_s_mean_diff):
-        if isinstance(item, (str, bytes)) or len(item) != 2:
+        if not isinstance(item, (list, tuple)) or len(item) != 2:
             raise ValueError(f"sample[{idx}] must be a (timestamp_s, mean_diff) pair")
         t_val = _require_finite_float(item[0], f"sample[{idx}].timestamp_s")
         d_val = _require_finite_float(item[1], f"sample[{idx}].mean_diff")
@@ -165,24 +197,31 @@ def detect_interaction_onset_from_l1_diffs(
         ordered.append((t_val, d_val))
 
     onset_idx = -1
-    peak_idx = 0
-    peak_val = -1.0
-    for idx, (_t, diff) in enumerate(ordered):
-        if onset_idx < 0 and diff >= nf and idx > 0:
+    for idx in range(1, len(ordered)):
+        if ordered[idx - 1][1] < nf and ordered[idx][1] >= nf:
             onset_idx = idx
-        if diff > peak_val:
-            peak_val = diff
-            peak_idx = idx
+            break
 
-    if onset_idx < 0 or peak_val < nf:
+    if onset_idx < 0:
         return {"ok": False, "reason": "NO_INTERACTION_MOTION_DETECTED", "phases_s": {}}
 
-    if onset_idx >= len(ordered) - 1:
+    if onset_idx >= len(ordered) - 2:
         return {"ok": False, "reason": "INSUFFICIENT_POST_ONSET_SAMPLES", "phases_s": {}}
 
     idle_idx = onset_idx - 1
+    peak_idx = onset_idx
+    peak_val = ordered[onset_idx][1]
+    for idx in range(onset_idx + 1, len(ordered)):
+        if ordered[idx][1] > peak_val:
+            peak_val = ordered[idx][1]
+            peak_idx = idx
+
     if peak_idx <= onset_idx:
         peak_idx = onset_idx + 1
+        peak_val = ordered[peak_idx][1]
+
+    if peak_idx >= len(ordered) - 1:
+        return {"ok": False, "reason": "INSUFFICIENT_POST_ONSET_SAMPLES", "phases_s": {}}
 
     settle_idx = len(ordered) - 1
     for idx in range(peak_idx + 1, len(ordered)):
@@ -196,7 +235,7 @@ def detect_interaction_onset_from_l1_diffs(
         round(ordered[peak_idx][0], 3),
         round(ordered[settle_idx][0], 3),
     )
-    if not (t0 < t1 < t2 <= t3):
+    if not (t0 < t1 < t2 < t3):
         t0, t1, t2, t3 = (
             ordered[idle_idx][0],
             ordered[onset_idx][0],
@@ -224,12 +263,14 @@ def validate_shorts_interaction_callout_card(
     palette_hexes: Sequence[str] = ("#0F172A", "#162033", "#C4162A", "#F8FAFC"),
 ) -> dict[str, Any]:
     """Verify symmetric (540, 960) stage bounds and Pixel Mohab non-overlap."""
-    if isinstance(card_box, (str, bytes)) or len(card_box) != 4:
+    if not isinstance(card_box, (list, tuple)) or len(card_box) != 4:
         raise ValueError("card_box must be a 4-tuple (x0, y0, x1, y1)")
+    if type(has_pixel_companion) is not bool:
+        raise ValueError("has_pixel_companion must be a bool")
     x0, y0, x1, y1 = (_require_finite_float(v, f"card_box[{i}]") for i, v in enumerate(card_box))
     cue_ms = _require_finite_float(pre_cue_ms, "pre_cue_ms")
-    if isinstance(palette_hexes, (str, bytes)):
-        raise ValueError("palette_hexes must be a sequence of hex strings")
+    if not isinstance(palette_hexes, (list, tuple)):
+        raise ValueError("palette_hexes must be a list or tuple of hex strings")
 
     violations: list[str] = []
     if x1 <= x0 or y1 <= y0:
@@ -273,12 +314,16 @@ def build_safe_ffmpeg_strip_argv(
     """Build protocol-whitelisted FFmpeg argv extracting a 4-frame interaction strip."""
     in_path = _validate_local_media_path(input_mp4)
     out_path = _validate_local_media_path(out_png)
-    if in_path == out_path:
+    in_st = _reject_special_device(in_path)
+    out_st = _reject_special_device(out_path)
+    if os.path.realpath(in_path) == os.path.realpath(out_path):
+        raise ValueError("OUTPUT_PATH_EQUALS_INPUT")
+    if in_st is not None and out_st is not None and (in_st.st_dev, in_st.st_ino) == (out_st.st_dev, out_st.st_ino):
         raise ValueError("OUTPUT_PATH_EQUALS_INPUT")
     fps_val = _require_finite_float(fps, "fps")
     if fps_val <= 0.0:
         raise ValueError("FPS_MUST_BE_POSITIVE_FINITE")
-    if isinstance(timestamps_s, (str, bytes)) or len(timestamps_s) != 4:
+    if not isinstance(timestamps_s, (list, tuple)) or len(timestamps_s) != 4:
         raise ValueError("FOUR_NON_NEGATIVE_TIMESTAMPS_REQUIRED")
     ts: list[float] = []
     for i, raw_t in enumerate(timestamps_s):
@@ -288,7 +333,12 @@ def build_safe_ffmpeg_strip_argv(
         ts.append(t_val)
     if not (ts[0] < ts[1] < ts[2] < ts[3]):
         raise ValueError("TIMESTAMPS_MUST_BE_STRICTLY_INCREASING")
-    frame_indices = [int(round(t * fps_val)) for t in ts]
+    frame_indices: list[int] = []
+    for t in ts:
+        prod = t * fps_val
+        if not math.isfinite(prod):
+            raise ValueError("FRAME_INDEX_OUT_OF_RANGE")
+        frame_indices.append(int(round(prod)))
     if len(set(frame_indices)) != 4:
         raise ValueError("TIMESTAMPS_COLLIDE_ON_FRAME_INDEX")
     select_terms = "+".join(f"eq(n\\,{idx})" for idx in frame_indices)

@@ -5,6 +5,7 @@ from __future__ import annotations
 
 import importlib.util
 import math
+import os
 import pathlib
 import shutil
 import struct
@@ -184,13 +185,53 @@ class TestStudioOpenUiKeyframeStripGate(unittest.TestCase):
         self.assertFalse(res_tail["ok"])
         self.assertEqual(res_tail["reason"], "INSUFFICIENT_POST_ONSET_SAMPLES")
 
+        # Penultimate onset cannot provide strictly increasing t0 < t1 < t2 < t3.
         penult = [(0.0, 0.001), (0.35, 0.002), (0.70, 0.08), (1.05, 0.04)]
         res_penult = gate.detect_interaction_onset_from_l1_diffs(penult)
-        self.assertTrue(res_penult["ok"])
-        p = res_penult["phases_s"]
-        self.assertLess(p["t0_idle"], p["t1_trigger_onset"])
-        self.assertLess(p["t1_trigger_onset"], p["t2_mid_flight_peak"])
-        self.assertLessEqual(p["t2_mid_flight_peak"], p["t3_settled"])
+        self.assertFalse(res_penult["ok"])
+        self.assertEqual(res_penult["reason"], "INSUFFICIENT_POST_ONSET_SAMPLES")
+
+        # Non-idle start with no idle->onset transition fails closed.
+        noisy_start = [(0.0, 0.90), (0.35, 0.02), (0.70, 0.015), (1.05, 0.002)]
+        res_noisy = gate.detect_interaction_onset_from_l1_diffs(noisy_start)
+        self.assertFalse(res_noisy["ok"])
+        self.assertEqual(res_noisy["reason"], "NO_INTERACTION_MOTION_DETECTED")
+
+        # Non-idle frame 0 followed by real idle->onset->peak->settle ignores frame 0 spike.
+        recovered = [
+            (0.0, 0.90),
+            (0.35, 0.002),
+            (0.70, 0.03),
+            (1.05, 0.085),
+            (1.40, 0.004),
+        ]
+        res_rec = gate.detect_interaction_onset_from_l1_diffs(recovered)
+        self.assertTrue(res_rec["ok"])
+        self.assertEqual(res_rec["phases_s"]["t0_idle"], 0.35)
+        self.assertEqual(res_rec["phases_s"]["t1_trigger_onset"], 0.70)
+        self.assertEqual(res_rec["phases_s"]["t2_mid_flight_peak"], 1.05)
+        self.assertEqual(res_rec["phases_s"]["t3_settled"], 1.40)
+        self.assertEqual(res_rec["peak_mean_diff"], 0.085)
+
+        # Peak strictly at onset bumps t2 to onset+1 and reports ordered[peak_idx][1].
+        peak_at_onset = [
+            (0.0, 0.001),
+            (0.35, 0.002),
+            (0.70, 0.09),
+            (1.05, 0.04),
+            (1.40, 0.003),
+        ]
+        res_pao = gate.detect_interaction_onset_from_l1_diffs(peak_at_onset)
+        self.assertTrue(res_pao["ok"])
+        self.assertEqual(res_pao["phases_s"]["t0_idle"], 0.35)
+        self.assertEqual(res_pao["phases_s"]["t1_trigger_onset"], 0.70)
+        self.assertEqual(res_pao["phases_s"]["t2_mid_flight_peak"], 1.05)
+        self.assertEqual(res_pao["phases_s"]["t3_settled"], 1.40)
+        self.assertEqual(res_pao["peak_mean_diff"], 0.04)
+
+        # Reject dict/set containers instead of list/tuple.
+        with self.assertRaises(ValueError):
+            gate.detect_interaction_onset_from_l1_diffs({(0.0, 0.001), (0.35, 0.002), (0.7, 0.05), (1.05, 0.002)})  # type: ignore[arg-type]
 
     def test_callout_card_edge_cases_and_legacy_palette(self) -> None:
         inv = gate.validate_shorts_interaction_callout_card((500.0, 900.0, 200.0, 600.0))
@@ -222,6 +263,12 @@ class TestStudioOpenUiKeyframeStripGate(unittest.TestCase):
             gate.validate_shorts_interaction_callout_card((100.0, math.nan, 700.0, 900.0))
         with self.assertRaises(ValueError):
             gate.validate_shorts_interaction_callout_card((100.0, 500.0, 700.0, 900.0), pre_cue_ms=True)
+        with self.assertRaises(ValueError):
+            gate.validate_shorts_interaction_callout_card((100.0, 500.0, 700.0, 900.0), has_pixel_companion=1)  # type: ignore[arg-type]
+        with self.assertRaises(ValueError):
+            gate.validate_shorts_interaction_callout_card({0: 100.0, 1: 500.0, 2: 700.0, 3: 900.0})  # type: ignore[arg-type]
+        with self.assertRaises(ValueError):
+            gate.validate_shorts_interaction_callout_card((100.0, 500.0, 700.0, 900.0), palette_hexes={"#0F172A"})  # type: ignore[arg-type]
 
     def test_ffmpeg_argv_security_and_timestamp_guards(self) -> None:
         bad_paths = [
@@ -232,8 +279,13 @@ class TestStudioOpenUiKeyframeStripGate(unittest.TestCase):
             "pipe:0",
             "rtmp://example.com/live",
             "data:video/mp4;base64,AAAA",
+            "foo_bar:baz.mp4",
+            "playlist.m3u8",
+            "stream.sdp",
             "../secret.mp4",
             "clip\x00.mp4",
+            "clip\x1b.mp4",
+            "\\\\server\\share\\clip.mp4",
             "",
         ]
         for bad in bad_paths:
@@ -244,6 +296,23 @@ class TestStudioOpenUiKeyframeStripGate(unittest.TestCase):
                 with self.assertRaises(ValueError):
                     gate.build_safe_ffmpeg_strip_argv("clip.mp4", (0.0, 0.35, 0.70, 1.05), bad)
 
+        # Normalized/realpath and inode aliasing rejected.
+        with self.assertRaises(ValueError):
+            gate.build_safe_ffmpeg_strip_argv("./clip.mp4", (0.0, 0.35, 0.70, 1.05), "clip.mp4")
+
+        with tempfile.TemporaryDirectory() as td:
+            src = pathlib.Path(td) / "a.mp4"
+            src.write_bytes(b"mp4")
+            hard = pathlib.Path(td) / "b.png"
+            os.link(src, hard)
+            with self.assertRaises(ValueError):
+                gate.build_safe_ffmpeg_strip_argv(str(src), (0.0, 0.35, 0.70, 1.05), str(hard))
+            if hasattr(os, "mkfifo"):
+                fifo = pathlib.Path(td) / "in.fifo"
+                os.mkfifo(fifo)
+                with self.assertRaises(ValueError):
+                    gate.build_safe_ffmpeg_strip_argv(str(fifo), (0.0, 0.35, 0.70, 1.05), str(pathlib.Path(td) / "out.png"))
+
         for bad_ts in [
             (0.0, 0.35, 0.70),
             (-0.1, 0.35, 0.70, 1.05),
@@ -251,10 +320,19 @@ class TestStudioOpenUiKeyframeStripGate(unittest.TestCase):
             (0.0, 0.70, 0.35, 1.05),
             (0.0, math.nan, 0.70, 1.05),
             (0.0, 0.01, 0.70, 1.05),
+            (0.0, 0.35, 0.70, 1e308),
         ]:
             with self.subTest(bad_ts=bad_ts):
                 with self.assertRaises(ValueError):
                     gate.build_safe_ffmpeg_strip_argv("clip.mp4", bad_ts, "strip.png")
+
+        for bad_fps in (0.0, -30.0, math.nan, math.inf, True):
+            with self.subTest(bad_fps=bad_fps):
+                with self.assertRaises(ValueError):
+                    gate.build_safe_ffmpeg_strip_argv("clip.mp4", (0.0, 0.35, 0.70, 1.05), "strip.png", fps=bad_fps)  # type: ignore[arg-type]
+
+        with self.assertRaises(ValueError):
+            gate.build_safe_ffmpeg_strip_argv("clip.mp4", {0.0, 0.35, 0.70, 1.05}, "strip.png")  # type: ignore[arg-type]
 
     @unittest.skipUnless(shutil.which("ffmpeg"), "ffmpeg not installed")
     def test_offline_ffmpeg_e2e_strip_generation(self) -> None:
@@ -262,6 +340,8 @@ class TestStudioOpenUiKeyframeStripGate(unittest.TestCase):
             root = pathlib.Path(td)
             clip = root / "synthetic_phases.mp4"
             strip = root / "strip.png"
+            # 2.8s 30fps MP4: idle (0..0.75s) -> subtle onset (0.75..1.15s)
+            # -> global peak flash (1.15..1.55s) -> settled crimson (1.55..2.80s).
             synth_cmd = [
                 "ffmpeg",
                 "-nostdin",
@@ -270,19 +350,19 @@ class TestStudioOpenUiKeyframeStripGate(unittest.TestCase):
                 "-f",
                 "lavfi",
                 "-i",
-                "color=c=0x0F172A:s=360x640:r=30:d=0.6",
+                "color=c=0x0F172A:s=360x640:r=30:d=0.75",
                 "-f",
                 "lavfi",
                 "-i",
-                "color=c=0xC4162A:s=360x640:r=30:d=0.5",
+                "color=c=0x1E293B:s=360x640:r=30:d=0.40",
                 "-f",
                 "lavfi",
                 "-i",
-                "color=c=0xF8FAFC:s=360x640:r=30:d=0.5",
+                "color=c=0xF8FAFC:s=360x640:r=30:d=0.40",
                 "-f",
                 "lavfi",
                 "-i",
-                "color=c=0x162033:s=360x640:r=30:d=0.9",
+                "color=c=0xC4162A:s=360x640:r=30:d=1.25",
                 "-filter_complex",
                 "[0:v][1:v][2:v][3:v]concat=n=4:v=1:a=0,format=yuv420p",
                 "-c:v",
@@ -316,7 +396,7 @@ class TestStudioOpenUiKeyframeStripGate(unittest.TestCase):
             frame_bytes = 32 * 56 * 3
             raw_buf = raw_proc.stdout
             n_frames = len(raw_buf) // frame_bytes
-            self.assertGreaterEqual(n_frames, 5)
+            self.assertGreaterEqual(n_frames, 7)
             samples: list[tuple[float, float]] = [(0.0, 0.0)]
             prev = raw_buf[:frame_bytes]
             for i in range(1, n_frames):
@@ -336,10 +416,9 @@ class TestStudioOpenUiKeyframeStripGate(unittest.TestCase):
             )
             self.assertLess(ts[0], ts[1])
             self.assertLess(ts[1], ts[2])
-            self.assertLessEqual(ts[2], ts[3])
+            self.assertLess(ts[2], ts[3])
 
-            strip_ts = ts if ts[2] < ts[3] else (0.35, 0.70, 1.40, 2.10)
-            argv = gate.build_safe_ffmpeg_strip_argv(str(clip), strip_ts, str(strip))
+            argv = gate.build_safe_ffmpeg_strip_argv(str(clip), ts, str(strip))
             self.assertIn("-protocol_whitelist", argv)
             self.assertIn("file,pipe", argv)
             subprocess.run(argv, check=True, timeout=30)
