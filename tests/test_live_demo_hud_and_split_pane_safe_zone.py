@@ -118,11 +118,76 @@ class TestDemoHudAndSplitPaneSafeZone(unittest.TestCase):
         self.assertFalse(short_r["ok"])
         self.assertEqual(short_r["verdict"], "TOP_HUD_TEXT_COLLISION")
 
-        # Negative gutter_gap and inverted rects must fail fast with ValueError.
+        # Negative gutter_gap, degenerate margins/frame_w, and inverted rects must fail fast with ValueError.
         with self.assertRaises(ValueError):
             hsz.plan_terminal_demo_caption_safe_zone(plan_pane_rect=PLAN_PANE, gutter_gap=-8, strategy="reserve_gutter")
         with self.assertRaises(ValueError):
             hsz.check_caption_plan_pane_occlusion(naive, (0, 1080, 1920, 860), gutter_gap=16)
+        with self.assertRaises(ValueError):
+            hsz.plan_terminal_demo_caption_safe_zone(frame_w=128, margin_x=64)
+        with self.assertRaises(ValueError):
+            hsz.plan_terminal_demo_caption_safe_zone(frame_w=100, margin_x=64)
+        with self.assertRaises(ValueError):
+            hsz.plan_terminal_demo_caption_safe_zone(margin_x=-1)
+        with self.assertRaises(ValueError):
+            hsz.plan_terminal_demo_caption_safe_zone(bottom_margin=-1)
+        with self.assertRaises(ValueError):
+            hsz.plan_terminal_demo_caption_safe_zone(top_hud_height=-1)
+
+    def test_standard_bottom_ultra_short_frame_and_boundary(self) -> None:
+        top_hud, gutter, cap_h, bottom_m = 76, 16, 96, 48
+        exact_h = top_hud + gutter + cap_h + bottom_m  # 236
+
+        # Exact boundary passes with plan_pane_rect=None and with non-occluding pane under auto.
+        ok_none = hsz.plan_terminal_demo_caption_safe_zone(
+            frame_h=exact_h, top_hud_height=top_hud, gutter_gap=gutter, caption_height=cap_h, bottom_margin=bottom_m,
+            plan_pane_rect=None,
+        )
+        self.assertTrue(ok_none["ok"], msg=ok_none)
+        self.assertEqual(ok_none["verdict"], "PASS")
+        self.assertEqual(ok_none["strategy_used"], "standard_bottom")
+        self.assertEqual(ok_none["caption_top_y"], float(top_hud + gutter))
+        self.assertEqual(ok_none["min_caption_top_y"], float(top_hud + gutter))
+
+        side_pane = (0, 92, 48, exact_h)  # horizontally disjoint from caption_rect x0=64
+        ok_side = hsz.plan_terminal_demo_caption_safe_zone(
+            frame_h=exact_h, top_hud_height=top_hud, gutter_gap=gutter, caption_height=cap_h, bottom_margin=bottom_m,
+            plan_pane_rect=side_pane, strategy="auto",
+        )
+        self.assertTrue(ok_side["ok"], msg=ok_side)
+        self.assertEqual(ok_side["strategy_used"], "standard_bottom")
+        self.assertEqual(ok_side["mapped_plan_pane_rect"], tuple(float(v) for v in side_pane))
+
+        # 1px shorter fails closed with TOP_HUD_TEXT_COLLISION for both plan_pane_rect=None and non-occluding auto.
+        bad_none = hsz.plan_terminal_demo_caption_safe_zone(
+            frame_h=exact_h - 1, top_hud_height=top_hud, gutter_gap=gutter, caption_height=cap_h, bottom_margin=bottom_m,
+            plan_pane_rect=None,
+        )
+        self.assertFalse(bad_none["ok"])
+        self.assertEqual(bad_none["verdict"], "TOP_HUD_TEXT_COLLISION")
+        self.assertEqual(bad_none["strategy_used"], "standard_bottom")
+        self.assertIsNone(bad_none["mapped_plan_pane_rect"])
+        self.assertEqual(bad_none["terminal_scale_y"], 1.0)
+        self.assertEqual(bad_none["caption_top_y"], float(top_hud + gutter - 1))
+        self.assertEqual(bad_none["min_caption_top_y"], float(top_hud + gutter))
+
+        bad_side = hsz.plan_terminal_demo_caption_safe_zone(
+            frame_h=exact_h - 1, top_hud_height=top_hud, gutter_gap=gutter, caption_height=cap_h, bottom_margin=bottom_m,
+            plan_pane_rect=side_pane, strategy="auto",
+        )
+        self.assertFalse(bad_side["ok"])
+        self.assertEqual(bad_side["verdict"], "TOP_HUD_TEXT_COLLISION")
+        self.assertEqual(bad_side["strategy_used"], "standard_bottom")
+        self.assertEqual(bad_side["mapped_plan_pane_rect"], tuple(float(v) for v in side_pane))
+
+        # Ultra-short frame where naive.y0 < 0 also fails closed with TOP_HUD_TEXT_COLLISION.
+        neg_y = hsz.plan_terminal_demo_caption_safe_zone(
+            frame_h=100, top_hud_height=top_hud, gutter_gap=gutter, caption_height=cap_h, bottom_margin=bottom_m,
+            plan_pane_rect=None,
+        )
+        self.assertFalse(neg_y["ok"])
+        self.assertEqual(neg_y["verdict"], "TOP_HUD_TEXT_COLLISION")
+        self.assertLess(neg_y["caption_top_y"], 0.0)
 
     def test_caliber_v21_palette_and_end_to_end_qa(self) -> None:
         self.assertEqual(hsz.validate_caliber_v21_palette(["#0F172A", "#005596"])["verdict"], "LEGACY_BLUE_TOKEN_FORBIDDEN")

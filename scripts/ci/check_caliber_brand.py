@@ -1279,6 +1279,8 @@ def audit_caliber_brand(root: Path = ROOT, *, require_caliber_duo: bool | None =
             hits = extracted_colors & BANNED_LEGACY_HEX
             if hits:
                 findings.append(f"{rel_p}: banned legacy hex(es) {sorted(hits)} found")
+            if rel_dir == "skills/brand-kit-manifest/templates" and SAPPHIRE in extracted_colors:
+                findings.append(f"{rel_p}: forbidden Krypton Sapphire {SAPPHIRE} in brand-kit template")
             if is_extra_dark_svg:
                 try:
                     tree = ET.fromstring(text)  # nosec B314 - repository brand SVGs only
