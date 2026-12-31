@@ -14,6 +14,7 @@ import {
   ARABIC_LETTER_RE,
   CALIBER_DESIGN_SYSTEM,
   CALIBER_GEOMETRY,
+  CALIBER_OPTICAL_MIDLINE_TOLERANCE_PX,
   CALIBER_REDUCED_MOTION_MS,
   assertZeroClsDimensions,
   computeRtlCaptionBoundingBox,
@@ -82,6 +83,7 @@ export const ConfirmPulse: React.FC<ConfirmPulseProps> = ({
       data-geometry={CALIBER_GEOMETRY}
       data-brand={tokens.brandName}
       data-reduced-motion-ms={CALIBER_REDUCED_MOTION_MS}
+      data-optical-midline-tolerance-px={CALIBER_OPTICAL_MIDLINE_TOLERANCE_PX}
       style={{
         display: "inline-flex",
         alignItems: "center",
@@ -177,7 +179,9 @@ export const SharedElementMorph: React.FC<SharedElementMorphProps> = ({
         data-geometry={CALIBER_GEOMETRY}
         data-brand={tokens.brandName}
         data-direction={direction}
+        data-inline-polarity={isRtl ? -1 : 1}
         data-reduced-motion-ms={CALIBER_REDUCED_MOTION_MS}
+        data-optical-midline-tolerance-px={CALIBER_OPTICAL_MIDLINE_TOLERANCE_PX}
         style={{
           position: "absolute",
           insetInlineStart: 0,
@@ -198,6 +202,79 @@ export const SharedElementMorph: React.FC<SharedElementMorphProps> = ({
       >
         {children}
       </div>
+    </div>
+  );
+};
+
+export interface OpticalAlignedRowProps {
+  readonly direction?: "ltr" | "rtl";
+  readonly height?: number;
+  readonly gapPx?: number;
+  readonly paddingInlinePx?: number;
+  readonly paddingBlockPx?: number;
+  readonly scheme?: CaliberThemeScheme;
+  readonly brandTokens?: Partial<CaliberOverlayBrandTokens>;
+  readonly children: React.ReactNode;
+  readonly style?: React.CSSProperties;
+}
+
+function assertNonNegativeSpacing(value: number, label: string): number {
+  if (typeof value !== "number" || !Number.isFinite(value) || value < 0) {
+    throw new RangeError(`${label} must be a finite number >= 0, got ${String(value)}`);
+  }
+  return value;
+}
+
+/**
+ * Optical midline-aligned flex row parameterized by logical RTL/LTR direction and
+ * Caliber v2.1 tolerance metadata (`data-optical-midline-tolerance-px="1.5"`).
+ */
+export const OpticalAlignedRow: React.FC<OpticalAlignedRowProps> = ({
+  direction = "ltr",
+  height,
+  gapPx = 12,
+  paddingInlinePx = 16,
+  paddingBlockPx = 8,
+  scheme = "dark",
+  brandTokens,
+  children,
+  style,
+}) => {
+  const tokens = resolveOverlayBrandTokens(scheme, brandTokens);
+  const validatedHeight =
+    height !== undefined ? assertZeroClsDimensions(1, height).height : undefined;
+  const safeGapPx = assertNonNegativeSpacing(gapPx, "gapPx");
+  const safePaddingInlinePx = assertNonNegativeSpacing(paddingInlinePx, "paddingInlinePx");
+  const safePaddingBlockPx = assertNonNegativeSpacing(paddingBlockPx, "paddingBlockPx");
+  const isRtl = direction === "rtl";
+
+  return (
+    <div
+      dir={direction}
+      data-caliber-primitive="OpticalAlignedRow"
+      data-design-system={CALIBER_DESIGN_SYSTEM}
+      data-geometry={CALIBER_GEOMETRY}
+      data-brand={tokens.brandName}
+      data-direction={direction}
+      data-inline-polarity={isRtl ? -1 : 1}
+      data-reduced-motion-ms={CALIBER_REDUCED_MOTION_MS}
+      data-optical-midline-tolerance-px={CALIBER_OPTICAL_MIDLINE_TOLERANCE_PX}
+      style={{
+        display: "flex",
+        flexDirection: "row",
+        alignItems: "center",
+        justifyContent: "space-between",
+        boxSizing: "border-box",
+        blockSize: validatedHeight,
+        gap: safeGapPx,
+        paddingInline: safePaddingInlinePx,
+        paddingBlock: safePaddingBlockPx,
+        fontFamily: isRtl ? tokens.fontArabic : tokens.fontLatin,
+        color: tokens.ink,
+        ...style,
+      }}
+    >
+      {children}
     </div>
   );
 };
@@ -259,6 +336,7 @@ export const OpticalIconSwap: React.FC<OpticalIconSwapProps> = ({
       data-geometry={CALIBER_GEOMETRY}
       data-brand={tokens.brandName}
       data-reduced-motion-ms={CALIBER_REDUCED_MOTION_MS}
+      data-optical-midline-tolerance-px={CALIBER_OPTICAL_MIDLINE_TOLERANCE_PX}
       style={{
         display: "inline-grid",
         inlineSize: dims.width,
