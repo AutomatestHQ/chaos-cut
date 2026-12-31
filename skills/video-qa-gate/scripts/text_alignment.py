@@ -38,6 +38,7 @@ from PIL import Image, ImageDraw
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, os.path.join(HERE, "../../../shared/scripts"))
+import heavy_build_lock  # noqa: E402
 import house_standards  # noqa: E402
 
 DEFAULT_CHECKS = {
@@ -555,7 +556,8 @@ def main(argv=None) -> int:
     try:
         doc = json.loads(Path(a.regions).read_text(encoding="utf-8"))
         layout = json.loads(Path(a.layout).read_text(encoding="utf-8")) if a.layout else None
-        rep = run(doc, a.video, a.image, layout, a.annotate)
+        with heavy_build_lock.heavy_build_lock(apply_nice=True):
+            rep = run(doc, a.video, a.image, layout, a.annotate)
     except (ValueError, OSError, KeyError, json.JSONDecodeError) as e:
         print(json.dumps({"error": str(e)})); return 2
     if a.report:

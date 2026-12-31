@@ -17,6 +17,7 @@
 # Retry: an OffthreadVideo 'delayRender ... not cleared after 28000ms' on a long A-roll is load, not a broken file -> re-runs once with --timeout=120000 and --concurrency=2.
 # Chrome: honors REMOTION_BROWSER_EXECUTABLE; otherwise leaves unset on Linux so Remotion uses its bundled chrome-headless-shell (avoids host Chrome SIGTRAP under --gl=angle-egl).
 set -euo pipefail
+_RS_ORIG_ARGS=("$@")
 
 CONFORM_ONLY="${CONFORM_ONLY:-0}"
 PREFLIGHT_ONLY="${PREFLIGHT_ONLY:-0}"
@@ -78,6 +79,8 @@ if [[ "$RAW" == "$FINAL" ]]; then
   echo "render_short: RAW_OUT and FINAL_OUT must differ ($RAW)" >&2
   exit 2
 fi
+source "$HERE/../../../shared/scripts/heavy_build_lock.sh"
+ce_heavy_build_reexec "$0" "${_RS_ORIG_ARGS[@]}" || exit 1
 if [ -n "${VP_PYTHON:-}" ]; then VP_PY="$VP_PYTHON"
 elif [ -x "$HERE/../../../.venv/bin/python3" ]; then VP_PY="$HERE/../../../.venv/bin/python3"
 elif [ -n "${HOME:-}" ] && [ -x "$HOME/.local/share/uv-envs/video-ai/bin/python3" ]; then VP_PY="$HOME/.local/share/uv-envs/video-ai/bin/python3"

@@ -13,10 +13,15 @@ import json
 import os
 import shutil
 import subprocess
+import sys
 from pathlib import Path
 from typing import Any
 
 HERE = Path(__file__).resolve().parent
+_SHARED_SCRIPTS = HERE.parents[1] / "scripts"
+if str(_SHARED_SCRIPTS) not in sys.path:
+    sys.path.insert(0, str(_SHARED_SCRIPTS))
+import heavy_build_lock  # noqa: E402
 MC_DIR = HERE / "mc-launch"
 SUPPORTED_RENDERERS = ("motion-canvas",)
 
@@ -101,7 +106,9 @@ def render_mg(
     if runner is not None:
         runner(cmd=cmd, cwd=MC_DIR, env=env, out_dir=out_path, render_name=name, qa_mode=qa_mode, pass_name=effective_pass)
     else:
-        res = subprocess.run(cmd, cwd=MC_DIR, env=env, stdin=subprocess.DEVNULL, capture_output=True, text=True)
+        with heavy_build_lock.heavy_build_lock(apply_nice=True):
+            run_env = {**dict(os.environ), "MC_QA_MODE": "1" if qa_mode else "0"}
+            res = subprocess.run(cmd, cwd=MC_DIR, env=run_env, stdin=subprocess.DEVNULL, capture_output=True, text=True)
         if res.returncode != 0:
             raise RuntimeError(f"Motion Canvas render failed ({res.returncode}): {res.stderr[-500:]}")
         mc_out = MC_DIR / "output" / name

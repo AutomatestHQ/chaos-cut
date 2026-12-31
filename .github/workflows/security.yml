@@ -1,0 +1,116 @@
+name: Security & Supply-Chain SAST
+
+on:
+  push:
+    branches:
+      - main
+  pull_request:
+    branches:
+      - main
+  schedule:
+    - cron: "23 5 * * 1"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  codeql:
+    name: CodeQL (${{ matrix.language }})
+    runs-on: ${{ (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository) && vars.CHAOSCUT_RUNNER || 'ubuntu-latest' }}
+    timeout-minutes: 30
+    permissions:
+      actions: read
+      contents: read
+      security-events: write
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - language: python
+            build-mode: none
+          - language: javascript-typescript
+            build-mode: none
+          - language: rust
+            build-mode: none
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+
+      - name: Initialize CodeQL
+        uses: github/codeql-action/init@536ab0cf61cdc964bbc218ac93b5274e7c297b2c # v4
+        with:
+          languages: ${{ matrix.language }}
+          build-mode: ${{ matrix.build-mode }}
+          queries: security-extended
+
+      - name: Verify Rust crate (rust/cc-vello-pipe) compiles cleanly
+        if: ${{ matrix.language == 'rust' }}
+        env:
+          CARGO_TARGET_DIR: ${{ runner.temp }}/cargo-target
+        run: |
+          set -euo pipefail
+          export PATH="$HOME/.cargo/bin:$PATH"
+          rustc --version
+          cargo --version
+          cargo check --manifest-path rust/cc-vello-pipe/Cargo.toml
+
+      - name: Perform CodeQL Analysis
+        uses: github/codeql-action/analyze@536ab0cf61cdc964bbc218ac93b5274e7c297b2c # v4
+        with:
+          category: "/language:${{ matrix.language }}"
+          upload: ${{ github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository }}
+
+  supply-chain-spdx-gate:
+    name: SPDX Weight-Checksum & XML Supply-Chain Gate
+    runs-on: ${{ (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository) && vars.CHAOSCUT_RUNNER || 'ubuntu-latest' }}
+    timeout-minutes: 15
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+
+      - name: Set up Python 3.12
+        if: ${{ !((github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository) && runner.environment == 'self-hosted') }}
+        uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7
+        with:
+          python-version: "3.12"
+          cache: pip
+
+      - name: Prepare Python environment
+        run: |
+          set -euo pipefail
+          if ! python3 -c "import yaml, numpy, PIL, scipy, soundfile" >/dev/null 2>&1; then
+            python3 -m venv "$RUNNER_TEMP/sec-venv"
+            "$RUNNER_TEMP/sec-venv/bin/python" -m pip install --upgrade pip
+            "$RUNNER_TEMP/sec-venv/bin/python" -m pip install -c requirements-lock.txt -e ".[test]"
+            echo "$RUNNER_TEMP/sec-venv/bin" >> "$GITHUB_PATH"
+          fi
+
+      - name: Audit repository model manifests, allowlist, and XML/SVG assets
+        run: |
+          set -euo pipefail
+          python3 shared/scripts/verify_models.py --audit-manifest \
+            --manifest shared/models-manifest.json \
+            --allowlist shared/model-weights-allowlist.json \
+            --strict-pins
+          python3 scripts/media_supply_chain_cve_and_xml_gate.py \
+            --manifest shared/models-manifest.json \
+            --allowlist shared/model-weights-allowlist.json \
+            --xml docs/brand \
+            --xml shared/brand-logos \
+            --json
+
+      - name: Run Epic #130/#150 supply-chain E2E test suites
+        run: |
+          python3 -m unittest \
+            tests.test_epic130_supply_chain_e2e \
+            tests.test_media_supply_chain_cve_and_xml_gate \
+            tests.test_models_lock_spdx -v
+
+      - name: Clean temporary venv
+        if: always()
+        run: rm -rf "$RUNNER_TEMP/sec-venv"

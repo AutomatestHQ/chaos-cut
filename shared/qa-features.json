@@ -162,6 +162,15 @@
         }
       ]
     },
+    "brand_overlay": {
+      "description": "An external versioned brand-overlay/v1 pack is mounted",
+      "derive_any": [
+        {
+          "path": "brand.overlay_schema",
+          "equals": "brand-overlay/v1"
+        }
+      ]
+    },
     "ai_asset": {
       "description": "Any AI-generated asset (art, voice, background) is in the video",
       "derive_any": [

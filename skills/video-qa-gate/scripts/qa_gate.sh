@@ -20,6 +20,7 @@
 # Always: black / freeze / silence stretches over the house limits fail.
 # Always: the FINAL file must be constant frame rate, and its retro_lossy_generations tag (if present) must not exceed the house maximum.
 set -uo pipefail
+_QA_ORIG_ARGS=("$@")
 usage() { echo "Usage: qa_gate.sh FINAL.mp4 [W=1080] [H=1920] [FPS=30] [LUFS] [LUFS_TOL=1.0] [TP_MAX] [MAX_SEC=60]" >&2; }
 case "${1:-}" in
   -h|--help) usage; exit 0 ;;
@@ -30,6 +31,8 @@ esac
 HERE=$(cd "$(dirname "$0")" && pwd); HS="$HERE/../../../shared/scripts/house_standards.py"
 source "$HERE/../../../shared/scripts/cli_path_guard.sh"
 vp_guard_path "qa_gate" "video" "$1" || { usage; exit 2; }
+source "$HERE/../../../shared/scripts/heavy_build_lock.sh"
+ce_heavy_build_reexec "$0" "${_QA_ORIG_ARGS[@]}" || exit 1
 if [ -z "${VP_PYTHON:-}" ]; then
   if [ -x "$HERE/../../../.venv/bin/python3" ]; then VP_PYTHON="$HERE/../../../.venv/bin/python3"
   elif [ -x "$HERE/../../../.venv/bin/python" ]; then VP_PYTHON="$HERE/../../../.venv/bin/python"

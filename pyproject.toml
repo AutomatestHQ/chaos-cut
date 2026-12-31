@@ -180,6 +180,7 @@ py-modules = [
   "multimodal_render_trajectory_and_eval_judge",
   "studio_done_gate_and_qa_tamper_guard",
   "studio_disney_12principles_remotion_gate",
+  "heavy_build_lock",
 ]
 
 [tool.setuptools.package-data]

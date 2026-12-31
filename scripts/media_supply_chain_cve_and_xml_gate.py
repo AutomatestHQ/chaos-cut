@@ -21,6 +21,7 @@ from dataclasses import dataclass
 from datetime import date, datetime
 from pathlib import Path
 from typing import Iterable, Mapping
+from urllib.parse import unquote
 
 try:
     import tomllib  # type: ignore[import-not-found]
@@ -524,13 +525,105 @@ def audit_xml_directory(root: Path, *, extensions: tuple[str, ...] = _XML_EXTS) 
     return {"safe": len(errors) == 0, "checked": checked, "errors": errors}
 
 
+_FORBIDDEN_NON_COMMERCIAL_WEIGHT_PATTERNS: tuple[tuple[str, re.Pattern[str]], ...] = (
+    ("CodeFormer", re.compile(r"(?i)(?:^|[^a-z0-9])code[._ -]?former(?:v?\d|[^a-z0-9]|$)")),
+    ("GFPGAN", re.compile(r"(?i)(?:^|[^a-z0-9])gfp[._ -]?gan(?:v?\d|[^a-z0-9]|$)")),
+    ("BRIA RMBG", re.compile(r"(?i)(?:^|[^a-z0-9])(?:bria(?:ai)?[/_ .-]*rmbg|rmbg[._ -]?v?\d+(?:[._ -]?\d+)?)(?:v?\d|[^a-z0-9]|$)")),
+    ("RVM", re.compile(r"(?i)(?:^|[^a-z0-9])(?:rvm|robust[._ -]?video[._ -]?matting)(?:v?\d|[^a-z0-9]|$)")),
+    ("LBM", re.compile(r"(?i)(?:^|[^a-z0-9])lbm(?:v?\d|[^a-z0-9]|$)")),
+    ("RelightVid", re.compile(r"(?i)(?:^|[^a-z0-9])relight[._ -]?vid(?:v?\d|[^a-z0-9]|$)")),
+    ("UniRelight", re.compile(r"(?i)(?:^|[^a-z0-9])uni[._ -]?relight(?:v?\d|[^a-z0-9]|$)")),
+    ("V-Express", re.compile(r"(?i)(?:^|[^a-z0-9])v[._ -]?express(?:v?\d|[^a-z0-9]|$)")),
+)
+_MAX_MANIFEST_JSON_BYTES = 8 * 1024 * 1024
+
+
+def match_forbidden_non_commercial_weight(value: object) -> str | None:
+    """Return canonical forbidden model family if `value` references a banned non-commercial weight."""
+    if not isinstance(value, str) or not value.strip():
+        return None
+    decoded = value
+    for _ in range(8):
+        nxt = unquote(decoded)
+        if nxt == decoded:
+            break
+        decoded = nxt
+    norm = verify_models.normalize_spdx(decoded)
+    for label, pat in _FORBIDDEN_NON_COMMERCIAL_WEIGHT_PATTERNS:
+        if pat.search(norm):
+            return label
+    return None
+
+
+def _read_json_nofollow(path: Path) -> object:
+    fh, st = verify_models.open_regular_nofollow(path)
+    with fh:
+        if st.st_size > _MAX_MANIFEST_JSON_BYTES:
+            raise ValueError(f"JSON file exceeds {_MAX_MANIFEST_JSON_BYTES} B cap: {path}")
+        raw = fh.read(_MAX_MANIFEST_JSON_BYTES + 1)
+    if len(raw) > _MAX_MANIFEST_JSON_BYTES:
+        raise ValueError(f"JSON file exceeds {_MAX_MANIFEST_JSON_BYTES} B cap: {path}")
+    return json.loads(raw.decode("utf-8"))
+
+
+def _scan_strings_for_forbidden(obj: object, prefix: str, errors: list[str]) -> None:
+    if isinstance(obj, str):
+        hit = match_forbidden_non_commercial_weight(obj)
+        if hit is not None:
+            errors.append(f"{prefix}: forbidden non-commercial weight {hit!r} detected in {obj!r}")
+    elif isinstance(obj, Mapping):
+        for k, v in obj.items():
+            ks = str(k)
+            khit = match_forbidden_non_commercial_weight(ks)
+            if khit is not None:
+                errors.append(f"{prefix}.{ks}: forbidden non-commercial weight {khit!r}")
+            _scan_strings_for_forbidden(v, f"{prefix}.{ks}", errors)
+    elif isinstance(obj, list):
+        for idx, item in enumerate(obj):
+            _scan_strings_for_forbidden(item, f"{prefix}[{idx}]", errors)
+
+
+def audit_manifest_completeness(manifest_path: Path, *, _parsed: object | None = None) -> list[str]:
+    """Enforce SHA-256 completeness, positive byte size, source provenance, and zero non-commercial weights."""
+    if _parsed is None:
+        try:
+            mdata = _read_json_nofollow(manifest_path)
+        except (OSError, ValueError) as exc:
+            return [f"manifest unreadable ({manifest_path}): {exc}"]
+    else:
+        mdata = _parsed
+    if not isinstance(mdata, dict) or not isinstance(mdata.get("models"), dict) or not mdata["models"]:
+        return [f"manifest malformed or empty ({manifest_path}): 'models' must be a non-empty object"]
+
+    errors: list[str] = []
+    for name, entry in mdata["models"].items():
+        if not isinstance(entry, dict):
+            errors.append(f"{name}: manifest entry must be an object")
+            continue
+        if not verify_models.is_valid_sha256(entry.get("sha256")):
+            errors.append(f"{name}: incomplete manifest entry missing valid 64-hex sha256")
+        raw_bytes = entry.get("bytes")
+        if isinstance(raw_bytes, bool) or not isinstance(raw_bytes, int) or raw_bytes <= 0:
+            errors.append(f"{name}: incomplete manifest entry missing positive integer bytes ({raw_bytes!r})")
+        has_repo = isinstance(entry.get("repo"), str) and bool(entry["repo"].strip())
+        has_file = isinstance(entry.get("file"), str) and bool(entry["file"].strip())
+        has_url = isinstance(entry.get("url"), str) and bool(entry["url"].strip())
+        if not ((has_repo and has_file) or has_url):
+            errors.append(f"{name}: incomplete manifest entry requires either (repo + file) or url")
+        hit_name = match_forbidden_non_commercial_weight(name)
+        if hit_name is not None:
+            errors.append(f"{name}: forbidden non-commercial weight {hit_name!r} detected in name={name!r}")
+        _scan_strings_for_forbidden(entry, f"{name}", errors)
+    return errors
+
+
 def audit_model_supply_chain(
     manifest_path: Path | None,
     allowlist_path: Path | None,
     weight_files: Mapping[str, Path] | None = None,
     strict_pins: bool = False,
 ) -> dict[str, object]:
-    """Delegate manifest, allowlist, URL, and optional local weight checks to verify_models + voice_weights_firewall."""
+    """Delegate manifest, allowlist, URL, completeness, and optional local weight checks to verify_models + voice_weights_firewall."""
     import verify_models  # noqa: E402
     import voice_weights_firewall  # noqa: E402
 
@@ -540,10 +633,12 @@ def audit_model_supply_chain(
     if manifest_path is not None:
         errors.extend(verify_models.audit_manifest(manifest_path, allowlist_path, strict_pins=strict_pins))
         try:
-            mdata = json.loads(manifest_path.read_text(encoding="utf-8"))
+            mdata = _read_json_nofollow(manifest_path)
         except (OSError, ValueError) as exc:
             errors.append(f"manifest unreadable ({manifest_path}): {exc}")
             mdata = None
+        if mdata is not None:
+            errors.extend(audit_manifest_completeness(manifest_path, _parsed=mdata))
         if isinstance(mdata, dict) and isinstance(mdata.get("models"), dict):
             for name, entry in mdata["models"].items():
                 if isinstance(entry, dict) and entry.get("url") is not None:
@@ -554,6 +649,12 @@ def audit_model_supply_chain(
 
     if allowlist_path is not None:
         errors.extend(voice_weights_firewall.audit_allowlist(allowlist_path, strict_pins=strict_pins))
+        try:
+            adata = _read_json_nofollow(allowlist_path)
+        except (OSError, ValueError):
+            adata = None
+        if isinstance(adata, dict) and isinstance(adata.get("allowed"), dict):
+            _scan_strings_for_forbidden(adata["allowed"], "allowlist.allowed", errors)
 
     if weight_files:
         if manifest_path is None:

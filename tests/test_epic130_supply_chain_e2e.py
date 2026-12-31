@@ -690,6 +690,144 @@ class TestEpic130SupplyChainE2E(unittest.TestCase):
                 voice_weights_firewall.validate_model_weights("c/m", allowlist_path=bad_al)
             self.assertTrue(voice_weights_firewall.audit_allowlist(bad_al))
 
+    def test_8_epic150_forbidden_non_commercial_weights_and_manifest_completeness(self) -> None:
+        forbidden_cases = [
+            ("codeformer", "sczhou/CodeFormer", "https://example.org/CodeFormer/weights.safetensors"),
+            ("gfpgan", "TencentARC/GFPGAN", "https://example.org/GFPGANv1.4/model.safetensors"),
+            ("bria_rmbg", "briaai/RMBG-2.0", "https://example.org/briaai/RMBG-2.0/model.safetensors"),
+            ("rvm_matte", "PeterL1n/RobustVideoMatting", "https://example.org/rvm/model.safetensors"),
+            ("lbm_relight", "jasperai/LBM", "https://example.org/LBM/model.safetensors"),
+            ("relightvid", "org/RelightVid", "https://example.org/RelightVid/model.safetensors"),
+            ("unirelight", "org/UniRelight", "https://example.org/UniRelight/model.safetensors"),
+            ("v_express", "tencent-ailab/V-Express", "https://example.org/V-Express/model.safetensors"),
+            ("pct_encoded", "org/clean-name", "https://example.org/%43odeFormer/weights.safetensors"),
+            ("dot_sep_gfp", "org/gfp.gan", "https://example.org/gfp%2Dgan/model.safetensors"),
+            ("rmbg_v2_us", "org/rmbg-v2.0", "https://example.org/RMBG-2_0/model.safetensors"),
+            ("rvm_ver", "org/rvm2", "https://example.org/rvm2/model.safetensors"),
+            ("lbm_ver", "org/lbm1", "https://example.org/lbm1/model.safetensors"),
+        ]
+        with tempfile.TemporaryDirectory() as td:
+            root = Path(td)
+            for key, repo, url in forbidden_cases:
+                with self.subTest(forbidden_weight=key):
+                    fx = _write_clean_fixtures(root / f"nc_{key}")
+                    m_data = json.loads(fx["manifest"].read_text(encoding="utf-8"))
+                    m_data["models"][key] = {
+                        "repo": repo,
+                        "revision": PIN_40,
+                        "file": "model.safetensors",
+                        "sha256": "a" * 64,
+                        "bytes": 1024,
+                        "license": "MIT",
+                        "url": url,
+                    }
+                    fx["manifest"].write_text(json.dumps(m_data), encoding="utf-8")
+                    # Even without --allowlist, media_supply_chain_cve_and_xml_gate must fail closed.
+                    r_m = _run_py(SUPPLY_GATE, "--manifest", str(fx["manifest"]), "--json")
+                    self.assertNotEqual(r_m.returncode, 0, f"manifest allowed forbidden weight {key}")
+                    payload = json.loads(r_m.stdout)
+                    self.assertFalse(payload["ok"])
+                    self.assertTrue(
+                        any("forbidden non-commercial weight" in e for e in payload["errors"]),
+                        payload["errors"],
+                    )
+
+                    # Injecting into allowlist.allowed (key or nested url) must also fail closed.
+                    al_data = json.loads(fx["allowlist"].read_text(encoding="utf-8"))
+                    al_data["allowed"][repo] = {
+                        "code_spdx": "MIT",
+                        "weights_spdx": "MIT",
+                        "tokenizer_spdx": "MIT",
+                        "commercial_outputs_ok": True,
+                        "pinned_revision": PIN_40,
+                        "url": url,
+                    }
+                    fx["allowlist"].write_text(json.dumps(al_data), encoding="utf-8")
+                    r_al = _run_py(SUPPLY_GATE, "--allowlist", str(fx["allowlist"]), "--json")
+                    self.assertNotEqual(r_al.returncode, 0, f"allowlist allowed forbidden weight {repo}")
+
+            # Completeness drift cases: missing sha256, null sha256, missing bytes, zero bytes, bool bytes, missing provenance
+            completeness_cases = [
+                ("missing_sha", lambda e: e.pop("sha256", None)),
+                ("null_sha", lambda e: e.__setitem__("sha256", None)),
+                ("short_sha", lambda e: e.__setitem__("sha256", "deadbeef")),
+                ("missing_bytes", lambda e: e.pop("bytes", None)),
+                ("zero_bytes", lambda e: e.__setitem__("bytes", 0)),
+                ("bool_bytes", lambda e: e.__setitem__("bytes", True)),
+                ("no_source", lambda e: (e.pop("repo", None), e.pop("file", None), e.pop("url", None))),
+            ]
+            for label, mutator in completeness_cases:
+                with self.subTest(completeness_case=label):
+                    fx = _write_clean_fixtures(root / f"comp_{label}")
+                    m_data = json.loads(fx["manifest"].read_text(encoding="utf-8"))
+                    mutator(m_data["models"]["clean_model"])
+                    fx["manifest"].write_text(json.dumps(m_data), encoding="utf-8")
+                    r_c = _run_py(SUPPLY_GATE, "--manifest", str(fx["manifest"]), "--json")
+                    self.assertNotEqual(r_c.returncode, 0, f"manifest allowed incomplete case {label}")
+                    self.assertFalse(json.loads(r_c.stdout)["ok"])
+
+    def test_9_epic150_codeql_workflow_dependabot_and_repo_allowlist_coverage(self) -> None:
+        import re
+        import yaml
+
+        # 1) Verify real repo allowlist explicitly blocks all 8 named non-commercial weights.
+        al = json.loads((REPO_ROOT / "shared" / "model-weights-allowlist.json").read_text(encoding="utf-8"))
+        blocked_keys_lc = {k.lower() for k in (al.get("blocked") or {})}
+        for required_blocked in (
+            "codeformer",
+            "gfpgan",
+            "bria rmbg",
+            "rvm",
+            "lbm",
+            "relightvid",
+            "unirelight",
+            "v-express",
+        ):
+            self.assertIn(required_blocked, blocked_keys_lc)
+
+        # 2) Verify SHA-pinned CodeQL SAST workflow covers Python, TypeScript (remotion), and Rust (cc-vello-pipe).
+        sec_path = REPO_ROOT / ".github" / "workflows" / "security.yml"
+        self.assertTrue(sec_path.is_file(), "missing .github/workflows/security.yml")
+        sec_txt = sec_path.read_text(encoding="utf-8")
+        sec_wf = yaml.safe_load(sec_txt)
+        self.assertIsInstance(sec_wf, dict)
+        codeql_job = sec_wf["jobs"]["codeql"]
+        matrix_langs = {item["language"] for item in codeql_job["strategy"]["matrix"]["include"]}
+        self.assertEqual(matrix_langs, {"python", "javascript-typescript", "rust"})
+        self.assertIn("rust/cc-vello-pipe/Cargo.toml", sec_txt)
+        self.assertIn("media_supply_chain_cve_and_xml_gate.py", sec_txt)
+        self.assertIn("tests.test_epic130_supply_chain_e2e", sec_txt)
+
+        uses_refs = [
+            step["uses"]
+            for job in (sec_wf.get("jobs") or {}).values()
+            for step in (job.get("steps") or [])
+            if isinstance(step, dict) and isinstance(step.get("uses"), str)
+        ]
+        self.assertGreaterEqual(len(uses_refs), 4)
+        for ref in uses_refs:
+            self.assertRegex(ref, r"^[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+(?:/[A-Za-z0-9_.-]+)?@[0-9a-f]{40}$", f"unpinned action: {ref}")
+        analyze_step = next(s for s in codeql_job["steps"] if isinstance(s, dict) and "codeql-action/analyze" in str(s.get("uses", "")))
+        self.assertIn("head.repo.full_name == github.repository", str((analyze_step.get("with") or {}).get("upload", "")))
+
+        # 3) Verify .github/dependabot.yml tracks pip, npm, cargo, and github-actions with real manifest dirs.
+        dep = yaml.safe_load((REPO_ROOT / ".github" / "dependabot.yml").read_text(encoding="utf-8"))
+        updates = dep["updates"]
+        ecos = {u["package-ecosystem"] for u in updates}
+        self.assertTrue({"github-actions", "pip", "npm", "cargo"}.issubset(ecos), ecos)
+        cargo_dirs = [u["directory"] for u in updates if u["package-ecosystem"] == "cargo"]
+        self.assertIn("/rust/cc-vello-pipe", cargo_dirs)
+        npm_dirs = [u["directory"] for u in updates if u["package-ecosystem"] == "npm"]
+        self.assertIn("/skills/remotion-vertical-short/templates", npm_dirs)
+        for u in updates:
+            rel_dir = u["directory"].lstrip("/")
+            dpath = REPO_ROOT / rel_dir if rel_dir else REPO_ROOT
+            self.assertTrue(dpath.is_dir(), f"dependabot directory missing: {u['directory']}")
+            if u["package-ecosystem"] == "cargo":
+                self.assertTrue((dpath / "Cargo.toml").is_file(), f"missing Cargo.toml in {u['directory']}")
+            elif u["package-ecosystem"] == "npm":
+                self.assertTrue((dpath / "package.json").is_file(), f"missing package.json in {u['directory']}")
+
 
 if __name__ == "__main__":
     unittest.main()

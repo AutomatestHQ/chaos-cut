@@ -29,6 +29,7 @@ REPO = HERE.parents[2]
 sys.path.insert(0, str(REPO / "shared/scripts"))
 sys.path.insert(0, str(HERE))
 import ffmpeg_pcm  # noqa: E402
+import heavy_build_lock  # noqa: E402
 import house_standards  # noqa: E402
 import gpu_gate  # noqa: E402
 import fetch_asr_models as fam  # noqa: E402
@@ -232,7 +233,8 @@ def main(argv=None) -> int:
         print(f"NO GPU: {pl['gate']['reason']}. Re-run with --device cpu to use the slow CPU profile on purpose "
               f"({house_standards.get('asr.cpu_fallback.model')} {house_standards.get('asr.cpu_fallback.compute_type')}).", file=sys.stderr)
         return EXIT_NO_GPU
-    env = run_asr(a.audio, pl["profile"], a.lang, prompt, a.beam, a.vad, a.threads, a.model_dir, allow_unpinned=a.allow_unpinned, deep=a.verify, pre=pre)
+    with heavy_build_lock.heavy_build_lock(apply_nice=True):
+        env = run_asr(a.audio, pl["profile"], a.lang, prompt, a.beam, a.vad, a.threads, a.model_dir, allow_unpinned=a.allow_unpinned, deep=a.verify, pre=pre)
     env["run"]["gate"] = pl["gate"]
     with open(a.out, "w", encoding="utf-8") as fh:
         json.dump(env, fh, ensure_ascii=False, indent=1)
