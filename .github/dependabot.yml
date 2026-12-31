@@ -47,3 +47,27 @@ updates:
       motion-canvas-npm:
         patterns:
           - "*"
+
+  - package-ecosystem: "npm"
+    directory: "/web/studio-muxer"
+    schedule:
+      interval: "weekly"
+      day: "monday"
+      time: "05:00"
+      timezone: "UTC"
+    groups:
+      studio-muxer-npm:
+        patterns:
+          - "*"
+
+  - package-ecosystem: "cargo"
+    directory: "/rust/cc-vello-pipe"
+    schedule:
+      interval: "weekly"
+      day: "monday"
+      time: "05:00"
+      timezone: "UTC"
+    groups:
+      rust-cargo:
+        patterns:
+          - "*"

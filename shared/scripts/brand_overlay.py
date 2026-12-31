@@ -14,18 +14,258 @@ from __future__ import annotations
 
 import argparse
 import json
+import math
 import os
 import re
 import stat
 from pathlib import Path
-from typing import Any
+from typing import Any, Mapping
 
 from brand_overlay_paths import _safe_contained, expand_overlay_entry, has_symlink_component, overlay_path_entries
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
 NEUTRAL_BRAND_JSON = REPO_ROOT / "shared" / "brand" / "brand.json"
+BRAND_OVERLAY_SCHEMA_VERSION = "brand-overlay/v1"
+BRAND_OVERLAY_V1_SCHEMA_PATH = REPO_ROOT / "shared" / "schemas" / "brand_overlay.v1.schema.json"
 MAX_BRAND_JSON_BYTES = 1 * 1024 * 1024
 _PLACEHOLDER_SEG_RE = re.compile(r"^<[A-Za-z0-9._-]+>$")
+_BRAND_ID_RE = re.compile(r"^[a-z0-9][a-z0-9_-]{0,63}$")
+_HEX6_RE = re.compile(r"^#[0-9A-Fa-f]{6}$")
+_ASPECT_RE = re.compile(r"^[1-9][0-9]*:[1-9][0-9]*$")
+_SAFE_REL_PATH_RE = re.compile(r"^(?!/)(?!.*(?:^|/)\.\.?(?:/|$))[A-Za-z0-9._-]+(?:/[A-Za-z0-9._-]+)*$")
+
+_CALIBER_V21_BANNED_LEGACY_HEX = frozenset(
+    {
+        "#06080D", "#10141C", "#161C28", "#F2F7FF", "#FF3B4D", "#2F7DFF",
+        "#61D4FF", "#1B5FD6", "#0A6FBF", "#0060A8", "#006EC0", "#0162AB",
+        "#00E5FF", "#474747", "#484848", "#083344", "#06B6D4", "#0B1220",
+        "#07111F", "#102A31", "#00263F", "#AF0505", "#FFB547", "#FFC46B",
+        "#7FD8C4", "#4CC2FF", "#8CC8FF", "#7CC4FA", "#F5FDFF", "#DFF5F4",
+        "#0EA5E9", "#14B8A6", "#005596",
+    }
+)
+_V1_TOP_KEYS = frozenset(
+    {
+        "schema", "designSystem", "brandId", "brandName", "shortName", "handle",
+        "creatorCredit", "seriesBadgeEn", "includeEpisodeNumbers", "palettes",
+        "fonts", "motion", "videoSpec", "zonesPx", "assets",
+        "_overlay_source", "_overlay_note",
+    }
+)
+_V1_PALETTE_REQ = ("canvas", "raised", "ink", "border", "accent")
+_V1_PALETTE_KEYS = frozenset(
+    {
+        "canvas", "raised", "ink", "border", "accent",
+        "accentMuted", "semanticSuccess", "semanticWarning", "semanticError",
+    }
+)
+_V1_FONT_KEYS = frozenset({"latinPrimary", "arabicPrimary", "mono", "displayPrimary", "rtl"})
+_V1_RTL_KEYS = frozenset({"direction", "fontFamily", "logicalAlignment", "fallbackStack"})
+_V1_MOTION_KEYS = frozenset({"curves", "reducedMotionMs", "rtlLogical"})
+_V1_CURVE_REQ = ("enter", "exit", "standard")
+_V1_SPRING_KEYS = frozenset({"type", "stiffness", "damping", "mass"})
+_V1_VIDEO_KEYS = frozenset({"width", "height", "fps", "aspectRatio"})
+_V1_ASSET_KEYS = frozenset({"logosDir", "charactersDir", "skillsDir", "cardsDir"})
+
+
+class BrandOverlaySchemaError(ValueError):
+    """Raised when an external brand overlay fails brand-overlay/v1 schema validation."""
+
+
+def _is_finite_num(val: Any) -> bool:
+    return isinstance(val, (int, float)) and not isinstance(val, bool) and math.isfinite(val)
+
+
+def _is_pos_int(val: Any) -> bool:
+    return isinstance(val, int) and not isinstance(val, bool) and val > 0
+
+
+def _validate_motion_curve(name: str, val: Any, errors: list[str]) -> None:
+    if isinstance(val, list):
+        if len(val) != 4 or not all(_is_finite_num(x) for x in val):
+            errors.append(f"motion.curves.{name}: cubic-bezier array must contain 4 finite numbers")
+            return
+        if not (0.0 <= float(val[0]) <= 1.0 and 0.0 <= float(val[2]) <= 1.0):
+            errors.append(f"motion.curves.{name}: cubic-bezier x1/x2 must lie within [0, 1]")
+        return
+    if isinstance(val, Mapping):
+        extra = sorted(set(val) - _V1_SPRING_KEYS)
+        if extra:
+            errors.append(f"motion.curves.{name}: unknown spring field(s): {extra}")
+        if val.get("type") != "spring":
+            errors.append(f"motion.curves.{name}.type must be 'spring'")
+        for k in ("stiffness", "damping", "mass"):
+            if not _is_finite_num(val.get(k)) or float(val[k]) <= 0.0:
+                errors.append(f"motion.curves.{name}.{k} must be a positive finite number")
+        return
+    errors.append(f"motion.curves.{name}: must be a 4-number cubic-bezier array or spring object")
+
+
+def load_brand_overlay_v1_schema(schema_path: Path = BRAND_OVERLAY_V1_SCHEMA_PATH) -> dict[str, Any]:
+    """Load the canonical brand-overlay/v1 JSON Schema document safely."""
+    doc = _safe_read_json_file(schema_path)
+    if not isinstance(doc, dict):
+        raise BrandOverlaySchemaError(f"brand-overlay/v1 schema root must be an object: {schema_path}")
+    return doc
+
+
+def validate_brand_overlay_v1(data: Any, *, require_caliber_v21: bool = False) -> list[str]:
+    """Validate a brand overlay payload against shared/schemas/brand_overlay.v1.schema.json (pure stdlib)."""
+    if not isinstance(data, Mapping):
+        return ["brand overlay root must be a JSON object"]
+
+    errors: list[str] = []
+    extra_top = sorted(set(data) - _V1_TOP_KEYS)
+    if extra_top:
+        errors.append(f"unknown top-level property(ies): {extra_top}")
+
+    if data.get("schema") != BRAND_OVERLAY_SCHEMA_VERSION:
+        errors.append(f"schema must equal {BRAND_OVERLAY_SCHEMA_VERSION!r}, got {data.get('schema')!r}")
+
+    design_sys = data.get("designSystem") if "designSystem" in data else None
+    if "designSystem" in data and design_sys not in ("caliber-v2.1", "custom"):
+        errors.append(f"designSystem must be 'caliber-v2.1' or 'custom', got {design_sys!r}")
+    enforce_caliber = require_caliber_v21 or design_sys == "caliber-v2.1"
+
+    bid = data.get("brandId")
+    if not isinstance(bid, str) or not _BRAND_ID_RE.fullmatch(bid):
+        errors.append(f"brandId must match ^[a-z0-9][a-z0-9_-]{{0,63}}$, got {bid!r}")
+
+    bname = data.get("brandName")
+    if not isinstance(bname, str) or not bname.strip() or len(bname) > 120:
+        errors.append(f"brandName must be a non-empty string (<= 120 chars), got {bname!r}")
+
+    for opt_str, max_len in (("shortName", 32), ("handle", 64), ("creatorCredit", 120), ("seriesBadgeEn", 64)):
+        if opt_str in data:
+            v = data[opt_str]
+            if not isinstance(v, str) or (opt_str in ("shortName", "handle") and not v.strip()) or len(v) > max_len:
+                errors.append(f"{opt_str} invalid: {v!r}")
+    if "includeEpisodeNumbers" in data and not isinstance(data["includeEpisodeNumbers"], bool):
+        errors.append("includeEpisodeNumbers must be a boolean")
+    if "zonesPx" in data and not isinstance(data["zonesPx"], Mapping):
+        errors.append("zonesPx must be an object")
+    for meta_key in ("_overlay_source", "_overlay_note"):
+        if meta_key in data and not isinstance(data[meta_key], str):
+            errors.append(f"{meta_key} must be a string")
+
+    palettes = data.get("palettes")
+    if not isinstance(palettes, Mapping):
+        errors.append("palettes must be an object with 'light' and 'dark' themes")
+    else:
+        extra_pal = sorted(set(palettes) - {"light", "dark"})
+        if extra_pal:
+            errors.append(f"palettes has unknown theme(s): {extra_pal}")
+        for theme in ("light", "dark"):
+            tp = palettes.get(theme)
+            if not isinstance(tp, Mapping):
+                errors.append(f"palettes.{theme} must be an object")
+                continue
+            extra_tok = sorted(set(tp) - _V1_PALETTE_KEYS)
+            if extra_tok:
+                errors.append(f"palettes.{theme} has unknown token(s): {extra_tok}")
+            for req_tok in _V1_PALETTE_REQ:
+                if req_tok not in tp:
+                    errors.append(f"palettes.{theme}.{req_tok} is required")
+            for tk, tv in tp.items():
+                if not isinstance(tv, str) or not _HEX6_RE.fullmatch(tv):
+                    errors.append(f"palettes.{theme}.{tk} must be #RRGGBB hex, got {tv!r}")
+                elif enforce_caliber and tv.upper() in _CALIBER_V21_BANNED_LEGACY_HEX:
+                    errors.append(f"palettes.{theme}.{tk} uses banned legacy hex {tv.upper()}")
+            if enforce_caliber and theme == "dark":
+                if isinstance(tp.get("canvas"), str) and tp["canvas"].upper() != "#0F172A":
+                    errors.append(
+                        f"palettes.dark.canvas must be Obsidian-First #0F172A for caliber-v2.1, got {tp.get('canvas')!r}"
+                    )
+                if isinstance(tp.get("border"), str) and tp["border"].upper() != "#64748B":
+                    errors.append(
+                        f"palettes.dark.border must be WCAG 2.2 SC 1.4.11 #64748B for caliber-v2.1, got {tp.get('border')!r}"
+                    )
+
+    fonts = data.get("fonts")
+    if not isinstance(fonts, Mapping):
+        errors.append("fonts must be an object")
+    else:
+        extra_f = sorted(set(fonts) - _V1_FONT_KEYS)
+        if extra_f:
+            errors.append(f"fonts has unknown key(s): {extra_f}")
+        for fk in ("latinPrimary", "arabicPrimary", "mono"):
+            fv = fonts.get(fk)
+            if not isinstance(fv, str) or not fv.strip():
+                errors.append(f"fonts.{fk} must be a non-empty string")
+        if "displayPrimary" in fonts and (not isinstance(fonts["displayPrimary"], str) or not fonts["displayPrimary"].strip()):
+            errors.append("fonts.displayPrimary must be a non-empty string")
+        rtl = fonts.get("rtl")
+        if not isinstance(rtl, Mapping):
+            errors.append("fonts.rtl must be an object")
+        else:
+            extra_rtl = sorted(set(rtl) - _V1_RTL_KEYS)
+            if extra_rtl:
+                errors.append(f"fonts.rtl has unknown key(s): {extra_rtl}")
+            if rtl.get("direction") != "rtl":
+                errors.append(f"fonts.rtl.direction must be 'rtl', got {rtl.get('direction')!r}")
+            if not isinstance(rtl.get("fontFamily"), str) or not rtl["fontFamily"].strip():
+                errors.append("fonts.rtl.fontFamily must be a non-empty string")
+            if rtl.get("logicalAlignment") != "start":
+                errors.append(f"fonts.rtl.logicalAlignment must be 'start', got {rtl.get('logicalAlignment')!r}")
+            if "fallbackStack" in rtl:
+                fs = rtl["fallbackStack"]
+                if not isinstance(fs, list) or not all(isinstance(x, str) and x.strip() for x in fs):
+                    errors.append("fonts.rtl.fallbackStack must be a list of non-empty strings")
+
+    motion = data.get("motion")
+    if not isinstance(motion, Mapping):
+        errors.append("motion must be an object")
+    else:
+        extra_m = sorted(set(motion) - _V1_MOTION_KEYS)
+        if extra_m:
+            errors.append(f"motion has unknown key(s): {extra_m}")
+        if motion.get("reducedMotionMs") != 0 or isinstance(motion.get("reducedMotionMs"), bool):
+            errors.append(f"motion.reducedMotionMs must be 0, got {motion.get('reducedMotionMs')!r}")
+        if motion.get("rtlLogical") is not True:
+            errors.append(f"motion.rtlLogical must be true, got {motion.get('rtlLogical')!r}")
+        curves = motion.get("curves")
+        if not isinstance(curves, Mapping):
+            errors.append("motion.curves must be an object")
+        else:
+            for req_c in _V1_CURVE_REQ:
+                if req_c not in curves:
+                    errors.append(f"motion.curves.{req_c} is required")
+            for ck, cv in curves.items():
+                if not isinstance(ck, str) or not ck.strip():
+                    errors.append(f"motion.curves contains invalid curve name: {ck!r}")
+                    continue
+                _validate_motion_curve(ck, cv, errors)
+
+    if "videoSpec" in data:
+        vs = data["videoSpec"]
+        if not isinstance(vs, Mapping):
+            errors.append("videoSpec must be an object")
+        else:
+            extra_vs = sorted(set(vs) - _V1_VIDEO_KEYS)
+            if extra_vs:
+                errors.append(f"videoSpec has unknown key(s): {extra_vs}")
+            for dim in ("width", "height"):
+                if not _is_pos_int(vs.get(dim)) or int(vs[dim]) < 120:
+                    errors.append(f"videoSpec.{dim} must be an integer >= 120")
+            if not _is_pos_int(vs.get("fps")) or not (1 <= int(vs["fps"]) <= 120):
+                errors.append("videoSpec.fps must be an integer in [1, 120]")
+            ar = vs.get("aspectRatio")
+            if not isinstance(ar, str) or not _ASPECT_RE.fullmatch(ar):
+                errors.append(f"videoSpec.aspectRatio must match N:M, got {ar!r}")
+
+    if "assets" in data:
+        assets = data["assets"]
+        if not isinstance(assets, Mapping):
+            errors.append("assets must be an object")
+        else:
+            extra_a = sorted(set(assets) - _V1_ASSET_KEYS)
+            if extra_a:
+                errors.append(f"assets has unknown key(s): {extra_a}")
+            for ak, av in assets.items():
+                if not isinstance(av, str) or not _SAFE_REL_PATH_RE.fullmatch(av):
+                    errors.append(f"assets.{ak} must be a safe relative path, got {av!r}")
+
+    return errors
 
 _AUTOMATEST_BRAIN = ("AUTOMATEST_BRAIN_DIR", Path("brand") / "automatest")
 
@@ -135,8 +375,15 @@ def is_overlay_active(brand_id: str | None = None) -> bool:
     return resolve_overlay_dir(brand_id) is not None
 
 
-def load_brand_kit(brand_id: str | None = None) -> dict[str, Any]:
-    """Load the brand kit JSON from the active overlay, falling back to neutral defaults."""
+def load_brand_kit(brand_id: str | None = None, *, strict_schema: bool = False) -> dict[str, Any]:
+    """Load the brand kit JSON from the active overlay, falling back to neutral defaults.
+
+    When an external overlay declares a `schema` field or when `strict_schema=True`
+    (or `CHAOSCUT_BRAND_OVERLAY_STRICT=1`), enforces `shared/schemas/brand_overlay.v1.schema.json`
+    fail-closed via `BrandOverlaySchemaError`. When no external overlay is mounted, falls back
+    cleanly to neutral `shared/brand/brand.json` (`Example Studio`).
+    """
+    enforce_strict = strict_schema or os.environ.get("CHAOSCUT_BRAND_OVERLAY_STRICT", "").strip() == "1"
     overlay = resolve_overlay_dir(brand_id)
     if overlay is not None:
         for filename in ("brand-kit.json", "brand.json"):
@@ -144,9 +391,17 @@ def load_brand_kit(brand_id: str | None = None) -> dict[str, Any]:
             if candidate.is_file() and not candidate.is_symlink():
                 data = _safe_read_json_file(candidate)
                 if not isinstance(data, dict):
-                    raise ValueError(f"Brand kit root must be an object: {candidate}")
+                    raise BrandOverlaySchemaError(f"Brand kit root must be an object: {candidate}")
+                if enforce_strict or "schema" in data:
+                    errs = validate_brand_overlay_v1(data)
+                    if errs:
+                        raise BrandOverlaySchemaError(
+                            f"Invalid brand-overlay/v1 contract ({candidate}): " + "; ".join(errs)
+                        )
                 data["_overlay_source"] = str(candidate)
                 return data
+        if enforce_strict:
+            raise BrandOverlaySchemaError(f"Active overlay directory missing brand-kit.json/brand.json: {overlay}")
     data = _safe_read_json_file(NEUTRAL_BRAND_JSON)
     if not isinstance(data, dict):
         raise ValueError(f"Neutral brand config must be an object: {NEUTRAL_BRAND_JSON}")
@@ -229,8 +484,29 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("--status", action="store_true", help="Print JSON overlay status")
     ap.add_argument("--brand", type=str, default=None, help="Optional brand id (e.g. automatest, retro)")
     ap.add_argument("--resolve", type=str, default=None, help="Resolve a relative asset or legacy skill/card path")
+    ap.add_argument("--validate", type=Path, default=None, help="Validate a brand-overlay/v1 JSON file fail-closed")
+    ap.add_argument("--require-caliber-v21", action="store_true", help="Enforce Caliber v2.1 palette invariants with --validate")
     ap.add_argument("--verify-links", action="store_true", help="Verify local relative links and chaos:// URIs across SKILL.md files")
     args = ap.parse_args(argv)
+    if args.validate is not None:
+        try:
+            payload = _safe_read_json_file(args.validate)
+        except (OSError, ValueError) as exc:
+            print(json.dumps({"ok": False, "schema": BRAND_OVERLAY_SCHEMA_VERSION, "errors": [str(exc)]}, indent=2))
+            return 1
+        errs = validate_brand_overlay_v1(payload, require_caliber_v21=args.require_caliber_v21)
+        print(
+            json.dumps(
+                {
+                    "ok": len(errs) == 0,
+                    "schema": BRAND_OVERLAY_SCHEMA_VERSION,
+                    "path": str(args.validate),
+                    "errors": errs,
+                },
+                indent=2,
+            )
+        )
+        return 0 if not errs else 1
     if args.verify_links:
         rep = verify_skill_links()
         print(json.dumps(rep, indent=2))

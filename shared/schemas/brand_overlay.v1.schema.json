@@ -1,0 +1,238 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://www.automatest.org/schemas/brand_overlay.v1.schema.json",
+  "title": "ChaosCut Brand Overlay Contract (brand-overlay/v1)",
+  "description": "Brand-neutral versioned JSON Schema for external private brand overlays mounted via CHAOSCUT_BRAND_OVERLAY, AUTOMATEST_BRAIN_DIR, or CHAOSCUT_BRAND_OVERLAY_PATH. Natively supports Caliber v2.1 Obsidian-First dual-theme palettes, motion curves, and RTL font mappings without embedding proprietary brand tokens in ChaosCut.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schema",
+    "brandId",
+    "brandName",
+    "palettes",
+    "fonts",
+    "motion"
+  ],
+  "properties": {
+    "schema": {
+      "const": "brand-overlay/v1"
+    },
+    "designSystem": {
+      "enum": ["caliber-v2.1", "custom"]
+    },
+    "brandId": {
+      "type": "string",
+      "pattern": "^[a-z0-9][a-z0-9_-]{0,63}$"
+    },
+    "brandName": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 120,
+      "pattern": "\\S"
+    },
+    "shortName": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 32,
+      "pattern": "\\S"
+    },
+    "handle": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 64,
+      "pattern": "\\S"
+    },
+    "creatorCredit": {
+      "type": "string",
+      "maxLength": 120
+    },
+    "seriesBadgeEn": {
+      "type": "string",
+      "maxLength": 64
+    },
+    "includeEpisodeNumbers": {
+      "type": "boolean"
+    },
+    "palettes": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["light", "dark"],
+      "properties": {
+        "light": {
+          "$ref": "#/$defs/themePalette"
+        },
+        "dark": {
+          "$ref": "#/$defs/themePalette"
+        }
+      }
+    },
+    "fonts": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["latinPrimary", "arabicPrimary", "mono", "rtl"],
+      "properties": {
+        "latinPrimary": {
+          "type": "string",
+          "minLength": 1,
+          "pattern": "\\S"
+        },
+        "arabicPrimary": {
+          "type": "string",
+          "minLength": 1,
+          "pattern": "\\S"
+        },
+        "mono": {
+          "type": "string",
+          "minLength": 1,
+          "pattern": "\\S"
+        },
+        "displayPrimary": {
+          "type": "string",
+          "minLength": 1,
+          "pattern": "\\S"
+        },
+        "rtl": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["direction", "fontFamily", "logicalAlignment"],
+          "properties": {
+            "direction": {
+              "const": "rtl"
+            },
+            "fontFamily": {
+              "type": "string",
+              "minLength": 1,
+              "pattern": "\\S"
+            },
+            "logicalAlignment": {
+              "const": "start"
+            },
+            "fallbackStack": {
+              "type": "array",
+              "items": {
+                "type": "string",
+                "minLength": 1,
+                "pattern": "\\S"
+              }
+            }
+          }
+        }
+      }
+    },
+    "motion": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["curves", "reducedMotionMs", "rtlLogical"],
+      "properties": {
+        "curves": {
+          "type": "object",
+          "required": ["enter", "exit", "standard"],
+          "propertyNames": {
+            "minLength": 1,
+            "pattern": "\\S"
+          },
+          "additionalProperties": {
+            "$ref": "#/$defs/motionCurve"
+          },
+          "properties": {
+            "enter": { "$ref": "#/$defs/motionCurve" },
+            "exit": { "$ref": "#/$defs/motionCurve" },
+            "standard": { "$ref": "#/$defs/motionCurve" },
+            "emphasis": { "$ref": "#/$defs/motionCurve" }
+          }
+        },
+        "reducedMotionMs": {
+          "const": 0
+        },
+        "rtlLogical": {
+          "const": true
+        }
+      }
+    },
+    "videoSpec": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["width", "height", "fps", "aspectRatio"],
+      "properties": {
+        "width": { "type": "integer", "minimum": 120 },
+        "height": { "type": "integer", "minimum": 120 },
+        "fps": { "type": "integer", "minimum": 1, "maximum": 120 },
+        "aspectRatio": { "type": "string", "pattern": "^[1-9][0-9]*:[1-9][0-9]*$" }
+      }
+    },
+    "zonesPx": {
+      "type": "object",
+      "additionalProperties": true
+    },
+    "assets": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "logosDir": { "$ref": "#/$defs/safeRelPath" },
+        "charactersDir": { "$ref": "#/$defs/safeRelPath" },
+        "skillsDir": { "$ref": "#/$defs/safeRelPath" },
+        "cardsDir": { "$ref": "#/$defs/safeRelPath" }
+      }
+    },
+    "_overlay_source": {
+      "type": "string"
+    },
+    "_overlay_note": {
+      "type": "string"
+    }
+  },
+  "$defs": {
+    "hexColor": {
+      "type": "string",
+      "pattern": "^#[0-9A-Fa-f]{6}$"
+    },
+    "themePalette": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["canvas", "raised", "ink", "border", "accent"],
+      "properties": {
+        "canvas": { "$ref": "#/$defs/hexColor" },
+        "raised": { "$ref": "#/$defs/hexColor" },
+        "ink": { "$ref": "#/$defs/hexColor" },
+        "border": { "$ref": "#/$defs/hexColor" },
+        "accent": { "$ref": "#/$defs/hexColor" },
+        "accentMuted": { "$ref": "#/$defs/hexColor" },
+        "semanticSuccess": { "$ref": "#/$defs/hexColor" },
+        "semanticWarning": { "$ref": "#/$defs/hexColor" },
+        "semanticError": { "$ref": "#/$defs/hexColor" }
+      }
+    },
+    "motionCurve": {
+      "oneOf": [
+        {
+          "type": "array",
+          "minItems": 4,
+          "maxItems": 4,
+          "prefixItems": [
+            { "type": "number", "minimum": 0, "maximum": 1 },
+            { "type": "number" },
+            { "type": "number", "minimum": 0, "maximum": 1 },
+            { "type": "number" }
+          ],
+          "items": false
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["type", "stiffness", "damping", "mass"],
+          "properties": {
+            "type": { "const": "spring" },
+            "stiffness": { "type": "number", "exclusiveMinimum": 0 },
+            "damping": { "type": "number", "exclusiveMinimum": 0 },
+            "mass": { "type": "number", "exclusiveMinimum": 0 }
+          }
+        }
+      ]
+    },
+    "safeRelPath": {
+      "type": "string",
+      "minLength": 1,
+      "pattern": "^(?!/)(?!.*(?:^|/)\\.\\.?(?:/|$))[A-Za-z0-9._-]+(?:/[A-Za-z0-9._-]+)*$"
+    }
+  }
+}

@@ -26,7 +26,9 @@ ChaosCut ships brand-neutral by default so the public repository never embeds pr
 2. Otherwise, if `brand_id` is `automatest` and `AUTOMATEST_BRAIN_DIR` is set, resolve `$AUTOMATEST_BRAIN_DIR/brand/automatest`.
 3. Otherwise, inspect the entries in `CHAOSCUT_BRAND_OVERLAY_PATH` (expanding any `<brain>` root to `<brain>/brand/*`) and pick the first overlay matching `brand_id` (`automatest`, `retro` / `omg`, or custom slug). Without `brand_id`, `AUTOMATEST_BRAIN_DIR` wins first, else the first entry in `CHAOSCUT_BRAND_OVERLAY_PATH`.
 4. Legacy paths (`skills/<name>/SKILL.md`, `cards/media-types/<card>.md`, `shared/characters/<rig>`, `episodes/<slug>`) resolve transparently via `shared/scripts/brand_overlay_paths.py` (`legacy_path`), including `<overlay>/skills/*`, `<overlay>/from-chaos-cut/**`, and `<brain>/skills/*`.
-5. If no overlay variable is set, fall back cleanly to `shared/brand/brand.json` (`_overlay_source = "neutral-default"`).
-6. Check active resolution at any time:
+5. If no overlay variable is set, fall back cleanly to `shared/brand/brand.json` (`Example Studio`, `_overlay_source = "neutral-default"`).
+6. Versioned contract (`brand-overlay/v1`): external overlays declaring `"schema": "brand-overlay/v1"` (or loaded with `strict_schema=True` / `CHAOSCUT_BRAND_OVERLAY_STRICT=1`) are validated fail-closed against `shared/schemas/brand_overlay.v1.schema.json`, covering Caliber v2.1 dual-theme palettes, motion curves (`reducedMotionMs: 0`, `rtlLogical: true`), and RTL font mappings without embedding proprietary brand tokens in ChaosCut.
+7. Check active resolution or validate an overlay manifest at any time:
    - `python3 shared/scripts/brand_overlay.py --status [--brand automatest|retro]`
+   - `python3 shared/scripts/brand_overlay.py --validate /path/to/brand-kit.json [--require-caliber-v21]`
    - `python3 shared/scripts/brand_overlay.py --resolve skills/<skill-name>/SKILL.md`

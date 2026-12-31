@@ -89,6 +89,16 @@
     "facebookresearch/dinov3": "Meta custom DINO License (non-Apache flow-down)",
     "rvm-mobilenetv3": "GPL-3.0 copyleft weights (blocked in models.lock.json)",
     "RobustVideoMatting": "GPL-3.0 copyleft weights (blocked in models.lock.json)",
-    "insightface-buffalo_l": "Non-commercial research license (blocked in models.lock.json)"
+    "RVM": "GPL-3.0 copyleft video matting weights",
+    "insightface-buffalo_l": "Non-commercial research license (blocked in models.lock.json)",
+    "CodeFormer": "S-Lab License 1.0 non-commercial weights",
+    "GFPGAN": "Non-commercial research weights (CelebA-HQ / FFHQ restrictions)",
+    "BRIA RMBG": "CC-BY-NC-4.0 / non-commercial weights",
+    "briaai/RMBG-1.4": "CC-BY-NC-4.0 non-commercial weights",
+    "briaai/RMBG-2.0": "CC-BY-NC-4.0 non-commercial weights",
+    "LBM": "Non-commercial research relighting/matting license",
+    "RelightVid": "Non-commercial research license",
+    "UniRelight": "Non-commercial research license",
+    "V-Express": "Non-commercial research talking-head license"
   }
 }

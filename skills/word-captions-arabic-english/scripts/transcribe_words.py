@@ -9,6 +9,7 @@ from pathlib import Path
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "../../../shared/scripts"))
 import ffmpeg_pcm  # noqa: E402
+import heavy_build_lock  # noqa: E402
 import house_standards  # noqa: E402
 from asr_profile import pick  # noqa: E402
 from utf8_word_offsets import ingest_caption_words  # noqa: E402
@@ -45,27 +46,28 @@ def main() -> None:
             f"transcribe_words: GPU unavailable/busy ({prof.get('reason', 'no CUDA')}) and silent CPU fallback is refused in production; "
             "use skills/transcription/scripts/transcribe.py --wait N or pass --device cpu / --allow-cpu-fallback."
         )
-    try:
-        audio_f32 = decode_audio_16k_mono_f32(a.audio)
-    except ffmpeg_pcm.AudioDecodeError as exc:
-        print(f"ERROR: failed to decode {a.audio}: {exc}", file=sys.stderr)
-        raise SystemExit(2) from exc
-    from faster_whisper import WhisperModel
-    m = WhisperModel(a.model, device=a.device, compute_type=a.compute_type, cpu_threads=a.threads)
-    segs, info = m.transcribe(audio_f32, language=a.lang, word_timestamps=True, temperature=0.0, beam_size=a.beam,
-                              vad_filter=False, condition_on_previous_text=False, initial_prompt=a.prompt or None)
-    words = []
-    for s in segs:
-        print(f"[{s.start:.2f}-{s.end:.2f}] {s.text}")
-        for w in (s.words or []):
-            token = w.word.strip()
-            if not token:
-                continue
-            words.append({"word": token, "start": round(w.start, 3), "end": round(w.end, 3), "prob": round(w.probability, 3)})
-    with open(a.out, "w", encoding="utf-8") as fh:
-        json.dump({"schemaVersion": "1.0", "model": f"faster-whisper {a.model} {a.compute_type} ({a.device})", "language": a.lang, "words": words},
-                  fh, ensure_ascii=False, indent=1)
-    print(len(words), "raw tokens ->", a.out)
+    with heavy_build_lock.heavy_build_lock(apply_nice=True):
+        try:
+            audio_f32 = decode_audio_16k_mono_f32(a.audio)
+        except ffmpeg_pcm.AudioDecodeError as exc:
+            print(f"ERROR: failed to decode {a.audio}: {exc}", file=sys.stderr)
+            raise SystemExit(2) from exc
+        from faster_whisper import WhisperModel
+        m = WhisperModel(a.model, device=a.device, compute_type=a.compute_type, cpu_threads=a.threads)
+        segs, info = m.transcribe(audio_f32, language=a.lang, word_timestamps=True, temperature=0.0, beam_size=a.beam,
+                                  vad_filter=False, condition_on_previous_text=False, initial_prompt=a.prompt or None)
+        words = []
+        for s in segs:
+            print(f"[{s.start:.2f}-{s.end:.2f}] {s.text}")
+            for w in (s.words or []):
+                token = w.word.strip()
+                if not token:
+                    continue
+                words.append({"word": token, "start": round(w.start, 3), "end": round(w.end, 3), "prob": round(w.probability, 3)})
+        with open(a.out, "w", encoding="utf-8") as fh:
+            json.dump({"schemaVersion": "1.0", "model": f"faster-whisper {a.model} {a.compute_type} ({a.device})", "language": a.lang, "words": words},
+                      fh, ensure_ascii=False, indent=1)
+        print(len(words), "raw tokens ->", a.out)
 
 
 if __name__ == "__main__":

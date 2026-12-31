@@ -1,5 +1,6 @@
 {
   "schema": "chaoscut.portable_export.v1",
+  "brand_overlay_schema": "shared/schemas/brand_overlay.v1.schema.json",
   "root_bundle": "video-producer",
   "max_files": 90,
   "per_bundle_max_files": 80,

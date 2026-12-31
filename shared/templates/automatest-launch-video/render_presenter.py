@@ -28,6 +28,7 @@ import numpy as np
 _SCRIPTS_DIR = Path(__file__).resolve().parents[2] / 'scripts'
 if str(_SCRIPTS_DIR) not in sys.path:
     sys.path.insert(0, str(_SCRIPTS_DIR))
+import heavy_build_lock  # noqa: E402
 import house_standards  # noqa: E402
 
 try:
@@ -361,6 +362,11 @@ class RigidPlateCache:
 def main(argv=None):
     ap = build_arg_parser()
     a = ap.parse_args(argv)
+    with heavy_build_lock.heavy_build_lock(apply_nice=True):
+        return _run_main(a)
+
+
+def _run_main(a):
     ab_enc_args = None
     if a.ab_bg:
         if a.ab_size <= 0 or a.ab_size % 2 != 0:

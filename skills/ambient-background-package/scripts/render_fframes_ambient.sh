@@ -4,6 +4,7 @@
 # fframes draws the background only. It never renders text; composite captions and text cards on the result with Remotion or cairo.
 # The video is NAME.part.mp4 until ffprobe passes, then renamed with a .done marker (shared/scripts/stage_done.sh).
 set -euo pipefail
+_FFR_ORIG_ARGS=("$@")
 here=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
 repo=$(cd "$here/../../.." && pwd)
 pkg=${1:?package dir}; tl=${2:?timeline.json}; out=${3:?out.mp4}; shift 3
@@ -15,6 +16,9 @@ while [ $# -gt 0 ]; do
     *) echo "unknown option $1" >&2; exit 2;;
   esac
 done
+# shellcheck disable=SC1091
+source "$repo/shared/scripts/heavy_build_lock.sh"
+ce_heavy_build_reexec "$0" "${_FFR_ORIG_ARGS[@]}" || exit 1
 name=$(basename "${out%.*}")
 work=${work:-$repo/.chaos-engine-state/ambient-render/$name}
 mkdir -p "$work" "$(dirname "$out")"

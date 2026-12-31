@@ -23,12 +23,20 @@ import stat
 import sys
 import uuid
 from dataclasses import dataclass
+from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any, Callable, Iterable, Mapping, Sequence
+
+_SHARED_SCRIPTS_DIR = str(Path(__file__).resolve().parents[1] / "shared" / "scripts")
+if _SHARED_SCRIPTS_DIR not in sys.path:
+    sys.path.insert(0, _SHARED_SCRIPTS_DIR)
+import heavy_build_lock  # noqa: E402
 
 SIGINT_EXIT_CODE = 130
 HOLD_EXIT_CODE = 75
 MAX_BLOB_BYTES = 8 * 1024 * 1024
+GPU_SCHEDULER_TELEMETRY_SCHEMA = "chaoscut.gpu_scheduler_telemetry.v1"
+DEFAULT_RETRY_AFTER_S = 15
 ALLOWED_RUNTIMES = frozenset({"workstation-gpu", "cloud-cpu"})
 RESIDENT_COMPANION_SERVICES = frozenset(
     {
@@ -981,6 +989,228 @@ def _require_bool(val: Any, name: str) -> bool:
     return val
 
 
+def evaluate_gpusched_pause_resume(
+    *,
+    cpu_temp_c: float | None,
+    gpu_temp_c: float | None,
+    protect_pause_active: bool = False,
+    currently_paused: bool = False,
+    pause_reasons: Sequence[str] = (),
+    house_standards_path: Path | None = None,
+    limits: Mapping[str, Any] | None = None,
+) -> dict[str, Any]:
+    """Evaluate gpusched pause/resume thermal hysteresis contract (fail-closed on bad sensors)."""
+    p_active = _require_bool(protect_pause_active, "protect_pause_active")
+    cur_paused = _require_bool(currently_paused, "currently_paused")
+    eff_limits = dict(limits) if limits is not None else load_workstation_limits(house_standards_path)
+    reasons: list[str] = []
+    valid_temps: list[float] = []
+    for label, val in (("cpu_temp_c", cpu_temp_c), ("gpu_temp_c", gpu_temp_c)):
+        if not _is_finite_number(val):
+            reasons.append(f"invalid_telemetry:{label}")
+        elif float(val) < 0:
+            reasons.append(f"invalid_telemetry:{label}_negative")
+        else:
+            valid_temps.append(float(val))
+    if reasons:
+        # Never downgrade a valid sensor hitting abort_c into a mere pause.
+        max_valid = max(valid_temps) if valid_temps else None
+        is_abort = max_valid is not None and max_valid >= eff_limits["abort_c"]
+        if is_abort:
+            reasons.append("thermal_abort_threshold_exceeded")
+        return {
+            "action": "abort" if is_abort else "pause",
+            "band": "abort" if is_abort else "unknown",
+            "resume_eligible": False,
+            "max_temp_c": max_valid,
+            "pause_active": True,
+            "reasons": reasons,
+            "limits": {
+                "resume_c": eff_limits["resume_c"],
+                "pause_c": eff_limits["pause_c"],
+                "abort_c": eff_limits["abort_c"],
+            },
+        }
+
+    max_temp = max(valid_temps)
+    if max_temp >= eff_limits["abort_c"]:
+        action = "abort"
+        band = "abort"
+        resume_eligible = False
+        reasons.append("thermal_abort_threshold_exceeded")
+    elif max_temp >= eff_limits["pause_c"] or p_active:
+        action = "pause"
+        band = "pause" if max_temp >= eff_limits["pause_c"] else ("cool" if max_temp <= eff_limits["resume_c"] else "warm")
+        resume_eligible = False
+        if max_temp >= eff_limits["pause_c"]:
+            reasons.append("thermal_pause_threshold_exceeded")
+        if p_active:
+            reasons.append("gpusched_pause_active")
+            reasons.extend(str(r) for r in pause_reasons if str(r).strip())
+    elif cur_paused:
+        if max_temp <= eff_limits["resume_c"]:
+            action = "resume"
+            band = "cool"
+            resume_eligible = True
+        else:
+            action = "pause"
+            band = "warm"
+            resume_eligible = False
+            reasons.append("thermal_hysteresis_hold")
+    else:
+        action = "run"
+        band = "cool" if max_temp <= eff_limits["resume_c"] else "warm"
+        resume_eligible = True
+
+    return {
+        "action": action,
+        "band": band,
+        "resume_eligible": resume_eligible,
+        "max_temp_c": max_temp,
+        "pause_active": action in ("pause", "abort"),
+        "reasons": reasons,
+        "limits": {
+            "resume_c": eff_limits["resume_c"],
+            "pause_c": eff_limits["pause_c"],
+            "abort_c": eff_limits["abort_c"],
+        },
+    }
+
+
+def build_gpu_reservation_telemetry(
+    *,
+    event: str,
+    decision: str,
+    reasons: Sequence[str] = (),
+    limits: Mapping[str, Any] | None = None,
+    vram_total_mib: float | None = None,
+    vram_used_mib: float | None = None,
+    requested_vram_mib: float | None = None,
+    projected_vram_mib: float | None = None,
+    cpu_temp_c: float | None = None,
+    gpu_temp_c: float | None = None,
+    max_temp_c: float | None = None,
+    gpusched_lease_id: str | None = None,
+    gpusched_pause_active: bool = False,
+    gpusched_pause_reasons: Sequence[str] = (),
+    stage_name: str = "render",
+    runtime_profile: str = "workstation-gpu",
+    heavy_lock_path: Path | None = None,
+    mutex_state: Mapping[str, Any] | None = None,
+    extra: Mapping[str, Any] | None = None,
+) -> dict[str, Any]:
+    """Build a structured ChaosEngine/gpusched VRAM+thermal reservation telemetry payload."""
+    lim = dict(limits) if limits is not None else load_workstation_limits()
+    pause_eval = evaluate_gpusched_pause_resume(
+        cpu_temp_c=cpu_temp_c,
+        gpu_temp_c=gpu_temp_c,
+        protect_pause_active=gpusched_pause_active,
+        pause_reasons=gpusched_pause_reasons,
+        limits=lim,
+    ) if (cpu_temp_c is not None or gpu_temp_c is not None or gpusched_pause_active) else {
+        "action": "run",
+        "band": "unknown",
+        "resume_eligible": not gpusched_pause_active,
+        "pause_active": gpusched_pause_active,
+    }
+    mutex_info = dict(mutex_state) if mutex_state is not None else heavy_build_lock.get_mutex_status(heavy_lock_path)
+    payload: dict[str, Any] = {
+        "schema": GPU_SCHEDULER_TELEMETRY_SCHEMA,
+        "event": str(event),
+        "timestamp_utc": datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"),
+        "pid": os.getpid(),
+        "stage_name": redact_secrets(str(stage_name)),
+        "runtime_profile": runtime_profile,
+        "decision": str(decision),
+        "reasons": [redact_secrets(str(r)) for r in reasons],
+        "heavy_build_mutex": mutex_info,
+        "gpusched": {
+            "lease_id": redact_secrets(gpusched_lease_id) if gpusched_lease_id else None,
+            "pause_active": bool(gpusched_pause_active or pause_eval.get("pause_active", False)),
+            "pause_reasons": [redact_secrets(str(r)) for r in gpusched_pause_reasons],
+            "action": pause_eval.get("action", "run"),
+            "resume_eligible": bool(pause_eval.get("resume_eligible", True)),
+            "retry_after_s": DEFAULT_RETRY_AFTER_S if decision in ("hold", "pause") else 0,
+        },
+        "vram": {
+            "total_mib": vram_total_mib,
+            "used_mib": vram_used_mib,
+            "requested_mib": requested_vram_mib,
+            "projected_mib": projected_vram_mib,
+            "guard_mib": lim.get("vram_guard_mib"),
+            "ceiling_mib": lim.get("gpu_vram_ceiling_mib"),
+        },
+        "thermal": {
+            "cpu_temp_c": cpu_temp_c,
+            "gpu_temp_c": gpu_temp_c,
+            "max_temp_c": max_temp_c,
+            "resume_c": lim.get("resume_c"),
+            "pause_c": lim.get("pause_c"),
+            "abort_c": lim.get("abort_c"),
+            "band": pause_eval.get("band", "unknown"),
+        },
+    }
+    if extra:
+        payload["extra"] = {str(k): redact_secrets(str(v)) if isinstance(v, str) else v for k, v in extra.items()}
+    return payload
+
+
+def _redact_json_values(obj: Any) -> Any:
+    """Recursively redact secret strings inside JSON structures without corrupting JSON syntax."""
+    if isinstance(obj, str):
+        return redact_secrets(obj)
+    if isinstance(obj, Mapping):
+        out: dict[str, Any] = {}
+        for k, v in obj.items():
+            ks = str(k)
+            if re.search(r"(?i)(?:api[_-]?key|password|passwd|secret|token|private[_-]?key)", ks) and isinstance(v, str):
+                out[ks] = "[REDACTED]"
+            else:
+                out[ks] = _redact_json_values(v)
+        return out
+    if isinstance(obj, list):
+        return [_redact_json_values(item) for item in obj]
+    return obj
+
+
+def emit_gpu_telemetry_event(log_path: Path, event: Mapping[str, Any]) -> None:
+    """Append a 0600, symlink-safe, secret-redacted JSONL record for ChaosEngine/gpusched observers."""
+    p = Path(log_path)
+    if p.is_symlink():
+        raise PermissionError(f"telemetry log symlink refused: {p}")
+    p.parent.mkdir(parents=True, exist_ok=True)
+    dfd = _open_dir_nofollow(p.parent)
+    flags = os.O_CREAT | os.O_WRONLY | os.O_APPEND | getattr(os, "O_NOFOLLOW", 0)
+    try:
+        try:
+            fd = os.open(p.name, flags, 0o600, dir_fd=dfd)
+        except OSError as exc:
+            if exc.errno == errno.ELOOP:
+                raise PermissionError(f"telemetry log symlink refused: {p}") from exc
+            raise
+        try:
+            st = os.fstat(fd)
+            if not stat.S_ISREG(st.st_mode):
+                raise ValueError(f"telemetry log is not a regular file: {p}")
+            if not _is_owner_ok(st.st_uid):
+                raise PermissionError(f"telemetry log not owned by current user: {p}")
+            os.fchmod(fd, 0o600)
+            safe_event = _redact_json_values(event)
+            payload_bytes = (json.dumps(safe_event, sort_keys=True, separators=(",", ":")) + "\n").encode("utf-8")
+            view = memoryview(payload_bytes)
+            written = 0
+            while written < len(view):
+                n = os.write(fd, view[written:])
+                if n <= 0:
+                    raise OSError("short write while appending telemetry event")
+                written += n
+            _fsync_fd(fd)
+        finally:
+            os.close(fd)
+    finally:
+        os.close(dfd)
+
+
 def check_gpu_preflight(
     *,
     vram_total_mib: float | None,
@@ -992,10 +1222,18 @@ def check_gpu_preflight(
     allow_active_llama_coder: bool = False,
     planned_stop_services: Iterable[str] = (),
     house_standards_path: Path | None = None,
+    gpusched_pause_active: bool = False,
+    gpusched_lease_id: str | None = None,
+    gpusched_pause_reasons: Sequence[str] = (),
+    heavy_lock_path: Path | None = None,
+    telemetry_log_path: Path | None = None,
+    stage_name: str = "preflight",
+    runtime_profile: str = "workstation-gpu",
 ) -> dict[str, Any]:
-    """Fail-closed VRAM, thermal, Decision #7 llama-coder, and companion service pre-flight guard."""
+    """Fail-closed VRAM, thermal, Decision #7 llama-coder, gpusched pause, and companion service pre-flight guard."""
     llama_active = _require_bool(llama_coder_active, "llama_coder_active")
     allow_llama = _require_bool(allow_active_llama_coder, "allow_active_llama_coder")
+    pause_active = _require_bool(gpusched_pause_active, "gpusched_pause_active")
     limits = load_workstation_limits(house_standards_path)
     stops = _validate_planned_stop_services(planned_stop_services)
     reasons: list[str] = []
@@ -1047,6 +1285,9 @@ def check_gpu_preflight(
         elif max_temp_c >= limits["pause_c"]:
             reasons.append("thermal_pause_threshold_exceeded")
 
+    if pause_active:
+        reasons.append("gpusched_pause_active")
+
     if llama_active and not allow_llama:
         reasons.append("llama_coder_active_decision7_violation")
 
@@ -1054,13 +1295,46 @@ def check_gpu_preflight(
     if companions["refused_stops"]:
         reasons.append("protected_companion_service_stop_refused")
 
+    ok = len(reasons) == 0
+    if ok:
+        decision = "admit"
+    elif "thermal_abort_threshold_exceeded" in reasons:
+        decision = "abort"
+    elif pause_active or "thermal_pause_threshold_exceeded" in reasons:
+        decision = "pause"
+    else:
+        decision = "hold"
+
+    scheduler_telemetry = build_gpu_reservation_telemetry(
+        event="admit" if ok else decision,
+        decision=decision,
+        reasons=reasons,
+        limits=limits,
+        vram_total_mib=vram_total_mib if valid["vram_total_mib"] else None,
+        vram_used_mib=vram_used_mib if valid["vram_used_mib"] else None,
+        requested_vram_mib=requested_vram_mib if valid["requested_vram_mib"] else None,
+        projected_vram_mib=projected_vram_mib,
+        cpu_temp_c=cpu_temp_c if valid["cpu_temp_c"] else None,
+        gpu_temp_c=gpu_temp_c if valid["gpu_temp_c"] else None,
+        max_temp_c=max_temp_c,
+        gpusched_lease_id=gpusched_lease_id,
+        gpusched_pause_active=pause_active,
+        gpusched_pause_reasons=gpusched_pause_reasons,
+        stage_name=stage_name,
+        runtime_profile=runtime_profile,
+        heavy_lock_path=heavy_lock_path,
+    )
+    if telemetry_log_path is not None:
+        emit_gpu_telemetry_event(telemetry_log_path, scheduler_telemetry)
+
     return {
-        "ok": len(reasons) == 0,
+        "ok": ok,
         "reasons": reasons,
         "limits": limits,
         "projected_vram_mib": projected_vram_mib,
         "max_temp_c": max_temp_c,
         "refused_stops": companions["refused_stops"],
+        "scheduler_telemetry": scheduler_telemetry,
         "telemetry": {
             "vram_total_mib": vram_total_mib,
             "vram_used_mib": vram_used_mib,
@@ -1069,6 +1343,8 @@ def check_gpu_preflight(
             "gpu_temp_c": gpu_temp_c,
             "llama_coder_active": llama_active,
             "allow_active_llama_coder": allow_llama,
+            "gpusched_pause_active": pause_active,
+            "gpusched_lease_id": gpusched_lease_id,
         },
     }
 
@@ -1353,10 +1629,15 @@ def atomic_render_transaction(
     companion_after_fn: Callable[[], Mapping[str, Mapping[str, Any]]] | None = None,
     planned_stop_services: Iterable[str] = (),
     house_standards_path: Path | None = None,
+    telemetry_log_path: Path | None = None,
+    gpusched_lease_id: str | None = None,
+    gpusched_pause_active: bool = False,
+    heavy_lock_path: Path | None = None,
 ) -> dict[str, Any]:
     """Execute an atomic, versioned vN render transaction with fail-closed preflight and rollback."""
     if runtime_profile not in ALLOWED_RUNTIMES:
         raise ValueError(f"bad runtime: {runtime_profile}")
+    pause_active = _require_bool(gpusched_pause_active, "gpusched_pause_active")
     for label, p in (("stage_dir", stage_dir), ("store_dir", store_dir), ("renders_dir", renders_dir)):
         if p.is_symlink():
             raise PermissionError(f"{label} symlink refused: {p}")
@@ -1389,6 +1670,7 @@ def atomic_render_transaction(
         )
 
     preflight: dict[str, Any] | None = None
+    eff_lease_id: str | None = gpusched_lease_id
     if preflight_telemetry is not None:
         pt = dict(preflight_telemetry)
         if "planned_stop_services" in pt and pt["planned_stop_services"] is not None:
@@ -1396,6 +1678,8 @@ def atomic_render_transaction(
         hs_path = house_standards_path if house_standards_path is not None else pt.pop("house_standards_path", None)
         llama_active = _require_bool(pt.get("llama_coder_active", False), "llama_coder_active")
         allow_llama = _require_bool(pt.get("allow_active_llama_coder", False), "allow_active_llama_coder")
+        pt_pause = _require_bool(pt.get("gpusched_pause_active", False), "gpusched_pause_active") or pause_active
+        eff_lease_id = pt.get("gpusched_lease_id") or gpusched_lease_id
         preflight = check_gpu_preflight(
             vram_total_mib=pt.get("vram_total_mib"),
             vram_used_mib=pt.get("vram_used_mib"),
@@ -1406,18 +1690,55 @@ def atomic_render_transaction(
             allow_active_llama_coder=allow_llama,
             planned_stop_services=merged_stops,
             house_standards_path=hs_path,
+            gpusched_pause_active=pt_pause,
+            gpusched_lease_id=eff_lease_id,
+            heavy_lock_path=heavy_lock_path,
+            telemetry_log_path=telemetry_log_path,
+            stage_name=stage_name,
+            runtime_profile=runtime_profile,
         )
         if not preflight["ok"]:
             raise _PreflightRefusalError(
                 f"gpu preflight refused: {', '.join(preflight['reasons'])}",
                 payload={"ok": False, "reasons": preflight["reasons"], "preflight": preflight},
             )
+    elif pause_active:
+        hold_tel = build_gpu_reservation_telemetry(
+            event="pause",
+            decision="pause",
+            reasons=["gpusched_pause_active"],
+            gpusched_lease_id=eff_lease_id,
+            gpusched_pause_active=True,
+            stage_name=stage_name,
+            runtime_profile=runtime_profile,
+            heavy_lock_path=heavy_lock_path,
+        )
+        if telemetry_log_path is not None:
+            emit_gpu_telemetry_event(telemetry_log_path, hold_tel)
+        raise _PreflightRefusalError(
+            "gpusched pause active",
+            payload={"ok": False, "reasons": ["gpusched_pause_active"], "scheduler_telemetry": hold_tel},
+        )
 
     if dry_run:
         existing = verify_immutable_versions(renders)
         if not existing["ok"]:
             raise ValueError(f"existing render versions invalid: {'; '.join(existing['errors'])}")
         version, target_dir = allocate_next_version(renders)
+        sched_tel = (
+            preflight["scheduler_telemetry"]
+            if preflight is not None
+            else build_gpu_reservation_telemetry(
+                event="reserve",
+                decision="admit",
+                gpusched_lease_id=eff_lease_id,
+                gpusched_pause_active=False,
+                stage_name=stage_name,
+                runtime_profile=runtime_profile,
+                heavy_lock_path=heavy_lock_path,
+                extra={"dry_run": True, "next_version": version},
+            )
+        )
         return {
             "ok": True,
             "dry_run": True,
@@ -1426,69 +1747,161 @@ def atomic_render_transaction(
             "existing_versions": existing["versions"],
             "preflight": preflight,
             "companions": comp_check,
+            "scheduler_telemetry": sched_tel,
         }
 
-    if not renders.exists():
-        renders.mkdir(parents=True, mode=0o755, exist_ok=True)
-    lock_fd = _acquire_tx_lock(renders)
-    try:
-        existing = verify_immutable_versions(renders)
-        if not existing["ok"]:
-            raise ValueError(f"existing render versions invalid: {'; '.join(existing['errors'])}")
-
-        version, target_dir = allocate_next_version(renders)
-        snap = snapshot_stage_files(stage, store)
-        staging_name = f".staging-v{version}-{os.getpid()}-{uuid.uuid4().hex[:10]}"
-        staging_dir = renders / staging_name
-        os.mkdir(staging_dir, 0o700)
-
-        final_companions = comp_check
+    eff_heavy_lock = heavy_build_lock.resolve_lock_path(heavy_lock_path)
+    if eff_heavy_lock is not None:
+        resolved_hlp = eff_heavy_lock.resolve(strict=False)
+        tx_lock_candidate = (renders / _TX_LOCK_NAME).resolve(strict=False)
+        if resolved_hlp == tx_lock_candidate:
+            raise ValueError("heavy_lock_path must not alias renders_dir/.tx.lock")
         try:
-            if render_fn is not None:
-                render_fn(staging_dir, version)
+            if resolved_hlp.exists() and tx_lock_candidate.exists():
+                st_h = os.lstat(resolved_hlp)
+                st_t = os.lstat(tx_lock_candidate)
+                if (st_h.st_dev, st_h.st_ino) == (st_t.st_dev, st_t.st_ino):
+                    raise ValueError("heavy_lock_path must not hard-link to renders_dir/.tx.lock")
+        except OSError:
+            pass
 
-            if companion_before is not None and companion_after_fn is not None:
-                after_states = companion_after_fn()
-                final_companions = verify_companion_services_undisturbed(
-                    companion_before,
-                    after_states,
-                    planned_stop_services=merged_stops,
-                )
-                if not final_companions["ok"]:
-                    raise RuntimeError(
-                        f"companion service disturbed during render: {', '.join(final_companions['reasons'])}"
-                    )
+    with heavy_build_lock.heavy_build_lock(heavy_lock_path) as heavy_state:
+        if not renders.exists():
+            renders.mkdir(parents=True, mode=0o755, exist_ok=True)
+        lock_fd = _acquire_tx_lock(renders)
+        try:
+            existing = verify_immutable_versions(renders)
+            if not existing["ok"]:
+                raise ValueError(f"existing render versions invalid: {'; '.join(existing['errors'])}")
 
-            produced = _collect_regular_files_strict(staging_dir, exclude_root_names=frozenset({"manifest.json"}))
-            if not produced:
-                raise RuntimeError("render produced no output files")
+            version, target_dir = allocate_next_version(renders)
+            snap = snapshot_stage_files(stage, store)
+            staging_name = f".staging-v{version}-{os.getpid()}-{uuid.uuid4().hex[:10]}"
+            staging_dir = renders / staging_name
+            os.mkdir(staging_dir, 0o700)
 
-            manifest_payload = {
-                "version": version,
-                "immutable": True,
-                "status": "committed",
-                "stage_name": stage_name,
-                "runtime_profile": runtime_profile,
-                "files": produced,
-            }
-            sfd = _open_dir_nofollow(staging_dir, (), create=False)
+            final_companions = comp_check
             try:
-                _atomic_write_in_dir_fd(
-                    sfd,
-                    "manifest.json",
-                    json.dumps(manifest_payload, indent=2, sort_keys=True).encode("utf-8"),
-                    mode=0o600,
-                )
-            finally:
-                os.close(sfd)
+                if render_fn is not None:
+                    render_fn(staging_dir, version)
 
-            if target_dir.exists() or target_dir.is_symlink():
-                raise FileExistsError(f"target version already exists: {target_dir}")
+                if companion_before is not None and companion_after_fn is not None:
+                    after_states = companion_after_fn()
+                    final_companions = verify_companion_services_undisturbed(
+                        companion_before,
+                        after_states,
+                        planned_stop_services=merged_stops,
+                    )
+                    if not final_companions["ok"]:
+                        raise RuntimeError(
+                            f"companion service disturbed during render: {', '.join(final_companions['reasons'])}"
+                        )
 
-            _set_tree_files_readonly(staging_dir)
-            _rename_noreplace_in_dir(renders, staging_name, f"v{version}")
+                produced = _collect_regular_files_strict(staging_dir, exclude_root_names=frozenset({"manifest.json"}))
+                if not produced:
+                    raise RuntimeError("render produced no output files")
 
-            return {
+                manifest_payload = {
+                    "version": version,
+                    "immutable": True,
+                    "status": "committed",
+                    "stage_name": stage_name,
+                    "runtime_profile": runtime_profile,
+                    "files": produced,
+                }
+                sfd = _open_dir_nofollow(staging_dir, (), create=False)
+                try:
+                    _atomic_write_in_dir_fd(
+                        sfd,
+                        "manifest.json",
+                        json.dumps(manifest_payload, indent=2, sort_keys=True).encode("utf-8"),
+                        mode=0o600,
+                    )
+                finally:
+                    os.close(sfd)
+
+                if target_dir.exists() or target_dir.is_symlink():
+                    raise FileExistsError(f"target version already exists: {target_dir}")
+
+                _set_tree_files_readonly(staging_dir)
+                _rename_noreplace_in_dir(renders, staging_name, f"v{version}")
+            except BaseException as exc:
+                cleanup_note = ""
+                try:
+                    _remove_staging_dir_safe(staging_dir)
+                except OSError as cleanup_exc:
+                    cleanup_note = f"; staging_cleanup_error={type(cleanup_exc).__name__}: {cleanup_exc}"
+                rb = rollback_stage_files(Path(snap.manifest_path), expected_stage_dir=stage)
+                preserved = verify_immutable_versions(renders, expected_hashes=existing["hashes"])
+                reason = f"{type(exc).__name__}: {exc}{cleanup_note}"
+                cp_str: str | None = None
+                if checkpoint_path is not None:
+                    write_stage_checkpoint(
+                        checkpoint_path,
+                        stage_name=stage_name,
+                        runtime_profile=runtime_profile,
+                        completed_steps=[
+                            f"snapshot:{snap.snapshot_id}",
+                            f"verified_prior:{len(existing['versions'])}",
+                        ],
+                        exit_code=SIGINT_EXIT_CODE,
+                        notes=f"aborted v{version}: {reason}",
+                    )
+                    cp_str = str(checkpoint_path)
+                if telemetry_log_path is not None:
+                    try:
+                        rb_tel = build_gpu_reservation_telemetry(
+                            event="rollback",
+                            decision="abort",
+                            reasons=[reason],
+                            limits=preflight["limits"] if preflight is not None else None,
+                            gpusched_lease_id=eff_lease_id,
+                            gpusched_pause_active=False,
+                            stage_name=stage_name,
+                            runtime_profile=runtime_profile,
+                            heavy_lock_path=heavy_lock_path,
+                            mutex_state={**heavy_build_lock.get_mutex_status(heavy_lock_path), **heavy_state},
+                            extra={"aborted_version": version, "preserved_versions": preserved["versions"]},
+                        )
+                        emit_gpu_telemetry_event(telemetry_log_path, rb_tel)
+                    except (OSError, PermissionError, ValueError):
+                        pass
+                raise RenderTransactionAbortedError(
+                    f"render transaction v{version} aborted and rolled back: {exc}{cleanup_note}",
+                    reason=reason,
+                    rollback=rb,
+                    preserved_versions=preserved,
+                    checkpoint_path=cp_str,
+                ) from exc
+
+            # Commit succeeded atomically; post-commit telemetry failure MUST NOT roll back stage_dir.
+            commit_tel = build_gpu_reservation_telemetry(
+                event="commit",
+                decision="admit",
+                limits=preflight["limits"] if preflight is not None else None,
+                vram_total_mib=preflight["telemetry"]["vram_total_mib"] if preflight is not None else None,
+                vram_used_mib=preflight["telemetry"]["vram_used_mib"] if preflight is not None else None,
+                requested_vram_mib=preflight["telemetry"]["requested_vram_mib"] if preflight is not None else None,
+                projected_vram_mib=preflight["projected_vram_mib"] if preflight is not None else None,
+                cpu_temp_c=preflight["telemetry"]["cpu_temp_c"] if preflight is not None else None,
+                gpu_temp_c=preflight["telemetry"]["gpu_temp_c"] if preflight is not None else None,
+                max_temp_c=preflight["max_temp_c"] if preflight is not None else None,
+                gpusched_lease_id=eff_lease_id,
+                gpusched_pause_active=False,
+                stage_name=stage_name,
+                runtime_profile=runtime_profile,
+                heavy_lock_path=heavy_lock_path,
+                mutex_state={**heavy_build_lock.get_mutex_status(heavy_lock_path), **heavy_state},
+                extra={"version": version, "snapshot_id": snap.snapshot_id},
+            )
+            telemetry_warning: str | None = None
+            if telemetry_log_path is not None:
+                try:
+                    emit_gpu_telemetry_event(telemetry_log_path, commit_tel)
+                except (OSError, PermissionError, ValueError) as tel_exc:
+                    telemetry_warning = f"{type(tel_exc).__name__}: {tel_exc}"
+
+            receipt: dict[str, Any] = {
                 "ok": True,
                 "dry_run": False,
                 "version": version,
@@ -1499,39 +1912,13 @@ def atomic_render_transaction(
                 "snapshot_id": snap.snapshot_id,
                 "preflight": preflight,
                 "companions": final_companions,
+                "scheduler_telemetry": commit_tel,
             }
-        except BaseException as exc:
-            cleanup_note = ""
-            try:
-                _remove_staging_dir_safe(staging_dir)
-            except OSError as cleanup_exc:
-                cleanup_note = f"; staging_cleanup_error={type(cleanup_exc).__name__}: {cleanup_exc}"
-            rb = rollback_stage_files(Path(snap.manifest_path), expected_stage_dir=stage)
-            preserved = verify_immutable_versions(renders, expected_hashes=existing["hashes"])
-            reason = f"{type(exc).__name__}: {exc}{cleanup_note}"
-            cp_str: str | None = None
-            if checkpoint_path is not None:
-                write_stage_checkpoint(
-                    checkpoint_path,
-                    stage_name=stage_name,
-                    runtime_profile=runtime_profile,
-                    completed_steps=[
-                        f"snapshot:{snap.snapshot_id}",
-                        f"verified_prior:{len(existing['versions'])}",
-                    ],
-                    exit_code=SIGINT_EXIT_CODE,
-                    notes=f"aborted v{version}: {reason}",
-                )
-                cp_str = str(checkpoint_path)
-            raise RenderTransactionAbortedError(
-                f"render transaction v{version} aborted and rolled back: {exc}{cleanup_note}",
-                reason=reason,
-                rollback=rb,
-                preserved_versions=preserved,
-                checkpoint_path=cp_str,
-            ) from exc
-    finally:
-        _release_tx_lock(lock_fd)
+            if telemetry_warning is not None:
+                receipt["telemetry_warning"] = telemetry_warning
+            return receipt
+        finally:
+            _release_tx_lock(lock_fd)
 
 
 def _load_json_arg(raw: str | None) -> Mapping[str, Mapping[str, Any]] | None:
@@ -1577,7 +1964,20 @@ def main(argv: Sequence[str] | None = None) -> int:
     pf.add_argument("--allow-active-llama-coder", action="store_true")
     pf.add_argument("--planned-stop", action="append", default=[])
     pf.add_argument("--house-standards", type=Path, default=None)
+    pf.add_argument("--gpusched-lease-id", default=None)
+    pf.add_argument("--gpusched-pause-active", action="store_true")
+    pf.add_argument("--heavy-lock-path", type=Path, default=None)
+    pf.add_argument("--telemetry-log", type=Path, default=None)
+    pf.add_argument("--stage-name", default="preflight")
     pf.add_argument("--json", action="store_true")
+
+    pr = sub.add_parser("pause-resume", help="Evaluate gpusched pause/resume thermal hysteresis contract")
+    pr.add_argument("--cpu-temp-c", type=float, default=None)
+    pr.add_argument("--gpu-temp-c", type=float, default=None)
+    pr.add_argument("--protect-pause-active", action="store_true")
+    pr.add_argument("--currently-paused", action="store_true")
+    pr.add_argument("--house-standards", type=Path, default=None)
+    pr.add_argument("--json", action="store_true")
 
     tx = sub.add_parser("render-tx", help="Run an atomic versioned vN render transaction")
     tx.add_argument("--stage-dir", type=Path, required=True)
@@ -1600,6 +2000,10 @@ def main(argv: Sequence[str] | None = None) -> int:
     tx.add_argument("--companion-before-json", default=None)
     tx.add_argument("--companion-after-json", default=None)
     tx.add_argument("--house-standards", type=Path, default=None)
+    tx.add_argument("--gpusched-lease-id", default=None)
+    tx.add_argument("--gpusched-pause-active", action="store_true")
+    tx.add_argument("--heavy-lock-path", type=Path, default=None)
+    tx.add_argument("--telemetry-log", type=Path, default=None)
     tx.add_argument("--json", action="store_true")
 
     vv = sub.add_parser("verify-versions", help="Verify immutable vN render directories")
@@ -1607,6 +2011,21 @@ def main(argv: Sequence[str] | None = None) -> int:
     vv.add_argument("--json", action="store_true")
 
     args = ap.parse_args(argv)
+
+    if args.command == "pause-resume":
+        try:
+            res = evaluate_gpusched_pause_resume(
+                cpu_temp_c=args.cpu_temp_c,
+                gpu_temp_c=args.gpu_temp_c,
+                protect_pause_active=args.protect_pause_active,
+                currently_paused=args.currently_paused,
+                house_standards_path=args.house_standards,
+            )
+        except Exception as exc:
+            _emit({"ok": False, "error": str(exc)}, as_json=args.json)
+            return HOLD_EXIT_CODE
+        _emit(res, as_json=args.json)
+        return 0 if res["action"] in ("run", "resume") else HOLD_EXIT_CODE
 
     if args.command == "preflight":
         try:
@@ -1620,6 +2039,11 @@ def main(argv: Sequence[str] | None = None) -> int:
                 allow_active_llama_coder=args.allow_active_llama_coder,
                 planned_stop_services=args.planned_stop,
                 house_standards_path=args.house_standards,
+                gpusched_pause_active=args.gpusched_pause_active,
+                gpusched_lease_id=args.gpusched_lease_id,
+                heavy_lock_path=args.heavy_lock_path,
+                telemetry_log_path=args.telemetry_log,
+                stage_name=args.stage_name,
             )
         except Exception as exc:
             _emit({"ok": False, "error": str(exc)}, as_json=args.json)
@@ -1688,6 +2112,10 @@ def main(argv: Sequence[str] | None = None) -> int:
                 companion_after_fn=after_fn,
                 planned_stop_services=args.planned_stop,
                 house_standards_path=args.house_standards,
+                telemetry_log_path=args.telemetry_log,
+                gpusched_lease_id=args.gpusched_lease_id,
+                gpusched_pause_active=args.gpusched_pause_active,
+                heavy_lock_path=args.heavy_lock_path,
             )
             _emit(res, as_json=args.json)
             return 0

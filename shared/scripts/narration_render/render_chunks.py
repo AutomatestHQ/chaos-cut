@@ -32,6 +32,8 @@ def _validate_chunk_id(raw_id) -> str:
 
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))
+sys.path.insert(0, str(HERE.parent))
+import heavy_build_lock  # noqa: E402
 import narr_common as nc  # noqa: E402
 
 ROOT = Path(os.environ.get("ENDUB_ROOT") or "~/ai/voice/english-dub-chain").expanduser()
@@ -395,17 +397,31 @@ def main(argv=None) -> int:
         print("ERROR: nothing to render (check --only and --seeds)", file=sys.stderr)
         return 2
     try:
-        res = render_batch(
-            todo,
-            seeds,
-            outdir=a.outdir,
-            ref=a.ref,
-            device=a.device,
-            dry_run=a.dry_run,
-            threads=a.threads,
-            lexicon_rows=lex,
-            respell_on_slip=slip,
-        )
+        if a.dry_run:
+            res = render_batch(
+                todo,
+                seeds,
+                outdir=a.outdir,
+                ref=a.ref,
+                device=a.device,
+                dry_run=a.dry_run,
+                threads=a.threads,
+                lexicon_rows=lex,
+                respell_on_slip=slip,
+            )
+        else:
+            with heavy_build_lock.heavy_build_lock(apply_nice=True):
+                res = render_batch(
+                    todo,
+                    seeds,
+                    outdir=a.outdir,
+                    ref=a.ref,
+                    device=a.device,
+                    dry_run=a.dry_run,
+                    threads=a.threads,
+                    lexicon_rows=lex,
+                    respell_on_slip=slip,
+                )
     except FileNotFoundError as exc:
         print(f"ERROR: {exc}", file=sys.stderr)
         return 2
