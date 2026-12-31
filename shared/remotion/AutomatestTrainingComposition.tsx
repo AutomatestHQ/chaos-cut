@@ -156,7 +156,7 @@ export const AutomatestTrainingComposition: React.FC<AutomatestTrainingProps> = 
               bottom: 0,
               height: 6,
               width: `${(progress * 100).toFixed(2)}%`,
-              backgroundColor: "#005596",
+              backgroundColor: "#00335C",
             }}
           />
         </AbsoluteFill>
@@ -240,7 +240,7 @@ export const AutomatestTrainingComposition: React.FC<AutomatestTrainingProps> = 
                 borderRadius: 24,
                 overflow: "hidden",
                 backgroundColor: "#0F172A",
-                border: "3px solid #005596",
+                border: "3px solid #00335C",
               }}
             >
               <OffthreadVideo
@@ -358,7 +358,7 @@ export const AutomatestTrainingComposition: React.FC<AutomatestTrainingProps> = 
                 top: 18,
                 right: 22,
                 backgroundColor: "rgba(15, 23, 42, 0.92)",
-                border: "2px solid #005596",
+                border: "2px solid #00335C",
                 borderRadius: 999,
                 padding: "6px 14px",
                 color: "#FFFFFF",
@@ -408,7 +408,7 @@ export const AutomatestTrainingComposition: React.FC<AutomatestTrainingProps> = 
             dir="ltr"
             style={{
               backgroundColor: "#0F172A",
-              border: "3px solid #005596",
+              border: "3px solid #00335C",
               borderRadius: 20,
               padding: "28px 32px",
               fontFamily: "'JetBrains Mono', monospace",
@@ -478,7 +478,7 @@ export const AutomatestTrainingComposition: React.FC<AutomatestTrainingProps> = 
                       unicodeBidi: "isolate",
                       color: "#FFFFFF",
                       textDecoration: "underline",
-                      textDecorationColor: "#005596",
+                      textDecorationColor: "#00335C",
                     }}
                   >
                     {tok.value}
@@ -495,7 +495,7 @@ export const AutomatestTrainingComposition: React.FC<AutomatestTrainingProps> = 
               bottom: 0,
               height: 4,
               width: `${Math.round(progress * 100)}%`,
-              backgroundColor: "#005596",
+              backgroundColor: "#00335C",
             }}
           />
         </div>
@@ -512,7 +512,7 @@ export const AutomatestTrainingComposition: React.FC<AutomatestTrainingProps> = 
             borderRadius: 18,
             overflow: "hidden",
             backgroundColor: "#0F172A",
-            border: "3px solid #005596",
+            border: "3px solid #00335C",
             boxShadow: "0 14px 36px rgba(15, 23, 42, 0.36)",
             zIndex: 25,
           }}

@@ -305,6 +305,20 @@ class TestRepoHygiene(unittest.TestCase):
         self.assertEqual(ci_doc.get("permissions"), {"contents": "read"}, "ci.yml must declare workflow-level permissions: contents: read")
         self.assertNotIn("vars.CHAOSCUT_RUNNER == 'self-hosted'", ci_raw, "ci.yml must use runner.environment == 'self-hosted' for custom runner labels")
         self.assertNotRegex(ci_raw, r"vars\.CHAOSCUT_RUNNER\s*[!=]=\s*['\"]self-hosted['\"]", "ci.yml must not compare vars.CHAOSCUT_RUNNER literally to self-hosted")
+        sec_doc = yaml.safe_load((REPO_ROOT / ".github/workflows/security.yml").read_text(encoding="utf-8"))
+        codeql_steps = ((sec_doc.get("jobs") or {}).get("codeql") or {}).get("steps") or []
+        cargo_clean_steps = [
+            st for st in codeql_steps
+            if "cargo-target" in str((st or {}).get("run") or "") and "rm -rf" in str((st or {}).get("run") or "")
+        ]
+        self.assertTrue(cargo_clean_steps, "security.yml codeql job must clean $RUNNER_TEMP/cargo-target")
+        self.assertTrue(
+            any(
+                "always()" in str(st.get("if") or "") and "matrix.language == 'rust'" in str(st.get("if") or "")
+                for st in cargo_clean_steps
+            ),
+            "security.yml cargo-target cleanup must run with always() && matrix.language == 'rust'",
+        )
         for doc_name in ("LICENSE", "NOTICE", "SECURITY.md", "CONTRIBUTING.md", "CODE_OF_CONDUCT.md"):
             self.assertTrue((REPO_ROOT / doc_name).is_file(), f"Missing OSS health file: {doc_name}")
         self.assertGreaterEqual((REPO_ROOT / "LICENSE").stat().st_size, 11000, "LICENSE must be full canonical Apache-2.0 text")

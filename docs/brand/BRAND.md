@@ -11,7 +11,7 @@ The **ChaosCut** emblem is the **Split-Frame Razor**: an upper-left **Deep Navy 
 | Calm Canvas | `#FFFFFF` | - | Universal opaque icon tile (`1px #CBD5E1` keyline on light surfaces) |
 | Tile Keyline | `#CBD5E1` | - | Light-surface tile border and `favicon.svg` stroke |
 | Deep Navy | `#00335C` | `12.90:1` AAA | Shared structural steel across Automatest, SHAFT, ChaosEngine, ChaosControl, ChaosTerminal, ChaosCut |
-| Krypton Sapphire | `#005596` | `7.66:1` AAA | **Automation Signature - strictly exclusive to `SHAFT` and parent `Automatest` (`0%` in any `Chaos*` mark)** |
+| Krypton Sapphire | `#005596` | `7.66:1` AAA | **Automation Signature - strictly exclusive to `SHAFT` emblems and the parent `Automatest` logo mark (`0%` in any `Chaos*` mark; non-SHAFT Automatest UI, Remotion, and templates use Deep Navy `#00335C` under Caliber v2.1)** |
 | Cyber Garnet | `#C4162A` | `6.01:1` AA | **AI Signature - strictly exclusive to `Chaos*` products and parent `Automatest` (`0%` in `SHAFT`)** |
 | Anodized Titanium | `#526378` | `6.15:1` AA | Chaos secondary machined metal (`0%` in `SHAFT` or `Automatest`) |
 | Stealth Obsidian | `#0F172A` | `17.85:1` AAA | Dark canvas background and `ChaosHub` Variant 1 swept armored wings |

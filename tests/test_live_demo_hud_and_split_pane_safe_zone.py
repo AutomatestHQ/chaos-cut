@@ -189,6 +189,61 @@ class TestDemoHudAndSplitPaneSafeZone(unittest.TestCase):
         self.assertEqual(neg_y["verdict"], "TOP_HUD_TEXT_COLLISION")
         self.assertLess(neg_y["caption_top_y"], 0.0)
 
+    def test_rect_and_planner_reject_bool_non_numeric_nan_inf_and_pane_out_of_frame(self) -> None:
+        bad_vals = (True, False, "10", None, float("nan"), float("inf"), float("-inf"))
+        for bad in bad_vals:
+            with self.assertRaises(ValueError, msg=f"Rect direct {bad!r}"):
+                hsz.Rect(bad, 0, 10, 10)  # type: ignore[arg-type]
+            with self.assertRaises(ValueError, msg=f"Rect x1 {bad!r}"):
+                hsz.Rect(0, 0, bad, 10)  # type: ignore[arg-type]
+            with self.assertRaises(ValueError, msg=f"tuple _rect {bad!r}"):
+                hsz.check_hud_row_collision((bad, 0, 10, 10), (50, 0, 100, 10))  # type: ignore[arg-type]
+            with self.assertRaises(ValueError, msg=f"min_center_gap {bad!r}"):
+                hsz.check_hud_row_collision((0, 0, 10, 10), (50, 0, 100, 10), min_center_gap=bad)  # type: ignore[arg-type]
+            with self.assertRaises(ValueError, msg=f"gutter_gap {bad!r}"):
+                hsz.check_caption_plan_pane_occlusion((0, 0, 10, 10), (0, 20, 10, 30), gutter_gap=bad)  # type: ignore[arg-type]
+            with self.assertRaises(ValueError, msg=f"frame_w {bad!r}"):
+                hsz.plan_terminal_demo_caption_safe_zone(frame_w=bad)  # type: ignore[arg-type]
+            with self.assertRaises(ValueError, msg=f"frame_h {bad!r}"):
+                hsz.plan_terminal_demo_caption_safe_zone(frame_h=bad)  # type: ignore[arg-type]
+            with self.assertRaises(ValueError, msg=f"measure frame_w {bad!r}"):
+                hsz.measure_and_fit_hud_row(bad, 40, "a", "b")  # type: ignore[arg-type]
+
+        # Non-4-tuple sequence fails closed.
+        with self.assertRaises(ValueError):
+            hsz.check_hud_row_collision((0, 0, 10), (50, 0, 100, 10))  # type: ignore[arg-type]
+
+        # reserve_gutter overflow when pane.y0 > frame_h fails closed with PLAN_PANE_OUT_OF_FRAME (schema parity).
+        oof_g = hsz.plan_terminal_demo_caption_safe_zone(
+            frame_w=1920, frame_h=1080, top_hud_height=76, bottom_margin=48, caption_height=96, gutter_gap=16,
+            plan_pane_rect=(0, 1200, 1920, 1400), strategy="reserve_gutter",
+        )
+        self.assertFalse(oof_g["ok"])
+        self.assertEqual(oof_g["verdict"], "PLAN_PANE_OUT_OF_FRAME")
+        self.assertEqual(oof_g["strategy_used"], "reserve_gutter")
+        self.assertIsNone(oof_g["mapped_plan_pane_rect"])
+        self.assertEqual(oof_g["terminal_scale_y"], 0.0)
+        for key in ("caption_rect", "terminal_bottom_y", "caption_top_y", "naive_check"):
+            self.assertIn(key, oof_g)
+
+        # relocate_above_pane when pane.y0 > frame_h or extreme non-finite offset fails closed with PLAN_PANE_OUT_OF_FRAME.
+        oof_r = hsz.plan_terminal_demo_caption_safe_zone(
+            frame_w=1920, frame_h=1080, top_hud_height=76, bottom_margin=48, caption_height=96, gutter_gap=16,
+            plan_pane_rect=(0, 1200, 1920, 1400), strategy="relocate_above_pane",
+        )
+        self.assertFalse(oof_r["ok"])
+        self.assertEqual(oof_r["verdict"], "PLAN_PANE_OUT_OF_FRAME")
+        self.assertEqual(oof_r["strategy_used"], "relocate_above_pane")
+        self.assertIsNone(oof_r["caption_rect"])
+        self.assertFalse(oof_r["fits_below_top_hud"])
+
+        huge_r = hsz.plan_terminal_demo_caption_safe_zone(
+            frame_w=1920, frame_h=1080, top_hud_height=76, bottom_margin=48, caption_height=1e308, gutter_gap=16,
+            plan_pane_rect=(0, -1e308, 1920, 1080), strategy="relocate_above_pane",
+        )
+        self.assertFalse(huge_r["ok"])
+        self.assertEqual(huge_r["verdict"], "PLAN_PANE_OUT_OF_FRAME")
+
     def test_caliber_v21_palette_and_end_to_end_qa(self) -> None:
         self.assertEqual(hsz.validate_caliber_v21_palette(["#0F172A", "#005596"])["verdict"], "LEGACY_BLUE_TOKEN_FORBIDDEN")
         self.assertEqual(hsz.validate_caliber_v21_palette(["#0F172A", "#005596FF"])["verdict"], "LEGACY_BLUE_TOKEN_FORBIDDEN")

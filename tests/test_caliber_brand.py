@@ -266,6 +266,23 @@ class TestCaliberBrand(unittest.TestCase):
         self.assertIn("safeLightWashHex", tsx)
         self.assertNotIn("${lightWashHex}", tsx)
 
+    def test_non_shaft_automatest_ui_and_templates_forbid_sapphire(self) -> None:
+        sapphire_hex = "#" + "005596"
+        targets = (
+            "shared/remotion/AutomatestShortComposition.tsx",
+            "shared/remotion/AutomatestTrainingComposition.tsx",
+            "shared/templates/automatest-launch-video/brand-kit.json",
+            "shared/templates/automatest-launch-video/RUNBOOK.md",
+        )
+        for rel in targets:
+            text = (REPO_ROOT / rel).read_text(encoding="utf-8")
+            self.assertNotIn(sapphire_hex, text.upper(), f"Unexpected Krypton Sapphire in non-SHAFT file {rel}")
+            self.assertIn("#00335C", text.upper(), f"Expected Caliber v2.1 Deep Navy #00335C in {rel}")
+        short_tsx = (REPO_ROOT / "shared/remotion/AutomatestShortComposition.tsx").read_text(encoding="utf-8")
+        self.assertNotIn(".sapphire", short_tsx)
+        brand_kit = json.loads((REPO_ROOT / "shared/templates/automatest-launch-video/brand-kit.json").read_text(encoding="utf-8"))
+        self.assertEqual(brand_kit["automatest"]["grid"].upper(), "#00335C")
+
     def test_rejects_legacy_hex_in_templates_and_navy_dark_slab(self) -> None:
         with tempfile.TemporaryDirectory() as td:
             root = Path(td)
