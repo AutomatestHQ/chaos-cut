@@ -102,13 +102,60 @@ def text_card(draw, card_rect: tuple[int, int, int, int], items: list[dict], *, 
     return out
 
 
+def _font_at_size(font, size: int):
+    cur = int(getattr(font, "size", size))
+    if size == cur:
+        return font
+    variant = getattr(font, "font_variant", None)
+    if callable(variant):
+        return variant(size=size)
+    return font
+
+
 def hud_row(draw, W: int, bar_h: int, margin: int, *, badge: str, badge_font, badge_fill, badge_text, chapter: str, chapter_font, chapter_fill,
-            clock: str, clock_font, clock_fill, gap: int = 22, pad_x: int = 16, pad_v: int = 9) -> dict:
+            clock: str, clock_font, clock_fill, gap: int = 22, pad_x: int = 16, pad_v: int = 9,
+            min_center_gap: int = 32, min_font_size: int = 14, ellipsis_mode: str = "tail") -> dict:
     """Top HUD text row: badge pill at the left margin, chapter label after it, clock ending on the right margin (same margin both sides),
-    all on one baseline (the bar's centre line, cap band centred)."""
+    all on one baseline (the bar's centre line, cap band centred). Enforces left_end_x + min_center_gap <= right_start_x."""
+    import live_demo_hud_and_split_pane_safe_zone as hsz
+
     cy = bar_h / 2.0
     b = tl.pill_text(draw, badge, badge_font, x_left=margin, cy=cy, pad_x=pad_x, pad_v=pad_v, fill=badge_fill, text_fill=badge_text)
-    base = int(round(cy + tl.cap_height(chapter_font) / 2.0))
-    ch = tl.draw_ink_text(draw, chapter, chapter_font, b["rect"][2] + gap, base, chapter_fill, anchor="left")
-    ck = tl.draw_ink_text(draw, clock, clock_font, W - margin, base, clock_fill, anchor="right")
-    return {"badge": b, "chapter_ink": ch, "clock_ink": ck, "baseline": base}
+    ch_sz0 = int(getattr(chapter_font, "size", 22))
+    ck_sz0 = int(getattr(clock_font, "size", 22))
+
+    def _measure_left(txt: str, sz: int) -> float:
+        if not txt:
+            return 0.0
+        f = _font_at_size(chapter_font, sz)
+        l, _, r, _ = tl.ink_box(f, txt)
+        return float(r - l)
+
+    def _measure_right(txt: str, sz: int) -> float:
+        if not txt:
+            return 0.0
+        f = _font_at_size(clock_font, sz)
+        l, _, r, _ = tl.ink_box(f, txt)
+        return float(r - l)
+
+    fit = hsz.measure_and_fit_hud_row(
+        W,
+        margin,
+        chapter,
+        clock,
+        badge_right_x=b["rect"][2],
+        gap=gap,
+        left_font_size=ch_sz0,
+        right_font_size=ck_sz0,
+        min_center_gap=min_center_gap,
+        min_font_size=min_font_size,
+        left_measure_fn=_measure_left,
+        right_measure_fn=_measure_right,
+        ellipsis_mode=ellipsis_mode,
+    )
+    ch_font_fit = _font_at_size(chapter_font, fit["left_font_size"])
+    ck_font_fit = _font_at_size(clock_font, fit["right_font_size"])
+    base = int(round(cy + tl.cap_height(ch_font_fit) / 2.0))
+    ch = tl.draw_ink_text(draw, fit["left_text"], ch_font_fit, b["rect"][2] + gap, base, chapter_fill, anchor="left")
+    ck = tl.draw_ink_text(draw, fit["right_text"], ck_font_fit, W - margin, base, clock_fill, anchor="right")
+    return {"badge": b, "chapter_ink": ch, "clock_ink": ck, "baseline": base, "hud_fit": fit}

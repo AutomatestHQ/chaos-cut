@@ -92,6 +92,7 @@ py-modules = [
   "trim_clean_broll_no_logos",
   "text_layout",
   "broadcast_text",
+  "live_demo_hud_and_split_pane_safe_zone",
   "build_qa_checklist",
   "qa_layer_audit",
   "sync_official_logos",
