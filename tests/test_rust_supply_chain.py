@@ -143,7 +143,7 @@ class TestRustSupplyChainAudit(unittest.TestCase):
             self.assertTrue(any("unsupported lockfile version" in f for f in findings), findings)
             self.assertTrue(any("must not declare remote source" in f for f in findings), findings)
             self.assertTrue(any("must not declare checksum" in f for f in findings), findings)
-            self.assertTrue(any("unexpected dependencies" in f for f in findings), findings)
+            self.assertTrue(any("must not declare dependencies field" in f for f in findings), findings)
 
     def test_brand_neutrality_and_legacy_hex_leaks_rejected(self) -> None:
         with tempfile.TemporaryDirectory() as td:
@@ -182,6 +182,114 @@ class TestRustSupplyChainAudit(unittest.TestCase):
             lock.symlink_to(real)
             findings = rsc.audit_rust_supply_chain(root)
             self.assertTrue(any("symlink forbidden" in f for f in findings), findings)
+
+    def test_parent_dir_symlink_escape_rejected(self) -> None:
+        with tempfile.TemporaryDirectory() as td, tempfile.TemporaryDirectory() as outside:
+            root = Path(td)
+            ext = Path(outside)
+            _make_valid_fixture(root)
+            shutil.move(str(root / "rust"), str(ext / "rust"))
+            (root / "rust").symlink_to(ext / "rust")
+            findings = rsc.audit_rust_supply_chain(root)
+            self.assertTrue(any("symlink forbidden at 'rust'" in f for f in findings), findings)
+
+        with tempfile.TemporaryDirectory() as td, tempfile.TemporaryDirectory() as outside:
+            root = Path(td)
+            ext = Path(outside)
+            _make_valid_fixture(root)
+            shutil.move(str(root / "shared/brand"), str(ext / "brand"))
+            (root / "shared/brand").symlink_to(ext / "brand")
+            findings = rsc.audit_rust_supply_chain(root)
+            self.assertTrue(any("symlink forbidden at 'shared/brand'" in f for f in findings), findings)
+
+    def test_nested_src_leak_and_symlinked_subdir_rejected(self) -> None:
+        with tempfile.TemporaryDirectory() as td:
+            root = Path(td)
+            _make_valid_fixture(root)
+            nested = root / "rust/cc-vello-pipe/src/sub"
+            nested.mkdir(parents=True)
+            (nested / "leak.rs").write_text(
+                'pub const L: &str = "#06080DFF"; // automatest\n',
+                encoding="utf-8",
+            )
+            findings = rsc.audit_rust_supply_chain(root)
+            self.assertTrue(any("src/sub/leak.rs: banned legacy hex #06080D" in f for f in findings), findings)
+            self.assertTrue(any("src/sub/leak.rs: contains non-neutral brand token 'automatest'" in f for f in findings), findings)
+
+            ext_sub = root / "ext_sub"
+            shutil.move(str(nested), str(ext_sub))
+            nested.symlink_to(ext_sub)
+            findings_sym = rsc.audit_rust_supply_chain(root)
+            self.assertTrue(any("symlink forbidden at 'rust/cc-vello-pipe/src/sub'" in f for f in findings_sym), findings_sym)
+
+    def test_build_rs_and_package_build_rejected(self) -> None:
+        with tempfile.TemporaryDirectory() as td:
+            root = Path(td)
+            _make_valid_fixture(root)
+            (root / "rust/cc-vello-pipe/build.rs").write_text("fn main() {}\n", encoding="utf-8")
+            toml_path = root / "rust/cc-vello-pipe/Cargo.toml"
+            toml_path.write_text(
+                toml_path.read_text(encoding="utf-8").replace(
+                    'license = "Apache-2.0"\n',
+                    'license = "Apache-2.0"\nbuild = "build.rs"\n',
+                ),
+                encoding="utf-8",
+            )
+            findings = rsc.audit_rust_supply_chain(root)
+            self.assertTrue(any("build.rs: build scripts are disallowed" in f for f in findings), findings)
+            self.assertTrue(any("package.build='build.rs' is disallowed" in f for f in findings), findings)
+
+    def test_patch_and_replace_tables_rejected(self) -> None:
+        with tempfile.TemporaryDirectory() as td:
+            root = Path(td)
+            _make_valid_fixture(root)
+            toml_path = root / "rust/cc-vello-pipe/Cargo.toml"
+            toml_path.write_text(
+                toml_path.read_text(encoding="utf-8")
+                + '\n[patch.crates-io]\nfoo = { path = "../foo" }\n\n[replace]\n"bar:1.0" = { path = "../bar" }\n',
+                encoding="utf-8",
+            )
+            findings = rsc.audit_rust_supply_chain(root)
+            self.assertTrue(any("[patch] table is disallowed" in f for f in findings), findings)
+            self.assertTrue(any("[replace] table is disallowed" in f for f in findings), findings)
+
+    def test_eight_digit_banned_hex_and_empty_lock_dependencies_rejected(self) -> None:
+        with tempfile.TemporaryDirectory() as td:
+            root = Path(td)
+            _make_valid_fixture(root)
+            (root / "rust/cc-vello-pipe/Cargo.lock").write_text(
+                'version = 4\n\n[[package]]\nname = "cc-vello-pipe"\nversion = "0.2.0"\n'
+                'dependencies = []\n',
+                encoding="utf-8",
+            )
+            brand = root / "shared/brand/brand.json"
+            brand.write_text(
+                json.dumps(
+                    {
+                        "brandName": "Example Studio",
+                        "shortName": "DEMO",
+                        "handle": "@example-studio",
+                        "colors": {"bg": "#06080DFF"},
+                    }
+                ),
+                encoding="utf-8",
+            )
+            (root / "rust/cc-vello-pipe/src/lib.rs").write_text(
+                'pub const B: &str = "#06080DFF";\n',
+                encoding="utf-8",
+            )
+            findings = rsc.audit_rust_supply_chain(root)
+            self.assertTrue(any("must not declare dependencies field" in f for f in findings), findings)
+            self.assertTrue(any("brand.json: banned legacy hex #06080D" in f for f in findings), findings)
+            self.assertTrue(any("lib.rs: banned legacy hex #06080D" in f for f in findings), findings)
+
+    def test_non_utf8_rust_source_fails_closed(self) -> None:
+        with tempfile.TemporaryDirectory() as td:
+            root = Path(td)
+            _make_valid_fixture(root)
+            (root / "rust/cc-vello-pipe/src/bad.rs").write_bytes(b"\xff\xfe\xfd")
+            findings = rsc.audit_rust_supply_chain(root)
+            self.assertTrue(any("src/bad.rs: failed to read UTF-8 source" in f for f in findings), findings)
 
 
 if __name__ == "__main__":

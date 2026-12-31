@@ -5,6 +5,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import os
 import re
 import sys
 import tomllib
@@ -67,7 +68,7 @@ BANNED_LEGACY_HEX = frozenset(
     }
 )
 
-_HEX_RE = re.compile(r"(?<![0-9A-Za-z])#([0-9A-Fa-f]{6})(?![0-9A-Za-z])")
+_HEX_RE = re.compile(r"(?<![0-9A-Za-z])(#[0-9A-Fa-f]{6}(?:[0-9A-Fa-f]{2})?)(?![0-9A-Fa-f])")
 _FORBIDDEN_BRAND_PATTERNS = (
     ("drive_folder_id", re.compile(r"drive_folder_id", re.I)),
     ("mohab", re.compile(r"\bmohab\b", re.I)),
@@ -78,7 +79,39 @@ _FORBIDDEN_BRAND_PATTERNS = (
 )
 
 
+def _safe_contained_path(root: Path, rel: Path, label: str, findings: list[str]) -> Path | None:
+    """Reject symlinks in any path component from root to target and enforce containment."""
+    if rel.is_absolute() or ".." in rel.parts or not rel.parts:
+        findings.append(f"{label}: unsafe relative path {rel.as_posix()!r}")
+        return None
+    try:
+        root_resolved = root.resolve()
+    except OSError as exc:
+        findings.append(f"{label}: failed to resolve root: {exc}")
+        return None
+    cur = root
+    for part in rel.parts:
+        if not part or part == ".":
+            continue
+        cur = cur / part
+        if cur.is_symlink():
+            findings.append(f"{label}: symlink forbidden at {cur.relative_to(root).as_posix()!r}")
+            return None
+    try:
+        cur.resolve().relative_to(root_resolved)
+    except (OSError, ValueError):
+        findings.append(f"{label}: path escapes repository root")
+        return None
+    return cur
+
+
 def _check_dependency_tables(cargo: dict[str, Any], findings: list[str]) -> None:
+    for table_name in ("patch", "replace"):
+        if table_name in cargo:
+            findings.append(
+                f"Cargo.toml [{table_name}] table is disallowed "
+                "(cc-vello-pipe must stay pure std / zero overrides)"
+            )
     sections: list[tuple[str, Any]] = [
         ("dependencies", cargo.get("dependencies")),
         ("dev-dependencies", cargo.get("dev-dependencies")),
@@ -108,18 +141,19 @@ def _check_dependency_tables(cargo: dict[str, Any], findings: list[str]) -> None
                 )
 
 
-def _audit_cargo_toml(crate_dir: Path, findings: list[str]) -> str | None:
-    toml_path = crate_dir / "Cargo.toml"
-    if toml_path.is_symlink():
-        findings.append("rust/cc-vello-pipe/Cargo.toml: symlink forbidden")
+def _audit_cargo_toml(root: Path, findings: list[str]) -> str | None:
+    rel = CRATE_REL / "Cargo.toml"
+    label = rel.as_posix()
+    toml_path = _safe_contained_path(root, rel, label, findings)
+    if toml_path is None:
         return None
     if not toml_path.is_file():
-        findings.append("rust/cc-vello-pipe/Cargo.toml: missing")
+        findings.append(f"{label}: missing")
         return None
     try:
         cargo = tomllib.loads(toml_path.read_text(encoding="utf-8"))
-    except (OSError, tomllib.TOMLDecodeError) as exc:
-        findings.append(f"rust/cc-vello-pipe/Cargo.toml: parse error: {exc}")
+    except (OSError, UnicodeDecodeError, tomllib.TOMLDecodeError) as exc:
+        findings.append(f"{label}: parse error: {exc}")
         return None
 
     pkg = cargo.get("package")
@@ -141,22 +175,28 @@ def _audit_cargo_toml(crate_dir: Path, findings: list[str]) -> str | None:
         )
     if pkg.get("license-file"):
         findings.append("Cargo.toml: use explicit SPDX package.license instead of license-file")
+    if "build" in pkg and pkg["build"] is not False:
+        findings.append(
+            f"Cargo.toml package.build={pkg['build']!r} is disallowed "
+            "(build scripts forbidden for pure-std cc-vello-pipe)"
+        )
     _check_dependency_tables(cargo, findings)
     return version
 
 
-def _audit_cargo_lock(crate_dir: Path, expected_version: str | None, findings: list[str]) -> None:
-    lock_path = crate_dir / "Cargo.lock"
-    if lock_path.is_symlink():
-        findings.append("rust/cc-vello-pipe/Cargo.lock: symlink forbidden")
+def _audit_cargo_lock(root: Path, expected_version: str | None, findings: list[str]) -> None:
+    rel = CRATE_REL / "Cargo.lock"
+    label = rel.as_posix()
+    lock_path = _safe_contained_path(root, rel, label, findings)
+    if lock_path is None:
         return
     if not lock_path.is_file():
-        findings.append("rust/cc-vello-pipe/Cargo.lock: missing (run cargo generate-lockfile)")
+        findings.append(f"{label}: missing (run cargo generate-lockfile)")
         return
     try:
         lock = tomllib.loads(lock_path.read_text(encoding="utf-8"))
-    except (OSError, tomllib.TOMLDecodeError) as exc:
-        findings.append(f"rust/cc-vello-pipe/Cargo.lock: parse error: {exc}")
+    except (OSError, UnicodeDecodeError, tomllib.TOMLDecodeError) as exc:
+        findings.append(f"{label}: parse error: {exc}")
         return
 
     lock_ver = lock.get("version")
@@ -200,9 +240,11 @@ def _audit_cargo_lock(crate_dir: Path, expected_version: str | None, findings: l
                 findings.append(f"Cargo.lock: root crate {CRATE_NAME!r} must not declare remote source")
             if "checksum" in entry:
                 findings.append(f"Cargo.lock: root crate {CRATE_NAME!r} must not declare checksum")
-            deps = entry.get("dependencies")
-            if deps:
-                findings.append(f"Cargo.lock: root crate {CRATE_NAME!r} has unexpected dependencies: {deps!r}")
+            if "dependencies" in entry:
+                findings.append(
+                    f"Cargo.lock: root crate {CRATE_NAME!r} must not declare dependencies field: "
+                    f"{entry['dependencies']!r}"
+                )
         elif pname not in ALLOWED_EXTERNAL_CRATES:
             findings.append(f"Cargo.lock: unexpected external crate {pname}@{pver}")
 
@@ -210,74 +252,106 @@ def _audit_cargo_lock(crate_dir: Path, expected_version: str | None, findings: l
         findings.append(f"Cargo.lock: missing root package entry {CRATE_NAME!r}")
 
 
-def _audit_rust_sources(crate_dir: Path, findings: list[str]) -> None:
-    src_dir = crate_dir / "src"
-    if src_dir.is_symlink() or not src_dir.is_dir():
-        findings.append("rust/cc-vello-pipe/src: missing directory")
+def _scan_text_brand_and_hex(txt: str, label: str, findings: list[str]) -> None:
+    for token, pat in _FORBIDDEN_BRAND_PATTERNS:
+        if pat.search(txt):
+            findings.append(f"{label}: contains non-neutral brand token {token!r}")
+    for m in _HEX_RE.finditer(txt):
+        hx = m.group(1)[:7].upper()
+        if hx in BANNED_LEGACY_HEX:
+            findings.append(f"{label}: banned legacy hex {hx}")
+
+
+def _audit_rust_sources(root: Path, findings: list[str]) -> None:
+    build_rs_rel = CRATE_REL / "build.rs"
+    build_rs_label = build_rs_rel.as_posix()
+    build_rs_path = _safe_contained_path(root, build_rs_rel, build_rs_label, findings)
+    if build_rs_path is not None and build_rs_path.exists():
+        findings.append(f"{build_rs_label}: build scripts are disallowed for pure-std cc-vello-pipe")
+
+    src_rel = CRATE_REL / "src"
+    src_label = src_rel.as_posix()
+    src_dir = _safe_contained_path(root, src_rel, src_label, findings)
+    if src_dir is None:
         return
-    rs_files = sorted(src_dir.glob("*.rs"))
-    if not rs_files:
-        findings.append("rust/cc-vello-pipe/src: no Rust source files found")
+    if not src_dir.is_dir():
+        findings.append(f"{src_label}: missing directory")
         return
-    for rs_path in rs_files:
-        if rs_path.is_symlink():
-            findings.append(f"{rs_path.name}: symlink forbidden")
-            continue
-        txt = rs_path.read_text(encoding="utf-8")
-        for label, pat in _FORBIDDEN_BRAND_PATTERNS:
-            if pat.search(txt):
-                findings.append(f"rust/cc-vello-pipe/src/{rs_path.name}: contains non-neutral brand token {label!r}")
-        for m in _HEX_RE.finditer(txt):
-            hx = f"#{m.group(1).upper()}"
-            if hx in BANNED_LEGACY_HEX:
-                findings.append(f"rust/cc-vello-pipe/src/{rs_path.name}: banned legacy hex {hx}")
+
+    found_rs = 0
+    for dirpath, dirnames, filenames in os.walk(src_dir, followlinks=False):
+        dir_p = Path(dirpath)
+        dirnames.sort()
+        filenames.sort()
+        safe_dirs: list[str] = []
+        for dname in dirnames:
+            sub_rel = (dir_p / dname).relative_to(root)
+            if _safe_contained_path(root, sub_rel, sub_rel.as_posix(), findings) is not None:
+                safe_dirs.append(dname)
+        dirnames[:] = safe_dirs
+
+        for fname in filenames:
+            if not fname.endswith(".rs"):
+                continue
+            rs_rel = (dir_p / fname).relative_to(root)
+            rs_label = rs_rel.as_posix()
+            rs_path = _safe_contained_path(root, rs_rel, rs_label, findings)
+            if rs_path is None:
+                continue
+            found_rs += 1
+            try:
+                txt = rs_path.read_text(encoding="utf-8")
+            except (OSError, UnicodeDecodeError) as exc:
+                findings.append(f"{rs_label}: failed to read UTF-8 source: {exc}")
+                continue
+            _scan_text_brand_and_hex(txt, rs_label, findings)
+
+    if found_rs == 0:
+        findings.append(f"{src_label}: no Rust source files found")
 
 
 def _audit_brand_neutrality(root: Path, findings: list[str]) -> None:
-    brand_path = root / "shared" / "brand" / "brand.json"
-    if brand_path.is_symlink():
-        findings.append("shared/brand/brand.json: symlink forbidden")
+    brand_rel = Path("shared/brand/brand.json")
+    label = brand_rel.as_posix()
+    brand_path = _safe_contained_path(root, brand_rel, label, findings)
+    if brand_path is None:
         return
     if not brand_path.is_file():
-        findings.append("shared/brand/brand.json: missing")
+        findings.append(f"{label}: missing")
         return
     try:
         data = json.loads(brand_path.read_text(encoding="utf-8"))
-    except (OSError, ValueError, RecursionError) as exc:
-        findings.append(f"shared/brand/brand.json: invalid JSON: {exc}")
+    except (OSError, UnicodeDecodeError, ValueError, RecursionError) as exc:
+        findings.append(f"{label}: invalid JSON: {exc}")
         return
     if not isinstance(data, dict):
-        findings.append("shared/brand/brand.json: root must be an object")
+        findings.append(f"{label}: root must be an object")
         return
     if data.get("brandName") != "Example Studio":
-        findings.append(f"shared/brand/brand.json: brandName={data.get('brandName')!r}, expected 'Example Studio'")
+        findings.append(f"{label}: brandName={data.get('brandName')!r}, expected 'Example Studio'")
     if data.get("shortName") != "DEMO":
-        findings.append(f"shared/brand/brand.json: shortName={data.get('shortName')!r}, expected 'DEMO'")
+        findings.append(f"{label}: shortName={data.get('shortName')!r}, expected 'DEMO'")
     if data.get("handle") != "@example-studio":
-        findings.append(f"shared/brand/brand.json: handle={data.get('handle')!r}, expected '@example-studio'")
+        findings.append(f"{label}: handle={data.get('handle')!r}, expected '@example-studio'")
 
     # Mask only the documented env var literal AUTOMATEST_BRAIN_DIR inside _overlay_note.
     sanitized = dict(data)
     if isinstance(sanitized.get("_overlay_note"), str):
         sanitized["_overlay_note"] = sanitized["_overlay_note"].replace("AUTOMATEST_BRAIN_DIR", "")
     serialized = json.dumps(sanitized, ensure_ascii=False)
-    for label, pat in _FORBIDDEN_BRAND_PATTERNS:
-        if pat.search(serialized):
-            findings.append(f"shared/brand/brand.json: contains non-neutral brand token {label!r}")
-    for m in _HEX_RE.finditer(serialized):
-        hx = f"#{m.group(1).upper()}"
-        if hx in BANNED_LEGACY_HEX:
-            findings.append(f"shared/brand/brand.json: banned legacy hex {hx}")
+    _scan_text_brand_and_hex(serialized, label, findings)
 
 
 def audit_rust_supply_chain(root: Path = REPO_ROOT) -> list[str]:
     findings: list[str] = []
-    crate_dir = root / CRATE_REL
-    if crate_dir.is_symlink() or not crate_dir.is_dir():
+    crate_dir = _safe_contained_path(root, CRATE_REL, CRATE_REL.as_posix(), findings)
+    if crate_dir is None:
+        return findings
+    if not crate_dir.is_dir():
         return [f"{CRATE_REL.as_posix()}: missing directory"]
-    expected_version = _audit_cargo_toml(crate_dir, findings)
-    _audit_cargo_lock(crate_dir, expected_version, findings)
-    _audit_rust_sources(crate_dir, findings)
+    expected_version = _audit_cargo_toml(root, findings)
+    _audit_cargo_lock(root, expected_version, findings)
+    _audit_rust_sources(root, findings)
     _audit_brand_neutrality(root, findings)
     return findings
 
