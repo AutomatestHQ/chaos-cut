@@ -991,8 +991,6 @@ jobs:
     if: ${{ success() && needs.shift-left-gates.outputs.run_heavy == 'true' }}
     runs-on: ${{ (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository) && vars.CHAOSCUT_RUNNER || 'ubuntu-latest' }}
     timeout-minutes: 15
-    env:
-      CARGO_TARGET_DIR: ${{ runner.temp }}/cargo-target
     steps:
       - name: Check out repository
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
@@ -1025,17 +1023,22 @@ jobs:
           cargo fmt --manifest-path rust/cc-vello-pipe/Cargo.toml --check
 
       - name: Rust lint gate (cargo clippy --locked -D warnings)
+        env:
+          CARGO_TARGET_DIR: ${{ runner.temp }}/cargo-target
         run: |
           export PATH="$HOME/.cargo/bin:$PATH"
           cargo clippy --manifest-path rust/cc-vello-pipe/Cargo.toml --locked --all-targets -- -D warnings
 
       - name: Rust unit tests (cargo test --locked)
+        env:
+          CARGO_TARGET_DIR: ${{ runner.temp }}/cargo-target
         run: |
           export PATH="$HOME/.cargo/bin:$PATH"
           cargo test --manifest-path rust/cc-vello-pipe/Cargo.toml --locked
 
       - name: Build release binary and run Python-to-Rust E2E pipe suite
         env:
+          CARGO_TARGET_DIR: ${{ runner.temp }}/cargo-target
           REQUIRE_VELLO_PIPE: "1"
         run: |
           set -euo pipefail
@@ -1046,4 +1049,4 @@ jobs:
 
       - name: Clean temporary Cargo target dir
         if: always()
-        run: rm -rf "$CARGO_TARGET_DIR"
+        run: rm -rf "$RUNNER_TEMP/cargo-target"
