@@ -63,6 +63,17 @@ class TestTdvTeachingVideoPipelineFixes(unittest.TestCase):
             srtlib.align_asr_words_to_script([{"word": "hi", "start": 0.0, "end": 0.1}], "hi", min_word_dur_s=0.0)
         with self.assertRaises(ValueError):
             srtlib.align_asr_words_to_script([{"word": "hi", "start": float("nan"), "end": 0.1}], "hi")
+        with self.assertRaises(ValueError):
+            srtlib.align_asr_words_to_script([{"word": "hi", "start": 1e306, "end": 1e306}], "hi")
+
+    def test_align_asr_words_sentence_period_not_orphaned(self) -> None:
+        words = [
+            {"word": w, "start": i * 0.2, "end": (i + 1) * 0.2}
+            for i, w in enumerate(["I", "built", "ChaosCut", "today.", "Now", "run", "it"])
+        ]
+        out = srtlib.align_asr_words_to_script(words, "I built ChaosCut today. Now run it", max_chunk_words=4)
+        self.assertEqual([(w["word"], w["chunk"]) for w in out[:4]], [("I", 0), ("built", 0), ("ChaosCut", 0), ("today.", 0)])
+        self.assertEqual([(w["word"], w["chunk"]) for w in out[4:]], [("Now", 1), ("run", 1), ("it", 1)])
 
     def test_lexicon_repair_and_aliases(self) -> None:
         rows = nc.load_lexicon()
@@ -280,6 +291,21 @@ class TestTdvTeachingVideoPipelineFixes(unittest.TestCase):
                 self.assertEqual(call_order, ["http:PATCH", "http:PUT", "trash:1"])
                 self.assertEqual(out["id"], "2")
 
+            # RcloneDriveClient enforces the same duplicate guard & dedupe_existing parity
+            rc = gd.RcloneDriveClient("gdrive:")
+            with mock.patch.object(rc, "list_children", return_value=dups):
+                with self.assertRaisesRegex(ValueError, "Duplicate Drive entries"):
+                    rc.upload_resumable("1FakeFolderId0001", f)
+            rc_order: list[str] = []
+            with mock.patch.object(rc, "list_children", return_value=dups), mock.patch.object(
+                rc, "_run_rclone", side_effect=lambda args, timeout=600: rc_order.append("rclone:copyto")
+            ), mock.patch.object(
+                rc, "trash_file", side_effect=lambda fid: rc_order.append(f"trash:{fid}")
+            ) as mock_rc_trash:
+                rc.upload_resumable("1FakeFolderId0001", f, dedupe_existing=True)
+                mock_rc_trash.assert_called_once_with("1")
+                self.assertEqual(rc_order, ["rclone:copyto", "trash:1"])
+
     def test_training_comp_sapphire_purge_and_stage0_edge_audit(self) -> None:
         tsx = (REPO / "shared/remotion/AutomatestTrainingComposition.tsx").read_text(encoding="utf-8")
         self.assertNotIn("#005596", tsx)
@@ -309,6 +335,19 @@ class TestTdvTeachingVideoPipelineFixes(unittest.TestCase):
         self.assertEqual(lrt.check_no_nested_pill_borders(sibling_ok, "x.tsx"), [])
         border_none_ok = '<div style={{ borderRadius: 999, border: "2px solid #fff" }}><span style={{ border: "none" }}/></div>'
         self.assertEqual(lrt.check_no_nested_pill_borders(border_none_ok, "x.tsx"), [])
+        # JS '<' comparisons must NOT swallow subsequent JSX; commented pills must NOT false-positive
+        js_lt_bad = (
+            'if (frame < startFrame && arr[0]<limit) { return ('
+            '<div style={{ borderRadius: 999, border: "2px solid #fff" }}>'
+            '<span style={{ border: "1px solid #fff" }}/></div>); }'
+        )
+        self.assertTrue(lrt.check_no_nested_pill_borders(js_lt_bad, "x.tsx"))
+        commented_ok = (
+            '{/* <div style={{ borderRadius: 999, border: "2px solid #fff" }}> */}\n'
+            '// <div style={{ borderRadius: 999, border: "2px solid #fff" }}>\n'
+            '<span style={{ border: "1px solid #fff" }}/>'
+        )
+        self.assertEqual(lrt.check_no_nested_pill_borders(commented_ok, "x.tsx"), [])
         self.assertEqual(lrt.lint_templates(REPO), [])
 
     def test_text_alignment_optional_and_latin_descender(self) -> None:
@@ -342,6 +381,8 @@ class TestTdvTeachingVideoPipelineFixes(unittest.TestCase):
                     ust.Rect(0, bad, 10, 10)
         with self.assertRaises(ValueError):
             ust.Rect(-1e308, 0, 1e308, 1)
+        with self.assertRaises(ValueError):
+            ust.Rect(10**20 + 1, 0, 10**20, 10)
 
 
 if __name__ == "__main__":

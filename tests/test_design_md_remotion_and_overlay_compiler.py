@@ -65,7 +65,16 @@ class TestRemotionCompiler(unittest.TestCase):
             self.assertEqual(args[idx - 2 : idx], ["-protocol_whitelist", "file,pipe"])
         self.assertIn(comp.AUDIO_BITRATE, args)
         self.assertTrue(any("alimiter=limit=0.84:level=0" in a for a in args))
-        for bad in ("-evil.mp4", "http://127.0.0.1/x.mp4", "pipe:0", "file:/etc/passwd", "concat:a|b"):
+        for bad in (
+            "-evil.mp4",
+            "http://127.0.0.1/x.mp4",
+            "pipe:0",
+            "file:/etc/passwd",
+            "concat:a|b",
+            "file,,:/etc/passwd",
+            "pipe,,:0",
+            "foo::bar",
+        ):
             with self.subTest(bad=bad):
                 with self.assertRaises(ValueError):
                     comp.build_ffmpeg_remux_args(bad, "in.wav", "out.mp4")
@@ -73,6 +82,11 @@ class TestRemotionCompiler(unittest.TestCase):
                     comp.build_ffmpeg_remux_args("in.mp4", bad, "out.mp4")
                 with self.assertRaises(ValueError):
                     comp.build_ffmpeg_remux_args("in.mp4", "in.wav", bad)
+        # Reject output clobbering either input
+        with self.assertRaises(ValueError):
+            comp.build_ffmpeg_remux_args("clip.mp4", "clip.wav", "clip.mp4")
+        with self.assertRaises(ValueError):
+            comp.build_ffmpeg_remux_args("clip.mp4", "clip.wav", "clip.wav")
 
 
 if __name__ == "__main__":

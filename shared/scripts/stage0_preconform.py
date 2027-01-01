@@ -203,8 +203,6 @@ def audit_terminal_capture_edges(
     max_edge_bright_ratio: float = 0.15,
 ) -> dict:
     """Detect clipped terminal glyphs/borders touching outer capture edges (Stage-0 preflight)."""
-    import math
-
     arr = np.asarray(frame_rgb, dtype=np.float32)
     if arr.ndim != 3 or arr.shape[2] < 3 or arr.shape[0] == 0 or arr.shape[1] == 0:
         raise ValueError(f"frame_rgb must be a non-empty HxWx3 array, got shape {arr.shape!r}")

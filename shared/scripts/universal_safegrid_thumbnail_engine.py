@@ -97,7 +97,7 @@ class Rect:
             if not math.isfinite(_f):
                 raise ValueError(f"Rect.{_name} must be finite, got {_val!r}")
             vals[_name] = _f
-        if vals["x1"] < vals["x0"] or vals["y1"] < vals["y0"]:
+        if self.x1 < self.x0 or self.y1 < self.y0:
             raise ValueError(f"Invalid Rect coordinates: {self!r}")
         if not (math.isfinite(vals["x1"] - vals["x0"]) and math.isfinite(vals["y1"] - vals["y0"])):
             raise ValueError(f"Rect span overflow: {self!r}")

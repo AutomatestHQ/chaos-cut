@@ -1,11 +1,18 @@
+# SPDX-License-Identifier: Apache-2.0
 """Clean-room DTCG 2025.10 + DESIGN.md to Remotion 9:16/16:9 CPU-failover compiler."""
 from __future__ import annotations
 
 import json
+from pathlib import Path
 import re
+import sys
 from typing import Any
 
-import house_standards
+_SCRIPTS_DIR = str(Path(__file__).resolve().parent)
+if _SCRIPTS_DIR not in sys.path:
+    sys.path.insert(0, _SCRIPTS_DIR)
+
+import house_standards  # noqa: E402
 
 LUFS_TARGET = float(house_standards.get("loudness.integrated_lufs"))
 TP_MAX = float(house_standards.get("loudness.true_peak_max_dbtp"))
@@ -15,7 +22,7 @@ _LEGACY_BLUE = "#" + bytes((0x00, 0x55, 0x96)).hex()
 _HEX_RE = re.compile(r"^#?([0-9a-fA-F]{6})$")
 _HTML_TOKEN_RE = re.compile(r"(<bdi\b[^>]*>.*?</bdi>|<[^>]+>)", re.S | re.I)
 _LATIN_SPAN_RE = re.compile(r"(?<![A-Za-z0-9_])([A-Za-z](?:[A-Za-z0-9_.:/\- ]*[A-Za-z0-9])?)(?![A-Za-z0-9_])")
-_URI_SCHEME_RE = re.compile(r"^[A-Za-z][A-Za-z0-9+.-]*:")
+_URI_SCHEME_RE = re.compile(r"^[A-Za-z][A-Za-z0-9+.-]*[,:]")
 SAFE_916 = {"center_x": 540.0, "center_y": 960.0, "x_min": 72, "x_max": 1008, "y_min": 339, "y_max": 1581}
 
 
@@ -59,7 +66,7 @@ def _guard_ffmpeg_operand(value: str, label: str) -> str:
     if not isinstance(value, str) or not value.strip():
         raise ValueError(f"{label} must be a non-empty path")
     s = value.strip()
-    if s.startswith("-") or "\x00" in s or "\n" in s or "\r" in s or _URI_SCHEME_RE.match(s):
+    if s.startswith("-") or "\x00" in s or "\n" in s or "\r" in s or "::" in s or _URI_SCHEME_RE.match(s):
         raise ValueError(f"Unsafe FFmpeg {label}: {value!r}")
     return s
 
@@ -69,6 +76,8 @@ def build_ffmpeg_remux_args(input_video: str, input_audio: str, output_video: st
     in_vid = _guard_ffmpeg_operand(input_video, "input_video")
     in_aud = _guard_ffmpeg_operand(input_audio, "input_audio")
     out_vid = _guard_ffmpeg_operand(output_video, "output_video")
+    if out_vid in (in_vid, in_aud) or Path(out_vid).resolve() in {Path(in_vid).resolve(), Path(in_aud).resolve()}:
+        raise ValueError(f"output_video must not overwrite an input file: {output_video!r}")
     af_chain = f"loudnorm=I={LUFS_TARGET:.1f}:TP={TP_MAX:.1f}:LRA=11,alimiter=limit=0.84:level=0"
     return [
         "ffmpeg",

@@ -128,11 +128,22 @@ class TestDashboardMediaQaGateExporter(unittest.TestCase):
                 episode_id="ep-048",
                 shift_left_passed=STUDIO_QA_CHECKS,
                 publish_gate_passed=PUBLISH_GATE_CHECKS,
-                integrated_lufs=LUFS_TARGET,
+                integrated_lufs=10**400,
                 true_peak_dbtp=TP_MAX,
                 dereverb_applied=True,
-                contact_sheet_filename="../secret.png",
             )
+        for bad_name in ("../secret.png", "qa_contact_sheet.png\n", "\rqa_contact_sheet.png"):
+            with self.subTest(bad_name=bad_name):
+                with self.assertRaises(ValueError):
+                    export_media_qa_to_dashboard(
+                        episode_id="ep-048",
+                        shift_left_passed=STUDIO_QA_CHECKS,
+                        publish_gate_passed=PUBLISH_GATE_CHECKS,
+                        integrated_lufs=LUFS_TARGET,
+                        true_peak_dbtp=TP_MAX,
+                        dereverb_applied=True,
+                        contact_sheet_filename=bad_name,
+                    )
         # Reject duplicate check IDs and superset with failing checks
         dup_sl = [MediaQaCheckResult("sq-0", True) for _ in range(STUDIO_QA_CHECKS)]
         with self.assertRaises(ValueError):

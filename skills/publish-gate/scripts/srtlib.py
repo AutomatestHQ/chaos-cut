@@ -306,7 +306,10 @@ def _norm_align_tok(tok: str) -> str:
 def _ceil_ms(val: float) -> float:
     import math
 
-    return math.ceil(val * 1000.0 - 1e-9) / 1000.0
+    scaled = val * 1000.0
+    if not math.isfinite(scaled):
+        raise ValueError(f"timestamp overflow: {val!r}")
+    return math.ceil(scaled - 1e-9) / 1000.0
 
 
 def _to_finite_nonneg_float(raw: object, label: str) -> float:
@@ -399,13 +402,17 @@ def align_asr_words_to_script(
         cid = 0
         count = 0
         for idx, item in enumerate(aligned):
-            # If the next word is the last slot in the chunk and current word ends with entity joiner,
-            # break early (when count > 0) so we stay strictly <= max_chunk_words without splitting the joiner.
+            # If this is the last slot in the chunk and current/next words form a hyphen/slash/extension join,
+            # break early (when count > 0) so we stay strictly <= max_chunk_words without splitting the entity
+            # or orphaning sentence-ending punctuation onto the next cue.
             if (
                 max_chunk_words >= 2
                 and count == max_chunk_words - 1
-                and item["word"].endswith(("-", "/", "."))
                 and idx + 1 < len(aligned)
+                and (
+                    item["word"].endswith(("-", "/"))
+                    or aligned[idx + 1]["word"].startswith((".", "-", "/"))
+                )
             ):
                 cid += 1
                 count = 0

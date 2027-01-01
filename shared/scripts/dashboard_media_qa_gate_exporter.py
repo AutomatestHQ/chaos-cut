@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: Apache-2.0
 """Export studio media QA gates and evidence descriptors to SHAFT Dashboard."""
 
 from __future__ import annotations
@@ -7,9 +8,14 @@ import json
 import math
 from pathlib import Path
 import re
+import sys
 from typing import Mapping, Sequence
 
-import house_standards
+_SCRIPTS_DIR = str(Path(__file__).resolve().parent)
+if _SCRIPTS_DIR not in sys.path:
+    sys.path.insert(0, _SCRIPTS_DIR)
+
+import house_standards  # noqa: E402
 
 _HEX6_RE = re.compile(r"^#[0-9A-Fa-f]{6}$")
 
@@ -64,7 +70,10 @@ def _require_non_bool_int(value: object, name: str, *, minimum: int = 0, maximum
 def _require_finite_float(value: object, name: str) -> float:
     if isinstance(value, bool) or not isinstance(value, (int, float)):
         raise ValueError(f"{name} must be a finite real number (not bool), got {value!r}")
-    fval = float(value)
+    try:
+        fval = float(value)
+    except (TypeError, ValueError, OverflowError):
+        raise ValueError(f"{name} overflow or invalid number: {value!r}") from None
     if not math.isfinite(fval):
         raise ValueError(f"{name} must be finite, got {value!r}")
     return fval
@@ -73,13 +82,12 @@ def _require_finite_float(value: object, name: str) -> float:
 def _validate_evidence_filename(filename: str) -> str:
     if not isinstance(filename, str) or not filename.strip():
         raise ValueError("contact_sheet_filename must be a non-empty filename")
+    if "\x00" in filename or "\n" in filename or "\r" in filename:
+        raise ValueError(f"Unsafe contact_sheet_filename (control characters forbidden): {filename!r}")
     cleaned = filename.strip()
     p = Path(cleaned)
     if (
         cleaned.startswith("-")
-        or "\x00" in cleaned
-        or "\n" in cleaned
-        or "\r" in cleaned
         or p.is_absolute()
         or p.name != cleaned
         or ".." in p.parts

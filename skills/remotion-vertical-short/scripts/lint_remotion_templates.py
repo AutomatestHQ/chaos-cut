@@ -192,6 +192,9 @@ def lint_storyboard(
 
 _PILL_RADIUS_RE = re.compile(r"\bborderRadius\s*:\s*(?:['\"]?999(?:9)?(?:px)?['\"]?)")
 _BORDER_PROP_RE = re.compile(r"\bborder\s*:\s*([^,}\n]+)")
+_JS_EXPR_PRECEDING_KEYWORDS = frozenset(
+    {"return", "case", "yield", "await", "else", "do", "throw", "in", "of", "default", "typeof", "void", "delete", "new"}
+)
 
 
 def _has_active_border(attrs: str) -> bool:
@@ -202,25 +205,91 @@ def _has_active_border(attrs: str) -> bool:
     return False
 
 
-def _iter_jsx_tags(tsx_source: str) -> list[tuple[str, str, bool, str]]:
-    """Yield (kind: 'open'|'close', tag_name, self_closing, attrs_text) tracking JSX brace/string depth."""
-    tags: list[tuple[str, str, bool, str]] = []
+def _strip_tsx_comments(tsx_source: str) -> str:
+    """Remove // and /* */ comments outside string literals so commented JSX cannot taint tag nesting."""
+    out: list[str] = []
     i = 0
     n = len(tsx_source)
+    quote: str | None = None
     while i < n:
-        ch = tsx_source[i]
+        c = tsx_source[i]
+        if quote is not None:
+            out.append(c)
+            if c == "\\" and i + 1 < n:
+                out.append(tsx_source[i + 1])
+                i += 2
+                continue
+            if c == quote:
+                quote = None
+            i += 1
+            continue
+        if c in ("'", '"', "`"):
+            quote = c
+            out.append(c)
+            i += 1
+            continue
+        if c == "/" and i + 1 < n and tsx_source[i + 1] == "/":
+            i += 2
+            while i < n and tsx_source[i] != "\n":
+                i += 1
+            continue
+        if c == "/" and i + 1 < n and tsx_source[i + 1] == "*":
+            i += 2
+            while i + 1 < n and not (tsx_source[i] == "*" and tsx_source[i + 1] == "/"):
+                if tsx_source[i] == "\n":
+                    out.append("\n")
+                i += 1
+            i = min(n, i + 2)
+            continue
+        out.append(c)
+        i += 1
+    return "".join(out)
+
+
+def _is_binary_lt(src: str, idx: int) -> bool:
+    """Return True when '<' at idx immediately follows a value expression (comparison or TS generic), not JSX."""
+    k = idx - 1
+    while k >= 0 and src[k].isspace():
+        k -= 1
+    if k < 0:
+        return False
+    prev = src[k]
+    if prev in (")", "]"):
+        return True
+    if prev.isdigit():
+        return True
+    if prev.isalnum() or prev in ("_", "$"):
+        start = k
+        while start > 0 and (src[start - 1].isalnum() or src[start - 1] in ("_", "$")):
+            start -= 1
+        word = src[start : k + 1]
+        return word not in _JS_EXPR_PRECEDING_KEYWORDS
+    return False
+
+
+def _iter_jsx_tags(tsx_source: str) -> list[tuple[str, str, bool, str]]:
+    """Yield (kind: 'open'|'close', tag_name, self_closing, attrs_text) tracking JSX brace/string depth."""
+    src = _strip_tsx_comments(tsx_source)
+    tags: list[tuple[str, str, bool, str]] = []
+    i = 0
+    n = len(src)
+    while i < n:
+        ch = src[i]
         if ch != "<":
             i += 1
             continue
-        if tsx_source.startswith("</", i):
-            m = re.match(r"</\s*([A-Za-z][A-Za-z0-9_.-]*)\s*>", tsx_source[i:])
+        if src.startswith("</", i):
+            m = re.match(r"</\s*([A-Za-z][A-Za-z0-9_.-]*)\s*>", src[i:])
             if m:
                 tags.append(("close", m.group(1), False, ""))
                 i += m.end()
                 continue
             i += 1
             continue
-        m_open = re.match(r"<\s*([A-Za-z][A-Za-z0-9_.-]*)(?=[\s/>])", tsx_source[i:])
+        if _is_binary_lt(src, i):
+            i += 1
+            continue
+        m_open = re.match(r"<([A-Za-z][A-Za-z0-9_.-]*)(?=[\s/>])", src[i:])
         if not m_open:
             i += 1
             continue
@@ -229,7 +298,7 @@ def _iter_jsx_tags(tsx_source: str) -> list[tuple[str, str, bool, str]]:
         brace_depth = 0
         quote: str | None = None
         while j < n:
-            c = tsx_source[j]
+            c = src[j]
             if quote is not None:
                 if c == "\\" and j + 1 < n:
                     j += 2
@@ -251,14 +320,14 @@ def _iter_jsx_tags(tsx_source: str) -> list[tuple[str, str, bool, str]]:
                 j += 1
                 continue
             if brace_depth == 0 and c == ">":
-                raw_attrs = tsx_source[i + m_open.end() : j]
+                raw_attrs = src[i + m_open.end() : j]
                 self_closing = raw_attrs.rstrip().endswith("/")
                 tags.append(("open", tag_name, self_closing, raw_attrs))
                 i = j + 1
                 break
             j += 1
         else:
-            break
+            i += 1
     return tags
 
 
