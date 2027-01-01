@@ -56,6 +56,7 @@ export interface TrainingBroadcastSegment {
   fastForward?: FastForwardSpec | null;
   screenshotShowcase?: ScreenshotShowcaseSpec | null;
   bottomRightBusy?: boolean;
+  captionBottomPx?: number;
   antiPatternLines?: string[];
   cleanPatternLines?: string[];
   subtitleDirection?: "rtl" | "ltr";
@@ -123,7 +124,10 @@ export const AutomatestTrainingComposition: React.FC<AutomatestTrainingProps> = 
   const activeFocusBox = rawFocusBox
     ? { ...rawFocusBox, height: Math.max(24, Math.min(rawFocusBox.height, 880 - rawFocusBox.y)) }
     : null;
-  const stageDriftScale = 1 + 0.014 * (1 - Math.cos((2 * Math.PI * (localFrame % 120)) / 120));
+  const stageDriftScale =
+    seg?.state === "fullscreen_live_code_run"
+      ? 1
+      : 1 + 0.014 * (1 - Math.cos((2 * Math.PI * (localFrame % 120)) / 120));
 
   return (
     <AbsoluteFill
@@ -431,7 +435,10 @@ export const AutomatestTrainingComposition: React.FC<AutomatestTrainingProps> = 
             position: "absolute",
             left: 64,
             width: 1368,
-            bottom: 48,
+            bottom:
+              typeof seg.captionBottomPx === "number" && Number.isFinite(seg.captionBottomPx)
+                ? Math.min(800, Math.max(0, seg.captionBottomPx))
+                : 48,
             backgroundColor: "rgba(15, 23, 42, 0.95)",
             borderRadius: 16,
             padding: "16px 26px 20px 26px",

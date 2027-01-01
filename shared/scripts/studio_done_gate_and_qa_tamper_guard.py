@@ -379,6 +379,160 @@ def _safe_read_regular_json(repo_root: Path, rel_path: str) -> dict[str, Any]:
     return parsed
 
 
+def _read_regular_text_no_symlink(path: Path) -> str:
+    if brand_overlay_paths.has_symlink_component(path):
+        raise ValueError(f"symlink_refused:{path}")
+    flags = os.O_RDONLY | getattr(os, "O_NOFOLLOW", 0) | getattr(os, "O_NONBLOCK", 0)
+    fd = os.open(str(path), flags)
+    try:
+        st = os.fstat(fd)
+        if not stat.S_ISREG(st.st_mode):
+            raise ValueError(f"not_regular_file:{path}")
+        with os.fdopen(fd, "r", encoding="utf-8") as fh:
+            fd = -1
+            return fh.read()
+    finally:
+        if fd != -1:
+            os.close(fd)
+
+
+def _parse_srt_max_end_s(srt_path: Path) -> float:
+    text = _read_regular_text_no_symlink(srt_path)
+    max_end = 0.0
+    cue_count = 0
+    for m in re.finditer(r"(\d{2}):(\d{2}):(\d{2})[,.](\d{3})\s*-->\s*(\d{2}):(\d{2}):(\d{2})[,.](\d{3})", text):
+        start_s = int(m.group(1)) * 3600 + int(m.group(2)) * 60 + int(m.group(3)) + int(m.group(4)) / 1000.0
+        end_s = int(m.group(5)) * 3600 + int(m.group(6)) * 60 + int(m.group(7)) + int(m.group(8)) / 1000.0
+        if end_s < start_s:
+            raise ValueError(f"srt_inverted_cue:{start_s:.3f}>{end_s:.3f}")
+        cue_count += 1
+        if end_s > max_end:
+            max_end = end_s
+    if cue_count == 0:
+        raise ValueError(f"srt_empty_or_no_cues:{srt_path}")
+    return max_end
+
+
+def _sha256_regular_file(path: Path) -> str:
+    import hashlib
+
+    if brand_overlay_paths.has_symlink_component(path):
+        raise ValueError(f"symlink_refused:{path}")
+    h = hashlib.sha256()
+    flags = os.O_RDONLY | getattr(os, "O_NOFOLLOW", 0) | getattr(os, "O_NONBLOCK", 0)
+    fd = os.open(str(path), flags)
+    try:
+        st = os.fstat(fd)
+        if not stat.S_ISREG(st.st_mode):
+            raise ValueError(f"not_regular_file:{path}")
+        with os.fdopen(fd, "rb") as fh:
+            fd = -1
+            for chunk in iter(lambda: fh.read(1024 * 1024), b""):
+                h.update(chunk)
+    finally:
+        if fd != -1:
+            os.close(fd)
+    return h.hexdigest()
+
+
+def verify_runtime_qa_receipt(
+    media_path: str | Path,
+    qa_receipt: Mapping[str, Any],
+    *,
+    sidecar_srt_path: str | Path | None = None,
+    max_srt_drift_s: float = 2.0,
+    waiver_verifier: Any | None = None,
+) -> dict[str, Any]:
+    """Fail-closed SHA-256 runtime QA receipt + sidecar SRT duration drift verifier."""
+    errors: list[str] = []
+    drift_limit = _as_finite_number(max_srt_drift_s)
+    if drift_limit is None or drift_limit < 0:
+        return {"ok": False, "media_sha256": "", "errors": [f"invalid_max_srt_drift_s:{max_srt_drift_s!r}"]}
+    if not isinstance(qa_receipt, Mapping):
+        return {"ok": False, "media_sha256": "", "errors": ["invalid_qa_receipt"]}
+    if waiver_verifier is not None and not callable(waiver_verifier):
+        return {"ok": False, "media_sha256": "", "errors": ["invalid_waiver_verifier"]}
+
+    mp = Path(media_path)
+    if brand_overlay_paths.has_symlink_component(mp):
+        return {"ok": False, "media_sha256": "", "errors": [f"media_symlink_refused:{mp}"]}
+    if not mp.exists():
+        return {"ok": False, "media_sha256": "", "errors": [f"media_missing:{mp}"]}
+    try:
+        actual_sha = _sha256_regular_file(mp)
+    except (OSError, ValueError) as exc:
+        return {"ok": False, "media_sha256": "", "errors": [f"media_read_failed:{exc}"]}
+
+    has_msha = "media_sha256" in qa_receipt
+    has_sha = "sha256" in qa_receipt
+    raw_msha = str(qa_receipt.get("media_sha256") or "").strip().lower() if has_msha else ""
+    raw_sha = str(qa_receipt.get("sha256") or "").strip().lower() if has_sha else ""
+    if has_msha and has_sha and raw_msha != raw_sha:
+        errors.append("conflicting_media_sha256_fields")
+        expected_sha = ""
+    else:
+        expected_sha = raw_msha if has_msha else raw_sha
+
+    if not expected_sha and "conflicting_media_sha256_fields" not in errors:
+        errors.append("missing_media_sha256")
+    elif expected_sha:
+        if not re.fullmatch(r"[0-9a-f]{64}", expected_sha):
+            errors.append(f"invalid_media_sha256:{expected_sha}")
+        elif expected_sha != actual_sha:
+            errors.append(f"sha256_mismatch:expected={expected_sha}:actual={actual_sha}")
+
+    waiver = qa_receipt.get("owner_waiver")
+    waived_checks: set[str] = set()
+    if isinstance(waiver, Mapping) and waiver_verifier is not None:
+        w_sig = str(waiver.get("signature") or "").strip()
+        w_sha = str(waiver.get("media_sha256") or "").strip().lower()
+        w_checks = waiver.get("waived_checks")
+        if (
+            w_sig
+            and w_sha == actual_sha
+            and isinstance(w_checks, list)
+            and all(isinstance(c, str) and c.strip() for c in w_checks)
+            and bool(waiver_verifier(waiver, actual_sha))
+        ):
+            waived_checks = {c.strip() for c in w_checks}
+
+    raw_checks = qa_receipt.get("checks")
+    if not isinstance(raw_checks, list) or len(raw_checks) == 0:
+        errors.append("missing_or_empty_checks")
+    else:
+        for idx, chk in enumerate(raw_checks):
+            if not isinstance(chk, Mapping):
+                errors.append(f"invalid_check_entry:{idx}")
+                continue
+            cname = str(chk.get("name") or "").strip() or f"unnamed_{idx}"
+            status = str(chk.get("status") or "").strip().upper()
+            if status == "PASS":
+                continue
+            if status in ("FAIL", "WAIVED") and cname in waived_checks:
+                continue
+            errors.append(f"failed_check:{cname}")
+
+    if sidecar_srt_path is not None:
+        sp = Path(sidecar_srt_path)
+        media_dur = _as_finite_number(qa_receipt.get("media_duration_s"))
+        if media_dur is None or media_dur < 0:
+            errors.append("missing_or_invalid_media_duration_s")
+        elif brand_overlay_paths.has_symlink_component(sp):
+            errors.append(f"sidecar_srt_symlink_refused:{sp}")
+        elif not sp.exists():
+            errors.append(f"sidecar_srt_missing:{sp}")
+        else:
+            try:
+                srt_dur = _parse_srt_max_end_s(sp)
+            except (OSError, ValueError, UnicodeDecodeError) as exc:
+                errors.append(f"sidecar_srt_invalid:{exc}")
+            else:
+                drift = abs(srt_dur - media_dur)
+                if drift > drift_limit:
+                    errors.append(f"sidecar_srt_duration_drift:{drift:.2f}s>max={drift_limit:.2f}s")
+    return {"ok": not errors, "media_sha256": actual_sha, "errors": errors}
+
+
 def main(argv: Sequence[str] | None = None) -> int:
     ap = argparse.ArgumentParser(description="ChaosCut Wave SKY studio Done-Gate & QA tamper guard.")
     ap.add_argument("--payload-json", help="JSON object with evaluate_studio_pr_gate arguments")

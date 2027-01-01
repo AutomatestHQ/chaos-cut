@@ -78,6 +78,16 @@ def lint_templates(repo_root: Path = REPO_ROOT) -> list[str]:
     if "captionPlateRgb(" not in phrase_tsx or "captionDimOpacity(" not in phrase_tsx:
         errs.append("PhraseCaption.tsx must read captionPlateRgb and captionDimOpacity from layout.ts/brand-kit.json")
 
+    for label, src in (
+        ("Short.tsx", short_tsx),
+        ("PresenterFrame.tsx", presenter_tsx),
+        ("CalloutDock.tsx", callout_tsx),
+        ("ColdOpen.tsx", cold_tsx),
+        ("EndCard.tsx", end_tsx),
+        ("PhraseCaption.tsx", phrase_tsx),
+    ):
+        errs.extend(check_no_nested_pill_borders(src, label))
+
     return errs
 
 
@@ -177,6 +187,218 @@ def lint_storyboard(
                 decl_s = float(durations.get(name, 3.0))
                 if decl_s + 1e-6 < d_s:
                     errs.append(f"sfx {name!r} declared duration {decl_s:.2f}s < WAV length {d_s:.2f}s")
+    return errs
+
+
+_PILL_RADIUS_RE = re.compile(r"\bborderRadius\s*:\s*(?:['\"]?999(?:9)?(?:px)?['\"]?)")
+_BORDER_PROP_RE = re.compile(r"\bborder\s*:\s*([^,}\n]+)")
+_JS_EXPR_PRECEDING_KEYWORDS = frozenset(
+    {"return", "case", "yield", "await", "else", "do", "throw", "in", "of", "default", "typeof", "void", "delete", "new"}
+)
+
+
+def _has_active_border(attrs: str) -> bool:
+    for m in _BORDER_PROP_RE.finditer(attrs):
+        val = m.group(1).strip().strip("'\"`").strip().lower()
+        if val not in ("", "none", "0", "0px"):
+            return True
+    return False
+
+
+def _strip_tsx_comments(tsx_source: str) -> str:
+    """Remove JSX {/* */}, // and /* */ comments outside string literals so commented JSX cannot taint tag nesting."""
+    # First strip JSX block comments {/* ... */} which cannot be confused with valid JS object/string syntax.
+    cleaned = re.sub(r"\{\s*/\*[\s\S]*?\*/\s*\}", "", tsx_source)
+    out: list[str] = []
+    i = 0
+    n = len(cleaned)
+    quote: str | None = None
+    while i < n:
+        c = cleaned[i]
+        if quote is not None:
+            out.append(c)
+            if c == "\\" and i + 1 < n:
+                out.append(cleaned[i + 1])
+                i += 2
+                continue
+            if c == quote or (c == "\n" and quote in ("'", '"')):
+                quote = None
+            i += 1
+            continue
+        if c in ("'", '"', "`"):
+            quote = c
+            out.append(c)
+            i += 1
+            continue
+        if c == "/" and i + 1 < n and cleaned[i + 1] == "/":
+            i += 2
+            while i < n and cleaned[i] != "\n":
+                i += 1
+            continue
+        if c == "/" and i + 1 < n and cleaned[i + 1] == "*":
+            i += 2
+            while i + 1 < n and not (cleaned[i] == "*" and cleaned[i + 1] == "/"):
+                if cleaned[i] == "\n":
+                    out.append("\n")
+                i += 1
+            i = min(n, i + 2)
+            continue
+        out.append(c)
+        i += 1
+    return "".join(out)
+
+
+def _is_binary_lt(src: str, idx: int) -> bool:
+    """Return True when '<' at idx immediately follows a value expression (comparison or TS generic), not JSX."""
+    k = idx - 1
+    while k >= 0 and src[k].isspace():
+        k -= 1
+    if k < 0:
+        return False
+    prev = src[k]
+    if prev in (")", "]"):
+        return True
+    if prev.isdigit():
+        return True
+    if prev.isalnum() or prev in ("_", "$"):
+        start = k
+        while start > 0 and (src[start - 1].isalnum() or src[start - 1] in ("_", "$")):
+            start -= 1
+        word = src[start : k + 1]
+        return word not in _JS_EXPR_PRECEDING_KEYWORDS
+    return False
+
+
+def _iter_jsx_tags(tsx_source: str) -> list[tuple[str, str, bool, str]]:
+    """Yield (kind: 'open'|'close', tag_name, self_closing, attrs_text) tracking JSX children vs JS expression context."""
+    src = _strip_tsx_comments(tsx_source)
+    tags: list[tuple[str, str, bool, str]] = []
+    # Context stack entries: ("jsx", tag_name) for JSX children text, ("brace", "") for {...} JS expressions.
+    ctx: list[tuple[str, str]] = []
+    i = 0
+    n = len(src)
+    while i < n:
+        ch = src[i]
+        in_jsx_children = bool(ctx) and ctx[-1][0] == "jsx"
+
+        if not in_jsx_children and ch in ("'", '"', "`"):
+            quote = ch
+            i += 1
+            while i < n:
+                c = src[i]
+                if c == "\\" and i + 1 < n:
+                    i += 2
+                    continue
+                if c == quote or (c == "\n" and quote in ("'", '"')):
+                    i += 1
+                    break
+                i += 1
+            continue
+
+        if ch == "{":
+            ctx.append(("brace", ""))
+            i += 1
+            continue
+        if ch == "}":
+            if ctx and ctx[-1][0] == "brace":
+                ctx.pop()
+            i += 1
+            continue
+
+        if ch != "<":
+            i += 1
+            continue
+
+        if src.startswith("<>", i):
+            ctx.append(("jsx", ""))
+            i += 2
+            continue
+        if src.startswith("</>", i):
+            if ctx and ctx[-1] == ("jsx", ""):
+                ctx.pop()
+            i += 3
+            continue
+
+        if src.startswith("</", i):
+            m = re.match(r"</\s*([A-Za-z][A-Za-z0-9_.-]*)\s*>", src[i:])
+            if m:
+                close_name = m.group(1)
+                tags.append(("close", close_name, False, ""))
+                for k in range(len(ctx) - 1, -1, -1):
+                    if ctx[k] == ("jsx", close_name):
+                        del ctx[k:]
+                        break
+                i += m.end()
+                continue
+            i += 1
+            continue
+
+        if not in_jsx_children and _is_binary_lt(src, i):
+            i += 1
+            continue
+
+        m_open = re.match(r"<([A-Za-z][A-Za-z0-9_.-]*)(?=[\s/>])", src[i:])
+        if not m_open:
+            i += 1
+            continue
+        tag_name = m_open.group(1)
+        j = i + m_open.end()
+        brace_depth = 0
+        quote: str | None = None
+        while j < n:
+            c = src[j]
+            if quote is not None:
+                if c == "\\" and j + 1 < n:
+                    j += 2
+                    continue
+                if c == quote or (c == "\n" and quote in ("'", '"')):
+                    quote = None
+                j += 1
+                continue
+            if c in ("'", '"', "`"):
+                quote = c
+                j += 1
+                continue
+            if c == "{":
+                brace_depth += 1
+                j += 1
+                continue
+            if c == "}" and brace_depth > 0:
+                brace_depth -= 1
+                j += 1
+                continue
+            if brace_depth == 0 and c == ">":
+                raw_attrs = src[i + m_open.end() : j]
+                self_closing = raw_attrs.rstrip().endswith("/")
+                tags.append(("open", tag_name, self_closing, raw_attrs))
+                if not self_closing:
+                    ctx.append(("jsx", tag_name))
+                i = j + 1
+                break
+            j += 1
+        else:
+            i += 1
+    return tags
+
+
+def check_no_nested_pill_borders(tsx_source: str, label: str = "template.tsx") -> list[str]:
+    """Flag bordered borderRadius: 999 pill containers that wrap another bordered descendant element."""
+    errs: list[str] = []
+    stack: list[tuple[str, bool]] = []
+    for kind, tag_name, self_closing, attrs in _iter_jsx_tags(tsx_source):
+        if kind == "close":
+            for k in range(len(stack) - 1, -1, -1):
+                if stack[k][0] == tag_name:
+                    del stack[k:]
+                    break
+            continue
+        has_border = _has_active_border(attrs)
+        is_bordered_pill = has_border and bool(_PILL_RADIUS_RE.search(attrs))
+        inside_bordered_pill = any(flag for _, flag in stack)
+        if inside_bordered_pill and has_border:
+            errs.append(f"{label}: nested border inside bordered pill container (<{tag_name}>)")
+        if not self_closing:
+            stack.append((tag_name, is_bordered_pill))
     return errs
 
 

@@ -84,8 +84,23 @@ class Rect:
     y1: int
 
     def __post_init__(self) -> None:
+        import math
+
+        vals: dict[str, float] = {}
+        for _name, _val in (("x0", self.x0), ("y0", self.y0), ("x1", self.x1), ("y1", self.y1)):
+            if isinstance(_val, bool) or not isinstance(_val, (int, float)):
+                raise ValueError(f"Rect.{_name} must be a real finite number, got {_val!r}")
+            try:
+                _f = float(_val)
+            except OverflowError:
+                raise ValueError(f"Rect.{_name} overflow: {_val!r}") from None
+            if not math.isfinite(_f):
+                raise ValueError(f"Rect.{_name} must be finite, got {_val!r}")
+            vals[_name] = _f
         if self.x1 < self.x0 or self.y1 < self.y0:
             raise ValueError(f"Invalid Rect coordinates: {self!r}")
+        if not (math.isfinite(vals["x1"] - vals["x0"]) and math.isfinite(vals["y1"] - vals["y0"])):
+            raise ValueError(f"Rect span overflow: {self!r}")
 
     @property
     def width(self) -> int:

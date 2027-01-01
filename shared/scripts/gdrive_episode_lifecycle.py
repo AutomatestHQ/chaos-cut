@@ -153,12 +153,19 @@ class DriveClient:
             dst.write_bytes(resp.read())
         return dst
 
-    def upload_resumable(self, folder_id: str, local_path: Path) -> dict:
+    def upload_resumable(self, folder_id: str, local_path: Path, *, dedupe_existing: bool = False) -> dict:
         mime = mimetypes.guess_type(local_path.name)[0] or "application/octet-stream"
-        existing = [f for f in self.list_children(folder_id) if f.get("name") == local_path.name]
+        existing = _dedupe_file_entries(self.list_children(folder_id), local_path.name)
+        if len(existing) > 1 and not dedupe_existing:
+            raise ValueError(
+                f"Duplicate Drive entries ({len(existing)}) for {local_path.name!r} in folder {folder_id}"
+            )
         size = local_path.stat().st_size
+        target_id = ""
         if existing:
-            target_id = existing[0]["id"]
+            target_id = str(existing[0].get("id") or "").strip()
+            if not target_id:
+                raise ValueError(f"Drive entry for {local_path.name!r} in folder {folder_id} is missing a file id")
             init_url = f"{self.api_base}/upload/drive/v3/files/{target_id}?uploadType=resumable&supportsAllDrives=true"
             init_method = "PATCH"
             meta_bytes = json.dumps({"name": local_path.name}).encode("utf-8")
@@ -180,6 +187,7 @@ class DriveClient:
         with urllib.request.urlopen(req, timeout=60) as resp:
             session_uri = resp.headers["Location"]
 
+        result: dict | None = None
         with local_path.open("rb") as fh:
             offset = 0
             while offset < size:
@@ -196,12 +204,21 @@ class DriveClient:
                 )
                 try:
                     with urllib.request.urlopen(put_req, timeout=300) as put_resp:
-                        return json.loads(put_resp.read().decode("utf-8"))
+                        result = json.loads(put_resp.read().decode("utf-8"))
+                        break
                 except urllib.error.HTTPError as exc:
                     if exc.code != 308:
                         raise
                 offset += len(chunk)
-        return {"name": local_path.name}
+        upload_confirmed = result is not None
+        if result is None:
+            result = {"name": local_path.name}
+        if dedupe_existing and len(existing) > 1 and upload_confirmed:
+            for dup in existing[1:]:
+                dup_id = str(dup.get("id") or "")
+                if dup_id and dup_id != target_id:
+                    self.trash_file(dup_id)
+        return result
 
     def prefix_folder_name(self, folder_id: str, prefix: str = "(Done) ") -> dict:
         meta = self.get_meta(folder_id)
@@ -332,6 +349,27 @@ def _normalize_rclone_remote(remote: str) -> str:
     return f"{core}:"
 
 
+def _dedupe_file_entries(entries: list[dict], name: str) -> list[dict]:
+    """Filter non-folder entries matching exact basename, deduplicate by ID, and sort newest-first."""
+    by_id: dict[str, dict] = {}
+    no_id: list[dict] = []
+    for entry in entries:
+        if not isinstance(entry, dict):
+            continue
+        if entry.get("name") != name or entry.get("mimeType") == "application/vnd.google-apps.folder":
+            continue
+        eid = str(entry.get("id") or "")
+        if not eid:
+            no_id.append(entry)
+            continue
+        prev = by_id.get(eid)
+        if prev is None or str(entry.get("modifiedTime") or "") > str(prev.get("modifiedTime") or ""):
+            by_id[eid] = entry
+    merged = list(by_id.values()) + no_id
+    merged.sort(key=lambda f: (str(f.get("modifiedTime") or ""), str(f.get("id") or "")), reverse=True)
+    return merged
+
+
 def _guard_rclone_operand(value: str, label: str) -> str:
     s = str(value or "").strip()
     if not s or s.startswith("-"):
@@ -451,10 +489,19 @@ class RcloneDriveClient:
             shutil.move(str(exported[0]), str(dst))
         return dst
 
-    def upload_resumable(self, folder_id: str, local_path: Path) -> dict:
+    def upload_resumable(self, folder_id: str, local_path: Path, *, dedupe_existing: bool = False) -> dict:
         fid = _guard_rclone_operand(parse_drive_id(folder_id), "folder_id")
         src_resolved = _guard_rclone_operand(str(Path(local_path).resolve()), "local upload path")
         remote_name = _guard_rclone_operand(local_path.name, "remote filename")
+        existing = _dedupe_file_entries(self.list_children(fid), local_path.name)
+        if len(existing) > 1:
+            if not dedupe_existing:
+                raise ValueError(
+                    f"Duplicate Drive entries ({len(existing)}) for {local_path.name!r} in folder {fid}"
+                )
+            # Name-based `rclone copyto` cannot guarantee which duplicate ID Drive updates;
+            # delegate to ID-targeted REST PATCH + post-upload duplicate trashing.
+            return self._rest_client().upload_resumable(fid, local_path, dedupe_existing=True)
         self._run_rclone(
             [
                 "copyto",

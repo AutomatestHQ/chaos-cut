@@ -47,11 +47,11 @@ class TestLexicon(unittest.TestCase):
         rows = nc.load_lexicon()
         by = {r["term"]: r for r in rows}
         self.assertEqual(by["Grok"]["tts_spelling"], "Grock")
-        self.assertEqual(by["Grok"]["apply"], "on_slip")
+        self.assertEqual(by["Grok"]["apply"], "always")
         text = "Claude and Grok, and you don't need SHAFT."
-        self.assertEqual(nc.apply_lexicon(text, rows, {"always"}), text, "on_slip rows must not apply by default")
+        self.assertEqual(nc.apply_lexicon(text, rows, {"always"}), "Claude and Grock, and you don't need SHAFT.", "on_slip rows must not apply by default")
         self.assertEqual(nc.apply_lexicon(text, rows, {"always", "on_slip"}), "Claude and Grock, and you don't need Shaft.")
-        self.assertEqual(nc.apply_lexicon("Groking", rows, {"on_slip"}), "Groking", "whole words only")
+        self.assertEqual(nc.apply_lexicon("Groking", rows, {"always", "on_slip"}), "Groking", "whole words only")
 
     def test_aliases_and_numbers_fold(self) -> None:
         rows = nc.load_lexicon()

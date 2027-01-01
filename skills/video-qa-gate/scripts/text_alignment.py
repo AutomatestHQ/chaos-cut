@@ -135,7 +135,14 @@ def word_baseline(m: np.ndarray) -> int:
         tall_min = int(min(tall_bottoms))
         if tall_min > comp_base + 2:
             rm_all = m.sum(axis=1)
-            if tall_min <= m.shape[0] and int(rm_all[comp_base:tall_min].max()) >= 0.35 * m.shape[1]:
+            # Only lift baseline to tall_min when lower rows remain broad (not narrow g/j/p/q/y descender tails).
+            tail_rows = rm_all[max(comp_base, tall_min - 2):tall_min]
+            if (
+                tall_min <= m.shape[0]
+                and int(rm_all[comp_base:tall_min].max()) >= 0.35 * m.shape[1]
+                and len(tail_rows) > 0
+                and int(tail_rows.max()) >= 0.28 * m.shape[1]
+            ):
                 comp_base = tall_min
     sub = m[:comp_base]
     H, W = sub.shape
@@ -175,6 +182,21 @@ def word_baseline(m: np.ndarray) -> int:
                     row_base = lo_start + int(dense[-1]) + 1
                     if row_base < comp_base:
                         return min(comp_base, row_base)
+    elif H >= 12 and W >= 12 and len(bottoms) >= 4 and (max(bottoms) - min(bottoms)) <= 1:
+        # Multi-component all-descender Latin words (e.g. "pgyq"): only discount a genuine deep narrow tail
+        # (>= 20% of H and >= 4 rows) where every trailing row stays strictly below 35% of the body peak.
+        rm = sub.sum(axis=1)
+        lo_start = int(0.35 * H)
+        lo_rm = rm[lo_start:]
+        if len(lo_rm):
+            max_lo = int(lo_rm.max())
+            if max_lo >= 0.45 * W:
+                dense = np.flatnonzero(lo_rm >= 0.62 * max_lo)
+                if len(dense):
+                    row_base = lo_start + int(dense[-1]) + 1
+                    tail = rm[row_base:comp_base]
+                    if len(tail) >= max(4, int(0.20 * H)) and int(tail.max()) < 0.35 * max_lo:
+                        return row_base
     return comp_base
 
 
@@ -217,6 +239,8 @@ def measure(region: dict, lines: list[dict], W: int, H: int, T: dict, checks: li
         res.append({"region": region["id"], "check": name, "value": None if value is None else round(float(value), 2), "limit": limit,
                     "ok": bool(value is None or value <= limit) if ok is None else ok, "note": note})
     if not lines:
+        if region.get("optional") is True or region.get("absent_ok") is True:
+            return [{"region": region["id"], "check": "found", "value": 0, "limit": 0, "ok": True, "note": "optional region absent"}]
         return [{"region": region["id"], "check": "found", "value": 0, "limit": 1, "ok": False, "note": "no text ink found in the region box"}]
     s = W / 1080.0
     x0, y0, x1, y1 = block_ink(lines)

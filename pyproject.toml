@@ -184,6 +184,8 @@ py-modules = [
   "studio_open_ui_keyframe_strip_and_palette_gate",
   "studio_tinyasr_hybrid_caption_and_qat_gate",
   "heavy_build_lock",
+  "dashboard_media_qa_gate_exporter",
+  "design_md_remotion_and_overlay_compiler",
 ]
 
 [tool.setuptools.package-data]

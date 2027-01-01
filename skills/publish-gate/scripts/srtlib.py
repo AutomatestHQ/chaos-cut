@@ -299,6 +299,133 @@ def write_srt(cues: list[Cue], path: Path) -> None:
     path.write_text("\n".join(body), encoding="utf-8")
 
 
+def _norm_align_tok(tok: str) -> str:
+    return re.sub(r"[^a-z0-9\u0621-\u064a\u0660-\u0669\u0671-\u06d3\u06f0-\u06f9]+", "", tok.lower())
+
+
+def _ceil_ms(val: float) -> float:
+    import math
+
+    scaled = val * 1000.0
+    if not math.isfinite(scaled):
+        raise ValueError(f"timestamp overflow: {val!r}")
+    return math.ceil(scaled - 1e-9) / 1000.0
+
+
+def _to_finite_nonneg_float(raw: object, label: str) -> float:
+    import math
+
+    if isinstance(raw, bool) or not isinstance(raw, (int, float)):
+        raise ValueError(f"{label} must be a finite real number, got {raw!r}")
+    try:
+        val = float(raw)
+    except (TypeError, ValueError, OverflowError):
+        raise ValueError(f"{label} overflow or invalid number: {raw!r}") from None
+    if not math.isfinite(val) or val < 0:
+        raise ValueError(f"{label} must be finite and non-negative, got {raw!r}")
+    return val
+
+
+def align_asr_words_to_script(
+    asr_words: list[dict],
+    script_text: str,
+    *,
+    min_word_dur_s: float = 0.040,
+    max_chunk_words: int = 8,
+) -> list[dict]:
+    """Map Whisper word timestamps onto canonical authored script tokens with zero-duration guard."""
+    import difflib
+    import math
+
+    if isinstance(min_word_dur_s, bool) or not isinstance(min_word_dur_s, (int, float)):
+        raise ValueError(f"min_word_dur_s must be a finite positive number, got {min_word_dur_s!r}")
+    try:
+        min_dur = float(min_word_dur_s)
+    except (TypeError, ValueError, OverflowError):
+        raise ValueError(f"min_word_dur_s must be a finite positive number, got {min_word_dur_s!r}") from None
+    if not math.isfinite(min_dur) or min_dur <= 0:
+        raise ValueError(f"min_word_dur_s must be a finite positive number, got {min_word_dur_s!r}")
+    if isinstance(max_chunk_words, bool) or not isinstance(max_chunk_words, int) or max_chunk_words < 0:
+        raise ValueError(f"max_chunk_words must be a non-negative int, got {max_chunk_words!r}")
+
+    script_tokens = [t for t in str(script_text or "").split() if t.strip()]
+    if not script_tokens:
+        return []
+    cleaned_asr: list[dict] = []
+    for w in asr_words or []:
+        if not isinstance(w, dict):
+            continue
+        wt = str(w.get("word") or w.get("text") or "").strip()
+        if not wt:
+            continue
+        s = _to_finite_nonneg_float(w.get("start", 0.0), "start")
+        e = _to_finite_nonneg_float(w.get("end", s), "end")
+        s_r = round(s, 3)
+        e_r = round(e, 3)
+        if e_r - s_r < min_dur:
+            e_r = _ceil_ms(s_r + min_dur)
+            if e_r <= s_r:
+                raise ValueError(f"timestamp precision loss prevents non-zero duration: start={s!r}")
+        cleaned_asr.append({"word": wt, "start": s_r, "end": e_r})
+    if not cleaned_asr:
+        return []
+
+    ref_norm = [_norm_align_tok(t) for t in script_tokens]
+    hyp_norm = [_norm_align_tok(w["word"]) for w in cleaned_asr]
+    sm = difflib.SequenceMatcher(None, ref_norm, hyp_norm, autojunk=False)
+    aligned: list[dict] = []
+    for tag, i1, i2, j1, j2 in sm.get_opcodes():
+        if tag == "equal":
+            for offset in range(i2 - i1):
+                hw = cleaned_asr[j1 + offset]
+                aligned.append({"word": script_tokens[i1 + offset], "start": hw["start"], "end": hw["end"]})
+        elif tag in ("replace", "delete"):
+            if j2 > j1:
+                span_s = cleaned_asr[j1]["start"]
+                span_e = max(cleaned_asr[j2 - 1]["end"], span_s + min_dur * (i2 - i1))
+            else:
+                span_s = aligned[-1]["end"] if aligned else cleaned_asr[min(j1, len(cleaned_asr) - 1)]["start"]
+                span_e = span_s + min_dur * (i2 - i1)
+            step = (span_e - span_s) / max(1, i2 - i1)
+            for k in range(i2 - i1):
+                ws = round(span_s + k * step, 3)
+                we = round(span_s + (k + 1) * step, 3)
+                if we - ws < min_dur:
+                    we = _ceil_ms(ws + min_dur)
+                aligned.append({"word": script_tokens[i1 + k], "start": ws, "end": we})
+    # Enforce monotonic non-overlapping durations >= min_dur
+    for idx in range(len(aligned)):
+        if idx > 0 and aligned[idx]["start"] < aligned[idx - 1]["end"]:
+            aligned[idx]["start"] = aligned[idx - 1]["end"]
+        if aligned[idx]["end"] - aligned[idx]["start"] < min_dur:
+            aligned[idx]["end"] = _ceil_ms(aligned[idx]["start"] + min_dur)
+    # Attach entity-preserving chunk_id strictly <= max_chunk_words
+    if max_chunk_words > 0:
+        cid = 0
+        count = 0
+        for idx, item in enumerate(aligned):
+            # If this is the last slot in the chunk and current/next words form a hyphen/slash/extension join,
+            # break early (when count > 0) so we stay strictly <= max_chunk_words without splitting the entity
+            # or orphaning sentence-ending punctuation onto the next cue.
+            if (
+                max_chunk_words >= 2
+                and count == max_chunk_words - 1
+                and idx + 1 < len(aligned)
+                and (
+                    item["word"].endswith(("-", "/"))
+                    or aligned[idx + 1]["word"].startswith((".", "-", "/"))
+                )
+            ):
+                cid += 1
+                count = 0
+            item["chunk"] = cid
+            count += 1
+            if count >= max_chunk_words:
+                cid += 1
+                count = 0
+    return aligned
+
+
 def main(argv: list[str] | None = None) -> int:
     import argparse
     import json
