@@ -186,6 +186,10 @@ py-modules = [
   "heavy_build_lock",
   "dashboard_media_qa_gate_exporter",
   "design_md_remotion_and_overlay_compiler",
+  "studio_mcp_render_checkpoint_and_breaker_gate",
+  "skill_evaluator_cut_gate",
+  "uiux101_rapid_dictionary_and_bento_scene",
+  "sub30s_twenty_terms_micro_explainer",
 ]
 
 [tool.setuptools.package-data]
