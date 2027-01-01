@@ -56,6 +56,9 @@ class TestStudioTinyAsrHybridCaptionAndQatGate(unittest.TestCase):
             "ar.tzf.gz\x00.txt",
             "ar.tzf.gz\n",
             "\ufeffar.tzf.gz",
+            "\u200bar.tzf.gz",
+            "ar\u202e.tzf.gz",
+            "ar\u2066.tzf.gz",
             "ar.tzf.gz\x85",
             "ar.tzf.gz/",
             "unknown.tzf.gz",
@@ -70,6 +73,8 @@ class TestStudioTinyAsrHybridCaptionAndQatGate(unittest.TestCase):
             res = mod.verify_tinyasr_artifact_allowlist(bad_name, ar_sha)
             self.assertFalse(res["allowed"], bad_name)
             self.assertEqual(res["reason_code"], "UNPINNED_ARTIFACT_BLOCKED", bad_name)
+            if mod._has_control_or_format_char(bad_name):
+                self.assertEqual(res["filename"], "", repr(bad_name))
 
         self.assertEqual(
             mod.verify_tinyasr_artifact_allowlist(None, ar_sha)["reason_code"],  # type: ignore[arg-type]
@@ -81,6 +86,8 @@ class TestStudioTinyAsrHybridCaptionAndQatGate(unittest.TestCase):
             f" {ar_sha}",
             f"{ar_sha} ",
             f"\u00a0{ar_sha}",
+            f"\u200b{ar_sha}",
+            f"\u202e{ar_sha}",
             ar_sha[:-1],
         ):
             res = mod.verify_tinyasr_artifact_allowlist("ar.tzf.gz", bad_sha)  # type: ignore[arg-type]
@@ -161,6 +168,10 @@ class TestStudioTinyAsrHybridCaptionAndQatGate(unittest.TestCase):
             "-f",
             "-",
             "\ufeff-i",
+            "\u200b-i",
+            "/tmp/a\u202e.wav",
+            "/tmp/a\u200f.wav",
+            "/tmp/a\u00ad.wav",
             "/tmp/a.wav\x00.mp4",
             "/tmp/a.wav\n-f",
             "/tmp/a.wav\r",

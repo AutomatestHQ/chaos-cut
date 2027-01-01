@@ -4,6 +4,7 @@
 from __future__ import annotations
 
 from dataclasses import dataclass
+from fractions import Fraction
 import math
 from typing import Callable
 
@@ -31,9 +32,17 @@ def _finite_num(value: object, name: str) -> float:
     return out
 
 
+def _nonneg_finite_num(value: object, name: str) -> float:
+    out = _finite_num(value, name)
+    if out < 0.0:
+        raise ValueError(f"{name} must be >= 0, got {value!r}")
+    return out
+
+
 def _strict_int(value: object, name: str) -> int:
     if type(value) is not int:
         raise ValueError(f"{name} must be an int (not bool or float), got {value!r}")
+    _finite_num(value, name)
     return value
 
 
@@ -94,10 +103,10 @@ def validate_caliber_v21_palette(colors: list[str] | tuple[str, ...]) -> dict:
 
 def estimate_text_width_px(text: str, font_size: int, *, avg_char_ratio: float = 0.58) -> float:
     fs_f = _finite_num(font_size, "font_size")
-    ratio_f = _finite_num(avg_char_ratio, "avg_char_ratio")
+    ratio_f = _nonneg_finite_num(avg_char_ratio, "avg_char_ratio")
     if not text or fs_f <= 0:
         return 0.0
-    out = sum(_CHAR_FACTORS.get(ch, ratio_f + (0.08 if ch.isupper() else (0.0 if ch.isdigit() else -0.02))) for ch in text) * fs_f
+    out = sum(_CHAR_FACTORS.get(ch, max(0.0, ratio_f + (0.08 if ch.isupper() else (0.0 if ch.isdigit() else -0.02)))) for ch in text) * fs_f
     return _finite_num(out, "estimated_text_width_px")
 
 
@@ -109,9 +118,9 @@ def ellipsize_to_width(text: str, font_size: int, max_width: float, *, measure_f
     fn = measure_fn or estimate_text_width_px
     if max_w_f <= 0 or not text:
         return ""
-    if _finite_num(fn(text, font_size), "measure_fn(text)") <= max_w_f:
+    if _nonneg_finite_num(fn(text, font_size), "measure_fn(text)") <= max_w_f:
         return text
-    if _finite_num(fn(ellipsis, font_size), "measure_fn(ellipsis)") > max_w_f:
+    if _nonneg_finite_num(fn(ellipsis, font_size), "measure_fn(ellipsis)") > max_w_f:
         return ""
     lo, hi, best = 0, len(text), ellipsis
     while lo <= hi:
@@ -121,7 +130,7 @@ def ellipsize_to_width(text: str, font_size: int, max_width: float, *, measure_f
             cand = text[:ln] + ellipsis + (text[-rn:] if rn else "")
         else:
             cand = text[:mid].rstrip() + ellipsis
-        if _finite_num(fn(cand, font_size), "measure_fn(cand)") <= max_w_f:
+        if _nonneg_finite_num(fn(cand, font_size), "measure_fn(cand)") <= max_w_f:
             best, lo = cand, mid + 1
         else:
             hi = mid - 1
@@ -157,14 +166,14 @@ def measure_and_fit_hud_row(
     step_px_i = _strict_int(step_px, "step_px")
     if frame_w_f <= 0:
         raise ValueError(f"frame_w must be positive, got {frame_w!r}")
-    if lsz <= 0 or rsz <= 0:
-        raise ValueError(f"font sizes must be positive, got left={left_font_size!r}, right={right_font_size!r}")
+    if lsz <= 0 or rsz <= 0 or lsz > 10_000 or rsz > 10_000:
+        raise ValueError(f"font sizes must be in 1..10000, got left={left_font_size!r}, right={right_font_size!r}")
     if min_center_gap_f < 0:
         raise ValueError(f"min_center_gap must be >= 0, got {min_center_gap!r}")
     if step_px_i <= 0:
         raise ValueError(f"step_px must be positive, got {step_px!r}")
-    if min_font_size_i <= 0:
-        raise ValueError(f"min_font_size must be positive, got {min_font_size!r}")
+    if min_font_size_i <= 0 or min_font_size_i > 10_000:
+        raise ValueError(f"min_font_size must be in 1..10000, got {min_font_size!r}")
     if ellipsis_mode not in ("tail", "middle"):
         raise ValueError(f"Unsupported ellipsis_mode: {ellipsis_mode!r}")
 
@@ -173,14 +182,14 @@ def measure_and_fit_hud_row(
     lx0 = _finite_num((badge_right_x_f + gap_f) if badge_right_x_f is not None else margin_f, "left_start_x")
     rx1 = _finite_num(frame_w_f - margin_f, "right_end_x")
     usable = max(0.0, _finite_num(rx1 - lx0 - min_center_gap_f, "usable"))
-    lw = _finite_num(lfn(left_text, lsz), "left_measure_fn")
-    rw = _finite_num(rfn(right_text, rsz), "right_measure_fn")
+    lw = _nonneg_finite_num(lfn(left_text, lsz), "left_measure_fn")
+    rw = _nonneg_finite_num(rfn(right_text, rsz), "right_measure_fn")
     total_w = _finite_num(lw + rw, "combined_width")
     strategy = "none"
 
     if total_w > usable and (lsz > min_font_size_i or rsz > min_font_size_i):
         strategy = "font_step_down"
-        ratio = rsz / lsz if lsz > 0 else 1.0
+        ratio = Fraction(rsz, lsz) if lsz > 0 else Fraction(1, 1)
         while total_w > usable and (lsz > min_font_size_i or rsz > min_font_size_i):
             prev = (lsz, rsz)
             if lsz > min_font_size_i:
@@ -192,8 +201,8 @@ def measure_and_fit_hud_row(
                 rsz = max(min_font_size_i, rsz - step_px_i)
             if (lsz, rsz) == prev:
                 break
-            lw = _finite_num(lfn(left_text, lsz), "left_measure_fn")
-            rw = _finite_num(rfn(right_text, rsz), "right_measure_fn")
+            lw = _nonneg_finite_num(lfn(left_text, lsz), "left_measure_fn")
+            rw = _nonneg_finite_num(rfn(right_text, rsz), "right_measure_fn")
             total_w = _finite_num(lw + rw, "combined_width")
 
     fl, fr = left_text, right_text
@@ -208,9 +217,9 @@ def measure_and_fit_hud_row(
             elif rw <= usable - bl:
                 bl = usable - rw
             fl = ellipsize_to_width(left_text, lsz, bl, measure_fn=lfn, mode=ellipsis_mode)
-            lw = _finite_num(lfn(fl, lsz), "left_measure_fn")
+            lw = _nonneg_finite_num(lfn(fl, lsz), "left_measure_fn")
             fr = ellipsize_to_width(right_text, rsz, max(0.0, _finite_num(usable - lw, "right_budget")), measure_fn=rfn, mode=ellipsis_mode)
-            rw = _finite_num(rfn(fr, rsz), "right_measure_fn")
+            rw = _nonneg_finite_num(rfn(fr, rsz), "right_measure_fn")
 
     lx1 = _finite_num(lx0 + lw, "left_end_x")
     rx0 = _finite_num(rx1 - rw, "right_start_x")
