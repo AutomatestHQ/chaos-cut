@@ -18,7 +18,7 @@ Gates:
  assets: official logo hash, flat logo check (no filters/shadow/glow on lockup nodes or SVG filter/feGaussianBlur), licence log
  provenance: not a gate (owner decision 2026-12-15 09:52); a --provenance-report JSON is printed for information only.
 """
-import argparse, json, os, subprocess, hashlib, glob, re, sys
+import argparse, json, math, os, subprocess, hashlib, glob, re, sys
 import xml.etree.ElementTree as ET
 import numpy as np
 try:
@@ -40,10 +40,24 @@ def run(c):
     return subprocess.run(c, capture_output=True, text=True)
 
 
+_EBUR128_NUM = r'[+-]?(?:\d+(?:\.\d+)?|inf|nan)'
+_EBUR128_I_LINE_RE = re.compile(rf'(?im)^\s*I:\s*({_EBUR128_NUM})\s*LUFS\b')
+_EBUR128_I_ANY_RE = re.compile(rf'(?i)\bI:\s*({_EBUR128_NUM})\s*LUFS\b')
+_EBUR128_PEAK_LINE_RE = re.compile(rf'(?im)^\s*Peak:\s*({_EBUR128_NUM})\s*dBFS\b')
+_EBUR128_PEAK_ANY_RE = re.compile(rf'(?i)\bPeak:\s*({_EBUR128_NUM})\s*dBFS\b')
+
+
 def lufs(p):
-    e = run(['ffmpeg', '-nostats', '-i', p, '-filter_complex', 'ebur128=peak=true', '-f', 'null', '-']).stderr
-    I = float(re.findall(r'I:\s+(-?[\d.]+) LUFS', e)[-1])
-    TP = float(re.findall(r'Peak:\s+(-?[\d.]+) dBFS', e)[-1])
+    proc = run(['ffmpeg', '-nostdin', '-nostats', '-i', p, '-filter_complex', 'ebur128=peak=true', '-f', 'null', '-'])
+    e = proc.stderr or ''
+    if proc.returncode != 0:
+        raise RuntimeError(f'ffmpeg ebur128 failed for {p} (rc={proc.returncode}): {e.strip()[-300:]}')
+    i_hits = _EBUR128_I_LINE_RE.findall(e) or _EBUR128_I_ANY_RE.findall(e)
+    tp_hits = _EBUR128_PEAK_LINE_RE.findall(e) or _EBUR128_PEAK_ANY_RE.findall(e)
+    if not i_hits or not tp_hits:
+        raise RuntimeError(f'ffmpeg ebur128 output missing I/Peak for {p}: {e.strip()[-300:]}')
+    I = float(i_hits[-1])
+    TP = float(tp_hits[-1])
     return I, TP
 
 
@@ -53,9 +67,9 @@ def check_loudness_and_peak(mix_path, mp4_path=None, lufs_target=LUFS, tp_max=TP
     return {
         'mix_wav': (Iw, Tw),
         'mp4': (Im, Tm),
-        'loudness_wav_ok': abs(Iw - lufs_target) <= 0.5,
-        'loudness_mp4_ok': abs(Im - lufs_target) <= 0.5,
-        'true_peak_ok': max(Tw, Tm) <= tp_max,
+        'loudness_wav_ok': math.isfinite(Iw) and abs(Iw - lufs_target) <= 0.5,
+        'loudness_mp4_ok': math.isfinite(Im) and abs(Im - lufs_target) <= 0.5,
+        'true_peak_ok': (not math.isnan(Tw)) and (not math.isnan(Tm)) and Tw <= tp_max and Tm <= tp_max,
     }
 
 
@@ -538,11 +552,20 @@ def main(argv=None):
     gate(f'loudness_mp4_{LUFS:g}pm0.5', loud['loudness_mp4_ok'], f'{Im} LUFS')
     gate(f'true_peak_le_{TP_MAX:g}', loud['true_peak_ok'], f'wav {Tw} / mp4 {Tm} dBTP')
     # music (pad) vs voice: render the pad alone from the spec, for the shot duration
-    spec = json.load(open(a.sfx_spec))
-    pad_only = os.path.join(a.out, 'pad_only.json'); json.dump({'events': [], 'pad': spec.get('pad')}, open(pad_only, 'w'))
-    run(['python3', os.path.join(HERE, 'sfx.py'), '--spec', pad_only, '--dur', f'{DUR:.6f}', '--out', os.path.join(a.out, 'pad_only.wav')])
-    Ip, _ = lufs(os.path.join(a.out, 'pad_only.wav')); Iv, _ = R['loud_voice_excerpt']
-    gate('music_ge_15LU_under_voice', Iv - Ip >= 15, f'voice {Iv} / pad {Ip} LUFS ({Iv-Ip:.1f} LU)')
+    with open(a.sfx_spec, encoding='utf-8') as sf:
+        spec = json.load(sf)
+    pad_only = os.path.join(a.out, 'pad_only.json')
+    with open(pad_only, 'w', encoding='utf-8') as pf:
+        json.dump({'events': [], 'pad': spec.get('pad')}, pf)
+    pad_wav = os.path.join(a.out, 'pad_only.wav')
+    pad_proc = run([sys.executable, os.path.join(HERE, 'sfx.py'), '--spec', pad_only, '--dur', f'{DUR:.6f}', '--out', pad_wav])
+    if pad_proc.returncode != 0 or not os.path.exists(pad_wav):
+        raise RuntimeError(f'sfx.py failed rendering pad_only.wav (rc={pad_proc.returncode}): {(pad_proc.stderr or "").strip()[-300:]}')
+    Ip, _ = lufs(pad_wav); Iv, _ = R['loud_voice_excerpt']
+    music_gap = Iv - Ip
+    music_ok = math.isfinite(Iv) and (Ip == float('-inf') or (math.isfinite(Ip) and music_gap >= 15))
+    gap_str = f'{music_gap:.1f} LU' if math.isfinite(music_gap) else f'{music_gap} LU'
+    gate('music_ge_15LU_under_voice', music_ok, f'voice {Iv} / pad {Ip} LUFS ({gap_str})')
     sfx_ok, sfx_msg, _ = check_sfx_density(spec, DUR)
     gate('sfx_le_3_per_5s', sfx_ok, sfx_msg)
     # --- text

@@ -9,10 +9,29 @@
     "schema",
     "brandId",
     "brandName",
-    "palettes",
-    "fonts",
-    "motion"
+    "fonts"
   ],
+  "anyOf": [
+    { "required": ["palettes"] },
+    { "required": ["colors"] }
+  ],
+  "if": {
+    "required": ["designSystem"],
+    "properties": {
+      "designSystem": { "const": "caliber-v2.1" }
+    }
+  },
+  "then": {
+    "required": ["palettes", "fonts", "motion"],
+    "properties": {
+      "fonts": {
+        "propertyNames": {
+          "enum": ["latinPrimary", "arabicPrimary", "mono", "displayPrimary", "rtl"]
+        },
+        "required": ["latinPrimary", "arabicPrimary", "mono", "rtl"]
+      }
+    }
+  },
   "properties": {
     "schema": {
       "const": "brand-overlay/v1"
@@ -42,6 +61,12 @@
       "maxLength": 64,
       "pattern": "\\S"
     },
+    "endorsementScope": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 64,
+      "pattern": "\\S"
+    },
     "creatorCredit": {
       "type": "string",
       "maxLength": 120
@@ -52,6 +77,31 @@
     },
     "includeEpisodeNumbers": {
       "type": "boolean"
+    },
+    "taglineAr": {
+      "type": "string",
+      "maxLength": 240
+    },
+    "end_card": {
+      "type": "object",
+      "additionalProperties": true
+    },
+    "audioDefaults": {
+      "type": "object",
+      "additionalProperties": true
+    },
+    "collageLoreTokens": {
+      "type": "object",
+      "additionalProperties": true
+    },
+    "glossaryKvPrefix": {
+      "type": "object",
+      "additionalProperties": true
+    },
+    "introSourceUrl": {
+      "type": "string",
+      "maxLength": 512,
+      "pattern": "^https?://[^/\\s?#@\\x00-\\x1f\\x7f-\\x9f]+(?:[/?#][^\\s\\x00-\\x1f\\x7f-\\x9f]*)?$"
     },
     "palettes": {
       "type": "object",
@@ -66,10 +116,29 @@
         }
       }
     },
+    "colors": {
+      "type": "object",
+      "minProperties": 1,
+      "propertyNames": {
+        "minLength": 1,
+        "pattern": "\\S"
+      },
+      "additionalProperties": {
+        "$ref": "#/$defs/hexColor"
+      }
+    },
     "fonts": {
       "type": "object",
-      "additionalProperties": false,
-      "required": ["latinPrimary", "arabicPrimary", "mono", "rtl"],
+      "minProperties": 1,
+      "propertyNames": {
+        "minLength": 1,
+        "pattern": "\\S"
+      },
+      "additionalProperties": {
+        "type": "string",
+        "minLength": 1,
+        "pattern": "\\S"
+      },
       "properties": {
         "latinPrimary": {
           "type": "string",
@@ -157,10 +226,23 @@
         "width": { "type": "integer", "minimum": 120 },
         "height": { "type": "integer", "minimum": 120 },
         "fps": { "type": "integer", "minimum": 1, "maximum": 120 },
-        "aspectRatio": { "type": "string", "pattern": "^[1-9][0-9]*:[1-9][0-9]*$" }
+        "aspectRatio": { "type": "string", "pattern": "^[1-9][0-9]*:[1-9][0-9]*$" },
+        "_house": { "type": "string" }
       }
     },
     "zonesPx": {
+      "type": "object",
+      "additionalProperties": true
+    },
+    "sources": {
+      "type": "object",
+      "additionalProperties": true
+    },
+    "thumbnail_system_v5": {
+      "type": "object",
+      "additionalProperties": true
+    },
+    "waveETraceCellContract": {
       "type": "object",
       "additionalProperties": true
     },

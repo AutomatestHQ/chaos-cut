@@ -308,7 +308,11 @@ class TestRepoHygiene(unittest.TestCase):
         sec_doc = yaml.safe_load((REPO_ROOT / ".github/workflows/security.yml").read_text(encoding="utf-8"))
         codeql_steps = ((sec_doc.get("jobs") or {}).get("codeql") or {}).get("steps") or []
         cargo_clean_re = re.compile(r'^\s*rm\s+-rf\s+"\$RUNNER_TEMP/cargo-target"\s*$')
-        cargo_cond_re = re.compile(r"^(?:\$\{\{\s*)?always\(\)\s*&&\s*matrix\.language\s*==\s*'rust'(?:\s*\}\})?$")
+        cargo_cond_re = re.compile(
+            r"^(?:\$\{\{\s*always\(\)\s*&&\s*matrix\.language\s*==\s*'rust'\s*\}\}|always\(\)\s*&&\s*matrix\.language\s*==\s*'rust')$"
+        )
+        self.assertIsNone(cargo_cond_re.fullmatch("${{ always() && matrix.language == 'rust'"))
+        self.assertIsNone(cargo_cond_re.fullmatch("always() && matrix.language == 'rust' }}"))
         cargo_clean_steps = [
             st for st in codeql_steps
             if any(

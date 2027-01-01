@@ -306,13 +306,30 @@ class TestDemoHudAndSplitPaneSafeZone(unittest.TestCase):
             with self.assertRaises(ValueError, msg=f"ellipsize max_width={bad!r}"):
                 hsz.ellipsize_to_width("hello", 20, bad)  # type: ignore[arg-type]
 
-        # Non-finite measure_fn returns fail closed in ellipsize_to_width and measure_and_fit_hud_row.
-        for bad_w in (float("nan"), float("inf"), float("-inf")):
+        # Non-finite and negative finite measure_fn returns fail closed in ellipsize_to_width and measure_and_fit_hud_row.
+        for bad_w in (float("nan"), float("inf"), float("-inf"), -1.0, -0.01):
             bad_fn = lambda _t, _s, _w=bad_w: _w
             with self.assertRaises(ValueError, msg=f"ellipsize measure_fn->{bad_w!r}"):
                 hsz.ellipsize_to_width("hello world", 20, 50.0, measure_fn=bad_fn)
             with self.assertRaises(ValueError, msg=f"fit measure_fn->{bad_w!r}"):
                 hsz.measure_and_fit_hud_row(1280, 40, LEFT_SHOT, RIGHT_SHOT, measure_fn=bad_fn)
+
+        # Negative finite avg_char_ratio fails closed; zero ratio stays non-negative.
+        for bad_ratio in (-1.0, -0.001):
+            with self.assertRaises(ValueError, msg=f"avg_char_ratio={bad_ratio!r}"):
+                hsz.estimate_text_width_px("hello", 20, avg_char_ratio=bad_ratio)
+        self.assertGreaterEqual(hsz.estimate_text_width_px("abc", 20, avg_char_ratio=0.0), 0.0)
+
+        # Huge integer font sizes (10**308 and 10**309) fail closed with ValueError (never OverflowError or hang).
+        const_fn = lambda _t, _s: 10000.0
+        for kw_name in ("left_font_size", "right_font_size", "min_font_size"):
+            for huge in (10**308, 10**309):
+                with self.assertRaises(ValueError, msg=f"{kw_name}={huge}"):
+                    hsz.measure_and_fit_hud_row(
+                        1280, 40, LEFT_SHOT, RIGHT_SHOT, measure_fn=const_fn, **{kw_name: huge}
+                    )
+        with self.assertRaises(ValueError, msg="step_px=10**309"):
+            hsz.measure_and_fit_hud_row(1280, 40, LEFT_SHOT, RIGHT_SHOT, measure_fn=const_fn, step_px=10**309)
 
     def test_caliber_v21_palette_and_end_to_end_qa(self) -> None:
         self.assertEqual(hsz.validate_caliber_v21_palette(["#0F172A", "#005596"])["verdict"], "LEGACY_BLUE_TOKEN_FORBIDDEN")

@@ -1046,6 +1046,30 @@ class QaG2GateFunctionsTest(unittest.TestCase):
         g4 = qa_g2.check_plan_gates(frames, {**base_cues, 'pacing_gates': True, 'excerpt': True}, fps, full_render=True)
         self.assertFalse(g4['pacing_override_only_for_excerpts'][0])
 
+    def test_lufs_handles_silence_inf_peak_and_missing_file_errors(self):
+        # Pure silence WAV triggers FFmpeg "Peak: -inf dBFS"; must parse cleanly without IndexError.
+        silent_wav = os.path.join(self.work, 'pad_only_silent.wav')
+        _write_wav(silent_wav, np.zeros((AUDIO_SR, 2), dtype=np.float64), sr=AUDIO_SR)
+        i_val, tp_val = qa_g2.lufs(silent_wav)
+        self.assertLessEqual(i_val, -69.0)
+        self.assertTrue(tp_val == float('-inf') or tp_val < -90.0, f'unexpected silent peak: {tp_val}')
+        res_silent = qa_g2.check_loudness_and_peak(silent_wav)
+        self.assertFalse(res_silent['loudness_wav_ok'])
+        self.assertTrue(res_silent['true_peak_ok'])
+
+        # Missing input must raise RuntimeError (never cryptic IndexError).
+        with self.assertRaises(RuntimeError):
+            qa_g2.lufs(os.path.join(self.work, 'does_not_exist.wav'))
+
+        # NaN peak in check_loudness_and_peak must never pass true_peak_ok.
+        orig_lufs = qa_g2.lufs
+        try:
+            qa_g2.lufs = lambda p: (-14.0, -2.0) if p == 'a' else (-14.0, float('nan'))
+            res_nan = qa_g2.check_loudness_and_peak('a', 'b')
+            self.assertFalse(res_nan['true_peak_ok'])
+        finally:
+            qa_g2.lufs = orig_lufs
+
 
 if __name__ == '__main__':
     unittest.main()

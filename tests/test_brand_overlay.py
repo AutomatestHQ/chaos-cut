@@ -258,6 +258,88 @@ class TestBrandOverlayUnittest(unittest.TestCase):
                 else:
                     os.environ["CHAOS_BRAND_OVERLAY"] = old_legacy
 
+    def test_brand_overlay_v1_channel_schema_sync_and_fail_closed(self) -> None:
+        channel_kit = {
+            "schema": "brand-overlay/v1",
+            "brandId": "retro-demo",
+            "brandName": "Retro Demo Channel",
+            "shortName": "RDC",
+            "handle": "@retro-demo",
+            "endorsementScope": "none",
+            "creatorCredit": "- Demo Host -",
+            "seriesBadgeEn": "RDC // STORY",
+            "includeEpisodeNumbers": False,
+            "taglineAr": "قصة كل لعبة",
+            "end_card": {"show_series_subtitle": False, "brandMark": "RDC"},
+            "audioDefaults": {"integratedLufs": -14.0, "truePeakMaxDbtp": -1.5},
+            "collageLoreTokens": {"enabled": True, "cutoutBorderPx": 4},
+            "glossaryKvPrefix": {"schema": "demo-glossary/v1", "locale": "ar-EG"},
+            "introSourceUrl": "https://example.com/intro",
+            "videoSpec": {
+                "width": 1080,
+                "height": 1920,
+                "fps": 30,
+                "aspectRatio": "9:16",
+                "_house": "shared/house-standards.json",
+            },
+            "colors": {"bgCanvas": "#1E2022", "accentGold": "#FFD54F"},
+            "fonts": {
+                "arabicPixelPrimary": "Handjet",
+                "englishPixelDisplay": "Press Start 2P",
+                "englishPixelUi": "Pixelify Sans",
+            },
+            "zonesPx": {"topDangerMaxY": 180},
+            "sources": {"default_source": "drive-job-folder"},
+            "thumbnail_system_v5": {"schemaVersion": "5.0.0", "poseLock": "FORBIDDEN"},
+            "waveETraceCellContract": {"schema": "chaos-cut/studio-trace-cell/v1"},
+        }
+        self.assertEqual(brand_overlay.validate_brand_overlay_v1(channel_kit), [])
+        # Strict Caliber v2.1 still rejects non-Caliber custom channel kits.
+        self.assertTrue(brand_overlay.validate_brand_overlay_v1(channel_kit, require_caliber_v21=True))
+
+        with tempfile.TemporaryDirectory() as td:
+            ov = Path(td) / "brand" / "retro-demo"
+            ov.mkdir(parents=True)
+            (ov / "brand.json").write_text(json.dumps(channel_kit, indent=2), encoding="utf-8")
+            os.environ["CHAOSCUT_BRAND_OVERLAY_PATH"] = str(Path(td))
+            loaded = brand_overlay.load_brand_kit("retro-demo", strict_schema=True)
+            self.assertEqual(loaded["brandName"], "Retro Demo Channel")
+
+        # Fail-closed checks on unknown key, missing palettes/colors, invalid colors hex, bad URL, non-object.
+        for mutate in (
+            lambda d: d.update({"unknownExtraKey": True}),
+            lambda d: d.pop("colors"),
+            lambda d: d["colors"].update({"bad": "not-a-hex"}),
+            lambda d: d.update({"introSourceUrl": "javascript:alert(1)"}),
+            lambda d: d.update({"introSourceUrl": "https:///nohost"}),
+            lambda d: d.update({"introSourceUrl": "https://?x=1"}),
+            lambda d: d.update({"introSourceUrl": "https://example.com\u202e/path"}),
+            lambda d: d.update({"introSourceUrl": "https://example.com\x85/path"}),
+            lambda d: d.update({"endorsementScope": "   "}),
+            lambda d: d.update({"audioDefaults": "not-an-object"}),
+            lambda d: d["videoSpec"].update({"_house": 123}),
+            lambda d: d["fonts"].update({"arabicPixelPrimary": ""}),
+        ):
+            bad = json.loads(json.dumps(channel_kit))
+            mutate(bad)
+            self.assertTrue(brand_overlay.validate_brand_overlay_v1(bad), msg=f"expected error for {bad}")
+
+        schema_doc = brand_overlay.load_brand_overlay_v1_schema()
+        for key in (
+            "audioDefaults", "collageLoreTokens", "colors", "end_card",
+            "endorsementScope", "glossaryKvPrefix", "introSourceUrl",
+            "sources", "taglineAr", "thumbnail_system_v5", "waveETraceCellContract",
+        ):
+            self.assertIn(key, schema_doc["properties"])
+        self.assertIn("_house", schema_doc["properties"]["videoSpec"]["properties"])
+        # Verify caliber-v2.1 `then` branch uses `propertyNames.enum` (never bare `additionalProperties: false` without local `properties`).
+        then_fonts = schema_doc["then"]["properties"]["fonts"]
+        self.assertNotIn("additionalProperties", then_fonts)
+        self.assertEqual(
+            set(then_fonts["propertyNames"]["enum"]),
+            {"latinPrimary", "arabicPrimary", "mono", "displayPrimary", "rtl"},
+        )
+
 
 if __name__ == "__main__":
     unittest.main()

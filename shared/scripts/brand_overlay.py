@@ -18,6 +18,7 @@ import math
 import os
 import re
 import stat
+import unicodedata
 from pathlib import Path
 from typing import Any, Mapping
 
@@ -47,10 +48,23 @@ _CALIBER_V21_BANNED_LEGACY_HEX = frozenset(
 _V1_TOP_KEYS = frozenset(
     {
         "schema", "designSystem", "brandId", "brandName", "shortName", "handle",
-        "creatorCredit", "seriesBadgeEn", "includeEpisodeNumbers", "palettes",
-        "fonts", "motion", "videoSpec", "zonesPx", "assets",
+        "endorsementScope", "creatorCredit", "seriesBadgeEn", "includeEpisodeNumbers",
+        "taglineAr", "end_card", "audioDefaults", "collageLoreTokens",
+        "glossaryKvPrefix", "introSourceUrl", "palettes", "colors",
+        "fonts", "motion", "videoSpec", "zonesPx", "sources",
+        "thumbnail_system_v5", "waveETraceCellContract", "assets",
         "_overlay_source", "_overlay_note",
     }
+)
+_V1_OPTIONAL_OBJECT_KEYS = (
+    "zonesPx",
+    "end_card",
+    "audioDefaults",
+    "collageLoreTokens",
+    "glossaryKvPrefix",
+    "sources",
+    "thumbnail_system_v5",
+    "waveETraceCellContract",
 )
 _V1_PALETTE_REQ = ("canvas", "raised", "ink", "border", "accent")
 _V1_PALETTE_KEYS = frozenset(
@@ -64,8 +78,9 @@ _V1_RTL_KEYS = frozenset({"direction", "fontFamily", "logicalAlignment", "fallba
 _V1_MOTION_KEYS = frozenset({"curves", "reducedMotionMs", "rtlLogical"})
 _V1_CURVE_REQ = ("enter", "exit", "standard")
 _V1_SPRING_KEYS = frozenset({"type", "stiffness", "damping", "mass"})
-_V1_VIDEO_KEYS = frozenset({"width", "height", "fps", "aspectRatio"})
+_V1_VIDEO_KEYS = frozenset({"width", "height", "fps", "aspectRatio", "_house"})
 _V1_ASSET_KEYS = frozenset({"logosDir", "charactersDir", "skillsDir", "cardsDir"})
+_HTTP_URL_RE = re.compile(r"^https?://[^/\s?#@\x00-\x1f\x7f-\x9f]+(?:[/?#][^\s\x00-\x1f\x7f-\x9f]*)?$")
 
 
 class BrandOverlaySchemaError(ValueError):
@@ -135,106 +150,153 @@ def validate_brand_overlay_v1(data: Any, *, require_caliber_v21: bool = False) -
     if not isinstance(bname, str) or not bname.strip() or len(bname) > 120:
         errors.append(f"brandName must be a non-empty string (<= 120 chars), got {bname!r}")
 
-    for opt_str, max_len in (("shortName", 32), ("handle", 64), ("creatorCredit", 120), ("seriesBadgeEn", 64)):
+    for opt_str, max_len in (
+        ("shortName", 32),
+        ("handle", 64),
+        ("endorsementScope", 64),
+        ("creatorCredit", 120),
+        ("seriesBadgeEn", 64),
+        ("taglineAr", 240),
+    ):
         if opt_str in data:
             v = data[opt_str]
-            if not isinstance(v, str) or (opt_str in ("shortName", "handle") and not v.strip()) or len(v) > max_len:
+            if not isinstance(v, str) or (opt_str in ("shortName", "handle", "endorsementScope") and not v.strip()) or len(v) > max_len:
                 errors.append(f"{opt_str} invalid: {v!r}")
+    if "introSourceUrl" in data:
+        url_v = data["introSourceUrl"]
+        if (
+            not isinstance(url_v, str)
+            or len(url_v) > 512
+            or not _HTTP_URL_RE.fullmatch(url_v)
+            or any(unicodedata.category(ch) == "Cf" for ch in url_v)
+        ):
+            errors.append(f"introSourceUrl must be an http(s) URL (<= 512 chars), got {url_v!r}")
     if "includeEpisodeNumbers" in data and not isinstance(data["includeEpisodeNumbers"], bool):
         errors.append("includeEpisodeNumbers must be a boolean")
-    if "zonesPx" in data and not isinstance(data["zonesPx"], Mapping):
-        errors.append("zonesPx must be an object")
+    for obj_key in _V1_OPTIONAL_OBJECT_KEYS:
+        if obj_key in data and not isinstance(data[obj_key], Mapping):
+            errors.append(f"{obj_key} must be an object")
     for meta_key in ("_overlay_source", "_overlay_note"):
         if meta_key in data and not isinstance(data[meta_key], str):
             errors.append(f"{meta_key} must be a string")
 
-    palettes = data.get("palettes")
-    if not isinstance(palettes, Mapping):
-        errors.append("palettes must be an object with 'light' and 'dark' themes")
-    else:
-        extra_pal = sorted(set(palettes) - {"light", "dark"})
-        if extra_pal:
-            errors.append(f"palettes has unknown theme(s): {extra_pal}")
-        for theme in ("light", "dark"):
-            tp = palettes.get(theme)
-            if not isinstance(tp, Mapping):
-                errors.append(f"palettes.{theme} must be an object")
-                continue
-            extra_tok = sorted(set(tp) - _V1_PALETTE_KEYS)
-            if extra_tok:
-                errors.append(f"palettes.{theme} has unknown token(s): {extra_tok}")
-            for req_tok in _V1_PALETTE_REQ:
-                if req_tok not in tp:
-                    errors.append(f"palettes.{theme}.{req_tok} is required")
-            for tk, tv in tp.items():
-                if not isinstance(tv, str) or not _HEX6_RE.fullmatch(tv):
-                    errors.append(f"palettes.{theme}.{tk} must be #RRGGBB hex, got {tv!r}")
-                elif enforce_caliber and tv.upper() in _CALIBER_V21_BANNED_LEGACY_HEX:
-                    errors.append(f"palettes.{theme}.{tk} uses banned legacy hex {tv.upper()}")
-            if enforce_caliber and theme == "dark":
-                if isinstance(tp.get("canvas"), str) and tp["canvas"].upper() != "#0F172A":
-                    errors.append(
-                        f"palettes.dark.canvas must be Obsidian-First #0F172A for caliber-v2.1, got {tp.get('canvas')!r}"
-                    )
-                if isinstance(tp.get("border"), str) and tp["border"].upper() != "#64748B":
-                    errors.append(
-                        f"palettes.dark.border must be WCAG 2.2 SC 1.4.11 #64748B for caliber-v2.1, got {tp.get('border')!r}"
-                    )
+    has_palettes = "palettes" in data
+    has_colors = "colors" in data
+    if enforce_caliber or has_palettes:
+        palettes = data.get("palettes")
+        if not isinstance(palettes, Mapping):
+            errors.append("palettes must be an object with 'light' and 'dark' themes")
+        else:
+            extra_pal = sorted(set(palettes) - {"light", "dark"})
+            if extra_pal:
+                errors.append(f"palettes has unknown theme(s): {extra_pal}")
+            for theme in ("light", "dark"):
+                tp = palettes.get(theme)
+                if not isinstance(tp, Mapping):
+                    errors.append(f"palettes.{theme} must be an object")
+                    continue
+                extra_tok = sorted(set(tp) - _V1_PALETTE_KEYS)
+                if extra_tok:
+                    errors.append(f"palettes.{theme} has unknown token(s): {extra_tok}")
+                for req_tok in _V1_PALETTE_REQ:
+                    if req_tok not in tp:
+                        errors.append(f"palettes.{theme}.{req_tok} is required")
+                for tk, tv in tp.items():
+                    if not isinstance(tv, str) or not _HEX6_RE.fullmatch(tv):
+                        errors.append(f"palettes.{theme}.{tk} must be #RRGGBB hex, got {tv!r}")
+                    elif enforce_caliber and tv.upper() in _CALIBER_V21_BANNED_LEGACY_HEX:
+                        errors.append(f"palettes.{theme}.{tk} uses banned legacy hex {tv.upper()}")
+                if enforce_caliber and theme == "dark":
+                    if isinstance(tp.get("canvas"), str) and tp["canvas"].upper() != "#0F172A":
+                        errors.append(
+                            f"palettes.dark.canvas must be Obsidian-First #0F172A for caliber-v2.1, got {tp.get('canvas')!r}"
+                        )
+                    if isinstance(tp.get("border"), str) and tp["border"].upper() != "#64748B":
+                        errors.append(
+                            f"palettes.dark.border must be WCAG 2.2 SC 1.4.11 #64748B for caliber-v2.1, got {tp.get('border')!r}"
+                        )
+    elif not has_colors:
+        errors.append("palettes must be an object with 'light' and 'dark' themes (or provide colors)")
+
+    if has_colors:
+        colors = data.get("colors")
+        if not isinstance(colors, Mapping) or not colors:
+            errors.append("colors must be a non-empty object of #RRGGBB hex tokens")
+        else:
+            for ck, cv in colors.items():
+                if not isinstance(ck, str) or not ck.strip():
+                    errors.append(f"colors contains invalid token name: {ck!r}")
+                    continue
+                if not isinstance(cv, str) or not _HEX6_RE.fullmatch(cv):
+                    errors.append(f"colors.{ck} must be #RRGGBB hex, got {cv!r}")
+                elif enforce_caliber and cv.upper() in _CALIBER_V21_BANNED_LEGACY_HEX:
+                    errors.append(f"colors.{ck} uses banned legacy hex {cv.upper()}")
 
     fonts = data.get("fonts")
-    if not isinstance(fonts, Mapping):
-        errors.append("fonts must be an object")
+    if not isinstance(fonts, Mapping) or not fonts:
+        errors.append("fonts must be a non-empty object")
     else:
-        extra_f = sorted(set(fonts) - _V1_FONT_KEYS)
-        if extra_f:
-            errors.append(f"fonts has unknown key(s): {extra_f}")
-        for fk in ("latinPrimary", "arabicPrimary", "mono"):
-            fv = fonts.get(fk)
-            if not isinstance(fv, str) or not fv.strip():
-                errors.append(f"fonts.{fk} must be a non-empty string")
-        if "displayPrimary" in fonts and (not isinstance(fonts["displayPrimary"], str) or not fonts["displayPrimary"].strip()):
-            errors.append("fonts.displayPrimary must be a non-empty string")
-        rtl = fonts.get("rtl")
-        if not isinstance(rtl, Mapping):
-            errors.append("fonts.rtl must be an object")
+        if enforce_caliber:
+            extra_f = sorted(set(fonts) - _V1_FONT_KEYS)
+            if extra_f:
+                errors.append(f"fonts has unknown key(s): {extra_f}")
+            for fk in ("latinPrimary", "arabicPrimary", "mono"):
+                fv = fonts.get(fk)
+                if not isinstance(fv, str) or not fv.strip():
+                    errors.append(f"fonts.{fk} must be a non-empty string")
+            if "displayPrimary" in fonts and (not isinstance(fonts["displayPrimary"], str) or not fonts["displayPrimary"].strip()):
+                errors.append("fonts.displayPrimary must be a non-empty string")
         else:
-            extra_rtl = sorted(set(rtl) - _V1_RTL_KEYS)
-            if extra_rtl:
-                errors.append(f"fonts.rtl has unknown key(s): {extra_rtl}")
-            if rtl.get("direction") != "rtl":
-                errors.append(f"fonts.rtl.direction must be 'rtl', got {rtl.get('direction')!r}")
-            if not isinstance(rtl.get("fontFamily"), str) or not rtl["fontFamily"].strip():
-                errors.append("fonts.rtl.fontFamily must be a non-empty string")
-            if rtl.get("logicalAlignment") != "start":
-                errors.append(f"fonts.rtl.logicalAlignment must be 'start', got {rtl.get('logicalAlignment')!r}")
-            if "fallbackStack" in rtl:
-                fs = rtl["fallbackStack"]
-                if not isinstance(fs, list) or not all(isinstance(x, str) and x.strip() for x in fs):
-                    errors.append("fonts.rtl.fallbackStack must be a list of non-empty strings")
-
-    motion = data.get("motion")
-    if not isinstance(motion, Mapping):
-        errors.append("motion must be an object")
-    else:
-        extra_m = sorted(set(motion) - _V1_MOTION_KEYS)
-        if extra_m:
-            errors.append(f"motion has unknown key(s): {extra_m}")
-        if motion.get("reducedMotionMs") != 0 or isinstance(motion.get("reducedMotionMs"), bool):
-            errors.append(f"motion.reducedMotionMs must be 0, got {motion.get('reducedMotionMs')!r}")
-        if motion.get("rtlLogical") is not True:
-            errors.append(f"motion.rtlLogical must be true, got {motion.get('rtlLogical')!r}")
-        curves = motion.get("curves")
-        if not isinstance(curves, Mapping):
-            errors.append("motion.curves must be an object")
-        else:
-            for req_c in _V1_CURVE_REQ:
-                if req_c not in curves:
-                    errors.append(f"motion.curves.{req_c} is required")
-            for ck, cv in curves.items():
-                if not isinstance(ck, str) or not ck.strip():
-                    errors.append(f"motion.curves contains invalid curve name: {ck!r}")
+            for fk, fv in fonts.items():
+                if fk == "rtl":
                     continue
-                _validate_motion_curve(ck, cv, errors)
+                if not isinstance(fk, str) or not fk.strip():
+                    errors.append(f"fonts contains invalid key: {fk!r}")
+                elif not isinstance(fv, str) or not fv.strip():
+                    errors.append(f"fonts.{fk} must be a non-empty string")
+        if enforce_caliber or "rtl" in fonts:
+            rtl = fonts.get("rtl")
+            if not isinstance(rtl, Mapping):
+                errors.append("fonts.rtl must be an object")
+            else:
+                extra_rtl = sorted(set(rtl) - _V1_RTL_KEYS)
+                if extra_rtl:
+                    errors.append(f"fonts.rtl has unknown key(s): {extra_rtl}")
+                if rtl.get("direction") != "rtl":
+                    errors.append(f"fonts.rtl.direction must be 'rtl', got {rtl.get('direction')!r}")
+                if not isinstance(rtl.get("fontFamily"), str) or not rtl["fontFamily"].strip():
+                    errors.append("fonts.rtl.fontFamily must be a non-empty string")
+                if rtl.get("logicalAlignment") != "start":
+                    errors.append(f"fonts.rtl.logicalAlignment must be 'start', got {rtl.get('logicalAlignment')!r}")
+                if "fallbackStack" in rtl:
+                    fs = rtl["fallbackStack"]
+                    if not isinstance(fs, list) or not all(isinstance(x, str) and x.strip() for x in fs):
+                        errors.append("fonts.rtl.fallbackStack must be a list of non-empty strings")
+
+    if enforce_caliber or "motion" in data:
+        motion = data.get("motion")
+        if not isinstance(motion, Mapping):
+            errors.append("motion must be an object")
+        else:
+            extra_m = sorted(set(motion) - _V1_MOTION_KEYS)
+            if extra_m:
+                errors.append(f"motion has unknown key(s): {extra_m}")
+            if motion.get("reducedMotionMs") != 0 or isinstance(motion.get("reducedMotionMs"), bool):
+                errors.append(f"motion.reducedMotionMs must be 0, got {motion.get('reducedMotionMs')!r}")
+            if motion.get("rtlLogical") is not True:
+                errors.append(f"motion.rtlLogical must be true, got {motion.get('rtlLogical')!r}")
+            curves = motion.get("curves")
+            if not isinstance(curves, Mapping):
+                errors.append("motion.curves must be an object")
+            else:
+                for req_c in _V1_CURVE_REQ:
+                    if req_c not in curves:
+                        errors.append(f"motion.curves.{req_c} is required")
+                for ck, cv in curves.items():
+                    if not isinstance(ck, str) or not ck.strip():
+                        errors.append(f"motion.curves contains invalid curve name: {ck!r}")
+                        continue
+                    _validate_motion_curve(ck, cv, errors)
 
     if "videoSpec" in data:
         vs = data["videoSpec"]
@@ -252,6 +314,8 @@ def validate_brand_overlay_v1(data: Any, *, require_caliber_v21: bool = False) -
             ar = vs.get("aspectRatio")
             if not isinstance(ar, str) or not _ASPECT_RE.fullmatch(ar):
                 errors.append(f"videoSpec.aspectRatio must match N:M, got {ar!r}")
+            if "_house" in vs and not isinstance(vs["_house"], str):
+                errors.append("videoSpec._house must be a string")
 
     if "assets" in data:
         assets = data["assets"]

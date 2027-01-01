@@ -7,6 +7,7 @@ from __future__ import annotations
 import math
 import pathlib
 import re
+import unicodedata
 from typing import Any
 
 PINNED_TINYASR_ARTIFACTS: dict[str, str] = {
@@ -57,6 +58,12 @@ def _is_strict_int(value: Any) -> bool:
     return isinstance(value, int) and not isinstance(value, bool)
 
 
+def _has_control_or_format_char(value: str) -> bool:
+    return bool(_CONTROL_CHAR_RE.search(value)) or any(
+        unicodedata.category(ch) == "Cf" for ch in value
+    )
+
+
 def _is_unsafe_local_path(path_str: str) -> bool:
     if not path_str or path_str.startswith("-") or "://" in path_str:
         return True
@@ -98,11 +105,13 @@ def verify_tinyasr_artifact_allowlist(
     partial_init_enabled: bool = False,
 ) -> dict[str, Any]:
     """Verify pinned TinyASR artifact hashes and dequantized partial-init rules."""
-    if not isinstance(filename, str) or not filename.strip() or _CONTROL_CHAR_RE.search(filename):
+    if not isinstance(filename, str) or not filename.strip() or _has_control_or_format_char(filename):
         return {
             "allowed": False,
             "reason_code": "UNPINNED_ARTIFACT_BLOCKED",
-            "filename": filename if isinstance(filename, str) else "",
+            "filename": ""
+            if not isinstance(filename, str) or _has_control_or_format_char(filename)
+            else filename,
         }
 
     normalized = filename.replace("\\", "/")
@@ -139,7 +148,7 @@ def verify_tinyasr_artifact_allowlist(
 
     if (
         not isinstance(runtime_sha256, str)
-        or _CONTROL_CHAR_RE.search(runtime_sha256)
+        or _has_control_or_format_char(runtime_sha256)
         or not _SHA256_HEX_RE.fullmatch(runtime_sha256)
     ):
         return {
@@ -148,7 +157,7 @@ def verify_tinyasr_artifact_allowlist(
             "filename": basename,
             "expected_sha256": expected_sha,
             "runtime_sha256": ""
-            if not isinstance(runtime_sha256, str) or _CONTROL_CHAR_RE.search(runtime_sha256)
+            if not isinstance(runtime_sha256, str) or _has_control_or_format_char(runtime_sha256)
             else runtime_sha256,
         }
 
@@ -200,7 +209,7 @@ def build_pyav_free_16khz_padded_ffmpeg_argv(
     input_media_path: str, dereverb_stem_verified: bool
 ) -> list[str]:
     """Build local-only FFmpeg argv decoding 16 kHz mono f32le PCM with 0.85s pad."""
-    if not isinstance(input_media_path, str) or _CONTROL_CHAR_RE.search(input_media_path):
+    if not isinstance(input_media_path, str) or _has_control_or_format_char(input_media_path):
         raise ValueError("REMOTE_MEDIA_URL_BLOCKED")
 
     path_str = input_media_path.strip()
