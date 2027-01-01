@@ -309,6 +309,9 @@ chaos-cut/
 │   ├── test_heavy_build_lock.py
 │   ├── test_studio_open_ui_keyframe_strip_and_palette_gate.py
 │   ├── test_studio_tinyasr_hybrid_caption_and_qat_gate.py
+│   ├── test_tdv_teaching_video_pipeline_fixes.py
+│   ├── test_dashboard_media_qa_gate_exporter.py
+│   ├── test_design_md_remotion_and_overlay_compiler.py
 │   └── test_oss_demo_smoke.py
 ```
 

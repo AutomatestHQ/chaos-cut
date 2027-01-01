@@ -153,9 +153,18 @@ class DriveClient:
             dst.write_bytes(resp.read())
         return dst
 
-    def upload_resumable(self, folder_id: str, local_path: Path) -> dict:
+    def upload_resumable(self, folder_id: str, local_path: Path, *, dedupe_existing: bool = False) -> dict:
         mime = mimetypes.guess_type(local_path.name)[0] or "application/octet-stream"
         existing = [f for f in self.list_children(folder_id) if f.get("name") == local_path.name]
+        if len(existing) > 1:
+            if not dedupe_existing:
+                raise ValueError(
+                    f"Duplicate Drive entries ({len(existing)}) for {local_path.name!r} in folder {folder_id}"
+                )
+            for dup in existing[1:]:
+                dup_id = dup.get("id")
+                if dup_id:
+                    self.trash_file(str(dup_id))
         size = local_path.stat().st_size
         if existing:
             target_id = existing[0]["id"]

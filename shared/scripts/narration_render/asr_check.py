@@ -14,6 +14,7 @@ Output JSON: {take.wav: {chunk, wer, errors, words, hyp}}.
 """
 import argparse
 import json
+import math
 import sys
 from pathlib import Path
 
@@ -38,7 +39,12 @@ def main() -> int:
     ap.add_argument("--compute-type", default="float32")
     ap.add_argument("--threads", type=int, default=4)
     ap.add_argument("--lexicon", default=str(nc.DEFAULT_LEXICON))
+    ap.add_argument("--max-wer", type=float, default=None, help="Fail non-zero if any take WER exceeds this threshold")
+    ap.add_argument("--fail-on-diff", action="store_true", help="Fail non-zero if any take has errors > 0")
     a = ap.parse_args()
+    if a.max_wer is not None and (not math.isfinite(a.max_wer) or a.max_wer < 0):
+        print(f"ERROR: --max-wer must be a finite number >= 0, got {a.max_wer!r}", file=sys.stderr, flush=True)
+        return 2
     jobs = {j["id"]: j for j in json.loads(Path(a.jobs).read_text(encoding="utf-8"))[a.set_name]}
     lex = nc.load_lexicon(a.lexicon)
     want = {x for x in a.files.split(",") if x}
@@ -70,7 +76,15 @@ def main() -> int:
     out = Path(a.out)
     out.parent.mkdir(parents=True, exist_ok=True)
     out.write_text(json.dumps(res, indent=1, ensure_ascii=False) + "\n", encoding="utf-8")
-    print(f"ASR_DONE takes={len(res)} -> {out}")
+    failed = [
+        n
+        for n, r in res.items()
+        if (a.fail_on_diff and r["errors"] > 0) or (a.max_wer is not None and r["wer"] > a.max_wer)
+    ]
+    print(f"ASR_DONE takes={len(res)} failed={len(failed)} -> {out}")
+    if failed:
+        print(f"FAIL: ASR gate rejected takes: {failed}", file=sys.stderr, flush=True)
+        return 1
     return 0
 
 

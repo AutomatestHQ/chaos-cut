@@ -1,0 +1,277 @@
+"""Unit tests for Wave TDV teaching video pipeline fixes (#179)."""
+from __future__ import annotations
+
+import hashlib
+import json
+import subprocess
+import sys
+import tempfile
+import types
+import unittest
+from pathlib import Path
+from unittest import mock
+
+import numpy as np
+
+REPO = Path(__file__).resolve().parents[1]
+for _p in (
+    REPO / "shared/scripts",
+    REPO / "shared/scripts/narration_render",
+    REPO / "skills/publish-gate/scripts",
+    REPO / "skills/video-qa-gate/scripts",
+    REPO / "skills/remotion-vertical-short/scripts",
+):
+    _s = str(_p)
+    if _s not in sys.path:
+        sys.path.insert(0, _s)
+
+import asr_check  # noqa: E402
+import final_asr  # noqa: E402
+import gdrive_episode_lifecycle as gd  # noqa: E402
+import lint_remotion_templates as lrt  # noqa: E402
+import live_demo_hud_and_split_pane_safe_zone as ldh  # noqa: E402
+import narr_common as nc  # noqa: E402
+import srtlib  # noqa: E402
+import stage0_preconform as s0  # noqa: E402
+import studio_done_gate_and_qa_tamper_guard as sdg  # noqa: E402
+import text_alignment as ta  # noqa: E402
+import universal_safegrid_thumbnail_engine as ust  # noqa: E402
+
+
+class TestTdvTeachingVideoPipelineFixes(unittest.TestCase):
+    def test_align_asr_words_to_script_fixes_corruptions_and_zero_dur(self) -> None:
+        asr_words = [
+            {"word": "clogged", "start": 0.0, "end": 0.0},
+            {"word": "and", "start": 0.1, "end": 0.2},
+            {"word": "mempalus", "start": 0.2, "end": 0.2},
+            {"word": "use", "start": 0.3, "end": 0.45},
+            {"word": "non-c", "start": 0.45, "end": 0.6},
+        ]
+        out = srtlib.align_asr_words_to_script(
+            asr_words,
+            "Claude and MemPalace use nonce",
+            min_word_dur_s=0.040,
+            max_chunk_words=8,
+        )
+        self.assertEqual([w["word"] for w in out], ["Claude", "and", "MemPalace", "use", "nonce"])
+        self.assertTrue(all(w["end"] - w["start"] >= 0.0399 for w in out))
+        self.assertTrue(all(w["chunk"] == 0 for w in out))
+        for prev, curr in zip(out, out[1:]):
+            self.assertLessEqual(prev["end"], curr["start"])
+
+    def test_align_asr_words_rejects_invalid_params(self) -> None:
+        with self.assertRaises(ValueError):
+            srtlib.align_asr_words_to_script([{"word": "hi", "start": 0.0, "end": 0.1}], "hi", min_word_dur_s=0.0)
+        with self.assertRaises(ValueError):
+            srtlib.align_asr_words_to_script([{"word": "hi", "start": float("nan"), "end": 0.1}], "hi")
+
+    def test_lexicon_repair_and_aliases(self) -> None:
+        rows = nc.load_lexicon()
+        by_term = {r["term"]: r for r in rows}
+        self.assertNotIn("the owner", by_term)
+        self.assertIn("Mohab", by_term)
+        self.assertEqual(by_term["Grok"]["apply"], "always")
+        self.assertIn("clogged", by_term["Claude"]["asr_aliases"])
+        self.assertIn("mempalus", by_term["MemPalace"]["asr_aliases"])
+        self.assertIn("codecs", by_term["Codex"]["asr_aliases"])
+        self.assertIn("non-c", by_term["nonce"]["asr_aliases"])
+        self.assertIn("stailness", by_term["staleness"]["asr_aliases"])
+        self.assertIn("agents.mmd", by_term["AGENTS.md"]["asr_aliases"])
+        self.assertIn("cloud.md", by_term["CLAUDE.md"]["asr_aliases"])
+        self.assertIn("grabs", by_term["greps"]["asr_aliases"])
+
+    def test_asr_check_and_final_asr_fail_closed_gates(self) -> None:
+        class _FakeSeg:
+            def __init__(self, text: str) -> None:
+                self.text = text
+
+        class _FakeWhisper:
+            def __init__(self, *args, **kwargs) -> None:
+                pass
+
+            def transcribe(self, pcm, **kwargs):
+                return ([_FakeSeg("wrong transcript here")], None)
+
+        fake_fw = types.ModuleType("faster_whisper")
+        fake_fw.WhisperModel = _FakeWhisper
+
+        with tempfile.TemporaryDirectory() as td:
+            root = Path(td)
+            jobs_p = root / "jobs.json"
+            jobs_p.write_text(json.dumps({"full": [{"id": "F00", "text": "hello world today"}]}), encoding="utf-8")
+            takes_d = root / "takes"
+            takes_d.mkdir()
+            wav_p = takes_d / "F00_s1.wav"
+            wav_p.write_bytes(b"RIFF")
+            out_asr = root / "asr.json"
+            out_final = root / "final.asr.json"
+
+            with mock.patch.dict(sys.modules, {"faster_whisper": fake_fw}), mock.patch.object(
+                nc, "load16", return_value=np.zeros(1600, dtype=np.float32)
+            ):
+                with mock.patch.object(
+                    sys,
+                    "argv",
+                    [
+                        "asr_check.py",
+                        "--jobs",
+                        str(jobs_p),
+                        "--set",
+                        "full",
+                        "--takes",
+                        str(takes_d),
+                        "--out",
+                        str(out_asr),
+                        "--model",
+                        "dummy",
+                        "--fail-on-diff",
+                    ],
+                ):
+                    self.assertEqual(asr_check.main(), 1)
+
+                with mock.patch.object(
+                    sys,
+                    "argv",
+                    [
+                        "final_asr.py",
+                        "--wav",
+                        str(wav_p),
+                        "--jobs",
+                        str(jobs_p),
+                        "--set",
+                        "full",
+                        "--model",
+                        "dummy",
+                        "--out",
+                        str(out_final),
+                        "--max-wer",
+                        "0.1",
+                    ],
+                ):
+                    self.assertEqual(final_asr.main(), 1)
+                rep = json.loads(out_final.read_text(encoding="utf-8"))
+                self.assertIn("wer", rep)
+                self.assertGreater(rep["wer"], 0.1)
+
+    def test_verify_runtime_qa_receipt_and_srt_drift(self) -> None:
+        with tempfile.TemporaryDirectory() as td:
+            root = Path(td)
+            mp4 = root / "ep.mp4"
+            mp4.write_bytes(b"video-bytes")
+            sha = hashlib.sha256(b"video-bytes").hexdigest()
+            srt = root / "ep.srt"
+            srt.write_text("1\n00:07:13,130 --> 00:07:13,130\nend\n", encoding="utf-8")
+
+            # Stale SRT (433.13 s vs 426.20 s) must fail
+            res = sdg.verify_runtime_qa_receipt(
+                mp4,
+                {"media_sha256": sha, "media_duration_s": 426.20, "checks": [{"name": "c1", "status": "PASS"}]},
+                sidecar_srt_path=srt,
+            )
+            self.assertFalse(res["ok"])
+            self.assertTrue(any("sidecar_srt_duration_drift" in e for e in res["errors"]))
+
+            # FAIL check without signed owner waiver must fail
+            res2 = sdg.verify_runtime_qa_receipt(
+                mp4,
+                {"media_sha256": sha, "checks": [{"name": "lufs", "status": "FAIL"}]},
+            )
+            self.assertFalse(res2["ok"])
+            self.assertIn("failed_check:lufs", res2["errors"])
+
+            # Missing SHA-256 must fail closed
+            res_no_sha = sdg.verify_runtime_qa_receipt(
+                mp4,
+                {"checks": [{"name": "c1", "status": "PASS"}]},
+            )
+            self.assertFalse(res_no_sha["ok"])
+            self.assertIn("missing_media_sha256", res_no_sha["errors"])
+
+            # Signed waiver permits FAIL check
+            res3 = sdg.verify_runtime_qa_receipt(
+                mp4,
+                {"media_sha256": sha, "checks": [{"name": "lufs", "status": "FAIL"}], "owner_waiver": {"signature": "sig-ok"}},
+            )
+            self.assertTrue(res3["ok"])
+
+            # Symlink media fails closed
+            sym_mp4 = root / "sym.mp4"
+            sym_mp4.symlink_to(mp4)
+            res_sym = sdg.verify_runtime_qa_receipt(sym_mp4, {"media_sha256": sha, "checks": []})
+            self.assertFalse(res_sym["ok"])
+            self.assertTrue(any("symlink" in e for e in res_sym["errors"]))
+
+    def test_gdrive_duplicate_name_guard(self) -> None:
+        with tempfile.TemporaryDirectory() as td:
+            f = Path(td) / "master.mp4"
+            f.write_bytes(b"abc")
+            client = gd.DriveClient(access_token="tok")
+            dups = [{"id": "1", "name": "master.mp4"}, {"id": "2", "name": "master.mp4"}]
+            with mock.patch.object(client, "list_children", return_value=dups):
+                with self.assertRaisesRegex(ValueError, "Duplicate Drive entries"):
+                    client.upload_resumable("folder123", f)
+
+            # With dedupe_existing=True, extra duplicates are trashed before resumable upload
+            with mock.patch.object(client, "list_children", return_value=dups), mock.patch.object(
+                client, "trash_file"
+            ) as mock_trash, mock.patch("urllib.request.urlopen") as mock_open:
+                init_resp = mock.MagicMock()
+                init_resp.__enter__.return_value.headers = {"Location": "https://upload.example/session"}
+                put_resp = mock.MagicMock()
+                put_resp.__enter__.return_value.read.return_value = b'{"id": "1", "name": "master.mp4"}'
+                mock_open.side_effect = [init_resp, put_resp]
+                out = client.upload_resumable("folder123", f, dedupe_existing=True)
+                mock_trash.assert_called_once_with("2")
+                self.assertEqual(out["id"], "1")
+
+    def test_training_comp_sapphire_purge_and_stage0_edge_audit(self) -> None:
+        tsx = (REPO / "shared/remotion/AutomatestTrainingComposition.tsx").read_text(encoding="utf-8")
+        self.assertNotIn("#005596", tsx)
+        self.assertIn('seg?.state === "fullscreen_live_code_run"', tsx)
+        self.assertIn("captionBottomPx", tsx)
+
+        clean = np.zeros((100, 100, 3), dtype=np.uint8)
+        self.assertTrue(s0.audit_terminal_capture_edges(clean)["ok"])
+        clipped = clean.copy()
+        clipped[:, -2:, :] = 255
+        res = s0.audit_terminal_capture_edges(clipped)
+        self.assertFalse(res["ok"])
+        self.assertIn("right", res["clipped_edges"])
+
+    def test_nested_pill_border_check(self) -> None:
+        bad = '<div style={{ borderRadius: 999, border: "2px solid #fff" }}><span style={{ border: "1px solid #fff" }}/></div>'
+        self.assertTrue(lrt.check_no_nested_pill_borders(bad, "x.tsx"))
+        good = '<div style={{ borderRadius: 999, border: "2px solid #fff" }}><span>clean</span></div>'
+        self.assertEqual(lrt.check_no_nested_pill_borders(good, "x.tsx"), [])
+
+    def test_text_alignment_optional_and_latin_descender(self) -> None:
+        # Optional empty region passes
+        rep = ta.measure({"id": "badge", "box": {"x": 0, "y": 0, "w": 100, "h": 40}, "optional": True}, [], 1080, 1920, {}, [])
+        self.assertTrue(rep[0]["ok"])
+
+        # Latin descender baseline: wide baseline at row 20, narrow descender tail down to row 27
+        clean = np.zeros((32, 60), dtype=bool)
+        clean[8:20, 4:56] = True
+        pyggy = clean.copy()
+        pyggy[20:27, 10:13] = True
+        pyggy[20:27, 30:33] = True
+        self.assertLessEqual(abs(ta.word_baseline(clean) - ta.word_baseline(pyggy)), 2)
+
+        # Multi-component Latin word with descenders on all 4 letters (e.g. "pgyq")
+        multi = np.zeros((32, 80), dtype=bool)
+        for x0 in (4, 24, 44, 64):
+            multi[8:20, x0 : x0 + 12] = True
+            multi[20:27, x0 : x0 + 3] = True
+        self.assertLessEqual(abs(ta.word_baseline(clean) - ta.word_baseline(multi)), 2)
+
+    def test_rect_rejects_bool_non_finite_and_overflow(self) -> None:
+        for bad in (True, False, float("nan"), float("inf"), float("-inf"), 10**400):
+            with self.subTest(bad=bad):
+                with self.assertRaises(ValueError):
+                    ldh.Rect(bad, 0, 10, 10)
+                with self.assertRaises(ValueError):
+                    ust.Rect(0, bad, 10, 10)
+
+
+if __name__ == "__main__":
+    unittest.main()

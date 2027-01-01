@@ -299,6 +299,96 @@ def write_srt(cues: list[Cue], path: Path) -> None:
     path.write_text("\n".join(body), encoding="utf-8")
 
 
+def _norm_align_tok(tok: str) -> str:
+    return re.sub(r"[^a-z0-9\u0600-\u06ff]+", "", tok.lower())
+
+
+def align_asr_words_to_script(
+    asr_words: list[dict],
+    script_text: str,
+    *,
+    min_word_dur_s: float = 0.040,
+    max_chunk_words: int = 8,
+) -> list[dict]:
+    """Map Whisper word timestamps onto canonical authored script tokens with zero-duration guard."""
+    import difflib
+    import math
+
+    if isinstance(min_word_dur_s, bool) or not isinstance(min_word_dur_s, (int, float)):
+        raise ValueError(f"min_word_dur_s must be a finite positive number, got {min_word_dur_s!r}")
+    min_dur = float(min_word_dur_s)
+    if not math.isfinite(min_dur) or min_dur <= 0:
+        raise ValueError(f"min_word_dur_s must be a finite positive number, got {min_word_dur_s!r}")
+    if isinstance(max_chunk_words, bool) or not isinstance(max_chunk_words, int) or max_chunk_words < 0:
+        raise ValueError(f"max_chunk_words must be a non-negative int, got {max_chunk_words!r}")
+
+    script_tokens = [t for t in str(script_text or "").split() if t.strip()]
+    if not script_tokens:
+        return []
+    cleaned_asr: list[dict] = []
+    for w in asr_words or []:
+        if not isinstance(w, dict):
+            continue
+        wt = str(w.get("word") or w.get("text") or "").strip()
+        if not wt:
+            continue
+        raw_s = w.get("start", 0.0)
+        raw_e = w.get("end", raw_s)
+        if isinstance(raw_s, bool) or isinstance(raw_e, bool):
+            raise ValueError(f"ASR word timestamps must be finite real numbers, got {w!r}")
+        s = float(raw_s)
+        e = float(raw_e)
+        if not (math.isfinite(s) and math.isfinite(e)) or s < 0:
+            raise ValueError(f"ASR word timestamps must be finite and non-negative, got {w!r}")
+        if e - s < min_dur:
+            e = round(s + min_dur, 3)
+        cleaned_asr.append({"word": wt, "start": round(s, 3), "end": round(e, 3)})
+    if not cleaned_asr:
+        return []
+
+    ref_norm = [_norm_align_tok(t) for t in script_tokens]
+    hyp_norm = [_norm_align_tok(w["word"]) for w in cleaned_asr]
+    sm = difflib.SequenceMatcher(None, ref_norm, hyp_norm, autojunk=False)
+    aligned: list[dict] = []
+    for tag, i1, i2, j1, j2 in sm.get_opcodes():
+        if tag == "equal":
+            for offset in range(i2 - i1):
+                hw = cleaned_asr[j1 + offset]
+                aligned.append({"word": script_tokens[i1 + offset], "start": hw["start"], "end": hw["end"]})
+        elif tag in ("replace", "delete"):
+            if j2 > j1:
+                span_s = cleaned_asr[j1]["start"]
+                span_e = max(cleaned_asr[j2 - 1]["end"], span_s + min_dur * (i2 - i1))
+            else:
+                span_s = aligned[-1]["end"] if aligned else cleaned_asr[min(j1, len(cleaned_asr) - 1)]["start"]
+                span_e = span_s + min_dur * (i2 - i1)
+            step = (span_e - span_s) / max(1, i2 - i1)
+            for k in range(i2 - i1):
+                ws = round(span_s + k * step, 3)
+                we = round(max(span_s + (k + 1) * step, ws + min_dur), 3)
+                aligned.append({"word": script_tokens[i1 + k], "start": ws, "end": we})
+    # Enforce monotonic non-overlapping non-zero durations
+    for idx in range(len(aligned)):
+        if idx > 0 and aligned[idx]["start"] < aligned[idx - 1]["end"]:
+            aligned[idx]["start"] = aligned[idx - 1]["end"]
+        if aligned[idx]["end"] - aligned[idx]["start"] < min_dur:
+            aligned[idx]["end"] = round(aligned[idx]["start"] + min_dur, 3)
+    # Attach entity-preserving chunk_id (<= max_chunk_words)
+    if max_chunk_words > 0:
+        cid = 0
+        count = 0
+        for item in aligned:
+            item["chunk"] = cid
+            count += 1
+            if count >= max_chunk_words and not item["word"].endswith(("-", "/", ".")):
+                cid += 1
+                count = 0
+            elif count >= max_chunk_words + 1:
+                cid += 1
+                count = 0
+    return aligned
+
+
 def main(argv: list[str] | None = None) -> int:
     import argparse
     import json

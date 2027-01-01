@@ -180,6 +180,14 @@ def lint_storyboard(
     return errs
 
 
+def check_no_nested_pill_borders(tsx_source: str, label: str = "template.tsx") -> list[str]:
+    """Flag borderRadius: 999 pill containers immediately wrapping another bordered element."""
+    errs: list[str] = []
+    if re.search(r"borderRadius\s*:\s*999[^{}]{0,220}border\s*:[\s\S]{0,220}border\s*:", tsx_source):
+        errs.append(f"{label}: potential nested pill border detected")
+    return errs
+
+
 def main(argv: list[str] | None = None) -> int:
     ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     ap.add_argument("--storyboard", type=Path, help="Optional storyboard.json to validate")
