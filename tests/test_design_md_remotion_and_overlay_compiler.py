@@ -33,10 +33,12 @@ class TestRemotionCompiler(unittest.TestCase):
         self.assertIn('<bdi dir="ltr">Minecraft</bdi>', out["wrapped_caption"])
         # Idempotent wrapping does not double-wrap existing <bdi> tags
         self.assertEqual(comp.wrap_mixed_arz_en(out["wrapped_caption"]), out["wrapped_caption"])
-        # Single-letter tokens wrapped and HTML tags preserved intact
-        mixed_html = '\u0644\u063a\u0629 <span class="x">C</span> \u062c\u0627\u0647\u0632\u0629'
+        # Single-letter tokens wrapped and HTML tags/entities preserved intact
+        mixed_html = '\u0644\u063a\u0629 <span class="x">C</span> &amp; \u062c\u0627\u0647\u0632\u0629'
         wrapped_html = comp.wrap_mixed_arz_en(mixed_html)
         self.assertIn('<span class="x"><bdi dir="ltr">C</bdi></span>', wrapped_html)
+        self.assertIn("&amp;", wrapped_html)
+        self.assertNotIn("<bdi dir=\"ltr\">amp</bdi>", wrapped_html)
 
     def test_reject_gpu_vram_nonzero_and_bool(self) -> None:
         with self.assertRaises(ValueError):

@@ -20,7 +20,7 @@ AUDIO_BITRATE = house_standards.audio_bitrate()
 
 _LEGACY_BLUE = "#" + bytes((0x00, 0x55, 0x96)).hex()
 _HEX_RE = re.compile(r"^#?([0-9a-fA-F]{6})$")
-_HTML_TOKEN_RE = re.compile(r"(<bdi\b[^>]*>.*?</bdi>|<[^>]+>)", re.S | re.I)
+_HTML_TOKEN_RE = re.compile(r"(<bdi\b[^>]*>.*?</bdi>|<[^>]+>|&[A-Za-z0-9#]+;)", re.S | re.I)
 _LATIN_SPAN_RE = re.compile(r"(?<![A-Za-z0-9_])([A-Za-z](?:[A-Za-z0-9_.:/\- ]*[A-Za-z0-9])?)(?![A-Za-z0-9_])")
 _URI_SCHEME_RE = re.compile(r"^[A-Za-z][A-Za-z0-9+.-]*[,:]")
 SAFE_916 = {"center_x": 540.0, "center_y": 960.0, "x_min": 72, "x_max": 1008, "y_min": 339, "y_max": 1581}

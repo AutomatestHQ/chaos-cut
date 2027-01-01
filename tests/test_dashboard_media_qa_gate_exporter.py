@@ -132,7 +132,7 @@ class TestDashboardMediaQaGateExporter(unittest.TestCase):
                 true_peak_dbtp=TP_MAX,
                 dereverb_applied=True,
             )
-        for bad_name in ("../secret.png", "qa_contact_sheet.png\n", "\rqa_contact_sheet.png"):
+        for bad_name in ("../secret.png", "qa_contact_sheet.png\n", "\rqa_contact_sheet.png", "qa\tcontact.png", "qa\x7f.png"):
             with self.subTest(bad_name=bad_name):
                 with self.assertRaises(ValueError):
                     export_media_qa_to_dashboard(

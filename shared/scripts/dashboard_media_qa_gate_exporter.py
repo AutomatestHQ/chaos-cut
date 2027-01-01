@@ -82,7 +82,7 @@ def _require_finite_float(value: object, name: str) -> float:
 def _validate_evidence_filename(filename: str) -> str:
     if not isinstance(filename, str) or not filename.strip():
         raise ValueError("contact_sheet_filename must be a non-empty filename")
-    if "\x00" in filename or "\n" in filename or "\r" in filename:
+    if any(ord(c) < 0x20 or ord(c) == 0x7F for c in filename):
         raise ValueError(f"Unsafe contact_sheet_filename (control characters forbidden): {filename!r}")
     cleaned = filename.strip()
     p = Path(cleaned)

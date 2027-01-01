@@ -163,7 +163,9 @@ class DriveClient:
         size = local_path.stat().st_size
         target_id = ""
         if existing:
-            target_id = str(existing[0]["id"])
+            target_id = str(existing[0].get("id") or "").strip()
+            if not target_id:
+                raise ValueError(f"Drive entry for {local_path.name!r} in folder {folder_id} is missing a file id")
             init_url = f"{self.api_base}/upload/drive/v3/files/{target_id}?uploadType=resumable&supportsAllDrives=true"
             init_method = "PATCH"
             meta_bytes = json.dumps({"name": local_path.name}).encode("utf-8")
@@ -492,10 +494,14 @@ class RcloneDriveClient:
         src_resolved = _guard_rclone_operand(str(Path(local_path).resolve()), "local upload path")
         remote_name = _guard_rclone_operand(local_path.name, "remote filename")
         existing = _dedupe_file_entries(self.list_children(fid), local_path.name)
-        if len(existing) > 1 and not dedupe_existing:
-            raise ValueError(
-                f"Duplicate Drive entries ({len(existing)}) for {local_path.name!r} in folder {fid}"
-            )
+        if len(existing) > 1:
+            if not dedupe_existing:
+                raise ValueError(
+                    f"Duplicate Drive entries ({len(existing)}) for {local_path.name!r} in folder {fid}"
+                )
+            # Name-based `rclone copyto` cannot guarantee which duplicate ID Drive updates;
+            # delegate to ID-targeted REST PATCH + post-upload duplicate trashing.
+            return self._rest_client().upload_resumable(fid, local_path, dedupe_existing=True)
         self._run_rclone(
             [
                 "copyto",
@@ -507,12 +513,6 @@ class RcloneDriveClient:
             ],
             timeout=600,
         )
-        if dedupe_existing and len(existing) > 1:
-            keep_id = str(existing[0].get("id") or "")
-            for dup in existing[1:]:
-                dup_id = str(dup.get("id") or "")
-                if dup_id and dup_id != keep_id:
-                    self.trash_file(dup_id)
         return {"name": local_path.name}
 
     def _rclone_find_dir_path(self, folder_id: str) -> tuple[str, str] | None:

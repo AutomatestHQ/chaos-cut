@@ -206,20 +206,22 @@ def _has_active_border(attrs: str) -> bool:
 
 
 def _strip_tsx_comments(tsx_source: str) -> str:
-    """Remove // and /* */ comments outside string literals so commented JSX cannot taint tag nesting."""
+    """Remove JSX {/* */}, // and /* */ comments outside string literals so commented JSX cannot taint tag nesting."""
+    # First strip JSX block comments {/* ... */} which cannot be confused with valid JS object/string syntax.
+    cleaned = re.sub(r"\{\s*/\*[\s\S]*?\*/\s*\}", "", tsx_source)
     out: list[str] = []
     i = 0
-    n = len(tsx_source)
+    n = len(cleaned)
     quote: str | None = None
     while i < n:
-        c = tsx_source[i]
+        c = cleaned[i]
         if quote is not None:
             out.append(c)
             if c == "\\" and i + 1 < n:
-                out.append(tsx_source[i + 1])
+                out.append(cleaned[i + 1])
                 i += 2
                 continue
-            if c == quote:
+            if c == quote or (c == "\n" and quote in ("'", '"')):
                 quote = None
             i += 1
             continue
@@ -228,15 +230,15 @@ def _strip_tsx_comments(tsx_source: str) -> str:
             out.append(c)
             i += 1
             continue
-        if c == "/" and i + 1 < n and tsx_source[i + 1] == "/":
+        if c == "/" and i + 1 < n and cleaned[i + 1] == "/":
             i += 2
-            while i < n and tsx_source[i] != "\n":
+            while i < n and cleaned[i] != "\n":
                 i += 1
             continue
-        if c == "/" and i + 1 < n and tsx_source[i + 1] == "*":
+        if c == "/" and i + 1 < n and cleaned[i + 1] == "*":
             i += 2
-            while i + 1 < n and not (tsx_source[i] == "*" and tsx_source[i + 1] == "/"):
-                if tsx_source[i] == "\n":
+            while i + 1 < n and not (cleaned[i] == "*" and cleaned[i + 1] == "/"):
+                if cleaned[i] == "\n":
                     out.append("\n")
                 i += 1
             i = min(n, i + 2)
@@ -268,27 +270,73 @@ def _is_binary_lt(src: str, idx: int) -> bool:
 
 
 def _iter_jsx_tags(tsx_source: str) -> list[tuple[str, str, bool, str]]:
-    """Yield (kind: 'open'|'close', tag_name, self_closing, attrs_text) tracking JSX brace/string depth."""
+    """Yield (kind: 'open'|'close', tag_name, self_closing, attrs_text) tracking JSX children vs JS expression context."""
     src = _strip_tsx_comments(tsx_source)
     tags: list[tuple[str, str, bool, str]] = []
+    # Context stack entries: ("jsx", tag_name) for JSX children text, ("brace", "") for {...} JS expressions.
+    ctx: list[tuple[str, str]] = []
     i = 0
     n = len(src)
     while i < n:
         ch = src[i]
+        in_jsx_children = bool(ctx) and ctx[-1][0] == "jsx"
+
+        if not in_jsx_children and ch in ("'", '"', "`"):
+            quote = ch
+            i += 1
+            while i < n:
+                c = src[i]
+                if c == "\\" and i + 1 < n:
+                    i += 2
+                    continue
+                if c == quote or (c == "\n" and quote in ("'", '"')):
+                    i += 1
+                    break
+                i += 1
+            continue
+
+        if ch == "{":
+            ctx.append(("brace", ""))
+            i += 1
+            continue
+        if ch == "}":
+            if ctx and ctx[-1][0] == "brace":
+                ctx.pop()
+            i += 1
+            continue
+
         if ch != "<":
             i += 1
             continue
+
+        if src.startswith("<>", i):
+            ctx.append(("jsx", ""))
+            i += 2
+            continue
+        if src.startswith("</>", i):
+            if ctx and ctx[-1] == ("jsx", ""):
+                ctx.pop()
+            i += 3
+            continue
+
         if src.startswith("</", i):
             m = re.match(r"</\s*([A-Za-z][A-Za-z0-9_.-]*)\s*>", src[i:])
             if m:
-                tags.append(("close", m.group(1), False, ""))
+                close_name = m.group(1)
+                tags.append(("close", close_name, False, ""))
+                for k in range(len(ctx) - 1, -1, -1):
+                    if ctx[k] == ("jsx", close_name):
+                        del ctx[k:]
+                        break
                 i += m.end()
                 continue
             i += 1
             continue
-        if _is_binary_lt(src, i):
+
+        if not in_jsx_children and _is_binary_lt(src, i):
             i += 1
             continue
+
         m_open = re.match(r"<([A-Za-z][A-Za-z0-9_.-]*)(?=[\s/>])", src[i:])
         if not m_open:
             i += 1
@@ -303,7 +351,7 @@ def _iter_jsx_tags(tsx_source: str) -> list[tuple[str, str, bool, str]]:
                 if c == "\\" and j + 1 < n:
                     j += 2
                     continue
-                if c == quote:
+                if c == quote or (c == "\n" and quote in ("'", '"')):
                     quote = None
                 j += 1
                 continue
@@ -323,6 +371,8 @@ def _iter_jsx_tags(tsx_source: str) -> list[tuple[str, str, bool, str]]:
                 raw_attrs = src[i + m_open.end() : j]
                 self_closing = raw_attrs.rstrip().endswith("/")
                 tags.append(("open", tag_name, self_closing, raw_attrs))
+                if not self_closing:
+                    ctx.append(("jsx", tag_name))
                 i = j + 1
                 break
             j += 1

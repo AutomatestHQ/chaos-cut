@@ -65,6 +65,8 @@ class TestTdvTeachingVideoPipelineFixes(unittest.TestCase):
             srtlib.align_asr_words_to_script([{"word": "hi", "start": float("nan"), "end": 0.1}], "hi")
         with self.assertRaises(ValueError):
             srtlib.align_asr_words_to_script([{"word": "hi", "start": 1e306, "end": 1e306}], "hi")
+        with self.assertRaises(ValueError):
+            srtlib.align_asr_words_to_script([{"word": "hi", "start": 1e305, "end": 1e305}], "hi")
 
     def test_align_asr_words_sentence_period_not_orphaned(self) -> None:
         words = [
@@ -291,20 +293,20 @@ class TestTdvTeachingVideoPipelineFixes(unittest.TestCase):
                 self.assertEqual(call_order, ["http:PATCH", "http:PUT", "trash:1"])
                 self.assertEqual(out["id"], "2")
 
-            # RcloneDriveClient enforces the same duplicate guard & dedupe_existing parity
+            # RcloneDriveClient enforces duplicate guard & delegates dedupe_existing=True to ID-targeted REST PATCH
             rc = gd.RcloneDriveClient("gdrive:")
             with mock.patch.object(rc, "list_children", return_value=dups):
                 with self.assertRaisesRegex(ValueError, "Duplicate Drive entries"):
                     rc.upload_resumable("1FakeFolderId0001", f)
-            rc_order: list[str] = []
+            fake_rest = mock.MagicMock()
+            fake_rest.upload_resumable.return_value = {"id": "2", "name": "master.mp4"}
             with mock.patch.object(rc, "list_children", return_value=dups), mock.patch.object(
-                rc, "_run_rclone", side_effect=lambda args, timeout=600: rc_order.append("rclone:copyto")
-            ), mock.patch.object(
-                rc, "trash_file", side_effect=lambda fid: rc_order.append(f"trash:{fid}")
-            ) as mock_rc_trash:
-                rc.upload_resumable("1FakeFolderId0001", f, dedupe_existing=True)
-                mock_rc_trash.assert_called_once_with("1")
-                self.assertEqual(rc_order, ["rclone:copyto", "trash:1"])
+                rc, "_rest_client", return_value=fake_rest
+            ), mock.patch.object(rc, "_run_rclone") as mock_rc_run:
+                rc_out = rc.upload_resumable("1FakeFolderId0001", f, dedupe_existing=True)
+                self.assertEqual(rc_out["id"], "2")
+                fake_rest.upload_resumable.assert_called_once_with("1FakeFolderId0001", f, dedupe_existing=True)
+                mock_rc_run.assert_not_called()
 
     def test_training_comp_sapphire_purge_and_stage0_edge_audit(self) -> None:
         tsx = (REPO / "shared/remotion/AutomatestTrainingComposition.tsx").read_text(encoding="utf-8")
@@ -343,11 +345,18 @@ class TestTdvTeachingVideoPipelineFixes(unittest.TestCase):
         )
         self.assertTrue(lrt.check_no_nested_pill_borders(js_lt_bad, "x.tsx"))
         commented_ok = (
+            "<div>It's fine</div>\n"
             '{/* <div style={{ borderRadius: 999, border: "2px solid #fff" }}> */}\n'
             '// <div style={{ borderRadius: 999, border: "2px solid #fff" }}>\n'
             '<span style={{ border: "1px solid #fff" }}/>'
         )
         self.assertEqual(lrt.check_no_nested_pill_borders(commented_ok, "x.tsx"), [])
+        # JSX text preceding child tag must NOT be misclassified as binary '<'
+        jsx_text_bad = (
+            '<div style={{ borderRadius: 999, border: "2px solid #fff" }}>'
+            'Label <span style={{ border: "1px solid #fff" }}>Badge</span></div>'
+        )
+        self.assertTrue(lrt.check_no_nested_pill_borders(jsx_text_bad, "x.tsx"))
         self.assertEqual(lrt.lint_templates(REPO), [])
 
     def test_text_alignment_optional_and_latin_descender(self) -> None:

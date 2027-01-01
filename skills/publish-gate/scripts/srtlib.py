@@ -364,6 +364,8 @@ def align_asr_words_to_script(
         e_r = round(e, 3)
         if e_r - s_r < min_dur:
             e_r = _ceil_ms(s_r + min_dur)
+            if e_r <= s_r:
+                raise ValueError(f"timestamp precision loss prevents non-zero duration: start={s!r}")
         cleaned_asr.append({"word": wt, "start": s_r, "end": e_r})
     if not cleaned_asr:
         return []
