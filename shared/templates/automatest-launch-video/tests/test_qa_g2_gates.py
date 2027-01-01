@@ -1064,7 +1064,7 @@ class QaG2GateFunctionsTest(unittest.TestCase):
         # NaN peak in check_loudness_and_peak must never pass true_peak_ok.
         orig_lufs = qa_g2.lufs
         try:
-            qa_g2.lufs = lambda p: (-14.0, -2.0) if p == 'a' else (-14.0, float('nan'))
+            qa_g2.lufs = lambda p: (LUFS_TARGET, qa_g2.TP_MAX - 0.5) if p == 'a' else (LUFS_TARGET, float('nan'))
             res_nan = qa_g2.check_loudness_and_peak('a', 'b')
             self.assertFalse(res_nan['true_peak_ok'])
         finally:
