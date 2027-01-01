@@ -7,8 +7,8 @@ import pathlib
 import sys
 import unittest
 
-sys.path.insert(0, str(pathlib.Path(__file__).resolve().parents[1]))
-from shared.scripts import skill_evaluator_cut_gate as gate  # noqa: E402
+sys.path.insert(0, str(pathlib.Path(__file__).resolve().parents[1] / "shared" / "scripts"))
+import skill_evaluator_cut_gate as gate  # noqa: E402
 
 
 class SkillEvaluatorCutGateTest(unittest.TestCase):
