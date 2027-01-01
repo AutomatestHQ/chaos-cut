@@ -4,20 +4,51 @@
 
 Rules, hardware facts, the older per-session render preset and the Balanced decision are on the aspect card [`cards/aspects/thermal-gpu-session.md`](../../../cards/aspects/thermal-gpu-session.md), section "Fan control during renders" (REVAMP card restructure, 2026-12-11). Decision key: `workstation.fan` in `shared/house-standards.json`. Where that card or `workstation.fan` still describes the temperature-based governor or the `render` curve as the job fan mode, the policy below (owner, 2026-12-12) takes precedence.
 
-## Policy: fans at 100% while a gpusched job runs (owner decision 2026-12-12)
-- Whenever any gpusched watcher job is running or holds a lease, both fans run at 100% (`fans-during-jobs full`). When nothing runs, the fans go back to the default: `fans-during-jobs stock`, which since the fix below leaves the asus hwmon `pwm1_enable` and `pwm2_enable` at 2 (firmware automatic).
-- There is no scaling system or temperature governor to manage. The gpu-watch governor is disabled on the GPU workstation for this reason.
-- The fans are switched by the companion `scripts/fans_during_jobs.py`, run as the systemd `--user` unit `retro-fans-during-jobs.service`. It polls `http://127.0.0.1:18790/queue` and `/leases` every 2 s (falls back to the gpusched state files if the API is down, and keeps its last decision if the state cannot be read).
-  - Busy: `sudo -n /usr/local/sbin/fans-during-jobs full --ttl 120`, renewed every 45 s.
-  - Idle: `sudo -n /usr/local/sbin/fans-during-jobs stock`.
-  - If the fan-mode readback drifts from the wanted mode it re-applies. On stop it restores stock. The root dead-man inside `fans-during-jobs` returns to stock within the TTL if the companion dies while the fans are full.
+## Policy: fans at 100% during gpusched jobs and sustained CPU/Runner.Worker thermal load
+- Whenever any gpusched watcher job is running or holds a lease, OR when sustained CPU/Runner.Worker thermal load is detected outside gpusched, both fans run at 100% (`fans-during-jobs full`). When idle and cooled, the fans return to the default: `fans-during-jobs stock`, which leaves the asus hwmon `pwm1_enable` and `pwm2_enable` at 2 (firmware automatic).
+- The gpu-watch governor remains disabled on the GPU workstation; the companion `scripts/fans_during_jobs.py` (systemd `--user` unit `retro-fans-during-jobs.service`) owns the full/stock switch.
+- It polls `http://127.0.0.1:18790/queue` and `/leases` AND local sysfs/proc sensors every 2 s (falls back to gpusched state files if the API is down, keeps its last decision if gpusched state is unreadable while still honoring fail-closed thermal triggers):
+  - **Engage `full`** (`sudo -n /usr/local/sbin/fans-during-jobs full --ttl 120`, renewed every 45 s) when ANY of:
+    1. Any gpusched job is `running`/`starting`/`granted` or a lease is held (existing gpusched priority).
+    2. `cpu_c >= 72 C` (`FANS_CPU_ENGAGE_C`, read dynamically by hwmon driver name: `k10temp` Tctl, `zenpower`, `coretemp`, `cpu_thermal`, or `acpitz`).
+    3. An active GitHub Actions `Runner.Worker` process is detected in `/proc` (`FANS_RUNNER_WORKER_ENGAGE=1`).
+    4. Sustained high CPU load: `loadavg_1m >= 4.0` (`FANS_LOAD_ENGAGE`) continuously for `>= 10 s` (`FANS_LOAD_SUSTAIN_S`).
+  - **Fail-closed zero-RPM guard**: if `cpu_c >= 72 C` and both `fan1_input` and `fan2_input` read `0 RPM`, forces `full` immediately (even if gpusched is unreachable) and emits a `THERMAL_FAIL_CLOSED` alert.
+  - **Hysteresis release to `stock`** (`sudo -n /usr/local/sbin/fans-during-jobs stock`): only after `cpu_c <= 60 C` (`FANS_CPU_RELEASE_C`) continuously for `>= 45 s` (`FANS_RELEASE_HOLD_S`) AND no gpusched job/lease is held AND no `Runner.Worker` or sustained load trigger is active. Holding at e.g. `65 C` stays `full` without flapping.
+  - **EC-gating alert**: if `/sys/firmware/acpi/platform_profile` is `quiet` and `gpu_fan` (`fan2_input`) reads `0 RPM` during active dGPU (`power/runtime_status=active`) or active CPU/Runner.Worker load, logs and writes `EC_GATE_QUIET_GPU_FAN_ZERO` to `status.json`.
+  - If the fan-mode readback drifts from the wanted mode it re-applies. On stop it restores stock. The root dead-man timer (`fans-during-jobs-deadman`) returns to stock within TTL if the companion dies while fans are full.
   - Readback: asus `pwm*_enable` 2,2 counts as stock; custom curve off (2,2) with asus 0,0 counts as full.
 
 ## fans-during-jobs stock fix (2026-12-13)
 The previous `stock` applied the safe stock curve but left asus `pwm*_enable` at 0 after a `full`, so the CPU fan stayed at about 8200 RPM when idle. `stock` now also writes 2 to asus `pwm1_enable` and `pwm2_enable`, returning both fans to firmware automatic control. The patched script was installed by the owner on 2026-12-13 at 03:52 Cairo; `scripts/fans-during-jobs` in this folder is byte-identical to that installed `/usr/local/sbin/fans-during-jobs`. The companion readback treats asus 2,2 as stock so it does not fight the patched stock.
 
-## Known gap
-The companion only sees jobs that gpusched reports as running or that hold a lease. A wrapper that is waiting before it submits its gpusched job (for example a `run_cpu.sh`-style wrapper waiting its turn), or a job started outside gpusched, does not count as busy, so the fans can briefly drop to stock between jobs and go back to full when the next job starts. Workaround: run every heavy job through `gpusched run|submit|acquire`, and keep waiting wrappers short. Not fixed in the companion yet.
+## Preventing GA401QM `rog-thermal-cap` quiet-profile EC-gating of `gpu_fan`
+On ASUS ROG Zephyrus G14 (`GA401QM`), writing `quiet` to `/sys/firmware/acpi/platform_profile` causes the EC to gate `gpu_fan` (`fan2`) to `0 RPM` even when `asus_pwm2_enable=0` (`fans-during-jobs full`) and the NVIDIA dGPU is `active` (shared heat pipes). Running `performance` with `DISABLE_BOOST=1` (`cpufreq/boost=0`) and PPT PL1/PL2 caps (`35 W / 45 W`) keeps thermals bounded while allowing `fan2` to spin freely.
+
+- Template config: `templates/rog-thermal-cap.default` (for `/etc/default/rog-thermal-cap`) adds `PLATFORM_PROFILE` (`performance | preserve | balanced | quiet`, defaulting to `performance`). Use `PLATFORM_PROFILE=preserve` if you want `rog-thermal-cap.sh` to apply PPT/boost caps without overwriting `/sys/firmware/acpi/platform_profile`.
+- Reference script: `scripts/rog-thermal-cap.sh` validates config bounds fail-closed, supports `--dry-run`, never hardcodes `quiet`, and warns clearly on stderr if `PLATFORM_PROFILE=quiet` is explicitly configured.
+- **Owner-only execution**: agents NEVER auto-run `sudo` or overwrite `/usr/local/sbin/*` or `/etc/default/*`. Owners inspect and run the dry-run snippet below first.
+
+### Owner-runnable dry-run install and verify snippet
+```bash
+# 1. Zero-sudo syntax check and dry-run preview (safe for owners and CI)
+bash -n skills/workstation-fan-control/scripts/rog-thermal-cap.sh
+ROG_THERMAL_CAP_CONFIG=skills/workstation-fan-control/templates/rog-thermal-cap.default \
+  bash skills/workstation-fan-control/scripts/rog-thermal-cap.sh --dry-run
+
+# 2. Owner-only install with dated backups (run manually with sudo, never by an agent)
+STAMP=$(date +%F)
+[ -e /etc/default/rog-thermal-cap ] && sudo cp -a /etc/default/rog-thermal-cap "/etc/default/rog-thermal-cap.bak-${STAMP}"
+[ -e /usr/local/sbin/rog-thermal-cap.sh ] && sudo cp -a /usr/local/sbin/rog-thermal-cap.sh "/usr/local/sbin/rog-thermal-cap.sh.bak-${STAMP}"
+sudo install -o root -g root -m 0644 skills/workstation-fan-control/templates/rog-thermal-cap.default /etc/default/rog-thermal-cap
+sudo install -o root -g root -m 0755 skills/workstation-fan-control/scripts/rog-thermal-cap.sh /usr/local/sbin/rog-thermal-cap.sh
+
+# 3. Verify (dry-run against installed config, then apply and inspect profile + fans)
+/usr/local/sbin/rog-thermal-cap.sh --dry-run
+sudo /usr/local/sbin/rog-thermal-cap.sh
+cat /sys/firmware/acpi/platform_profile /sys/devices/system/cpu/cpufreq/boost
+sudo -n /usr/local/sbin/fans-during-jobs status
+```
 
 ## Files
 | File | Purpose |
@@ -26,7 +57,9 @@ The companion only sees jobs that gpusched reports as running or that hold a lea
 | *(not shipped)* | owner, sudo: first install of the root `fans-during-jobs` helper plus the sudoers line is machine-specific and lives in the private setup; see Install step 1 for the generic equivalent. |
 | `scripts/install-fans-during-jobs-update.sh` | owner, sudo: update an installed `fans-during-jobs` to the repo copy with a dated backup and a verify step. `--dry-run` shows what it would do. |
 | `templates/fans-during-jobs.sudoers` | the sudoers line form: `<user> ALL=(root) NOPASSWD: /usr/local/sbin/fans-during-jobs` |
-| `scripts/fans_during_jobs.py` | the companion poller (user level). State and log: `~/.local/state/retro-fans-during-jobs/` (or under `$XDG_STATE_HOME`; override with `FANS_DURING_JOBS_DIR`). |
+| `scripts/rog-thermal-cap.sh` | owner-only reference script for `/usr/local/sbin/rog-thermal-cap.sh` supporting `--dry-run` and `PLATFORM_PROFILE` (`performance` default, `preserve` supported) so `gpu_fan` is not EC-gated to `0 RPM`. |
+| `templates/rog-thermal-cap.default` | template for `/etc/default/rog-thermal-cap` (`PPT_PL1=35`, `PPT_PL2=45`, `DISABLE_BOOST=1`, `PLATFORM_PROFILE=performance`). |
+| `scripts/fans_during_jobs.py` | the companion poller (user level). Polls gpusched + CPU thermal/Runner.Worker/loadavg sensors with hysteresis and EC-gate alerts. State and log: `~/.local/state/retro-fans-during-jobs/` (or under `$XDG_STATE_HOME`; override with `FANS_DURING_JOBS_DIR`). |
 | `systemd/retro-fans-during-jobs.service` | the systemd `--user` unit template (`@LIB@` is filled by the installer). |
 | `scripts/install-fans-during-jobs.sh` | user level, no sudo: installs the companion and enables the unit. `--uninstall` stops and disables it. |
 | `scripts/fan_session.sh`, `scripts/fan_bench.sh`, `scripts/fanlog.sh`, `scripts/load_gpu.py` | older per-session preset wrapper, preset benchmark, fan log and GPU load (see the card). |
