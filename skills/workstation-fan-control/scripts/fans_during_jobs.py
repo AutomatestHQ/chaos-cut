@@ -16,6 +16,7 @@ Runs as a systemd --user service (user units may use passwordless `sudo -n /usr/
 from __future__ import annotations
 
 import json
+import math
 import os
 import signal
 import subprocess
@@ -50,9 +51,10 @@ def _env_float(name: str, default: float) -> float:
     if raw is None or not raw.strip():
         return default
     try:
-        return float(raw.strip())
+        val = float(raw.strip())
     except ValueError:
         return default
+    return val if math.isfinite(val) else default
 
 
 def _env_bool(name: str, default: bool) -> bool:
@@ -81,9 +83,6 @@ def hw(name: str, sysfs_root: Path = Path("/sys")) -> Path | None:
         except OSError:
             pass
     return None
-
-
-A, C = hw("asus"), hw("asus_custom_fan_curve")
 
 
 def rd(p: Path | None) -> str:
@@ -154,6 +153,21 @@ def _cmdline_is_runner_worker(raw_cmdline: bytes) -> bool:
     return False
 
 
+def _is_zombie_or_dead(pid_dir: Path) -> bool:
+    stat_path = pid_dir / "stat"
+    if not stat_path.is_file():
+        return False
+    try:
+        txt = stat_path.read_text(encoding="utf-8", errors="ignore")
+        idx = txt.rfind(")")
+        if idx == -1:
+            return False
+        fields = txt[idx + 1 :].strip().split()
+        return bool(fields) and fields[0] in {"Z", "X", "x"}
+    except OSError:
+        return True
+
+
 def find_runner_workers(proc_root: Path = Path("/proc")) -> list[int]:
     root = Path(proc_root)
     if not root.is_dir():
@@ -170,6 +184,8 @@ def find_runner_workers(proc_root: Path = Path("/proc")) -> list[int]:
             continue
         pid = int(entry.name)
         if skip_self and pid == my_pid:
+            continue
+        if _is_zombie_or_dead(entry):
             continue
         try:
             comm = (entry / "comm").read_text(encoding="utf-8", errors="ignore").strip()
@@ -282,8 +298,8 @@ def evaluate_alerts(
         dgpu == "active"
         or target == "full"
         or bool(runners)
+        or "sustained_load" in reasons
         or (cpu_c is not None and cpu_c >= cpu_engage_c)
-        or (load1 is not None and load1 >= load_engage)
     )
     if prof == "quiet" and gpu_rpm == 0 and active_load:
         cpu_str = "?" if cpu_c is None else f"{cpu_c:.1f}C"
@@ -394,7 +410,7 @@ class FanController:
         self.cool_since: float | None = None
         self.high_load_since: float | None = None
         self.thermal_engaged: bool = False
-        self.last_alerts: tuple[str, ...] = ()
+        self.last_alert_keys: tuple[str, ...] = ()
         self.last_alert_at: float = 0.0
 
     def decide(
@@ -402,12 +418,14 @@ class FanController:
         now: float,
         gpusched_busy: bool | None,
         sensors: dict[str, Any],
+        readback: str | None = None,
     ) -> tuple[str | None, list[str], list[str]]:
         cpu_c = sensors.get("cpu_c")
         cpu_rpm = sensors.get("cpu_rpm")
         gpu_rpm = sensors.get("gpu_rpm")
         load1 = sensors.get("loadavg_1m")
         runners = sensors.get("runner_worker_pids") or []
+        hw_readback = readback if readback is not None else mode_readback(sensors=sensors)
 
         sustained_load = False
         if load1 is not None and load1 >= self.load_engage:
@@ -437,9 +455,14 @@ class FanController:
                 self.thermal_engaged = True
         elif gpusched_busy is None:
             self.cool_since = None
-            target = self.want
+            target = "full" if self.thermal_engaged else self.want
         else:
-            if self.want == "full":
+            in_full_state = (
+                self.want == "full"
+                or self.thermal_engaged
+                or (self.want is None and hw_readback == "full")
+            )
+            if in_full_state:
                 if cpu_c is not None:
                     if cpu_c <= self.cpu_release_c:
                         if self.cool_since is None:
@@ -447,7 +470,6 @@ class FanController:
                         if (now - self.cool_since) >= self.release_hold_s:
                             target = "stock"
                             reasons.append("cooled_release")
-                            self.thermal_engaged = False
                         else:
                             target = "full"
                             reasons.append("hysteresis_cooldown_wait")
@@ -466,7 +488,6 @@ class FanController:
                         reasons.append("gpusched_idle_release")
             else:
                 self.cool_since = None
-                self.thermal_engaged = False
                 target = "stock"
 
         alerts = evaluate_alerts(
@@ -483,8 +504,8 @@ class FanController:
         wall_now = self.wall_clock()
         b, detail = self.busy_fn()
         sensors = read_sensors(sysfs_root=self.sysfs_root, proc_root=self.proc_root)
-        target, reasons, alerts = self.decide(now, b, sensors)
         readback = mode_readback(sensors=sensors)
+        target, reasons, alerts = self.decide(now, b, sensors, readback=readback)
 
         applied = False
         apply_ok = True
@@ -505,17 +526,21 @@ class FanController:
                     self.applied_at = now
                     self.want = target
                     self.fails = 0
+                    if target == "stock":
+                        self.thermal_engaged = False
                 else:
                     self.fails += 1
                 sensors = read_sensors(sysfs_root=self.sysfs_root, proc_root=self.proc_root)
                 readback = mode_readback(sensors=sensors)
+            elif target == "stock":
+                self.thermal_engaged = False
 
-        alert_tuple = tuple(alerts)
-        if alert_tuple and (alert_tuple != self.last_alerts or (now - self.last_alert_at) >= self.renew_s):
-            for a_msg in alert_tuple:
+        alert_keys = tuple(a.split(":", 1)[0] for a in alerts)
+        if alert_keys and (alert_keys != self.last_alert_keys or (now - self.last_alert_at) >= self.renew_s):
+            for a_msg in alerts:
                 self.log_fn(f"ALERT: {a_msg}", sensors)
             self.last_alert_at = now
-        self.last_alerts = alert_tuple
+        self.last_alert_keys = alert_keys
 
         if detail != self.last_detail:
             if detail.split(" jobs=")[0] != (self.last_detail or "").split(" jobs=")[0]:
@@ -562,11 +587,9 @@ def on_term(*_: Any) -> None:
     stop = True
 
 
-signal.signal(signal.SIGTERM, on_term)
-signal.signal(signal.SIGINT, on_term)
-
-
 def main() -> int:
+    signal.signal(signal.SIGTERM, on_term)
+    signal.signal(signal.SIGINT, on_term)
     D.mkdir(parents=True, exist_ok=True)
     log("start: fans-during-jobs companion")
     ctl = FanController()

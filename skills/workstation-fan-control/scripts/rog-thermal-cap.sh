@@ -41,9 +41,13 @@ PLATFORM_PROFILE=performance
 
 load_config() {
   local cfg="$1" raw line key val
+  if [ -L "$cfg" ]; then
+    echo "rog-thermal-cap: refusing symlink config: $cfg" >&2
+    return 2
+  fi
   [ -e "$cfg" ] || return 0
-  if [ -L "$cfg" ] || [ ! -f "$cfg" ] || [ ! -r "$cfg" ]; then
-    echo "rog-thermal-cap: refusing symlink or unreadable config: $cfg" >&2
+  if [ ! -f "$cfg" ] || [ ! -r "$cfg" ]; then
+    echo "rog-thermal-cap: refusing non-regular or unreadable config: $cfg" >&2
     return 2
   fi
   while IFS= read -r raw || [ -n "$raw" ]; do
@@ -99,9 +103,15 @@ write_sysfs() {
     echo "[dry-run] write ${val} -> ${path}"
     return 0
   fi
-  if [ -w "$path" ]; then
-    printf '%s\n' "$val" > "$path"
+  if [ ! -e "$path" ]; then
+    echo "rog-thermal-cap: warning: sysfs path missing, skipping: ${path}" >&2
+    return 0
   fi
+  if [ ! -w "$path" ]; then
+    echo "rog-thermal-cap: cannot write ${path} (run with sudo, or pass --dry-run)" >&2
+    return 2
+  fi
+  printf '%s\n' "$val" > "$path"
 }
 
 load_config "$CONFIG_FILE" || exit 2
@@ -144,15 +154,7 @@ if [ "$PLATFORM_PROFILE" != "preserve" ] && [ -r "$CHOICES_PATH" ]; then
   esac
 fi
 
-write_sysfs "${SYSFS_ROOT}/devices/system/cpu/cpufreq/boost" "$BOOST_VAL"
-
-for attr_val in "ppt_pl1_spl:${PPT_PL1}" "ppt_pl2_sppt:${PPT_PL2}"; do
-  attr="${attr_val%%:*}"
-  val="${attr_val##*:}"
-  p="${SYSFS_ROOT}/class/firmware-attributes/asus-armoury/attributes/${attr}/current_value"
-  write_sysfs "$p" "$val"
-done
-
+# Apply platform_profile FIRST so ASUS EC profile transitions do not reset PPT SPL/SPPT caps.
 if [ "$PLATFORM_PROFILE" = "preserve" ]; then
   if [ "$DRY_RUN" -eq 1 ]; then
     echo "[dry-run] preserve ${PROFILE_PATH} (no write)"
@@ -161,8 +163,17 @@ else
   if [ "$PLATFORM_PROFILE" = "quiet" ]; then
     echo "rog-thermal-cap: WARNING PLATFORM_PROFILE=quiet EC-gates gpu_fan (fan2) to 0 RPM on GA401QM during active jobs; prefer performance or preserve" >&2
   fi
-  write_sysfs "$PROFILE_PATH" "$PLATFORM_PROFILE"
+  write_sysfs "$PROFILE_PATH" "$PLATFORM_PROFILE" || exit 2
 fi
+
+write_sysfs "${SYSFS_ROOT}/devices/system/cpu/cpufreq/boost" "$BOOST_VAL" || exit 2
+
+for attr_val in "ppt_pl1_spl:${PPT_PL1}" "ppt_pl2_sppt:${PPT_PL2}"; do
+  attr="${attr_val%%:*}"
+  val="${attr_val##*:}"
+  p="${SYSFS_ROOT}/class/firmware-attributes/asus-armoury/attributes/${attr}/current_value"
+  write_sysfs "$p" "$val" || exit 2
+done
 
 cur_profile=$(cat "$PROFILE_PATH" 2>/dev/null || echo "?")
 summary="ppt_pl1=${PPT_PL1}W ppt_pl2=${PPT_PL2}W boost=${BOOST_VAL} configured_profile=${PLATFORM_PROFILE} active_profile=${cur_profile}"

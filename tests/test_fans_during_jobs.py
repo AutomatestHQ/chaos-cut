@@ -119,11 +119,13 @@ class FakeSensorsEnv:
     def set_load1(self, load1: float) -> None:
         self._w(self.proc / "loadavg", f"{load1:.2f} 0.50 0.40 2/300 1234\n")
 
-    def add_proc(self, pid: int, comm: str, cmdline_args: list[str]) -> None:
+    def add_proc(self, pid: int, comm: str, cmdline_args: list[str], stat_state: str | None = None) -> None:
         pdir = self.proc / str(pid)
         pdir.mkdir(parents=True, exist_ok=True)
         (pdir / "comm").write_text(comm + "\n", encoding="utf-8")
         (pdir / "cmdline").write_bytes(b"\x00".join(a.encode("utf-8") for a in cmdline_args) + b"\x00")
+        if stat_state is not None:
+            (pdir / "stat").write_text(f"{pid} ({comm}) {stat_state} 1 1 1 0 -1 0\n", encoding="utf-8")
 
     def remove_proc(self, pid: int) -> None:
         pdir = self.proc / str(pid)
@@ -454,6 +456,129 @@ class TestFansDuringJobsThermalControl(unittest.TestCase):
             self.assertEqual(applied[:2], ["stock", "full"])
             self.assertEqual(applied[-1], "stock")
 
+    def test_alert_rate_limiter_deduplicates_fluctuating_cpu_temp(self) -> None:
+        """P1-1: 0.1 C fluctuations inside renew_s must not spam log every poll."""
+        with tempfile.TemporaryDirectory() as td:
+            root = Path(td)
+            env = FakeSensorsEnv(root)
+            clk = FakeClock(8000.0)
+            busy_state = {"busy": False, "detail": "api running=0 leases=0 jobs=[]"}
+            ctl, _applied, logs = self._make_controller(env, clk, busy_state, status_path=root / "status.json")
+
+            env.set_profile("quiet")
+            env.set_fans_rpm(3400, 0)
+            env.set_dgpu_power("active")
+            env.set_cpu_c(76.1)
+            ctl.step()
+            alert_lines = [ln for ln in logs if "ALERT: EC_GATE_QUIET_GPU_FAN_ZERO" in ln]
+            self.assertEqual(len(alert_lines), 1)
+
+            # Fluctuate CPU temp 0.1-0.3 C every 2 s within renew_s (45 s) -> still 1 alert log
+            for temp in (76.2, 76.4, 76.0, 76.5):
+                clk.advance(2.0)
+                env.set_cpu_c(temp)
+                ctl.step()
+            alert_lines = [ln for ln in logs if "ALERT: EC_GATE_QUIET_GPU_FAN_ZERO" in ln]
+            self.assertEqual(len(alert_lines), 1)
+
+            # After renew_s (45 s) elapsed, logs one reminder
+            clk.advance(45.0)
+            env.set_cpu_c(76.3)
+            ctl.step()
+            alert_lines = [ln for ln in logs if "ALERT: EC_GATE_QUIET_GPU_FAN_ZERO" in ln]
+            self.assertEqual(len(alert_lines), 2)
+
+    def test_hysteresis_survives_transient_apply_failure_and_daemon_restart_while_full(self) -> None:
+        """P1-4: transient apply('full') failure at 73 C -> 71 C retries full; restart while hwmon=full at 66 C holds full."""
+        with tempfile.TemporaryDirectory() as td:
+            root = Path(td)
+            env = FakeSensorsEnv(root)
+            clk = FakeClock(9000.0)
+            busy_state = {"busy": False, "detail": "api running=0 leases=0 jobs=[]"}
+            attempts: list[tuple[str, bool]] = []
+            fail_next = {"full": True}
+
+            def flaky_apply(mode: str) -> tuple[bool, str]:
+                if mode == "full" and fail_next["full"]:
+                    fail_next["full"] = False
+                    attempts.append((mode, False))
+                    return False, "transient sudo error"
+                attempts.append((mode, True))
+                env.set_mode_hwmon(mode)
+                return True, "ok"
+
+            ctl = fans_mod.FanController(
+                sysfs_root=env.sys,
+                proc_root=env.proc,
+                busy_fn=lambda: (busy_state["busy"], busy_state["detail"]),
+                apply_fn=flaky_apply,
+                log_fn=lambda _m, _s=None: None,
+                status_path=root / "status.json",
+                clock=clk,
+                wall_clock=clk,
+            )
+            env.set_cpu_c(50.0)
+            ctl.step()
+            self.assertEqual(ctl.want, "stock")
+
+            # Spike to 73 C; first apply('full') fails transiently
+            clk.advance(2.0)
+            env.set_cpu_c(73.0)
+            s_fail = ctl.step()
+            self.assertEqual(s_fail["target"], "full")
+            self.assertFalse(s_fail["apply_ok"])
+            self.assertEqual(ctl.want, "stock")
+
+            # Next poll at 71 C (hysteresis band): must retry full rather than drop back to stock
+            clk.advance(2.0)
+            env.set_cpu_c(71.0)
+            s_retry = ctl.step()
+            self.assertEqual(s_retry["want"], "full")
+            self.assertTrue(s_retry["apply_ok"])
+            self.assertIn("hysteresis_temp_hold", s_retry["reasons"])
+
+            # Simulate daemon restart (fresh controller, want=None) while hwmon is already full and cpu_c=66 C
+            env.set_cpu_c(66.0)
+            ctl2, applied2, _logs2 = self._make_controller(env, clk, busy_state, status_path=root / "status2.json")
+            s_restart = ctl2.step()
+            self.assertEqual(s_restart["want"], "full")
+            self.assertIn("hysteresis_temp_hold", s_restart["reasons"])
+            self.assertEqual(applied2, ["full"])
+
+    def test_transient_load_spike_no_false_ec_alert_and_zombie_runner_ignored_and_env_float_finite(self) -> None:
+        """P2-2, P2-3, Nit-1: brief <10 s load spike no EC alert; zombie Runner.Worker ignored; non-finite env float rejected."""
+        with tempfile.TemporaryDirectory() as td:
+            root = Path(td)
+            env = FakeSensorsEnv(root)
+            clk = FakeClock(9500.0)
+            busy_state = {"busy": False, "detail": "api running=0 leases=0 jobs=[]"}
+            ctl, _applied, _logs = self._make_controller(env, clk, busy_state, status_path=root / "status.json")
+
+            # Zombie Runner.Worker (state Z) must be ignored
+            env.add_proc(7777, "Runner.Worker", [], stat_state="Z")
+            # Brief loadavg >= 4.0 spike (< 10 s) while quiet + fan2=0 + dgpu=suspended + cool
+            env.set_profile("quiet")
+            env.set_fans_rpm(2000, 0)
+            env.set_dgpu_power("suspended")
+            env.set_cpu_c(48.0)
+            env.set_load1(5.5)
+            s0 = ctl.step()
+            self.assertEqual(s0["sensors"]["runner_worker_pids"], [])
+            self.assertEqual(s0["want"], "stock")
+            self.assertEqual(s0["alerts"], [])
+
+            # Non-finite _env_float values fall back to default
+            old_val = os.environ.get("FANS_CPU_ENGAGE_C")
+            try:
+                for bad in ("nan", "inf", "-inf", "not-a-number"):
+                    os.environ["FANS_CPU_ENGAGE_C"] = bad
+                    self.assertEqual(fans_mod._env_float("FANS_CPU_ENGAGE_C", 72.0), 72.0)
+            finally:
+                if old_val is None:
+                    os.environ.pop("FANS_CPU_ENGAGE_C", None)
+                else:
+                    os.environ["FANS_CPU_ENGAGE_C"] = old_val
+
 
 class TestRogThermalCapTemplateAndContracts(unittest.TestCase):
     def _run_cap(self, env_obj: FakeSensorsEnv, cfg_path: Path, *extra_args: str) -> subprocess.CompletedProcess[str]:
@@ -545,6 +670,35 @@ class TestRogThermalCapTemplateAndContracts(unittest.TestCase):
             sym_cfg.symlink_to(ROG_CAP_TPL)
             rs = self._run_cap(env, sym_cfg)
             self.assertEqual(rs.returncode, 2)
+
+            # Dangling symlink config also rejected fail-closed (exit 2) (P1-3)
+            dangling_cfg = root / "dangling.cfg"
+            dangling_cfg.symlink_to(root / "nonexistent-target.cfg")
+            rd = self._run_cap(env, dangling_cfg)
+            self.assertEqual(rd.returncode, 2)
+
+            # Non-writable sysfs path without --dry-run fails closed (exit 2) (P1-2)
+            prof_path = env.sys / "firmware/acpi/platform_profile"
+            prof_path.chmod(0o444)
+            try:
+                rnw = self._run_cap(env, ROG_CAP_TPL)
+                self.assertEqual(rnw.returncode, 2)
+                self.assertIn("sudo", rnw.stderr)
+            finally:
+                prof_path.chmod(0o644)
+
+    def test_rog_thermal_cap_writes_platform_profile_before_ppt_caps(self) -> None:
+        """P1-2: platform_profile must be written before boost and PPT SPL/SPPT so EC does not clobber caps."""
+        with tempfile.TemporaryDirectory() as td:
+            env = FakeSensorsEnv(Path(td))
+            res = self._run_cap(env, ROG_CAP_TPL, "--dry-run")
+            self.assertEqual(res.returncode, 0, res.stdout + res.stderr)
+            lines = [ln for ln in res.stdout.splitlines() if ln.startswith("[dry-run] write ")]
+            self.assertGreaterEqual(len(lines), 4, lines)
+            self.assertIn("platform_profile", lines[0])
+            self.assertIn("cpufreq/boost", lines[1])
+            self.assertIn("ppt_pl1_spl", lines[2])
+            self.assertIn("ppt_pl2_sppt", lines[3])
 
     def test_brand_neutral_lock_and_owner_dry_run_snippet_preserved(self) -> None:
         brand = json.loads(BRAND_JSON.read_text(encoding="utf-8"))
