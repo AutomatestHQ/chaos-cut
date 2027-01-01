@@ -312,6 +312,11 @@ chaos-cut/
 │   ├── test_tdv_teaching_video_pipeline_fixes.py
 │   ├── test_dashboard_media_qa_gate_exporter.py
 │   ├── test_design_md_remotion_and_overlay_compiler.py
+│   ├── test_studio_mcp_render_checkpoint_and_breaker_gate.py
+│   ├── test_skill_evaluator_cut_gate.py
+│   ├── test_cut_domain_packs_and_contracts.py
+│   ├── test_uiux101_rapid_dictionary_and_bento_scene.py
+│   ├── test_sub30s_twenty_terms_micro_explainer.py
 │   └── test_oss_demo_smoke.py
 ```
 
