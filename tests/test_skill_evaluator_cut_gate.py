@@ -33,6 +33,13 @@ class SkillEvaluatorCutGateTest(unittest.TestCase):
             self.assertEqual(r["nested_collisions"], ["skills/SKILL.md"], tricky)
         with self.assertRaises(ValueError):
             gate.detect_nested_and_zip_overflow("SKILL.md")  # type: ignore[arg-type]
+        for zip_slip in (
+            ["../SKILL.md", "skills/a/SKILL.md"],
+            ["skills/../../SKILL.md", "skills/a/SKILL.md"],
+            ["skills/a\x00/SKILL.md"],
+        ):
+            with self.assertRaises(ValueError):
+                gate.detect_nested_and_zip_overflow(zip_slip)
 
     def test_partition_74_skills_into_copilot_bundles(self) -> None:
         skills = [f"skill-{i:02d}" for i in range(74)]
@@ -101,16 +108,35 @@ class SkillEvaluatorCutGateTest(unittest.TestCase):
                 lang="arz-EG",
             )
             self.assertEqual(errs, ["LEGACY_BLUE_FORBIDDEN"], bad_blue)
-        self.assertEqual(
+        for bad_bdi_cap, lang_tag in (
+            ('شوف <bdi dir="ltr">Selenium و Docker', "arz"),
+            ('شوف <bdi dir="ltr"><bdi dir="rtl">Selenium</bdi></bdi>', "arz"),
+            ('شوف <bdi dir="ltr"><bdi>Selenium</bdi></bdi>', "arz"),
+            ('شوف <bdi dir="ltr"><span dir="rtl">Selenium</span></bdi>', "arz"),
+            ('شوف <bdi dir="rtl" dir="ltr">Selenium</bdi>', "arz"),
+            ('شوف Selenium هنا', "arz_EG"),
+            ('شوف Selenium هنا', "arz-EG"),
+            ('شوف </bdi><bdi dir="ltr">Selenium</bdi>', "arz"),
+        ):
+            self.assertEqual(
+                gate.validate_studio_rules(
+                    caption_text=bad_bdi_cap,
+                    lufs=gate.LUFS_TARGET,
+                    dbtp=gate.TP_MAX,
+                    palette_hex=["#0F172A"],
+                    lang=lang_tag,
+                ),
+                ["MISSING_BDI_LTR_ISOLATION"],
+                (bad_bdi_cap, lang_tag),
+            )
+        with self.assertRaises(ValueError):
             gate.validate_studio_rules(
-                caption_text="شوف Selenium هنا",
+                caption_text=None,  # type: ignore[arg-type]
                 lufs=gate.LUFS_TARGET,
                 dbtp=gate.TP_MAX,
                 palette_hex=["#0F172A"],
-                lang="arz-EG",
-            ),
-            ["MISSING_BDI_LTR_ISOLATION"],
-        )
+                lang="arz",
+            )
         with self.assertRaises(ValueError):
             gate.validate_studio_rules(
                 caption_text="شوف",

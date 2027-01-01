@@ -23,6 +23,8 @@ class TestStudioMcpRenderGate(unittest.TestCase):
             ledger.can_dispatch("unknown_stage", "k-1")
         with self.assertRaises(ValueError):
             ledger.mark_complete("remotion_render", "   ")
+        with self.assertRaises(ValueError):
+            gate.RenderInterruptLedger(completed_stages={"invalid_stage": "k-1"})
 
     def test_ledger_json_only_checkpoint_roundtrip_and_revival_guard(self) -> None:
         ledger = gate.RenderInterruptLedger()
@@ -80,13 +82,31 @@ class TestStudioMcpRenderGate(unittest.TestCase):
         self.assertEqual(gate.validate_fetch_guard(10**400, 100, 1), ["FETCH_DEADLINE_EXCEEDED"])
 
     def test_calver_to_semver_downgrade_and_newline_injection_blocked(self) -> None:
-        for cand in ("2.10.0", "2.10.0-rc.1", "2.10.0+build.1", "v2.10.0"):
-            bad = gate.verify_server_json_pin("io.automatest/fs-server", "2026.1.14", cand)
-            self.assertFalse(bad["ok"], cand)
-            self.assertEqual(bad["reason"], "CALVER_TO_SEMVER_DOWNGRADE_TRAP", cand)
-        good = gate.verify_server_json_pin("io.automatest/fs-server", "2.9.0", "2.10.0")
-        self.assertTrue(good["ok"])
-        for bad_name in ("io.automatest/fs-server\n", "io.automatest/..", "io.automatest/.", "-bad-.--/srv", "io.automatest/a..b"):
+        for prev_v, cand in (
+            ("2026.1.14", "2.10.0"),
+            ("2026.01.14", "2.10.0"),
+            ("2026.1.14", "2.10.0-rc.1"),
+            ("2026.1.14", "2.10.0+build.1"),
+            ("2026.1.14", "v2.10.0"),
+        ):
+            bad = gate.verify_server_json_pin("io.automatest/fs-server", prev_v, cand)
+            self.assertFalse(bad["ok"], (prev_v, cand))
+            self.assertEqual(bad["reason"], "CALVER_TO_SEMVER_DOWNGRADE_TRAP", (prev_v, cand))
+        for prev_v, cand in (
+            ("2.9.0", "2.10.0"),
+            ("2026.01.14", "2026.02.01"),
+            ("99.0.0", "100.0.0"),
+        ):
+            good = gate.verify_server_json_pin("io.automatest/fs-server", prev_v, cand)
+            self.assertTrue(good["ok"], (prev_v, cand))
+        for bad_name in (
+            "io.automatest/fs-server\n",
+            "io.automatest/fs-server.",
+            "io.automatest/..",
+            "io.automatest/.",
+            "-bad-.--/srv",
+            "io.automatest/a..b",
+        ):
             bad_dns = gate.verify_server_json_pin(bad_name, "2.9.0", "2.10.0")
             self.assertFalse(bad_dns["ok"], bad_name)
             self.assertEqual(bad_dns["reason"], "INVALID_REVERSE_DNS_NAME", bad_name)

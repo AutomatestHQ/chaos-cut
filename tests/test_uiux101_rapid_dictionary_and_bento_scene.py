@@ -43,6 +43,13 @@ class TestChaosCutUiUx101Scene(unittest.TestCase):
             ("RED_TIMER_BADGE",),
             ("floating-red-timer",),
             ("digital-countdown-5470",),
+            ("stop-watch",),
+            ("stop_watch",),
+            ("count-down",),
+            ("redTimer",),
+            ("red.timer",),
+            ("red__timer",),
+            ("7.seg",),
             "red_7seg_stopwatch",
         ):
             with self.assertRaises(ValueError):

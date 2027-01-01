@@ -28,10 +28,10 @@ MAX_FETCH_DEADLINE_S = 60.0
 MAX_COMPRESSED_FETCH_BYTES = 65_536
 MAX_CONCURRENT_FETCHES = 4
 _PRERELEASE_BUILD = r"(?:-[0-9A-Za-z-]+(?:\.[0-9A-Za-z-]+)*)?(?:\+[0-9A-Za-z-]+(?:\.[0-9A-Za-z-]+)*)?"
-CALVER_RE = re.compile(rf"\Av?20\d{{2}}\.(?:0|[1-9]\d*)\.(?:0|[1-9]\d*){_PRERELEASE_BUILD}\Z", re.ASCII)
-SEMVER_RE = re.compile(rf"\Av?(?:0|[1-9]\d?)\.(?:0|[1-9]\d*)\.(?:0|[1-9]\d*){_PRERELEASE_BUILD}\Z", re.ASCII)
+CALVER_RE = re.compile(rf"\Av?20\d{{2}}\.\d{{1,2}}\.\d{{1,2}}{_PRERELEASE_BUILD}\Z", re.ASCII)
+SEMVER_RE = re.compile(rf"\Av?(?:0|[1-9]\d{{0,2}})\.(?:0|[1-9]\d*)\.(?:0|[1-9]\d*){_PRERELEASE_BUILD}\Z", re.ASCII)
 REVERSE_DNS_RE = re.compile(
-    r"\A[a-z0-9](?:[a-z0-9-]*[a-z0-9])?(?:\.[a-z0-9](?:[a-z0-9-]*[a-z0-9])?)+/[a-z0-9][a-z0-9._-]*\Z",
+    r"\A[a-z0-9](?:[a-z0-9-]*[a-z0-9])?(?:\.[a-z0-9](?:[a-z0-9-]*[a-z0-9])?)+/[a-z0-9](?:[a-z0-9._-]*[a-z0-9])?\Z",
     re.ASCII,
 )
 
@@ -72,6 +72,14 @@ def _unique_object_pairs_hook(pairs: list[tuple[str, object]]) -> dict[str, obje
 @dataclass
 class RenderInterruptLedger:
     completed_stages: dict[str, str] = field(default_factory=dict)
+
+    def __post_init__(self) -> None:
+        if not isinstance(self.completed_stages, dict):
+            raise ValueError("completed_stages must be a dict")
+        for stage, key in self.completed_stages.items():
+            if not isinstance(stage, str) or not isinstance(key, str):
+                raise ValueError("completed_stages keys and values must be strings")
+            _validate_stage_and_key(stage, key)
 
     def can_dispatch(self, stage: str, idempotency_key: str) -> bool:
         _validate_stage_and_key(stage, idempotency_key)
@@ -180,7 +188,7 @@ def verify_server_json_pin(server_name: str, previous_version: str, candidate_ve
     if not isinstance(server_name, str) or not REVERSE_DNS_RE.fullmatch(server_name):
         return {"ok": False, "reason": "INVALID_REVERSE_DNS_NAME"}
     artifact = server_name.split("/", 1)[1]
-    if ".." in artifact or artifact in (".", ".."):
+    if ".." in artifact:
         return {"ok": False, "reason": "INVALID_REVERSE_DNS_NAME"}
     if (
         not isinstance(previous_version, str)

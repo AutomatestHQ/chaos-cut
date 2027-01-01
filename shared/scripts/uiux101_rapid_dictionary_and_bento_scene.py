@@ -9,8 +9,8 @@ from typing import Any, Sequence
 SAFE_9_16_BOX = (72, 339, 1008, 1581)
 CENTER_9_16 = (540.0, 960.0)
 FORBIDDEN_CHROME_TOKENS = frozenset({"red_7seg_stopwatch", "digital_countdown_5470", "floating_red_timer"})
-_FORBIDDEN_CHROME_SUBSTRINGS = ("stopwatch", "7seg", "7_seg", "red_timer", "countdown", "5470")
-_CHROME_SEP_RE = re.compile(r"[\s\-]+")
+_FORBIDDEN_CHROME_COMPACT = ("stopwatch", "7seg", "sevenseg", "redtimer", "countdown", "5470")
+_NON_ALNUM_RE = re.compile(r"[^a-z0-9]+")
 
 DEFAULT_10_TERMS: tuple[str, ...] = (
     "Open Graph",
@@ -59,8 +59,8 @@ def compile_rapid_dictionary_scene(
     for tok in chrome_widgets:
         if not isinstance(tok, str):
             raise ValueError(f"chrome_widgets entries must be strings, got {type(tok).__name__}")
-        normalized = _CHROME_SEP_RE.sub("_", tok.strip().lower())
-        if normalized in FORBIDDEN_CHROME_TOKENS or any(sub in normalized for sub in _FORBIDDEN_CHROME_SUBSTRINGS):
+        compact = _NON_ALNUM_RE.sub("", tok.strip().lower())
+        if tok.strip().lower() in FORBIDDEN_CHROME_TOKENS or any(sub in compact for sub in _FORBIDDEN_CHROME_COMPACT):
             raise ValueError(f"Banned distracting red stopwatch chrome: {tok}")
     timestamps = [i * 4800 for i in range(10)] if word_timestamps_ms is None else list(word_timestamps_ms)
     if (

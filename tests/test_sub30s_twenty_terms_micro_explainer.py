@@ -81,6 +81,13 @@ class TestSub30sTwentyTermsMicroExplainer(unittest.TestCase):
             mod.build_flip_demo_card("DT20", scale=10**400)
         with self.assertRaises(ValueError):
             mod.build_flip_demo_card("DT20; background:url(x)")
+        with self.assertRaises(ValueError):
+            mod.compile_micro_explainer_scene(duration_frames=0)
+        with self.assertRaises(ValueError):
+            mod.compile_micro_explainer_scene(duration_frames=-50)
+        card_round = mod.build_flip_demo_card("DT20", scale=1.0004, base_radius_px=24.0)
+        self.assertEqual(card_round.scale, 1.0)
+        self.assertEqual(card_round.compensated_radius_px, 24.0)
 
 
 if __name__ == "__main__":

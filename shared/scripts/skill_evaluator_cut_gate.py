@@ -45,10 +45,15 @@ def _is_finite_number(value: object) -> bool:
 def _normalize_rel_path(raw: str) -> str:
     if not isinstance(raw, str):
         raise ValueError(f"Expected string path, got {type(raw).__name__}")
-    norm = posixpath.normpath(raw.replace("\\", "/").strip())
+    if "\x00" in raw:
+        raise ValueError("Path contains NUL byte")
+    stripped = raw.replace("\\", "/").strip()
+    norm = posixpath.normpath(stripped)
     norm = norm.lstrip("/")
     while norm.startswith("./"):
         norm = norm[2:]
+    if norm == ".." or norm.startswith("../"):
+        raise ValueError(f"Archive path escapes root: {raw!r}")
     return "" if norm == "." else norm
 
 
@@ -69,34 +74,76 @@ def _is_legacy_blue_color(raw: object) -> bool:
 
 
 class _UnwrappedLatinParser(HTMLParser):
-    """Extract text nodes outside `<bdi dir="ltr">...</bdi>` without matching HTML tag attrs."""
+    """Enforce balanced `<bdi dir="ltr">` with innermost effective `dir == "ltr"` for Latin text."""
+
+    _VOID_TAGS = frozenset({"area", "base", "br", "col", "embed", "hr", "img", "input", "link", "meta", "param", "source", "track", "wbr"})
 
     def __init__(self) -> None:
         super().__init__(convert_charrefs=True)
-        self._bdi_stack: list[bool] = []
+        # Stack of (tag_name, explicit_dir_or_none)
+        self._stack: list[tuple[str, str | None]] = []
         self.unwrapped_chunks: list[str] = []
+        self.malformed_bdi: bool = False
+
+    def _effective_in_ltr_bdi(self) -> bool:
+        bdi_idx = -1
+        for idx, (tag, _d) in enumerate(self._stack):
+            if tag == "bdi":
+                bdi_idx = idx
+        if bdi_idx == -1:
+            return False
+        effective_dir: str | None = None
+        for tag, d in self._stack[bdi_idx:]:
+            if d is not None:
+                effective_dir = d
+            elif tag == "bdi":
+                effective_dir = "auto"
+        return effective_dir == "ltr"
+
+    @staticmethod
+    def _first_dir_attr(attrs: list[tuple[str, str | None]]) -> str | None:
+        for k, v in attrs:
+            if k.lower() == "dir":
+                return (v or "").strip().lower()
+        return None
 
     def handle_starttag(self, tag: str, attrs: list[tuple[str, str | None]]) -> None:
-        if tag.lower() == "bdi":
-            is_ltr = any(
-                k.lower() == "dir" and (v or "").strip().lower() == "ltr"
-                for k, v in attrs
-            )
-            self._bdi_stack.append(is_ltr)
+        t = tag.lower()
+        if t in self._VOID_TAGS:
+            return
+        first_dir = self._first_dir_attr(attrs)
+        if t == "bdi" or first_dir is not None:
+            self._stack.append((t, first_dir))
 
     def handle_endtag(self, tag: str) -> None:
-        if tag.lower() == "bdi" and self._bdi_stack:
-            self._bdi_stack.pop()
+        t = tag.lower()
+        if t == "bdi":
+            for idx in range(len(self._stack) - 1, -1, -1):
+                if self._stack[idx][0] == "bdi":
+                    del self._stack[idx:]
+                    return
+            self.malformed_bdi = True
+            return
+        for idx in range(len(self._stack) - 1, -1, -1):
+            if self._stack[idx][0] == t:
+                if any(el[0] == "bdi" for el in self._stack[idx + 1 :]):
+                    self.malformed_bdi = True
+                del self._stack[idx:]
+                return
 
     def handle_data(self, data: str) -> None:
-        if not any(self._bdi_stack):
+        if not self._effective_in_ltr_bdi():
             self.unwrapped_chunks.append(data)
 
 
 def _has_unwrapped_latin(caption_text: str) -> bool:
+    if not isinstance(caption_text, str):
+        raise ValueError("caption_text must be a string")
     parser = _UnwrappedLatinParser()
     parser.feed(caption_text)
     parser.close()
+    if parser.malformed_bdi or any(tag == "bdi" for tag, _ in parser._stack):
+        return True
     return any(_LATIN_WORD_RE.search(chunk) for chunk in parser.unwrapped_chunks)
 
 
@@ -170,8 +217,10 @@ def validate_studio_rules(
     """Validate arz/en <bdi dir=ltr>, house loudness LUFS/dBTP targets, and Caliber v2.1 palette."""
     if isinstance(palette_hex, (str, bytes)):
         raise ValueError("palette_hex must be a sequence of hex color strings, not a bare string")
+    if not isinstance(caption_text, str):
+        raise ValueError("caption_text must be a string")
     issues: list[str] = []
-    primary_lang = lang.strip().lower().split("-", 1)[0] if isinstance(lang, str) else ""
+    primary_lang = re.split(r"[-_]", lang.strip().lower(), maxsplit=1)[0] if isinstance(lang, str) else ""
     if primary_lang == "arz" and _has_unwrapped_latin(caption_text):
         issues.append("MISSING_BDI_LTR_ISOLATION")
     if not _is_finite_number(lufs) or abs(float(lufs) - LUFS_TARGET) > LUFS_TOLERANCE:

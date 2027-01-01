@@ -113,6 +113,7 @@ def build_flip_demo_card(code: str, scale: float = 1.6, base_radius_px: float = 
     if not _is_finite_number(base_radius_px) or float(base_radius_px) < 0.0:
         raise ValueError("base_radius_px must be a non-negative finite number")
     safe_scale = max(float(scale), 0.1)
+    rounded_scale = round(safe_scale, 3)
     radius = float(base_radius_px)
     return FlipDemoCard(
         view_transition_name=f"cdt-demo-{code.lower()}",
@@ -120,9 +121,9 @@ def build_flip_demo_card(code: str, scale: float = 1.6, base_radius_px: float = 
         y0=1020,
         x1=min(740, COMPANION_SAFE_MAX_X),
         y1=1460,
-        scale=round(safe_scale, 3),
+        scale=rounded_scale,
         border_radius_px=radius,
-        compensated_radius_px=round(radius / safe_scale, 3),
+        compensated_radius_px=round(radius / rounded_scale, 3),
     )
 
 
@@ -134,9 +135,9 @@ def compile_micro_explainer_scene(
 ) -> dict[str, Any]:
     if isinstance(active_index, bool) or not isinstance(active_index, int) or not (1 <= active_index <= 20):
         raise ValueError("active_index must be in 1..20")
-    if isinstance(duration_frames, bool) or not isinstance(duration_frames, int):
-        raise ValueError("duration_frames must be an integer")
-    clamped_frames = max(1, min(duration_frames, MAX_FRAMES))
+    if isinstance(duration_frames, bool) or not isinstance(duration_frames, int) or duration_frames <= 0:
+        raise ValueError("duration_frames must be a positive integer")
+    clamped_frames = min(duration_frames, MAX_FRAMES)
     code, title, raw_banner = DT_TERMS[active_index - 1]
     banner = bind_widow_tail(raw_banner, MAX_BANNER_CH)
     if len(banner.replace("\u00A0", " ")) > MAX_BANNER_CH:
