@@ -25,7 +25,8 @@ class TestSub30sTwentyTermsMicroExplainer(unittest.TestCase):
         self.assertEqual(scene["stage_center"], (540.0, 960.0))
         self.assertLessEqual(scene["stage_bounds"][3], 1581)
         self.assertLess(scene["flip_demo_card"]["x1"], mod.REELS_RIGHT_RAIL_MAX_X)
-        self.assertLessEqual(scene["flip_demo_card"]["x1"], mod.PIXEL_MOHAB_MAX_X)
+        self.assertLessEqual(scene["flip_demo_card"]["x1"], mod.COMPANION_SAFE_MAX_X)
+        self.assertEqual(scene["companion_safe_max_x"], mod.COMPANION_SAFE_MAX_X)
 
     def test_fade_the_rest_checklist_two_columns(self) -> None:
         scene = mod.compile_micro_explainer_scene(active_index=7)
@@ -74,6 +75,12 @@ class TestSub30sTwentyTermsMicroExplainer(unittest.TestCase):
             mod.compile_micro_explainer_scene(active_index=True)  # type: ignore[arg-type]
         with self.assertRaises(ValueError):
             mod.build_flip_demo_card("DT20", scale=math.nan)
+        with self.assertRaises(ValueError):
+            mod.build_flip_demo_card("DT20", scale=-5.0)
+        with self.assertRaises(ValueError):
+            mod.build_flip_demo_card("DT20", scale=10**400)
+        with self.assertRaises(ValueError):
+            mod.build_flip_demo_card("DT20; background:url(x)")
 
 
 if __name__ == "__main__":

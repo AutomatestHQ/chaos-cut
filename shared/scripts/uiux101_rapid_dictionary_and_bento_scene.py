@@ -3,12 +3,14 @@
 from __future__ import annotations
 
 import math
-from typing import Any
+import re
+from typing import Any, Sequence
 
 SAFE_9_16_BOX = (72, 339, 1008, 1581)
 CENTER_9_16 = (540.0, 960.0)
 FORBIDDEN_CHROME_TOKENS = frozenset({"red_7seg_stopwatch", "digital_countdown_5470", "floating_red_timer"})
-_FORBIDDEN_CHROME_SUBSTRINGS = ("stopwatch", "7seg", "red_timer")
+_FORBIDDEN_CHROME_SUBSTRINGS = ("stopwatch", "7seg", "7_seg", "red_timer", "countdown", "5470")
+_CHROME_SEP_RE = re.compile(r"[\s\-]+")
 
 DEFAULT_10_TERMS: tuple[str, ...] = (
     "Open Graph",
@@ -25,28 +27,40 @@ DEFAULT_10_TERMS: tuple[str, ...] = (
 
 
 def _is_finite_number(value: object) -> bool:
-    return isinstance(value, (int, float)) and not isinstance(value, bool) and math.isfinite(float(value))
+    if isinstance(value, bool) or not isinstance(value, (int, float)):
+        return False
+    try:
+        return math.isfinite(float(value))
+    except OverflowError:
+        return False
 
 
 def compile_rapid_dictionary_scene(
     *,
-    terms: tuple[str, ...] = DEFAULT_10_TERMS,
+    terms: Sequence[str] = DEFAULT_10_TERMS,
     active_index: int = 9,
     word_timestamps_ms: list[int] | None = None,
     aspect: str = "9:16",
-    chrome_widgets: tuple[str, ...] = (),
+    chrome_widgets: Sequence[str] = (),
     presenter_gaze_target_x: float = 540.0,
     play_button_diameter_px: float = 48.0,
 ) -> dict[str, Any]:
-    if len(terms) != 10:
-        raise ValueError("Rapid-dictionary grid requires exactly 10 terms (2x5 layout)")
+    if isinstance(terms, (str, bytes)):
+        raise ValueError("terms must be a sequence of 10 term strings, not a bare string")
+    term_list = list(terms)
+    if len(term_list) != 10 or any(not isinstance(t, str) or not t.strip() for t in term_list):
+        raise ValueError("Rapid-dictionary grid requires exactly 10 non-empty string terms (2x5 layout)")
     if isinstance(active_index, bool) or not isinstance(active_index, int) or not (0 <= active_index < 10):
         raise ValueError("active_index out of bounds 0..9")
     if not _is_finite_number(play_button_diameter_px) or float(play_button_diameter_px) <= 0.0:
         raise ValueError("play_button_diameter_px must be a positive finite number")
+    if isinstance(chrome_widgets, (str, bytes)):
+        raise ValueError("chrome_widgets must be a sequence of widget identifiers, not a bare string")
     for tok in chrome_widgets:
-        low = tok.strip().lower()
-        if low in FORBIDDEN_CHROME_TOKENS or any(sub in low for sub in _FORBIDDEN_CHROME_SUBSTRINGS):
+        if not isinstance(tok, str):
+            raise ValueError(f"chrome_widgets entries must be strings, got {type(tok).__name__}")
+        normalized = _CHROME_SEP_RE.sub("_", tok.strip().lower())
+        if normalized in FORBIDDEN_CHROME_TOKENS or any(sub in normalized for sub in _FORBIDDEN_CHROME_SUBSTRINGS):
             raise ValueError(f"Banned distracting red stopwatch chrome: {tok}")
     timestamps = [i * 4800 for i in range(10)] if word_timestamps_ms is None else list(word_timestamps_ms)
     if (
@@ -74,7 +88,7 @@ def compile_rapid_dictionary_scene(
         raise ValueError("Presenter gaze vector points outside safe focal stage")
 
     items = []
-    for idx, label in enumerate(terms):
+    for idx, label in enumerate(term_list):
         is_active = idx == active_index
         items.append({
             "number": idx + 1,

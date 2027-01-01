@@ -2,11 +2,13 @@
 """ChaosCut SkillEvaluator gate: nested loads, ZIP cap, bundle partitioning, audio/theme."""
 from __future__ import annotations
 
+from html.parser import HTMLParser
 import math
 from pathlib import Path
+import posixpath
 import re
 import sys
-from typing import Any
+from typing import Any, Sequence
 
 _SCRIPTS_DIR = str(Path(__file__).resolve().parent)
 if _SCRIPTS_DIR not in sys.path:
@@ -24,29 +26,89 @@ TP_MAX = float(house_standards.get("loudness.true_peak_max_dbtp"))
 TARGET_LUFS = LUFS_TARGET
 TARGET_DBTP = TP_MAX
 LUFS_TOLERANCE = 0.5
-LEGACY_BLUE = "#" + bytes((0x00, 0x55, 0x96)).hex().upper()
+_LEGACY_BLUE_HEX = bytes((0x00, 0x55, 0x96)).hex().upper()
+LEGACY_BLUE = "#" + _LEGACY_BLUE_HEX
 
-_BDI_LTR_SPAN_RE = re.compile(r'<bdi\s+dir="ltr"[^>]*>.*?</bdi>', re.IGNORECASE | re.DOTALL)
-_LATIN_WORD_RE = re.compile(r"[A-Za-z]{2,}")
+_LATIN_WORD_RE = re.compile(r"[A-Za-z]{2,}", re.ASCII)
+_HEX_RE = re.compile(r"\A#?([0-9A-Fa-f]{6}|[0-9A-Fa-f]{8})\Z", re.ASCII)
+
+
+def _is_finite_number(value: object) -> bool:
+    if isinstance(value, bool) or not isinstance(value, (int, float)):
+        return False
+    try:
+        return math.isfinite(float(value))
+    except OverflowError:
+        return False
 
 
 def _normalize_rel_path(raw: str) -> str:
-    norm = raw.replace("\\", "/").strip()
+    if not isinstance(raw, str):
+        raise ValueError(f"Expected string path, got {type(raw).__name__}")
+    norm = posixpath.normpath(raw.replace("\\", "/").strip())
+    norm = norm.lstrip("/")
     while norm.startswith("./"):
         norm = norm[2:]
-    return norm.lstrip("/")
+    return "" if norm == "." else norm
 
 
 def _is_skill_md(path: str) -> bool:
     return path == "SKILL.md" or path.endswith("/SKILL.md")
 
 
-def detect_nested_and_zip_overflow(paths: list[str], *, max_zip: int = GEMINI_MAX_ZIP_ENTRIES) -> dict[str, Any]:
+def _is_legacy_blue_color(raw: object) -> bool:
+    if not isinstance(raw, str):
+        return False
+    m = _HEX_RE.fullmatch(raw.strip())
+    if not m:
+        return False
+    digits = m.group(1).upper()
+    if len(digits) == 8 and digits[6:8] == "00":
+        return False
+    return digits[:6] == _LEGACY_BLUE_HEX
+
+
+class _UnwrappedLatinParser(HTMLParser):
+    """Extract text nodes outside `<bdi dir="ltr">...</bdi>` without matching HTML tag attrs."""
+
+    def __init__(self) -> None:
+        super().__init__(convert_charrefs=True)
+        self._bdi_stack: list[bool] = []
+        self.unwrapped_chunks: list[str] = []
+
+    def handle_starttag(self, tag: str, attrs: list[tuple[str, str | None]]) -> None:
+        if tag.lower() == "bdi":
+            is_ltr = any(
+                k.lower() == "dir" and (v or "").strip().lower() == "ltr"
+                for k, v in attrs
+            )
+            self._bdi_stack.append(is_ltr)
+
+    def handle_endtag(self, tag: str) -> None:
+        if tag.lower() == "bdi" and self._bdi_stack:
+            self._bdi_stack.pop()
+
+    def handle_data(self, data: str) -> None:
+        if not any(self._bdi_stack):
+            self.unwrapped_chunks.append(data)
+
+
+def _has_unwrapped_latin(caption_text: str) -> bool:
+    parser = _UnwrappedLatinParser()
+    parser.feed(caption_text)
+    parser.close()
+    return any(_LATIN_WORD_RE.search(chunk) for chunk in parser.unwrapped_chunks)
+
+
+def detect_nested_and_zip_overflow(paths: Sequence[str], *, max_zip: int = GEMINI_MAX_ZIP_ENTRIES) -> dict[str, Any]:
     """Flag root or directory SKILL.md nested double-loads and >88 ZIP entry overflow."""
+    if isinstance(paths, (str, bytes)):
+        raise ValueError("paths must be a sequence of path strings, not a bare string")
     if isinstance(max_zip, bool) or not isinstance(max_zip, int) or max_zip <= 0:
         raise ValueError("max_zip must be a positive integer")
-    normalized = [_normalize_rel_path(p) for p in paths]
-    skill_mds = sorted(p for p in normalized if _is_skill_md(p))
+    path_list = list(paths)
+    normalized = [_normalize_rel_path(p) for p in path_list]
+    skill_mds = sorted({p for p in normalized if _is_skill_md(p)})
     nested: list[str] = []
     for p in skill_mds:
         parent = p.rsplit("/", 1)[0] + "/" if "/" in p else ""
@@ -59,13 +121,15 @@ def detect_nested_and_zip_overflow(paths: list[str], *, max_zip: int = GEMINI_MA
     return {
         "skill_md_count": len(skill_mds),
         "nested_collisions": nested,
-        "zip_entries": len(paths),
-        "zip_overflow": len(paths) > max_zip,
+        "zip_entries": len(path_list),
+        "zip_overflow": len(path_list) > max_zip,
     }
 
 
-def partition_copilot_bundles(skills: list[str], max_per_bundle: int = COPILOT_MAX_SKILLS) -> list[list[str]]:
+def partition_copilot_bundles(skills: Sequence[str], max_per_bundle: int = COPILOT_MAX_SKILLS) -> list[list[str]]:
     """Partition >32-skill flat directories into <=32-skill domain bundles."""
+    if isinstance(skills, (str, bytes)):
+        raise ValueError("skills must be a sequence of skill names, not a bare string")
     if isinstance(max_per_bundle, bool) or not isinstance(max_per_bundle, int) or max_per_bundle <= 0:
         raise ValueError("max_per_bundle must be positive")
     ordered = sorted(skills)
@@ -75,7 +139,7 @@ def partition_copilot_bundles(skills: list[str], max_per_bundle: int = COPILOT_M
 def check_ref_size_limits(name: str, content: str) -> list[str]:
     """Flag >51.2 KB / 2,000-line OpenCode and >64 KB OpenClaw overflows."""
     size = len(content.encode("utf-8"))
-    lines = content.count("\n") + 1
+    lines = len(content.splitlines())
     issues: list[str] = []
     if size > OPENCODE_MAX_BYTES:
         issues.append(f"OPENCODE_BYTES_OVER:{name}:{size}")
@@ -100,24 +164,21 @@ def validate_studio_rules(
     caption_text: str,
     lufs: float,
     dbtp: float,
-    palette_hex: list[str],
+    palette_hex: Sequence[str],
     lang: str = "arz",
 ) -> list[str]:
     """Validate arz/en <bdi dir=ltr>, house loudness LUFS/dBTP targets, and Caliber v2.1 palette."""
+    if isinstance(palette_hex, (str, bytes)):
+        raise ValueError("palette_hex must be a sequence of hex color strings, not a bare string")
     issues: list[str] = []
-    if lang == "arz":
-        unwrapped = _BDI_LTR_SPAN_RE.sub(" ", caption_text)
-        if _LATIN_WORD_RE.search(unwrapped):
-            issues.append("MISSING_BDI_LTR_ISOLATION")
-    if isinstance(lufs, bool) or not isinstance(lufs, (int, float)) or not math.isfinite(float(lufs)):
+    primary_lang = lang.strip().lower().split("-", 1)[0] if isinstance(lang, str) else ""
+    if primary_lang == "arz" and _has_unwrapped_latin(caption_text):
+        issues.append("MISSING_BDI_LTR_ISOLATION")
+    if not _is_finite_number(lufs) or abs(float(lufs) - LUFS_TARGET) > LUFS_TOLERANCE:
         issues.append(f"LUFS_OUT_OF_RANGE:{lufs}")
-    elif abs(float(lufs) - LUFS_TARGET) > LUFS_TOLERANCE:
-        issues.append(f"LUFS_OUT_OF_RANGE:{lufs}")
-    if isinstance(dbtp, bool) or not isinstance(dbtp, (int, float)) or not math.isfinite(float(dbtp)):
+    if not _is_finite_number(dbtp) or float(dbtp) > TP_MAX:
         issues.append(f"DBTP_TOO_HOT:{dbtp}")
-    elif float(dbtp) > TP_MAX:
-        issues.append(f"DBTP_TOO_HOT:{dbtp}")
-    if any(isinstance(c, str) and c.strip().upper() == LEGACY_BLUE for c in palette_hex):
+    if any(_is_legacy_blue_color(c) for c in palette_hex):
         issues.append("LEGACY_BLUE_FORBIDDEN")
     return issues
 

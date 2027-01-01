@@ -38,14 +38,23 @@ class TestChaosCutUiUx101Scene(unittest.TestCase):
         self.assertEqual(scene["bento_showcase"]["bounds"]["center_x"], 1380.0)
 
     def test_bans_red_stopwatch_offstage_gaze_and_invalid_inputs(self) -> None:
+        for bad_chrome in (
+            ("red_7seg_stopwatch",),
+            ("RED_TIMER_BADGE",),
+            ("floating-red-timer",),
+            ("digital-countdown-5470",),
+            "red_7seg_stopwatch",
+        ):
+            with self.assertRaises(ValueError):
+                s.compile_rapid_dictionary_scene(chrome_widgets=bad_chrome)  # type: ignore[arg-type]
         with self.assertRaises(ValueError):
-            s.compile_rapid_dictionary_scene(chrome_widgets=("red_7seg_stopwatch",))
-        with self.assertRaises(ValueError):
-            s.compile_rapid_dictionary_scene(chrome_widgets=("RED_TIMER_BADGE",))
+            s.compile_rapid_dictionary_scene(terms="0123456789")  # type: ignore[arg-type]
         with self.assertRaises(ValueError):
             s.compile_rapid_dictionary_scene(presenter_gaze_target_x=20.0)
         with self.assertRaises(ValueError):
             s.compile_rapid_dictionary_scene(presenter_gaze_target_x=math.nan)
+        with self.assertRaises(ValueError):
+            s.compile_rapid_dictionary_scene(presenter_gaze_target_x=10**400)
         with self.assertRaises(ValueError):
             s.compile_rapid_dictionary_scene(word_timestamps_ms=[])
         with self.assertRaises(ValueError):

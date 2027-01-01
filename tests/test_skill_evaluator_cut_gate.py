@@ -24,6 +24,15 @@ class SkillEvaluatorCutGateTest(unittest.TestCase):
         self.assertEqual(res["skill_md_count"], 2)
         self.assertEqual(res["nested_collisions"], ["SKILL.md"])
         self.assertFalse(res["zip_overflow"])
+        for tricky in (
+            ["skills//SKILL.md", "skills/sub/SKILL.md"],
+            ["skills/./SKILL.md", "skills/sub/SKILL.md"],
+            ["skills/foo/../SKILL.md", "skills/sub/SKILL.md"],
+        ):
+            r = gate.detect_nested_and_zip_overflow(tricky)
+            self.assertEqual(r["nested_collisions"], ["skills/SKILL.md"], tricky)
+        with self.assertRaises(ValueError):
+            gate.detect_nested_and_zip_overflow("SKILL.md")  # type: ignore[arg-type]
 
     def test_partition_74_skills_into_copilot_bundles(self) -> None:
         skills = [f"skill-{i:02d}" for i in range(74)]
@@ -32,8 +41,11 @@ class SkillEvaluatorCutGateTest(unittest.TestCase):
         self.assertEqual(gate.partition_copilot_domain_packs(skills), bundles)
         with self.assertRaises(ValueError):
             gate.partition_copilot_bundles(skills, max_per_bundle=0)
+        with self.assertRaises(ValueError):
+            gate.partition_copilot_bundles("skill-01")  # type: ignore[arg-type]
 
     def test_ref_size_limits(self) -> None:
+        self.assertEqual(gate.check_ref_size_limits("ok-2000", "x\n" * 2000), [])
         big = ("line\n" * 2005) + ("x" * 66000)
         issues = gate.check_ref_size_limits("huge-ref", big)
         self.assertEqual(len(issues), 3)
@@ -69,16 +81,58 @@ class SkillEvaluatorCutGateTest(unittest.TestCase):
             lang="arz",
         )
         self.assertEqual(len(nan_audio), 2)
-
-    def test_studio_rules_pass(self) -> None:
-        ok = gate.validate_studio_rules(
-            caption_text='شوف <bdi dir="ltr">Selenium</bdi> هنا',
-            lufs=gate.LUFS_TARGET,
+        huge_audio = gate.validate_studio_rules(
+            caption_text='شوف <bdi dir="ltr">Selenium</bdi>',
+            lufs=10**400,
             dbtp=gate.TP_MAX,
-            palette_hex=["#0F172A", "#3C8527", "#4ADE32"],
+            palette_hex=["#0F172A"],
             lang="arz",
         )
-        self.assertEqual(ok, [])
+        self.assertEqual(len(huge_audio), 1)
+        for bad_blue in (
+            ["#" + bytes((0x00, 0x55, 0x96)).hex().upper() + "FF"],
+            [bytes((0x00, 0x55, 0x96)).hex()],
+        ):
+            errs = gate.validate_studio_rules(
+                caption_text='شوف <bdi dir="ltr">Selenium</bdi>',
+                lufs=gate.LUFS_TARGET,
+                dbtp=gate.TP_MAX,
+                palette_hex=bad_blue,
+                lang="arz-EG",
+            )
+            self.assertEqual(errs, ["LEGACY_BLUE_FORBIDDEN"], bad_blue)
+        self.assertEqual(
+            gate.validate_studio_rules(
+                caption_text="شوف Selenium هنا",
+                lufs=gate.LUFS_TARGET,
+                dbtp=gate.TP_MAX,
+                palette_hex=["#0F172A"],
+                lang="arz-EG",
+            ),
+            ["MISSING_BDI_LTR_ISOLATION"],
+        )
+        with self.assertRaises(ValueError):
+            gate.validate_studio_rules(
+                caption_text="شوف",
+                lufs=gate.LUFS_TARGET,
+                dbtp=gate.TP_MAX,
+                palette_hex="#0F172A",  # type: ignore[arg-type]
+                lang="arz",
+            )
+
+    def test_studio_rules_pass(self) -> None:
+        for ok_cap in (
+            'شوف <bdi dir="ltr">Selenium</bdi> هنا',
+            '<span class="hl">شوف <bdi class="t" dir=\'ltr\'>Selenium</bdi></span>',
+        ):
+            ok = gate.validate_studio_rules(
+                caption_text=ok_cap,
+                lufs=gate.LUFS_TARGET,
+                dbtp=gate.TP_MAX,
+                palette_hex=["#0F172A", "#3C8527", "#4ADE32"],
+                lang="ARZ",
+            )
+            self.assertEqual(ok, [], ok_cap)
 
 
 if __name__ == "__main__":

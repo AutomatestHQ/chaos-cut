@@ -33,12 +33,17 @@ class TestStudioMcpRenderGate(unittest.TestCase):
         self.assertFalse(restored.can_dispatch("ingest", "run-1"))
         for bad_payload in (
             json.dumps({"__class__": "os.system", "completed_stages": {}}),
-            json.dumps({"completed_stages": {"__type__": "x"}}),
-            json.dumps({"completed_stages": {"bad_stage": "k-1"}}),
+            json.dumps({"schema": "chaoscut.render_interrupt_ledger.v1", "completed_stages": {"__type__": "x"}}),
+            json.dumps({"schema": "chaoscut.render_interrupt_ledger.v1", "completed_stages": {"bad_stage": "k-1"}}),
+            json.dumps({"schema": "wrong.v99", "completed_stages": {}}),
+            json.dumps({"schema": "chaoscut.render_interrupt_ledger.v1", "extra": {"__class__": "x"}, "completed_stages": {}}),
+            '{"schema":"chaoscut.render_interrupt_ledger.v1","completed_stages":{"ingest":"k1","ingest":"k2"}}',
             json.dumps(["not", "a", "dict"]),
         ):
             with self.assertRaises(ValueError):
                 gate.RenderInterruptLedger.from_json(bad_payload)
+        with self.assertRaises(ValueError):
+            gate.RenderInterruptLedger.from_json(123)  # type: ignore[arg-type]
 
     def test_circuit_breaker_transitions(self) -> None:
         cb = gate.PerToolCircuitBreaker(failure_threshold=2)
@@ -72,19 +77,23 @@ class TestStudioMcpRenderGate(unittest.TestCase):
             nan_errs,
             ["FETCH_DEADLINE_EXCEEDED", "FETCH_COMPRESSED_CAP_EXCEEDED", "FETCH_CONCURRENCY_EXCEEDED"],
         )
+        self.assertEqual(gate.validate_fetch_guard(10**400, 100, 1), ["FETCH_DEADLINE_EXCEEDED"])
 
     def test_calver_to_semver_downgrade_and_newline_injection_blocked(self) -> None:
-        bad = gate.verify_server_json_pin("io.automatest/fs-server", "2026.1.14", "2.10.0")
-        self.assertFalse(bad["ok"])
-        self.assertEqual(bad["reason"], "CALVER_TO_SEMVER_DOWNGRADE_TRAP")
+        for cand in ("2.10.0", "2.10.0-rc.1", "2.10.0+build.1", "v2.10.0"):
+            bad = gate.verify_server_json_pin("io.automatest/fs-server", "2026.1.14", cand)
+            self.assertFalse(bad["ok"], cand)
+            self.assertEqual(bad["reason"], "CALVER_TO_SEMVER_DOWNGRADE_TRAP", cand)
         good = gate.verify_server_json_pin("io.automatest/fs-server", "2.9.0", "2.10.0")
         self.assertTrue(good["ok"])
-        bad_dns = gate.verify_server_json_pin("io.automatest/fs-server\n", "2.9.0", "2.10.0")
-        self.assertFalse(bad_dns["ok"])
-        self.assertEqual(bad_dns["reason"], "INVALID_REVERSE_DNS_NAME")
-        bad_ver = gate.verify_server_json_pin("io.automatest/fs-server", "2.9.0", "  ")
-        self.assertFalse(bad_ver["ok"])
-        self.assertEqual(bad_ver["reason"], "INVALID_VERSION_PIN")
+        for bad_name in ("io.automatest/fs-server\n", "io.automatest/..", "io.automatest/.", "-bad-.--/srv", "io.automatest/a..b"):
+            bad_dns = gate.verify_server_json_pin(bad_name, "2.9.0", "2.10.0")
+            self.assertFalse(bad_dns["ok"], bad_name)
+            self.assertEqual(bad_dns["reason"], "INVALID_REVERSE_DNS_NAME", bad_name)
+        for bad_v in ("  ", "latest", "^2.10.0", "2.\u0661\u0660.\u0660"):
+            bad_ver = gate.verify_server_json_pin("io.automatest/fs-server", "2.9.0", bad_v)
+            self.assertFalse(bad_ver["ok"], bad_v)
+            self.assertEqual(bad_ver["reason"], "INVALID_VERSION_PIN", bad_v)
 
     def test_shorts_stage_loudness_contract_and_stage_order(self) -> None:
         self.assertTrue(gate.validate_shorts_contract((540, 960), gate.LUFS_TARGET, gate.TP_MAX))

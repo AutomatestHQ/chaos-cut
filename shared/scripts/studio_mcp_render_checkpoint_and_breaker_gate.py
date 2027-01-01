@@ -27,23 +27,30 @@ RENDER_STAGES = (
 MAX_FETCH_DEADLINE_S = 60.0
 MAX_COMPRESSED_FETCH_BYTES = 65_536
 MAX_CONCURRENT_FETCHES = 4
-CALVER_RE = re.compile(r"\A20\d{2}\.")
-SEMVER_RE = re.compile(r"\A([0-9]|[1-9][0-9])\.\d+\.\d+\Z")
-REVERSE_DNS_RE = re.compile(r"\A[a-z0-9-]+(\.[a-z0-9-]+)+/[a-z0-9._-]+\Z")
+_PRERELEASE_BUILD = r"(?:-[0-9A-Za-z-]+(?:\.[0-9A-Za-z-]+)*)?(?:\+[0-9A-Za-z-]+(?:\.[0-9A-Za-z-]+)*)?"
+CALVER_RE = re.compile(rf"\Av?20\d{{2}}\.(?:0|[1-9]\d*)\.(?:0|[1-9]\d*){_PRERELEASE_BUILD}\Z", re.ASCII)
+SEMVER_RE = re.compile(rf"\Av?(?:0|[1-9]\d?)\.(?:0|[1-9]\d*)\.(?:0|[1-9]\d*){_PRERELEASE_BUILD}\Z", re.ASCII)
+REVERSE_DNS_RE = re.compile(
+    r"\A[a-z0-9](?:[a-z0-9-]*[a-z0-9])?(?:\.[a-z0-9](?:[a-z0-9-]*[a-z0-9])?)+/[a-z0-9][a-z0-9._-]*\Z",
+    re.ASCII,
+)
 
 LUFS_TARGET = float(house_standards.get("loudness.integrated_lufs"))
 TP_MAX = float(house_standards.get("loudness.true_peak_max_dbtp"))
 LUFS_TOLERANCE = 0.5
+_LEDGER_SCHEMA = "chaoscut.render_interrupt_ledger.v1"
 _VALID_BREAKER_STATES = frozenset({"CLOSED", "OPEN", "HALF_OPEN"})
 _FORBIDDEN_REVIVAL_KEYS = frozenset({"__class__", "__type__", "__reduce__", "__module__", "lc"})
+_ALLOWED_LEDGER_TOP_KEYS = frozenset({"schema", "completed_stages"})
 
 
 def _is_finite_number(value: object) -> bool:
-    return (
-        isinstance(value, (int, float))
-        and not isinstance(value, bool)
-        and math.isfinite(float(value))
-    )
+    if isinstance(value, bool) or not isinstance(value, (int, float)):
+        return False
+    try:
+        return math.isfinite(float(value))
+    except OverflowError:
+        return False
 
 
 def _validate_stage_and_key(stage: str, idempotency_key: str) -> None:
@@ -51,6 +58,15 @@ def _validate_stage_and_key(stage: str, idempotency_key: str) -> None:
         raise ValueError(f"Unknown render stage: {stage}")
     if not isinstance(idempotency_key, str) or not idempotency_key.strip():
         raise ValueError("idempotency_key must be a non-empty string")
+
+
+def _unique_object_pairs_hook(pairs: list[tuple[str, object]]) -> dict[str, object]:
+    out: dict[str, object] = {}
+    for key, val in pairs:
+        if key in out:
+            raise ValueError(f"Duplicate JSON key in checkpoint payload: {key}")
+        out[key] = val
+    return out
 
 
 @dataclass
@@ -71,18 +87,25 @@ class RenderInterruptLedger:
     def to_json(self) -> str:
         """Serialize ledger strictly as plain JSON (no pickle/msgpack/class revival)."""
         return json.dumps(
-            {"schema": "chaoscut.render_interrupt_ledger.v1", "completed_stages": dict(self.completed_stages)},
+            {"schema": _LEDGER_SCHEMA, "completed_stages": dict(self.completed_stages)},
             sort_keys=True,
         )
 
     @classmethod
     def from_json(cls, payload: str) -> RenderInterruptLedger:
-        """Deserialize plain JSON checkpoint ledger, failing closed on revival keys or invalid stages."""
-        raw = json.loads(payload)
+        """Deserialize plain JSON checkpoint ledger, failing closed on revival/duplicate/extra keys."""
+        if not isinstance(payload, str):
+            raise ValueError("Checkpoint payload must be a JSON string")
+        raw = json.loads(payload, object_pairs_hook=_unique_object_pairs_hook)
         if not isinstance(raw, dict):
             raise ValueError("Checkpoint payload must be a JSON object")
         if _FORBIDDEN_REVIVAL_KEYS.intersection(raw):
             raise ValueError("Checkpoint payload contains forbidden revival keys")
+        extra_keys = set(raw) - _ALLOWED_LEDGER_TOP_KEYS
+        if extra_keys:
+            raise ValueError(f"Checkpoint payload contains unsupported keys: {sorted(extra_keys)}")
+        if raw.get("schema") != _LEDGER_SCHEMA:
+            raise ValueError(f"Unsupported checkpoint schema: {raw.get('schema')!r}")
         stages = raw.get("completed_stages")
         if not isinstance(stages, dict) or _FORBIDDEN_REVIVAL_KEYS.intersection(stages):
             raise ValueError("completed_stages must be a plain stage-to-key mapping")
@@ -148,20 +171,25 @@ def validate_fetch_guard(deadline_s: float, compressed_bytes: int, active_concur
     return errors
 
 
+def _is_pinned_version(version: str) -> bool:
+    return bool(CALVER_RE.fullmatch(version) or SEMVER_RE.fullmatch(version))
+
+
 def verify_server_json_pin(server_name: str, previous_version: str, candidate_version: str) -> dict[str, object]:
-    """Validate reverse-DNS name and reject npm CalVer (2026.x) -> SemVer (2.x) downgrade trap."""
+    """Validate reverse-DNS name, pinned CalVer/SemVer syntax, and CalVer->SemVer downgrade trap."""
     if not isinstance(server_name, str) or not REVERSE_DNS_RE.fullmatch(server_name):
+        return {"ok": False, "reason": "INVALID_REVERSE_DNS_NAME"}
+    artifact = server_name.split("/", 1)[1]
+    if ".." in artifact or artifact in (".", ".."):
         return {"ok": False, "reason": "INVALID_REVERSE_DNS_NAME"}
     if (
         not isinstance(previous_version, str)
         or not isinstance(candidate_version, str)
-        or not previous_version.strip()
-        or not candidate_version.strip()
-        or any(ch.isspace() for ch in previous_version)
-        or any(ch.isspace() for ch in candidate_version)
+        or not _is_pinned_version(previous_version)
+        or not _is_pinned_version(candidate_version)
     ):
         return {"ok": False, "reason": "INVALID_VERSION_PIN"}
-    if CALVER_RE.match(previous_version) and SEMVER_RE.fullmatch(candidate_version):
+    if CALVER_RE.fullmatch(previous_version) and SEMVER_RE.fullmatch(candidate_version):
         return {"ok": False, "reason": "CALVER_TO_SEMVER_DOWNGRADE_TRAP"}
     return {"ok": True, "reason": "PIN_OK"}
 

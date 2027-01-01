@@ -4,15 +4,17 @@ from __future__ import annotations
 
 from dataclasses import asdict, dataclass
 import math
+import re
 from typing import Any
 
 STAGE_CENTER = (540.0, 960.0)
 STAGE_BOUNDS = (72, 339, 1008, 1581)  # [x0, y0, x1, y1]
 REELS_RIGHT_RAIL_MAX_X = 948
-PIXEL_MOHAB_MAX_X = 772
+COMPANION_SAFE_MAX_X = 772
 MAX_BANNER_CH = 38
 FPS = 30
 MAX_FRAMES = 900  # 30.0s @ 30fps
+_CODE_IDENT_RE = re.compile(r"\A[A-Za-z0-9_-]+\Z", re.ASCII)
 
 CALIBER_PALETTE = {
     "garnet": "#C4162A",
@@ -45,6 +47,15 @@ DT_TERMS: tuple[tuple[str, str, str], ...] = (
     ("DT19", "Progressive disclosure", "Show top 5 items, defer extras"),
     ("DT20", "Shared element transition", "One element grows into the next view"),
 )
+
+
+def _is_finite_number(value: object) -> bool:
+    if isinstance(value, bool) or not isinstance(value, (int, float)):
+        return False
+    try:
+        return math.isfinite(float(value))
+    except OverflowError:
+        return False
 
 
 @dataclass(frozen=True)
@@ -95,14 +106,11 @@ def build_fade_checklist(active_index: int) -> list[ChecklistItem]:
 
 
 def build_flip_demo_card(code: str, scale: float = 1.6, base_radius_px: float = 24.0) -> FlipDemoCard:
-    if isinstance(scale, bool) or not isinstance(scale, (int, float)) or not math.isfinite(float(scale)):
-        raise ValueError("scale must be a finite number")
-    if (
-        isinstance(base_radius_px, bool)
-        or not isinstance(base_radius_px, (int, float))
-        or not math.isfinite(float(base_radius_px))
-        or float(base_radius_px) < 0.0
-    ):
+    if not isinstance(code, str) or not _CODE_IDENT_RE.fullmatch(code):
+        raise ValueError(f"Invalid CSS custom-ident code: {code!r}")
+    if not _is_finite_number(scale) or float(scale) <= 0.0:
+        raise ValueError("scale must be a positive finite number")
+    if not _is_finite_number(base_radius_px) or float(base_radius_px) < 0.0:
         raise ValueError("base_radius_px must be a non-negative finite number")
     safe_scale = max(float(scale), 0.1)
     radius = float(base_radius_px)
@@ -110,7 +118,7 @@ def build_flip_demo_card(code: str, scale: float = 1.6, base_radius_px: float = 
         view_transition_name=f"cdt-demo-{code.lower()}",
         x0=72,
         y0=1020,
-        x1=min(740, PIXEL_MOHAB_MAX_X),
+        x1=min(740, COMPANION_SAFE_MAX_X),
         y1=1460,
         scale=round(safe_scale, 3),
         border_radius_px=radius,
@@ -149,7 +157,7 @@ def compile_micro_explainer_scene(
         "stage_center": STAGE_CENTER,
         "stage_bounds": STAGE_BOUNDS,
         "right_rail_safe_max_x": REELS_RIGHT_RAIL_MAX_X,
-        "pixel_mohab_max_x": PIXEL_MOHAB_MAX_X,
+        "companion_safe_max_x": COMPANION_SAFE_MAX_X,
         "palette": dict(CALIBER_PALETTE),
         "red_7seg_timer_banned": True,
         "progress_rail": {

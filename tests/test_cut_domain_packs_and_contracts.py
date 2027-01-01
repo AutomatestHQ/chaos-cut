@@ -16,17 +16,23 @@ class CutDomainPacksAndContractsTest(unittest.TestCase):
         self.assertEqual(manifest["copilot_cli_max_skills_per_pack"], 32)
         packs = manifest["packs"]
         counts = [len(v) for v in packs.values()]
-        self.assertEqual(counts, [23, 24, 27])
+        self.assertEqual(counts, [28, 17, 29])
         self.assertTrue(all(c <= 32 for c in counts))
         all_skills = [s for v in packs.values() for s in v]
-        self.assertEqual(len(all_skills), 74)
-        self.assertEqual(len(set(all_skills)), 74)
+        on_disk = sorted(p.parent.name for p in (ROOT / "skills").glob("*/SKILL.md"))
+        self.assertEqual(len(all_skills), len(on_disk))
+        self.assertEqual(len(set(all_skills)), len(on_disk))
+        self.assertEqual(set(all_skills), set(on_disk))
+        self.assertEqual(manifest["total_leaf_skills"], len(on_disk))
+        self.assertTrue(all(s == s.lower() for s in all_skills))
 
     def test_sprite_contract_fits_sub_24kb_slice_budget(self) -> None:
         contract = (ROOT / "shared/contracts/pixel-companion-sprite-states.md").read_text(encoding="utf-8")
         self.assertLess(len(contract.encode("utf-8")), 24576)
         self.assertIn("640x640", contract)
-        self.assertIn("verify_pixel_character_package.py", contract)
+        verifier_rel = "skills/video-qa-gate/scripts/sprite_motion_check.py"
+        self.assertIn(verifier_rel, contract)
+        self.assertTrue((ROOT / verifier_rel).is_file())
         self.assertNotIn("\u2014", contract)
 
 
