@@ -436,10 +436,8 @@ export const AutomatestTrainingComposition: React.FC<AutomatestTrainingProps> = 
             left: 64,
             width: 1368,
             bottom:
-              typeof seg.captionBottomPx === "number" &&
-              Number.isFinite(seg.captionBottomPx) &&
-              seg.captionBottomPx >= 0
-                ? seg.captionBottomPx
+              typeof seg.captionBottomPx === "number" && Number.isFinite(seg.captionBottomPx)
+                ? Math.min(800, Math.max(0, seg.captionBottomPx))
                 : 48,
             backgroundColor: "rgba(15, 23, 42, 0.95)",
             borderRadius: 16,

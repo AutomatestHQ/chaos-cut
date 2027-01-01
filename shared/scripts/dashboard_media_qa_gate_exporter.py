@@ -6,9 +6,12 @@ from dataclasses import dataclass
 import json
 import math
 from pathlib import Path
+import re
 from typing import Mapping, Sequence
 
 import house_standards
+
+_HEX6_RE = re.compile(r"^#[0-9A-Fa-f]{6}$")
 
 CALIBER_V21_TOKENS: dict[str, str] = {
     "canvas_dark": "#0F172A",
@@ -72,9 +75,36 @@ def _validate_evidence_filename(filename: str) -> str:
         raise ValueError("contact_sheet_filename must be a non-empty filename")
     cleaned = filename.strip()
     p = Path(cleaned)
-    if p.is_absolute() or p.name != cleaned or ".." in p.parts or "/" in cleaned or "\\" in cleaned:
+    if (
+        cleaned.startswith("-")
+        or "\x00" in cleaned
+        or "\n" in cleaned
+        or "\r" in cleaned
+        or p.is_absolute()
+        or p.name != cleaned
+        or ".." in p.parts
+        or "/" in cleaned
+        or "\\" in cleaned
+    ):
         raise ValueError(f"Unsafe contact_sheet_filename (must be a bare filename): {filename!r}")
     return cleaned
+
+
+def _resolve_palette(overrides: Mapping[str, str] | None) -> dict[str, str]:
+    pal = dict(CALIBER_V21_TOKENS)
+    if overrides is not None:
+        if not isinstance(overrides, Mapping):
+            raise ValueError("palette_overrides must be a mapping")
+        for k, v in overrides.items():
+            if k not in CALIBER_V21_TOKENS:
+                raise ValueError(f"Unknown palette key '{k}'")
+            if not isinstance(v, str) or not _HEX6_RE.fullmatch(v.strip()):
+                raise ValueError(f"Palette key '{k}' must be a #RRGGBB hex string, got {v!r}")
+            norm = v.strip().upper()
+            if norm == _LEGACY_BLUE:
+                raise ValueError(f"Legacy blue token forbidden in palette key '{k}'")
+            pal[k] = norm
+    return pal
 
 
 def build_contact_sheet_evidence(
@@ -90,12 +120,7 @@ def build_contact_sheet_evidence(
     if not isinstance(all_ok, bool):
         raise ValueError(f"all_ok must be a bool, got {all_ok!r}")
     safe_name = _validate_evidence_filename(contact_sheet_filename)
-    pal = dict(CALIBER_V21_TOKENS)
-    if palette:
-        pal.update({k: str(v) for k, v in palette.items()})
-    for k, v in pal.items():
-        if v.strip().upper() == _LEGACY_BLUE:
-            raise ValueError(f"Legacy blue token forbidden in palette key '{k}'")
+    pal = _resolve_palette(palette)
     return {
         "type": "MEDIA_EVIDENCE_ATTACHED",
         "episodeId": episode_id.strip(),
@@ -128,13 +153,7 @@ def export_media_qa_to_dashboard(
         raise ValueError(f"dereverb_applied must be a bool, got {dereverb_applied!r}")
     safe_sheet = _validate_evidence_filename(contact_sheet_filename)
 
-    palette = dict(CALIBER_V21_TOKENS)
-    if palette_overrides:
-        palette.update({k: str(v) for k, v in palette_overrides.items()})
-
-    for k, v in palette.items():
-        if v.strip().upper() == _LEGACY_BLUE:
-            raise ValueError(f"Legacy blue token forbidden in palette key '{k}'")
+    palette = _resolve_palette(palette_overrides)
 
     lufs_ok = abs(lufs_val - LUFS_TARGET) <= LUFS_TOLERANCE
     dbtp_ok = dbtp_val <= TP_MAX
@@ -198,6 +217,27 @@ def export_media_qa_to_dashboard(
     return {"eventsNdjsonLines": ndjson_lines, "qualityGateJson": quality_gate}
 
 
+def _count_unique_passed_results(
+    results: Sequence[MediaQaCheckResult],
+    name: str,
+    expected_total: int,
+) -> int:
+    seen: set[str] = set()
+    passed = 0
+    for idx, item in enumerate(results):
+        if not isinstance(item, MediaQaCheckResult):
+            raise ValueError(f"{name}[{idx}] must be a MediaQaCheckResult, got {item!r}")
+        cid = item.check_id.strip()
+        if cid in seen:
+            raise ValueError(f"Duplicate check_id {cid!r} in {name}")
+        seen.add(cid)
+        if item.passed:
+            passed += 1
+    if len(seen) > expected_total:
+        raise ValueError(f"{name} has {len(seen)} checks exceeding required {expected_total}")
+    return passed
+
+
 def export_studio_qa_to_dashboard(
     *,
     episode_id: str,
@@ -213,14 +253,14 @@ def export_studio_qa_to_dashboard(
 ) -> dict[str, object]:
     """Export typed MediaQaCheckResult sequences (or counts) to SHAFT Dashboard NDJSON + quality-gate."""
     if shift_left_results is not None:
-        sl_count = sum(1 for r in shift_left_results if r.passed)
+        sl_count = _count_unique_passed_results(shift_left_results, "shift_left_results", STUDIO_QA_CHECKS)
     elif shift_left_passed is not None:
         sl_count = shift_left_passed
     else:
         raise ValueError("Provide shift_left_results or shift_left_passed")
 
     if publish_gate_results is not None:
-        pg_count = sum(1 for r in publish_gate_results if r.passed)
+        pg_count = _count_unique_passed_results(publish_gate_results, "publish_gate_results", PUBLISH_GATE_CHECKS)
     elif publish_gate_passed is not None:
         pg_count = publish_gate_passed
     else:

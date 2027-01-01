@@ -155,16 +155,21 @@ class DriveClient:
 
     def upload_resumable(self, folder_id: str, local_path: Path, *, dedupe_existing: bool = False) -> dict:
         mime = mimetypes.guess_type(local_path.name)[0] or "application/octet-stream"
-        existing = [f for f in self.list_children(folder_id) if f.get("name") == local_path.name]
+        existing = [
+            f
+            for f in self.list_children(folder_id)
+            if f.get("name") == local_path.name
+            and f.get("mimeType") != "application/vnd.google-apps.folder"
+        ]
         if len(existing) > 1:
             if not dedupe_existing:
                 raise ValueError(
                     f"Duplicate Drive entries ({len(existing)}) for {local_path.name!r} in folder {folder_id}"
                 )
-            for dup in existing[1:]:
-                dup_id = dup.get("id")
-                if dup_id:
-                    self.trash_file(str(dup_id))
+            existing.sort(
+                key=lambda f: (str(f.get("modifiedTime") or ""), str(f.get("id") or "")),
+                reverse=True,
+            )
         size = local_path.stat().st_size
         if existing:
             target_id = existing[0]["id"]
@@ -189,6 +194,7 @@ class DriveClient:
         with urllib.request.urlopen(req, timeout=60) as resp:
             session_uri = resp.headers["Location"]
 
+        result: dict | None = None
         with local_path.open("rb") as fh:
             offset = 0
             while offset < size:
@@ -205,12 +211,20 @@ class DriveClient:
                 )
                 try:
                     with urllib.request.urlopen(put_req, timeout=300) as put_resp:
-                        return json.loads(put_resp.read().decode("utf-8"))
+                        result = json.loads(put_resp.read().decode("utf-8"))
+                        break
                 except urllib.error.HTTPError as exc:
                     if exc.code != 308:
                         raise
                 offset += len(chunk)
-        return {"name": local_path.name}
+        if result is None:
+            result = {"name": local_path.name}
+        if dedupe_existing and len(existing) > 1:
+            for dup in existing[1:]:
+                dup_id = dup.get("id")
+                if dup_id:
+                    self.trash_file(str(dup_id))
+        return result
 
     def prefix_folder_name(self, folder_id: str, prefix: str = "(Done) ") -> dict:
         meta = self.get_meta(folder_id)

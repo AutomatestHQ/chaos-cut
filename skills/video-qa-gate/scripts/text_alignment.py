@@ -239,7 +239,7 @@ def measure(region: dict, lines: list[dict], W: int, H: int, T: dict, checks: li
         res.append({"region": region["id"], "check": name, "value": None if value is None else round(float(value), 2), "limit": limit,
                     "ok": bool(value is None or value <= limit) if ok is None else ok, "note": note})
     if not lines:
-        if region.get("optional") or region.get("absent_ok"):
+        if region.get("optional") is True or region.get("absent_ok") is True:
             return [{"region": region["id"], "check": "found", "value": 0, "limit": 0, "ok": True, "note": "optional region absent"}]
         return [{"region": region["id"], "check": "found", "value": 0, "limit": 1, "ok": False, "note": "no text ink found in the region box"}]
     s = W / 1080.0

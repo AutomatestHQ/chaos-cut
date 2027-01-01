@@ -33,6 +33,10 @@ class TestRemotionCompiler(unittest.TestCase):
         self.assertIn('<bdi dir="ltr">Minecraft</bdi>', out["wrapped_caption"])
         # Idempotent wrapping does not double-wrap existing <bdi> tags
         self.assertEqual(comp.wrap_mixed_arz_en(out["wrapped_caption"]), out["wrapped_caption"])
+        # Single-letter tokens wrapped and HTML tags preserved intact
+        mixed_html = '\u0644\u063a\u0629 <span class="x">C</span> \u062c\u0627\u0647\u0632\u0629'
+        wrapped_html = comp.wrap_mixed_arz_en(mixed_html)
+        self.assertIn('<span class="x"><bdi dir="ltr">C</bdi></span>', wrapped_html)
 
     def test_reject_gpu_vram_nonzero_and_bool(self) -> None:
         with self.assertRaises(ValueError):
@@ -48,15 +52,27 @@ class TestRemotionCompiler(unittest.TestCase):
             comp.compile_remotion_theme({"color": {"accent": {"$value": legacy}}})
         with self.assertRaises(ValueError):
             comp.compile_remotion_theme({"color": {"accent": {"$value": '"; alert(1); //'}}})
+        with self.assertRaises(ValueError):
+            comp.compile_remotion_theme({"color": {"fg": "#F8FAFC"}})
 
     def test_ffmpeg_remux_args_safe(self) -> None:
         args = comp.build_ffmpeg_remux_args("in.mp4", "in.wav", "out.mp4")
-        self.assertIn("-protocol_whitelist", args)
-        self.assertIn("file,pipe", args)
+        # Both inputs must be preceded immediately by -protocol_whitelist file,pipe
+        self.assertEqual(args.count("-protocol_whitelist"), 2)
+        i_indices = [idx for idx, tok in enumerate(args) if tok == "-i"]
+        self.assertEqual(len(i_indices), 2)
+        for idx in i_indices:
+            self.assertEqual(args[idx - 2 : idx], ["-protocol_whitelist", "file,pipe"])
         self.assertIn(comp.AUDIO_BITRATE, args)
         self.assertTrue(any("alimiter=limit=0.84:level=0" in a for a in args))
-        with self.assertRaises(ValueError):
-            comp.build_ffmpeg_remux_args("-evil.mp4", "in.wav", "out.mp4")
+        for bad in ("-evil.mp4", "http://127.0.0.1/x.mp4", "pipe:0", "file:/etc/passwd", "concat:a|b"):
+            with self.subTest(bad=bad):
+                with self.assertRaises(ValueError):
+                    comp.build_ffmpeg_remux_args(bad, "in.wav", "out.mp4")
+                with self.assertRaises(ValueError):
+                    comp.build_ffmpeg_remux_args("in.mp4", bad, "out.mp4")
+                with self.assertRaises(ValueError):
+                    comp.build_ffmpeg_remux_args("in.mp4", "in.wav", bad)
 
 
 if __name__ == "__main__":

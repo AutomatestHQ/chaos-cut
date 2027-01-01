@@ -78,6 +78,16 @@ def lint_templates(repo_root: Path = REPO_ROOT) -> list[str]:
     if "captionPlateRgb(" not in phrase_tsx or "captionDimOpacity(" not in phrase_tsx:
         errs.append("PhraseCaption.tsx must read captionPlateRgb and captionDimOpacity from layout.ts/brand-kit.json")
 
+    for label, src in (
+        ("Short.tsx", short_tsx),
+        ("PresenterFrame.tsx", presenter_tsx),
+        ("CalloutDock.tsx", callout_tsx),
+        ("ColdOpen.tsx", cold_tsx),
+        ("EndCard.tsx", end_tsx),
+        ("PhraseCaption.tsx", phrase_tsx),
+    ):
+        errs.extend(check_no_nested_pill_borders(src, label))
+
     return errs
 
 
@@ -180,11 +190,96 @@ def lint_storyboard(
     return errs
 
 
+_PILL_RADIUS_RE = re.compile(r"\bborderRadius\s*:\s*(?:['\"]?999(?:9)?(?:px)?['\"]?)")
+_BORDER_PROP_RE = re.compile(r"\bborder\s*:\s*([^,}\n]+)")
+
+
+def _has_active_border(attrs: str) -> bool:
+    for m in _BORDER_PROP_RE.finditer(attrs):
+        val = m.group(1).strip().strip("'\"`").strip().lower()
+        if val not in ("", "none", "0", "0px"):
+            return True
+    return False
+
+
+def _iter_jsx_tags(tsx_source: str) -> list[tuple[str, str, bool, str]]:
+    """Yield (kind: 'open'|'close', tag_name, self_closing, attrs_text) tracking JSX brace/string depth."""
+    tags: list[tuple[str, str, bool, str]] = []
+    i = 0
+    n = len(tsx_source)
+    while i < n:
+        ch = tsx_source[i]
+        if ch != "<":
+            i += 1
+            continue
+        if tsx_source.startswith("</", i):
+            m = re.match(r"</\s*([A-Za-z][A-Za-z0-9_.-]*)\s*>", tsx_source[i:])
+            if m:
+                tags.append(("close", m.group(1), False, ""))
+                i += m.end()
+                continue
+            i += 1
+            continue
+        m_open = re.match(r"<\s*([A-Za-z][A-Za-z0-9_.-]*)(?=[\s/>])", tsx_source[i:])
+        if not m_open:
+            i += 1
+            continue
+        tag_name = m_open.group(1)
+        j = i + m_open.end()
+        brace_depth = 0
+        quote: str | None = None
+        while j < n:
+            c = tsx_source[j]
+            if quote is not None:
+                if c == "\\" and j + 1 < n:
+                    j += 2
+                    continue
+                if c == quote:
+                    quote = None
+                j += 1
+                continue
+            if c in ("'", '"', "`"):
+                quote = c
+                j += 1
+                continue
+            if c == "{":
+                brace_depth += 1
+                j += 1
+                continue
+            if c == "}" and brace_depth > 0:
+                brace_depth -= 1
+                j += 1
+                continue
+            if brace_depth == 0 and c == ">":
+                raw_attrs = tsx_source[i + m_open.end() : j]
+                self_closing = raw_attrs.rstrip().endswith("/")
+                tags.append(("open", tag_name, self_closing, raw_attrs))
+                i = j + 1
+                break
+            j += 1
+        else:
+            break
+    return tags
+
+
 def check_no_nested_pill_borders(tsx_source: str, label: str = "template.tsx") -> list[str]:
-    """Flag borderRadius: 999 pill containers immediately wrapping another bordered element."""
+    """Flag bordered borderRadius: 999 pill containers that wrap another bordered descendant element."""
     errs: list[str] = []
-    if re.search(r"borderRadius\s*:\s*999[^{}]{0,220}border\s*:[\s\S]{0,220}border\s*:", tsx_source):
-        errs.append(f"{label}: potential nested pill border detected")
+    stack: list[tuple[str, bool]] = []
+    for kind, tag_name, self_closing, attrs in _iter_jsx_tags(tsx_source):
+        if kind == "close":
+            for k in range(len(stack) - 1, -1, -1):
+                if stack[k][0] == tag_name:
+                    del stack[k:]
+                    break
+            continue
+        has_border = _has_active_border(attrs)
+        is_bordered_pill = has_border and bool(_PILL_RADIUS_RE.search(attrs))
+        inside_bordered_pill = any(flag for _, flag in stack)
+        if inside_bordered_pill and has_border:
+            errs.append(f"{label}: nested border inside bordered pill container (<{tag_name}>)")
+        if not self_closing:
+            stack.append((tag_name, is_bordered_pill))
     return errs
 
 

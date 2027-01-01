@@ -65,13 +65,16 @@ def main() -> int:
     from faster_whisper import WhisperModel
     m = WhisperModel(a.model, device=a.device, compute_type=a.compute_type, cpu_threads=a.threads)
     res = {}
+    raw_wers: dict[str, float] = {}
     for p, pcm in decoded:
         cid = chunk_of(p.name)
         segs, _ = m.transcribe(pcm, language="en", temperature=0.0, beam_size=5, condition_on_previous_text=False, vad_filter=False)
         hyp = " ".join(s.text.strip() for s in segs)
         ref, got = nc.norm_tokens(jobs[cid]["text"], lex), nc.norm_tokens(hyp, lex)
         e = nc.edit_distance(ref, got)
-        res[p.name] = {"chunk": cid, "wer": round(e / max(1, len(ref)), 3), "errors": e, "words": len(ref), "hyp": hyp}
+        raw_wer = e / max(1, len(ref))
+        raw_wers[p.name] = raw_wer
+        res[p.name] = {"chunk": cid, "wer": round(raw_wer, 3), "errors": e, "words": len(ref), "hyp": hyp}
         print(f"{p.name} WER {e}/{len(ref)} :: {hyp}", flush=True)
     out = Path(a.out)
     out.parent.mkdir(parents=True, exist_ok=True)
@@ -79,7 +82,7 @@ def main() -> int:
     failed = [
         n
         for n, r in res.items()
-        if (a.fail_on_diff and r["errors"] > 0) or (a.max_wer is not None and r["wer"] > a.max_wer)
+        if (a.fail_on_diff and r["errors"] > 0) or (a.max_wer is not None and raw_wers[n] > a.max_wer)
     ]
     print(f"ASR_DONE takes={len(res)} failed={len(failed)} -> {out}")
     if failed:

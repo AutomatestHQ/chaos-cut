@@ -300,7 +300,27 @@ def write_srt(cues: list[Cue], path: Path) -> None:
 
 
 def _norm_align_tok(tok: str) -> str:
-    return re.sub(r"[^a-z0-9\u0600-\u06ff]+", "", tok.lower())
+    return re.sub(r"[^a-z0-9\u0621-\u064a\u0660-\u0669\u0671-\u06d3\u06f0-\u06f9]+", "", tok.lower())
+
+
+def _ceil_ms(val: float) -> float:
+    import math
+
+    return math.ceil(val * 1000.0 - 1e-9) / 1000.0
+
+
+def _to_finite_nonneg_float(raw: object, label: str) -> float:
+    import math
+
+    if isinstance(raw, bool) or not isinstance(raw, (int, float)):
+        raise ValueError(f"{label} must be a finite real number, got {raw!r}")
+    try:
+        val = float(raw)
+    except (TypeError, ValueError, OverflowError):
+        raise ValueError(f"{label} overflow or invalid number: {raw!r}") from None
+    if not math.isfinite(val) or val < 0:
+        raise ValueError(f"{label} must be finite and non-negative, got {raw!r}")
+    return val
 
 
 def align_asr_words_to_script(
@@ -316,7 +336,10 @@ def align_asr_words_to_script(
 
     if isinstance(min_word_dur_s, bool) or not isinstance(min_word_dur_s, (int, float)):
         raise ValueError(f"min_word_dur_s must be a finite positive number, got {min_word_dur_s!r}")
-    min_dur = float(min_word_dur_s)
+    try:
+        min_dur = float(min_word_dur_s)
+    except (TypeError, ValueError, OverflowError):
+        raise ValueError(f"min_word_dur_s must be a finite positive number, got {min_word_dur_s!r}") from None
     if not math.isfinite(min_dur) or min_dur <= 0:
         raise ValueError(f"min_word_dur_s must be a finite positive number, got {min_word_dur_s!r}")
     if isinstance(max_chunk_words, bool) or not isinstance(max_chunk_words, int) or max_chunk_words < 0:
@@ -332,17 +355,13 @@ def align_asr_words_to_script(
         wt = str(w.get("word") or w.get("text") or "").strip()
         if not wt:
             continue
-        raw_s = w.get("start", 0.0)
-        raw_e = w.get("end", raw_s)
-        if isinstance(raw_s, bool) or isinstance(raw_e, bool):
-            raise ValueError(f"ASR word timestamps must be finite real numbers, got {w!r}")
-        s = float(raw_s)
-        e = float(raw_e)
-        if not (math.isfinite(s) and math.isfinite(e)) or s < 0:
-            raise ValueError(f"ASR word timestamps must be finite and non-negative, got {w!r}")
-        if e - s < min_dur:
-            e = round(s + min_dur, 3)
-        cleaned_asr.append({"word": wt, "start": round(s, 3), "end": round(e, 3)})
+        s = _to_finite_nonneg_float(w.get("start", 0.0), "start")
+        e = _to_finite_nonneg_float(w.get("end", s), "end")
+        s_r = round(s, 3)
+        e_r = round(e, 3)
+        if e_r - s_r < min_dur:
+            e_r = _ceil_ms(s_r + min_dur)
+        cleaned_asr.append({"word": wt, "start": s_r, "end": e_r})
     if not cleaned_asr:
         return []
 
@@ -365,25 +384,34 @@ def align_asr_words_to_script(
             step = (span_e - span_s) / max(1, i2 - i1)
             for k in range(i2 - i1):
                 ws = round(span_s + k * step, 3)
-                we = round(max(span_s + (k + 1) * step, ws + min_dur), 3)
+                we = round(span_s + (k + 1) * step, 3)
+                if we - ws < min_dur:
+                    we = _ceil_ms(ws + min_dur)
                 aligned.append({"word": script_tokens[i1 + k], "start": ws, "end": we})
-    # Enforce monotonic non-overlapping non-zero durations
+    # Enforce monotonic non-overlapping durations >= min_dur
     for idx in range(len(aligned)):
         if idx > 0 and aligned[idx]["start"] < aligned[idx - 1]["end"]:
             aligned[idx]["start"] = aligned[idx - 1]["end"]
         if aligned[idx]["end"] - aligned[idx]["start"] < min_dur:
-            aligned[idx]["end"] = round(aligned[idx]["start"] + min_dur, 3)
-    # Attach entity-preserving chunk_id (<= max_chunk_words)
+            aligned[idx]["end"] = _ceil_ms(aligned[idx]["start"] + min_dur)
+    # Attach entity-preserving chunk_id strictly <= max_chunk_words
     if max_chunk_words > 0:
         cid = 0
         count = 0
-        for item in aligned:
-            item["chunk"] = cid
-            count += 1
-            if count >= max_chunk_words and not item["word"].endswith(("-", "/", ".")):
+        for idx, item in enumerate(aligned):
+            # If the next word is the last slot in the chunk and current word ends with entity joiner,
+            # break early (when count > 0) so we stay strictly <= max_chunk_words without splitting the joiner.
+            if (
+                max_chunk_words >= 2
+                and count == max_chunk_words - 1
+                and item["word"].endswith(("-", "/", "."))
+                and idx + 1 < len(aligned)
+            ):
                 cid += 1
                 count = 0
-            elif count >= max_chunk_words + 1:
+            item["chunk"] = cid
+            count += 1
+            if count >= max_chunk_words:
                 cid += 1
                 count = 0
     return aligned

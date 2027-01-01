@@ -13,8 +13,9 @@ AUDIO_BITRATE = house_standards.audio_bitrate()
 
 _LEGACY_BLUE = "#" + bytes((0x00, 0x55, 0x96)).hex()
 _HEX_RE = re.compile(r"^#?([0-9a-fA-F]{6})$")
-_BDI_SPLIT_RE = re.compile(r"(<bdi\b[^>]*>.*?</bdi>)", re.S)
-_LATIN_SPAN_RE = re.compile(r"([A-Za-z][A-Za-z0-9_.:/\- ]*[A-Za-z0-9])")
+_HTML_TOKEN_RE = re.compile(r"(<bdi\b[^>]*>.*?</bdi>|<[^>]+>)", re.S | re.I)
+_LATIN_SPAN_RE = re.compile(r"(?<![A-Za-z0-9_])([A-Za-z](?:[A-Za-z0-9_.:/\- ]*[A-Za-z0-9])?)(?![A-Za-z0-9_])")
+_URI_SCHEME_RE = re.compile(r"^[A-Za-z][A-Za-z0-9+.-]*:")
 SAFE_916 = {"center_x": 540.0, "center_y": 960.0, "x_min": 72, "x_max": 1008, "y_min": 339, "y_max": 1581}
 
 
@@ -44,7 +45,7 @@ def wrap_mixed_arz_en(text: str) -> str:
     """Wrap English ASCII spans inside Arabic text with <bdi dir=\"ltr\">."""
     if not any("\u0600" <= ch <= "\u06ff" for ch in text):
         return text
-    parts = _BDI_SPLIT_RE.split(text)
+    parts = _HTML_TOKEN_RE.split(text)
     out: list[str] = []
     for idx, part in enumerate(parts):
         if idx % 2 == 1:
@@ -58,7 +59,7 @@ def _guard_ffmpeg_operand(value: str, label: str) -> str:
     if not isinstance(value, str) or not value.strip():
         raise ValueError(f"{label} must be a non-empty path")
     s = value.strip()
-    if s.startswith("-") or "\x00" in s or "\n" in s or "\r" in s:
+    if s.startswith("-") or "\x00" in s or "\n" in s or "\r" in s or _URI_SCHEME_RE.match(s):
         raise ValueError(f"Unsafe FFmpeg {label}: {value!r}")
     return s
 
@@ -76,6 +77,8 @@ def build_ffmpeg_remux_args(input_video: str, input_audio: str, output_video: st
         "file,pipe",
         "-i",
         in_vid,
+        "-protocol_whitelist",
+        "file,pipe",
         "-i",
         in_aud,
         "-c:v",
@@ -112,20 +115,29 @@ def compile_remotion_theme(
     colors = dtcg_tokens.get("color", {})
     if not isinstance(colors, dict):
         raise ValueError("dtcg_tokens['color'] must be a dict")
-    fg_raw = str((colors.get("fg") or {}).get("$value", "#F8FAFC"))
-    bg_raw = str((colors.get("bg") or {}).get("$value", "#0F172A"))
-    accent_raw = str((colors.get("accent") or {}).get("$value", "#3C8527"))
 
-    fg = _normalize_hex(fg_raw, "fg")
-    bg = _normalize_hex(bg_raw, "bg")
-    accent = _normalize_hex(accent_raw, "accent")
+    def _color_token(name: str, default: str) -> str:
+        entry = colors.get(name)
+        if entry is None:
+            return default
+        if not isinstance(entry, dict):
+            raise ValueError(f"dtcg_tokens['color'][{name!r}] must be a dict with '$value', got {entry!r}")
+        raw_val = entry.get("$value", default)
+        if not isinstance(raw_val, str):
+            raise ValueError(f"dtcg_tokens['color'][{name!r}]['$value'] must be a hex string, got {raw_val!r}")
+        return raw_val
+
+    fg = _normalize_hex(_color_token("fg", "#F8FAFC"), "fg")
+    bg = _normalize_hex(_color_token("bg", "#0F172A"), "bg")
+    accent = _normalize_hex(_color_token("accent", "#3C8527"), "accent")
     for label, val in (("fg", fg), ("bg", bg), ("accent", accent)):
         if val.lower() == _LEGACY_BLUE:
             raise ValueError(f"Legacy blue rejected in {label}")
 
-    cr = round(contrast_ratio(fg, bg), 2)
-    if cr < 4.5:
-        raise ValueError(f"HE cap-band caption contrast {cr} < 4.5")
+    raw_cr = contrast_ratio(fg, bg)
+    if raw_cr < 4.5:
+        raise ValueError(f"HE cap-band caption contrast {raw_cr:.4f} < 4.5")
+    cr = round(raw_cr, 2)
 
     safe_frame = (
         dict(SAFE_916)

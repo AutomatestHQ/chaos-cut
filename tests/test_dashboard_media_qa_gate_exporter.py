@@ -133,6 +133,42 @@ class TestDashboardMediaQaGateExporter(unittest.TestCase):
                 dereverb_applied=True,
                 contact_sheet_filename="../secret.png",
             )
+        # Reject duplicate check IDs and superset with failing checks
+        dup_sl = [MediaQaCheckResult("sq-0", True) for _ in range(STUDIO_QA_CHECKS)]
+        with self.assertRaises(ValueError):
+            export_studio_qa_to_dashboard(
+                episode_id="ep-049",
+                shift_left_results=dup_sl,
+                publish_gate_passed=PUBLISH_GATE_CHECKS,
+                integrated_lufs=LUFS_TARGET,
+                true_peak_dbtp=TP_MAX,
+                dereverb_applied=True,
+            )
+        superset_sl = [MediaQaCheckResult(f"sq-{i}", True) for i in range(STUDIO_QA_CHECKS)] + [
+            MediaQaCheckResult("sq-extra", False)
+        ]
+        with self.assertRaises(ValueError):
+            export_studio_qa_to_dashboard(
+                episode_id="ep-049",
+                shift_left_results=superset_sl,
+                publish_gate_passed=PUBLISH_GATE_CHECKS,
+                integrated_lufs=LUFS_TARGET,
+                true_peak_dbtp=TP_MAX,
+                dereverb_applied=True,
+            )
+        # Reject unknown palette key or non-#RRGGBB override
+        for bad_pal in ({"unknown": "#FFFFFF"}, {"accent_light": "#059"}, {"accent_light": "rgb(0,85,150)"}):
+            with self.subTest(bad_pal=bad_pal):
+                with self.assertRaises(ValueError):
+                    export_media_qa_to_dashboard(
+                        episode_id="ep-050",
+                        shift_left_passed=STUDIO_QA_CHECKS,
+                        publish_gate_passed=PUBLISH_GATE_CHECKS,
+                        integrated_lufs=LUFS_TARGET,
+                        true_peak_dbtp=TP_MAX,
+                        dereverb_applied=True,
+                        palette_overrides=bad_pal,
+                    )
 
 
 if __name__ == "__main__":

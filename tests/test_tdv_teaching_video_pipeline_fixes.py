@@ -3,7 +3,6 @@ from __future__ import annotations
 
 import hashlib
 import json
-import subprocess
 import sys
 import tempfile
 import types
@@ -187,17 +186,63 @@ class TestTdvTeachingVideoPipelineFixes(unittest.TestCase):
             self.assertFalse(res_no_sha["ok"])
             self.assertIn("missing_media_sha256", res_no_sha["errors"])
 
-            # Signed waiver permits FAIL check
+            # Unverified waiver string must NOT bypass FAIL check
+            res_unverified = sdg.verify_runtime_qa_receipt(
+                mp4,
+                {
+                    "media_sha256": sha,
+                    "checks": [{"name": "lufs", "status": "FAIL"}],
+                    "owner_waiver": {"signature": "bypass"},
+                },
+            )
+            self.assertFalse(res_unverified["ok"])
+            self.assertIn("failed_check:lufs", res_unverified["errors"])
+
+            # Non-PASS check statuses (ERROR, SKIP, empty) and empty checks list fail closed
+            res_err = sdg.verify_runtime_qa_receipt(
+                mp4,
+                {"media_sha256": sha, "checks": [{"name": "audio", "status": "ERROR"}]},
+            )
+            self.assertFalse(res_err["ok"])
+            self.assertIn("failed_check:audio", res_err["errors"])
+            res_empty = sdg.verify_runtime_qa_receipt(mp4, {"media_sha256": sha, "checks": []})
+            self.assertFalse(res_empty["ok"])
+            self.assertIn("missing_or_empty_checks", res_empty["errors"])
+
+            # Cryptographically verified, media-SHA-bound, check-scoped waiver permits ONLY the waived check
             res3 = sdg.verify_runtime_qa_receipt(
                 mp4,
-                {"media_sha256": sha, "checks": [{"name": "lufs", "status": "FAIL"}], "owner_waiver": {"signature": "sig-ok"}},
+                {
+                    "media_sha256": sha,
+                    "checks": [{"name": "lufs", "status": "FAIL"}],
+                    "owner_waiver": {
+                        "signature": "sig-ok",
+                        "media_sha256": sha,
+                        "waived_checks": ["lufs"],
+                    },
+                },
+                waiver_verifier=lambda w, digest: w.get("signature") == "sig-ok" and w.get("media_sha256") == digest,
             )
             self.assertTrue(res3["ok"])
+
+            # Empty/malformed SRT fails closed even when media_duration_s is small
+            empty_srt = root / "empty.srt"
+            empty_srt.write_text("", encoding="utf-8")
+            res_esrt = sdg.verify_runtime_qa_receipt(
+                mp4,
+                {"media_sha256": sha, "media_duration_s": 1.0, "checks": [{"name": "c1", "status": "PASS"}]},
+                sidecar_srt_path=empty_srt,
+            )
+            self.assertFalse(res_esrt["ok"])
+            self.assertTrue(any("sidecar_srt_invalid" in e for e in res_esrt["errors"]))
 
             # Symlink media fails closed
             sym_mp4 = root / "sym.mp4"
             sym_mp4.symlink_to(mp4)
-            res_sym = sdg.verify_runtime_qa_receipt(sym_mp4, {"media_sha256": sha, "checks": []})
+            res_sym = sdg.verify_runtime_qa_receipt(
+                sym_mp4,
+                {"media_sha256": sha, "checks": [{"name": "c1", "status": "PASS"}]},
+            )
             self.assertFalse(res_sym["ok"])
             self.assertTrue(any("symlink" in e for e in res_sym["errors"]))
 
@@ -206,23 +251,34 @@ class TestTdvTeachingVideoPipelineFixes(unittest.TestCase):
             f = Path(td) / "master.mp4"
             f.write_bytes(b"abc")
             client = gd.DriveClient(access_token="tok")
-            dups = [{"id": "1", "name": "master.mp4"}, {"id": "2", "name": "master.mp4"}]
+            dups = [
+                {"id": "1", "name": "master.mp4", "modifiedTime": "2027-01-01T01:00:00Z"},
+                {"id": "2", "name": "master.mp4", "modifiedTime": "2027-01-01T02:00:00Z"},
+                {"id": "folder9", "name": "master.mp4", "mimeType": "application/vnd.google-apps.folder"},
+            ]
             with mock.patch.object(client, "list_children", return_value=dups):
                 with self.assertRaisesRegex(ValueError, "Duplicate Drive entries"):
                     client.upload_resumable("folder123", f)
 
-            # With dedupe_existing=True, extra duplicates are trashed before resumable upload
+            # With dedupe_existing=True, newest file ("2") is patched FIRST, then older ("1") is trashed
+            call_order: list[str] = []
             with mock.patch.object(client, "list_children", return_value=dups), mock.patch.object(
-                client, "trash_file"
+                client, "trash_file", side_effect=lambda fid: call_order.append(f"trash:{fid}")
             ) as mock_trash, mock.patch("urllib.request.urlopen") as mock_open:
                 init_resp = mock.MagicMock()
                 init_resp.__enter__.return_value.headers = {"Location": "https://upload.example/session"}
                 put_resp = mock.MagicMock()
-                put_resp.__enter__.return_value.read.return_value = b'{"id": "1", "name": "master.mp4"}'
-                mock_open.side_effect = [init_resp, put_resp]
+                put_resp.__enter__.return_value.read.return_value = b'{"id": "2", "name": "master.mp4"}'
+
+                def _open_side_effect(req, timeout=60):
+                    call_order.append(f"http:{req.get_method()}")
+                    return init_resp if req.get_method() == "PATCH" else put_resp
+
+                mock_open.side_effect = _open_side_effect
                 out = client.upload_resumable("folder123", f, dedupe_existing=True)
-                mock_trash.assert_called_once_with("2")
-                self.assertEqual(out["id"], "1")
+                mock_trash.assert_called_once_with("1")
+                self.assertEqual(call_order, ["http:PATCH", "http:PUT", "trash:1"])
+                self.assertEqual(out["id"], "2")
 
     def test_training_comp_sapphire_purge_and_stage0_edge_audit(self) -> None:
         tsx = (REPO / "shared/remotion/AutomatestTrainingComposition.tsx").read_text(encoding="utf-8")
@@ -237,17 +293,30 @@ class TestTdvTeachingVideoPipelineFixes(unittest.TestCase):
         res = s0.audit_terminal_capture_edges(clipped)
         self.assertFalse(res["ok"])
         self.assertIn("right", res["clipped_edges"])
+        with self.assertRaises(ValueError):
+            s0.audit_terminal_capture_edges(clean, max_edge_bright_ratio=1.5)
+        nan_img = np.full((10, 10, 3), float("nan"), dtype=np.float32)
+        with self.assertRaises(ValueError):
+            s0.audit_terminal_capture_edges(nan_img)
 
     def test_nested_pill_border_check(self) -> None:
         bad = '<div style={{ borderRadius: 999, border: "2px solid #fff" }}><span style={{ border: "1px solid #fff" }}/></div>'
         self.assertTrue(lrt.check_no_nested_pill_borders(bad, "x.tsx"))
-        good = '<div style={{ borderRadius: 999, border: "2px solid #fff" }}><span>clean</span></div>'
-        self.assertEqual(lrt.check_no_nested_pill_borders(good, "x.tsx"), [])
+        bad_reversed = '<div style={{ border: "2px solid #fff", borderRadius: "999px" }}><span style={{ border: "1px solid #fff" }}/></div>'
+        self.assertTrue(lrt.check_no_nested_pill_borders(bad_reversed, "x.tsx"))
+        # Sibling bordered elements and border: "none" must NOT false-positive
+        sibling_ok = '<div style={{ borderRadius: 999, border: "2px solid #fff" }}><span>ok</span></div><div style={{ border: "1px solid #fff" }}/>'
+        self.assertEqual(lrt.check_no_nested_pill_borders(sibling_ok, "x.tsx"), [])
+        border_none_ok = '<div style={{ borderRadius: 999, border: "2px solid #fff" }}><span style={{ border: "none" }}/></div>'
+        self.assertEqual(lrt.check_no_nested_pill_borders(border_none_ok, "x.tsx"), [])
+        self.assertEqual(lrt.lint_templates(REPO), [])
 
     def test_text_alignment_optional_and_latin_descender(self) -> None:
-        # Optional empty region passes
+        # Optional empty region passes only for boolean True (not truthy string "false")
         rep = ta.measure({"id": "badge", "box": {"x": 0, "y": 0, "w": 100, "h": 40}, "optional": True}, [], 1080, 1920, {}, [])
         self.assertTrue(rep[0]["ok"])
+        rep_str = ta.measure({"id": "badge", "box": {"x": 0, "y": 0, "w": 100, "h": 40}, "optional": "false"}, [], 1080, 1920, {}, [])
+        self.assertFalse(rep_str[0]["ok"])
 
         # Latin descender baseline: wide baseline at row 20, narrow descender tail down to row 27
         clean = np.zeros((32, 60), dtype=bool)
@@ -271,6 +340,8 @@ class TestTdvTeachingVideoPipelineFixes(unittest.TestCase):
                     ldh.Rect(bad, 0, 10, 10)
                 with self.assertRaises(ValueError):
                     ust.Rect(0, bad, 10, 10)
+        with self.assertRaises(ValueError):
+            ust.Rect(-1e308, 0, 1e308, 1)
 
 
 if __name__ == "__main__":

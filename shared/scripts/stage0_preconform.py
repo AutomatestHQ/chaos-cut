@@ -208,23 +208,37 @@ def audit_terminal_capture_edges(
     arr = np.asarray(frame_rgb, dtype=np.float32)
     if arr.ndim != 3 or arr.shape[2] < 3 or arr.shape[0] == 0 or arr.shape[1] == 0:
         raise ValueError(f"frame_rgb must be a non-empty HxWx3 array, got shape {arr.shape!r}")
+    if not np.isfinite(arr[..., :3]).all():
+        raise ValueError("frame_rgb contains non-finite (NaN/Inf) pixel values")
     if isinstance(border_px, bool) or not isinstance(border_px, int) or border_px < 1:
         raise ValueError(f"border_px must be a positive int, got {border_px!r}")
-    if isinstance(bright_luma_min, bool) or not math.isfinite(float(bright_luma_min)):
+    if isinstance(bright_luma_min, bool) or not isinstance(bright_luma_min, (int, float)):
+        raise ValueError(f"bright_luma_min must be a finite real number, got {bright_luma_min!r}")
+    try:
+        luma_min = float(bright_luma_min)
+    except (TypeError, ValueError, OverflowError):
+        raise ValueError(f"bright_luma_min must be finite, got {bright_luma_min!r}") from None
+    if not math.isfinite(luma_min):
         raise ValueError(f"bright_luma_min must be finite, got {bright_luma_min!r}")
-    if isinstance(max_edge_bright_ratio, bool) or not math.isfinite(float(max_edge_bright_ratio)):
-        raise ValueError(f"max_edge_bright_ratio must be finite, got {max_edge_bright_ratio!r}")
+    if isinstance(max_edge_bright_ratio, bool) or not isinstance(max_edge_bright_ratio, (int, float)):
+        raise ValueError(f"max_edge_bright_ratio must be a finite real number, got {max_edge_bright_ratio!r}")
+    try:
+        max_ratio = float(max_edge_bright_ratio)
+    except (TypeError, ValueError, OverflowError):
+        raise ValueError(f"max_edge_bright_ratio must be finite, got {max_edge_bright_ratio!r}") from None
+    if not math.isfinite(max_ratio) or max_ratio < 0.0 or max_ratio > 1.0:
+        raise ValueError(f"max_edge_bright_ratio must be in [0.0, 1.0], got {max_edge_bright_ratio!r}")
 
     luma = 0.2126 * arr[..., 0] + 0.7152 * arr[..., 1] + 0.0722 * arr[..., 2]
     bh = min(border_px, arr.shape[0])
     bw = min(border_px, arr.shape[1])
     edges = {
-        "top": float((luma[:bh, :] >= bright_luma_min).mean()),
-        "bottom": float((luma[-bh:, :] >= bright_luma_min).mean()),
-        "left": float((luma[:, :bw] >= bright_luma_min).mean()),
-        "right": float((luma[:, -bw:] >= bright_luma_min).mean()),
+        "top": float((luma[:bh, :] >= luma_min).mean()),
+        "bottom": float((luma[-bh:, :] >= luma_min).mean()),
+        "left": float((luma[:, :bw] >= luma_min).mean()),
+        "right": float((luma[:, -bw:] >= luma_min).mean()),
     }
-    clipped = [k for k, v in edges.items() if v > max_edge_bright_ratio]
+    clipped = [k for k, v in edges.items() if v > max_ratio]
     return {"ok": not clipped, "clipped_edges": clipped, "edge_bright_ratios": edges}
 
 
