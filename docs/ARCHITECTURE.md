@@ -350,6 +350,11 @@ chaos-cut/
 │   ├── test_broll_and_transcript_hybrid_rag.py
 │   ├── test_visual_context_asr_and_disentangled_dub_engine.py
 │   ├── test_az_studio_stream_ingest_and_multiarch_lora_gate.py
+│   ├── test_voicestudio_zero_stretch_dub_and_m4b_narration.py
+│   ├── test_procedural_cinema_and_beatsync_pipeline.py
+│   ├── test_procedural_media_eval_loop.py
+│   ├── test_blood_rational_timeline_and_budget_gate.py
+│   ├── test_blood_cpu_shader_lut_and_lufs_verifier.py
 │   └── test_oss_demo_smoke.py
 ```
 
