@@ -22,7 +22,7 @@ cuda-pathfinder==1.9.1
 cuda-toolkit==13.2.2
 decorator==5.3.2
 deprecated==3.0.1
-diffusers==0.29.0
+diffusers==0.44.0
 distlib==0.4.5
 einops==0.8.2
 filelock==4.5.1
@@ -72,7 +72,7 @@ nvidia-nvtx==13.2.86
 omegaconf==2.4.0
 onnx==1.23.2
 packaging==26.4
-pillow==12.3.0
+pillow==13.0.0
 platformdirs==4.14.10
 pooch==1.9.0
 pre-commit==4.7.0
