@@ -222,6 +222,7 @@ chaos-cut/
 │   ├── test_owner_gate_harness.py
 │   ├── test_ep1_distilled_gates.py      # Episode 1 stationary co-planar subtitle, SVG recall, stinger & TTS lexicon gates
 │   ├── test_workstation_guards.py                   # Workstation hygiene & fail-closed preflight (E8, E9, S11, S12)
+│   ├── test_fans_during_jobs.py                     # Sustained CPU/Runner.Worker thermal fan control, hysteresis, EC-gate alerts, rog-thermal-cap
 │   ├── test_fail_closed_subchecks.py
 │   ├── test_brief_to_mp4_contract_gate.py
 │   ├── test_rehook_engine.py

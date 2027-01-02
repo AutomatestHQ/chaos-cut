@@ -19,8 +19,8 @@ items:
     how: Read fans-during-jobs status, the companion status.json and gpusched list after the queue drains.
     evidence: fans-during-jobs status output and companion status.json
 - id: workstation-fan-control.fans_full_during_jobs
-  title: Fans at 100% while a gpusched job runs
-  description: While gpusched reports a running job or a held lease, the companion has set fans-during-jobs full (asus pwm1_enable and pwm2_enable 0,0). A brief drop to stock between jobs caused by a wrapper that is not holding a lease is a known gap, recorded as a note.
+  title: Fans at 100% during gpusched jobs and sustained CPU/Runner.Worker load
+  description: While gpusched reports a running job or held lease, or while sustained CPU thermal load or Runner.Worker is active, the companion has set fans-during-jobs full (asus pwm1_enable and pwm2_enable 0,0) with hysteresis release to stock only after sustained cooldown, and alerts if quiet profile EC-gates gpu_fan to 0 RPM.
   kind: manual
   severity: major
   stage: render

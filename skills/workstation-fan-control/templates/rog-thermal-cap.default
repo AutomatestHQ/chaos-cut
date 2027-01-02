@@ -1,0 +1,16 @@
+# /etc/default/rog-thermal-cap
+# Owner-managed thermal cap config for ASUS ROG Zephyrus G14 (GA401QM).
+# Agents NEVER run sudo or overwrite /etc/default/* or /usr/local/sbin/* automatically.
+#
+# PPT_PL1 / PPT_PL2 (Watts): sustained / short-burst package power limits.
+# DISABLE_BOOST=1 keeps /sys/devices/system/cpu/cpufreq/boost at 0.
+# PLATFORM_PROFILE:
+#   performance -> un-gates gpu_fan (fan2) on GA401QM while boost=0 + PPT caps hold thermals low (recommended).
+#   preserve    -> leave /sys/firmware/acpi/platform_profile untouched (never clobber an active profile).
+#   balanced    -> firmware balanced profile (verify fan2 spins under load on your BIOS before relying on it).
+#   quiet       -> NOT recommended during active jobs: GA401QM EC gates gpu_fan (fan2) to 0 RPM even with
+#                  fans-during-jobs full (asus_pwm2_enable=0) and an active dGPU.
+PPT_PL1=35
+PPT_PL2=45
+DISABLE_BOOST=1
+PLATFORM_PROFILE=performance
