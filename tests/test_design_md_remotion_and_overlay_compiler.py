@@ -76,14 +76,25 @@ class TestRemotionCompiler(unittest.TestCase):
             "file,,:/etc/passwd",
             "pipe,,:0",
             "foo::bar",
+            "android_content://media/external/video/1",
+            "\u200bhttp://127.0.0.1/meta",
+            "\u200b-f",
+            "\u202ehttp://127.0.0.1/x.mp4",
+            "\ufeffconcat:a|b",
+            "\x1b/tmp/in.mp4",
+            "/tmp/in.mp4\x7f",
+            "/tmp/in.mp4\t",
         ):
             with self.subTest(bad=bad):
+                with self.assertRaises(ValueError):
+                    comp._guard_ffmpeg_operand(bad, "input_video")
                 with self.assertRaises(ValueError):
                     comp.build_ffmpeg_remux_args(bad, "in.wav", "out.mp4")
                 with self.assertRaises(ValueError):
                     comp.build_ffmpeg_remux_args("in.mp4", bad, "out.mp4")
                 with self.assertRaises(ValueError):
                     comp.build_ffmpeg_remux_args("in.mp4", "in.wav", bad)
+        self.assertEqual(comp._guard_ffmpeg_operand("clip_01.mp4", "input_video"), "clip_01.mp4")
         # Reject output clobbering either input
         with self.assertRaises(ValueError):
             comp.build_ffmpeg_remux_args("clip.mp4", "clip.wav", "clip.mp4")
