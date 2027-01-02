@@ -69,6 +69,29 @@ class TestChaosCutLastKvGovernor(unittest.TestCase):
         with self.assertRaises(ValueError):
             cut_gov.compute_chunk_blend_alpha(0.0, -1.0)
 
+    def test_nan_and_bool_rejected_on_int_bounds(self) -> None:
+        res = cut_gov.plan_hybrid_forcing_and_tile_episode(
+            num_clean_chunks=1,
+            num_noisy_chunks=1,
+            tokens_per_chunk=1024,
+            tile_scratch_tokens=float("nan"),  # type: ignore[arg-type]
+            gpu_vram_mib=float("nan"),  # type: ignore[arg-type]
+        )
+        self.assertFalse(res["ok"])
+        self.assertTrue(any("TILE_SCRATCH_OUT_OF_O1_BOUNDS" in r for r in res["reasons"]))
+        self.assertIn("CLOUD_CPU_FAILOVER_REQUIRES_ZERO_VRAM", res["reasons"])
+        with self.assertRaises(ValueError):
+            cut_gov.plan_hybrid_forcing_and_tile_episode(
+                num_clean_chunks=True,  # type: ignore[arg-type]
+                num_noisy_chunks=1,
+                tokens_per_chunk=1024,
+            )
+        with self.assertRaises(ValueError):
+            cut_gov.EphemeralTailShotCache(committed_tokens=float("nan"), max_seq_tokens=16)  # type: ignore[arg-type]
+        cache = cut_gov.EphemeralTailShotCache(committed_tokens=8, max_seq_tokens=16)
+        with self.assertRaises(ValueError):
+            cache.commit_shot(float("nan"))  # type: ignore[arg-type]
+
 
 if __name__ == "__main__":
     unittest.main()

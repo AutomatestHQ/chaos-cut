@@ -48,16 +48,28 @@ DISALLOWED_INPUT_EXTS = (".rom", ".iso", ".bios", ".bin", ".elf", ".irx", ".chd"
 ALLOWED_PROTOCOLS = frozenset({"file", "pipe"})
 
 
+def _is_strict_int(val: Any) -> bool:
+    return isinstance(val, int) and not isinstance(val, bool)
+
+
 def _has_safe_protocol_whitelist(ffmpeg_args: list[str]) -> bool:
     tokens: list[str] = []
     for arg in ffmpeg_args:
         tokens.extend(str(arg).split())
+    first_input_idx = next((i for i, tok in enumerate(tokens) if tok == "-i"), None)
+    found_before_input = False
+    found_any = False
     for idx, tok in enumerate(tokens):
-        if tok == "-protocol_whitelist" and idx + 1 < len(tokens):
+        if tok == "-protocol_whitelist":
+            found_any = True
+            if idx + 1 >= len(tokens):
+                return False
             protos = {p.strip().lower() for p in tokens[idx + 1].split(",") if p.strip()}
-            if protos and "file" in protos and protos.issubset(ALLOWED_PROTOCOLS):
-                return True
-    return False
+            if not protos or "file" not in protos or not protos.issubset(ALLOWED_PROTOCOLS):
+                return False
+            if first_input_idx is None or idx < first_input_idx:
+                found_before_input = True
+    return found_any and found_before_input
 
 
 def _validate_inputs(
@@ -72,9 +84,9 @@ def _validate_inputs(
     errors: list[str] = []
     if region.upper() not in SOURCE_GEOMETRIES:
         errors.append(f"unsupported_region:{region}")
-    if isinstance(fps, bool) or fps not in SUPPORTED_FPS:
+    if not _is_strict_int(fps) or fps not in SUPPORTED_FPS:
         errors.append(f"unsupported_fps:{fps}")
-    if isinstance(duration_seconds, bool) or not isinstance(duration_seconds, int) or duration_seconds <= 0:
+    if not _is_strict_int(duration_seconds) or duration_seconds <= 0:
         errors.append(f"invalid_duration_seconds:{duration_seconds}")
 
     for p in input_paths:
@@ -104,7 +116,7 @@ def _validate_inputs(
     elif float(raw_tp) > HOUSE_TRUE_PEAK_MAX_DBTP:
         errors.append("true_peak_exceeds_limit")
 
-    if isinstance(alimiter_level, bool) or alimiter_level != 0:
+    if not _is_strict_int(alimiter_level) or alimiter_level != 0:
         errors.append("alimiter_level_must_be_zero")
 
     return errors
@@ -158,7 +170,7 @@ def plan_comparison_render(
         canvas = VERTICAL_CANVAS
         safe_box = VERTICAL_SAFE_BOX
         center = VERTICAL_CENTER
-        if isinstance(lower_row_max_x, bool) or not math.isfinite(float(lower_row_max_x)) or lower_row_max_x > VERTICAL_LOWER_ROW_MAX_X:
+        if not _is_strict_int(lower_row_max_x) or lower_row_max_x > VERTICAL_LOWER_ROW_MAX_X:
             errors.append("vertical_lower_row_max_x_exceeded")
     else:
         errors.append(f"unsupported_aspect_mode:{mode}")

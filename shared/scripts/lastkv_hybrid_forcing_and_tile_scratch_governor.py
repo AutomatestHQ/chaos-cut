@@ -51,6 +51,10 @@ def compute_chunk_blend_alpha(logit: float, temperature: float = 1.0) -> float:
     return 1.0 / (1.0 + math.exp(-x))
 
 
+def _is_strict_int(val: Any) -> bool:
+    return isinstance(val, int) and not isinstance(val, bool)
+
+
 @dataclass
 class EphemeralTailShotCache:
     """Models StaticLastKVCache.write_tail_view() for non-mutating shot candidate previews."""
@@ -59,13 +63,13 @@ class EphemeralTailShotCache:
     max_seq_tokens: int
 
     def __post_init__(self) -> None:
-        if isinstance(self.committed_tokens, bool) or isinstance(self.max_seq_tokens, bool):
+        if not (_is_strict_int(self.committed_tokens) and _is_strict_int(self.max_seq_tokens)):
             raise ValueError("token counts must be integers")
         if self.committed_tokens < 0 or self.max_seq_tokens <= 0 or self.committed_tokens > self.max_seq_tokens:
             raise ValueError("invalid committed_tokens or max_seq_tokens")
 
     def preview_tail_shot(self, candidate_shot_tokens: int) -> dict[str, int | bool]:
-        if isinstance(candidate_shot_tokens, bool) or candidate_shot_tokens <= 0:
+        if not _is_strict_int(candidate_shot_tokens) or candidate_shot_tokens <= 0:
             raise ValueError("candidate_shot_tokens must be positive")
         end_pos = self.committed_tokens + candidate_shot_tokens
         if end_pos > self.max_seq_tokens:
@@ -78,7 +82,7 @@ class EphemeralTailShotCache:
         }
 
     def commit_shot(self, shot_tokens: int) -> int:
-        if isinstance(shot_tokens, bool) or shot_tokens <= 0 or self.committed_tokens + shot_tokens > self.max_seq_tokens:
+        if not _is_strict_int(shot_tokens) or shot_tokens <= 0 or self.committed_tokens + shot_tokens > self.max_seq_tokens:
             raise ValueError("Invalid commit shot token count")
         self.committed_tokens += shot_tokens
         return self.committed_tokens
@@ -100,17 +104,25 @@ def plan_hybrid_forcing_and_tile_episode(
     true_peak_dbtp: float | None = None,
 ) -> dict[str, Any]:
     """Validate Formula v9.3 long-horizon shot plan and O(1) tile scratchpad bounds."""
-    if num_clean_chunks < 1 or num_noisy_chunks < 1 or tokens_per_chunk <= 0:
-        raise ValueError("Chunk counts and tokens_per_chunk must be >= 1")
+    if (
+        not _is_strict_int(num_clean_chunks)
+        or not _is_strict_int(num_noisy_chunks)
+        or not _is_strict_int(tokens_per_chunk)
+        or num_clean_chunks < 1
+        or num_noisy_chunks < 1
+        or tokens_per_chunk <= 0
+    ):
+        raise ValueError("Chunk counts and tokens_per_chunk must be integers >= 1")
     lufs = HOUSE_INTEGRATED_LUFS if lufs_integrated is None else lufs_integrated
     tp = HOUSE_TRUE_PEAK_MAX_DBTP if true_peak_dbtp is None else true_peak_dbtp
     reasons: list[str] = []
     norm_ckpt = checkpoint_id.strip().lower()
     if any(q in norm_ckpt for q in QUARANTINED_MEDIA_CHECKPOINTS):
         reasons.append(f"QUARANTINED_MEDIA_CHECKPOINT:{checkpoint_id}")
-    if isinstance(tile_scratch_tokens, bool) or tile_scratch_tokens <= 0 or tile_scratch_tokens > MAX_AKV_TILE_TOKENS:
+    valid_tile = _is_strict_int(tile_scratch_tokens) and 0 < tile_scratch_tokens <= MAX_AKV_TILE_TOKENS
+    if not valid_tile:
         reasons.append(f"TILE_SCRATCH_OUT_OF_O1_BOUNDS:{tile_scratch_tokens}")
-    if isinstance(gpu_vram_mib, bool) or gpu_vram_mib < 0 or (execution_mode == "cloud_cpu_failover" and gpu_vram_mib != 0):
+    if not _is_strict_int(gpu_vram_mib) or gpu_vram_mib < 0 or (execution_mode == "cloud_cpu_failover" and gpu_vram_mib != 0):
         reasons.append("CLOUD_CPU_FAILOVER_REQUIRES_ZERO_VRAM")
     if (
         len(canvas_center) != 2
@@ -118,7 +130,7 @@ def plan_hybrid_forcing_and_tile_episode(
         or (float(canvas_center[0]), float(canvas_center[1])) != CANONICAL_9_16_CENTER
     ):
         reasons.append(f"ASYMMETRIC_9_16_CENTER:{canvas_center}")
-    if isinstance(alimiter_level, bool) or alimiter_level != 0 or video_codec_remux != "copy":
+    if not _is_strict_int(alimiter_level) or alimiter_level != 0 or video_codec_remux != "copy":
         reasons.append("FORMULA_V93_AUDIO_REMUX_VIOLATION")
     if (
         isinstance(lufs, bool)
@@ -131,7 +143,7 @@ def plan_hybrid_forcing_and_tile_episode(
         reasons.append("LOUDNESS_OR_TRUE_PEAK_OUT_OF_HOUSE_SPEC")
 
     total_tokens = (num_clean_chunks + num_noisy_chunks) * tokens_per_chunk
-    tile_passes = math.ceil(total_tokens / max(1, int(tile_scratch_tokens))) if tile_scratch_tokens > 0 else 0
+    tile_passes = math.ceil(total_tokens / tile_scratch_tokens) if valid_tile else 0
     return {
         "ok": len(reasons) == 0,
         "reasons": reasons,

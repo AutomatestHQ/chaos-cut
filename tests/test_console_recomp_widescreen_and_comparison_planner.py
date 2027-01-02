@@ -104,6 +104,35 @@ class TestConsoleRecompComparisonPlanner(unittest.TestCase):
         self.assertIn("loudness_out_of_house_range", errs)
         self.assertIn("true_peak_exceeds_limit", errs)
 
+    def test_rejects_duplicate_unsafe_whitelist_and_post_input_whitelist(self) -> None:
+        dup = plan_comparison_render(
+            region="NTSC",
+            fps=30,
+            duration_seconds=5,
+            aspect_mode="16:9",
+            input_paths=["captures/a.mp4"],
+            libraries=[],
+            ffmpeg_args=["-protocol_whitelist", "file", "-protocol_whitelist", "file,http,https", "-i", "captures/a.mp4"],
+            audio_metrics=self._base_audio(),
+            callouts=["ok"],
+        )
+        self.assertFalse(dup["ok"])
+        self.assertIn("missing_protocol_whitelist_file", dup["errors"])
+
+        post_input = plan_comparison_render(
+            region="NTSC",
+            fps=30,
+            duration_seconds=5,
+            aspect_mode="16:9",
+            input_paths=["captures/a.mp4"],
+            libraries=[],
+            ffmpeg_args=["-i", "http://example.invalid/x.mp4", "-protocol_whitelist", "file"],
+            audio_metrics=self._base_audio(),
+            callouts=["ok"],
+        )
+        self.assertFalse(post_input["ok"])
+        self.assertIn("missing_protocol_whitelist_file", post_input["errors"])
+
 
 if __name__ == "__main__":
     unittest.main()

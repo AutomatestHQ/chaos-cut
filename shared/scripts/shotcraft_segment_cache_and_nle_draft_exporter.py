@@ -109,6 +109,10 @@ def plan_dirty_segments_with_neighbors(
     }
 
 
+def _is_strict_int(val: Any) -> bool:
+    return isinstance(val, int) and not isinstance(val, bool)
+
+
 def validate_foley_asset(asset: Mapping[str, Any]) -> dict[str, Any]:
     """Reject lossy Freesound MP3 previews and non-commercial SFX; require house sample-rate 24-bit WAV."""
     errors: list[str] = []
@@ -119,10 +123,10 @@ def validate_foley_asset(asset: Mapping[str, Any]) -> dict[str, Any]:
     if fmt != "wav":
         errors.append(f"lossy_or_invalid_format:{fmt}")
     sr = asset.get("sample_rate_hz", 0)
-    if isinstance(sr, bool) or int(sr) != HOUSE_SAMPLE_RATE_HZ:
+    if not _is_strict_int(sr) or sr != HOUSE_SAMPLE_RATE_HZ:
         errors.append(f"sample_rate_must_be_{HOUSE_SAMPLE_RATE_HZ}hz")
     bd = asset.get("bit_depth", 0)
-    if isinstance(bd, bool) or int(bd) != 24:
+    if not _is_strict_int(bd) or bd != 24:
         errors.append("bit_depth_must_be_24")
     lic = str(asset.get("license", "")).strip().upper()
     if lic not in PERMITTED_SFX_LICENSES:
@@ -164,10 +168,12 @@ def fit_ols_beat_grid(
 
     max_err = 0
     for cf in cut_frames:
+        if not _is_strict_int(cf):
+            return {"ok": False, "errors": ["cut_frames must contain only integers"]}
         t_cut = float(cf) / float(fps)
         k_hat = round((t_cut - beta0) / t_beat)
         pred_frame = round((beta0 + k_hat * t_beat) * fps)
-        err = abs(int(cf) - pred_frame)
+        err = abs(cf - pred_frame)
         if err > max_err:
             max_err = err
 
@@ -276,8 +282,17 @@ def evaluate_contact_sheet_and_qa_cap(
     qa_round: int,
     p0_p1_fixes: int,
 ) -> dict[str, Any]:
-    if raw_vlm_tokens <= 0 or contact_sheet_tokens < 0:
-        raise ValueError("raw_vlm_tokens must be > 0 and contact_sheet_tokens must be >= 0")
+    if (
+        not _is_strict_int(raw_vlm_tokens)
+        or not _is_strict_int(contact_sheet_tokens)
+        or not _is_strict_int(qa_round)
+        or not _is_strict_int(p0_p1_fixes)
+        or raw_vlm_tokens <= 0
+        or contact_sheet_tokens < 0
+        or qa_round < 0
+        or p0_p1_fixes < 0
+    ):
+        raise ValueError("token counts, qa_round, and p0_p1_fixes must be valid non-negative integers (raw_vlm_tokens > 0)")
     reduction = (raw_vlm_tokens - contact_sheet_tokens) / float(raw_vlm_tokens)
     issues: list[str] = []
     if reduction < 0.70:

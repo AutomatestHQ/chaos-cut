@@ -92,6 +92,15 @@ class TestShotcraftSegmentCacheAndNleDraftExporter(unittest.TestCase):
         bad = mod.evaluate_contact_sheet_and_qa_cap(160_000, 100_000, qa_round=2, p0_p1_fixes=4)
         self.assertFalse(bad["ok"])
         self.assertEqual(len(bad["issues"]), 3)
+        with self.assertRaises(ValueError):
+            mod.evaluate_contact_sheet_and_qa_cap(160_000, 40_000, qa_round=float("nan"), p0_p1_fixes=0)  # type: ignore[arg-type]
+        self.assertFalse(mod.validate_foley_asset({
+            "category": "impact",
+            "format": "wav",
+            "sample_rate_hz": 48000.9,
+            "bit_depth": 24,
+            "license": "CC0-1.0",
+        })["ok"])
 
 
 if __name__ == "__main__":

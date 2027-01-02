@@ -47,6 +47,8 @@ class TestChimeraPriorAndOracle(unittest.TestCase):
         with self.assertRaises(ValueError):
             mod.project_prior_to_liveportrait_5dof([0.0] * 9, peak_vram_mib=4800)
         with self.assertRaises(ValueError):
+            mod.project_prior_to_liveportrait_5dof([0.0] * 9, peak_vram_mib=float("nan"))  # type: ignore[arg-type]
+        with self.assertRaises(ValueError):
             mod.project_prior_to_liveportrait_5dof([float("nan")] + [0.0] * 8)
         with self.assertRaises(ValueError):
             mod.solve_chimera_articulatory_prior([], duration_s=float("nan"))

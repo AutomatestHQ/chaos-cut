@@ -26,6 +26,13 @@ class TestDualSinkAndAsyncDecode(unittest.TestCase):
     def test_rejects_invalid_global_sink(self) -> None:
         with self.assertRaises(ValueError):
             MOD.DualSinkContinuityGovernor("http://example.com/sink")
+        with self.assertRaises(ValueError):
+            MOD.DualSinkContinuityGovernor(G_SINK + "\n")
+        with self.assertRaises(ValueError):
+            MOD.DualSinkContinuityGovernor(G_SINK, kv_recache_overlap_frames=float("nan"))  # type: ignore[arg-type]
+        gov = MOD.DualSinkContinuityGovernor(G_SINK)
+        with self.assertRaises(ValueError):
+            gov.rebind_shot_sink("s1", S_SINK1 + "\n")
 
     def test_rebind_preserves_global_sink_and_cards(self) -> None:
         gov = MOD.DualSinkContinuityGovernor(G_SINK, kv_recache_overlap_frames=3)
@@ -56,6 +63,8 @@ class TestDualSinkAndAsyncDecode(unittest.TestCase):
         self.assertIn("CPU_FAILOVER_PARITY_DRIFT", res["reasons"])
         with self.assertRaises(ValueError):
             MOD.AsyncStageThroughputLedger(120, float("nan"), 6.0).evaluate()
+        with self.assertRaises(ValueError):
+            MOD.AsyncStageThroughputLedger(float("nan"), 4.0, 6.0).evaluate()  # type: ignore[arg-type]
         with self.assertRaises(ValueError):
             MOD.AsyncStageThroughputLedger(120, 4.0, 6.0, cpu_failover_parity_delta=float("nan")).evaluate()
         self.assertTrue(MOD.validate_dereverb_mux_contract({"alimiter_level": 0, "video_codec": "copy"}))

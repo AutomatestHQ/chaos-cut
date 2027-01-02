@@ -144,8 +144,8 @@ def project_prior_to_liveportrait_5dof(
         raise ValueError("MuseTalk must remain OFF for Digital Twin pipeline")
     if not insightface_excluded:
         raise ValueError("insightface must remain excluded for clean-room pipeline")
-    if isinstance(peak_vram_mib, bool) or peak_vram_mib < 0:
-        raise ValueError("peak_vram_mib must be non-negative")
+    if isinstance(peak_vram_mib, bool) or not isinstance(peak_vram_mib, int) or peak_vram_mib < 0:
+        raise ValueError("peak_vram_mib must be a non-negative integer")
     if peak_vram_mib > HOUSE_VRAM_GUARD_MIB:
         raise ValueError(f"peak_vram_mib {peak_vram_mib} exceeds {HOUSE_VRAM_GUARD_MIB} MiB ceiling")
     sil = _require_finite(silence_ms, "silence_ms")
@@ -198,8 +198,8 @@ def score_voice_take_jnd_formant_oracle(
     for fk in ("f1_hz", "f2_hz", "f3_hz", "f4_hz"):
         rv = _require_finite(ref[fk], f"ref[{fk}]")
         tv = _require_finite(take[fk], f"take[{fk}]")
-        if rv <= 0.0:
-            raise ValueError(f"ref[{fk}] must be positive")
+        if rv <= 0.0 or tv <= 0.0:
+            raise ValueError(f"{fk} must be positive")
         costs.append(_jnd_term(tv, rv, rv * 0.05))
     costs.append(
         _jnd_term(
