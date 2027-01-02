@@ -38,10 +38,10 @@ Single entry point: find the task type, load the listed skill(s) by path. Each s
 | :--- | :--- | :--- |
 | Any video task: pick the mode and engine | [`SKILL.md`](../../SKILL.md) (engine refs: [`references/engine/`](../../references/engine/)) | shared |
 | Any 9:16 Short (base engine, retention arc, 17-point QC) | `skills/shorts-producer` | shared |
-| retro gaming Short | `skills/shorts-producer` + `skills/brand-overlay-loader/SKILL.md` | Shorts Director |
-| Automatest Zen Short | `skills/shorts-producer` + `skills/brand-overlay-loader/SKILL.md` | Course Producer |
-| Automatest 16:9 training, workshop or Udemy lecture (`30 fps`; `1080p60` launch via `skills/brand-overlay-loader/SKILL.md`) | `skills/brand-overlay-loader/SKILL.md` | Course Producer |
-| Automatest 16:9 launch / teaching video with motion graphics + the anime presenter (Motion Canvas headless) | `skills/brand-overlay-loader/SKILL.md` | Course Producer |
+| retro gaming Short | `skills/shorts-producer` + `skills/brand-overlay-loader/SKILL.md` | Coach |
+| Automatest Zen Short | `skills/shorts-producer` + `skills/brand-overlay-loader/SKILL.md` | Coach |
+| Automatest 16:9 training, workshop or Udemy lecture (`30 fps`; `1080p60` launch via `skills/brand-overlay-loader/SKILL.md`) | `skills/brand-overlay-loader/SKILL.md` | Coach |
+| Automatest 16:9 launch / teaching video with motion graphics + the anime presenter (Motion Canvas headless) | `skills/brand-overlay-loader/SKILL.md` | Coach |
 | Restore, denoise, grade and matte presenter footage (no relight stage) | `skills/presenter-plate-cleanup` | shared |
 | Prepare a machine: download tools, weights and fonts, then check the setup | `skills/environment-preparation` | shared |
 <!-- ROUTER:CORE:END -->
@@ -60,7 +60,7 @@ Single entry point: find the task type, load the listed skill(s) by path. Each s
 | (c) Pixel companion sprite (pixel companion, pixel companion) | `skills/avatar-pixel-companion` | shared |
 | Accept an avatar or cloned voice (blind likeness) | `skills/avatar-likeness-voice-acceptance` | shared |
 | Voice clone method; default course English voice = Chatterbox Nano + DeepFilterNet3 cleanup, fallback V (`skills/tts-voice-clone-ab-tuning/references/chatterbox-nano-default-voice.md`) | `skills/tts-voice-clone-ab-tuning` | shared |
-| Compose & two-pass linear master Automatest Cybernetic Zen BGM (Tier 1 Lyria + Tier 2 offline NumPy DSP) | `skills/brand-overlay-loader/SKILL.md` | Course Producer |
+| Compose & two-pass linear master Automatest Cybernetic Zen BGM (Tier 1 Lyria + Tier 2 offline NumPy DSP) | `skills/brand-overlay-loader/SKILL.md` | Coach |
 | Train a single-speaker LoRA voice adapter | `skills/voice-clone-lora-training` | shared |
 | Pick the best take per line (best-of-N) | `skills/tts-best-of-n-take-selection` | shared |
 | Compare two variants for the owner (blind A/B) | `skills/tts-blind-ab-test` | shared |
@@ -73,79 +73,79 @@ Single entry point: find the task type, load the listed skill(s) by path. Each s
 | Run a heavy render on the GPU workstation with a render fan curve, or judge max fans / Balanced | `skills/workstation-fan-control` (stub; card `cards/aspects/thermal-gpu-session.md`, section Fan control during renders) | shared |
 | Background rules for GPU work on the shared workstation | `skills/gpu-job-on-shared-workstation` | shared |
 | Licence, provenance and credit of an AI-generated asset | `skills/ai-generated-asset-provenance` | shared |
-| Write a script, announcement or narration in the owner's voice and speaking style (traits, structure, credit rules, confirm list) | `skills/brand-overlay-loader/SKILL.md` | Course Producer |
-| Generate long narration or an announcement in his approved cloned voice on the GPU workstation (chunk, best-of-N, ASR check, assemble, level; the prompt "draft a script in my voice, then generate the audio"; voice-asset backup) | `skills/brand-overlay-loader/SKILL.md` (scripts `shared/scripts/narration_render/run_narration.sh`) | Course Producer |
-| "Produce this Automatest video" from a Drive folder: the single entry point and locked 2026-12-15 formula (also horizontal Shorts) | `skills/brand-overlay-loader/SKILL.md` | Course Producer |
-| "Generate a voiceover using my voice to this script": English clone, real reference, gpusched, Drive upload | `skills/brand-overlay-loader/SKILL.md` | Course Producer |
+| Write a script, announcement or narration in the owner's voice and speaking style (traits, structure, credit rules, confirm list) | `skills/brand-overlay-loader/SKILL.md` | Coach |
+| Generate long narration or an announcement in his approved cloned voice on the GPU workstation (chunk, best-of-N, ASR check, assemble, level; the prompt "draft a script in my voice, then generate the audio"; voice-asset backup) | `skills/brand-overlay-loader/SKILL.md` (scripts `shared/scripts/narration_render/run_narration.sh`) | Coach |
+| "Produce this Automatest video" from a Drive folder: the single entry point and locked 2026-12-15 formula (also horizontal Shorts) | `skills/brand-overlay-loader/SKILL.md` | Coach |
+| "Generate a voiceover using my voice to this script": English clone, real reference, gpusched, Drive upload | `skills/brand-overlay-loader/SKILL.md` | Coach |
 <!-- ROUTER:PRODUCER:END -->
 
-<!-- ROUTER:DIRECTOR:START (Shorts Director appends rows here: loudness, captions, matting, QA gate, review triage, BGM/SFX, Remotion) -->
+<!-- ROUTER:DIRECTOR:START (loudness, captions, matting, QA gate, review triage, BGM/SFX, Remotion) -->
 | Task type | Load | Owner |
 | :--- | :--- | :--- |
-| Plan the whole production of a branded vertical Short (gates, stage order) | `skills/brand-video-pipeline` | Shorts Director |
-| Create or check the brand kit manifest | `skills/brand-kit-manifest` | Shorts Director |
-| Clean and level a presenter's recorded voice | `skills/voice-cleanup-loudness` | Shorts Director |
-| Master a finished Short to the house loudness and true peak (card: loudness-mastering), measure loudness | `skills/loudness-mastering` | Shorts Director |
-| Conform a presenter take to an edit list (cuts, speed-ups) | `skills/aroll-edit-conform` | Shorts Director |
-| Trim pauses, filler words and retakes from speech (audio or video): EDL with reasons, review, frame-accurate render | `skills/speech-trim` | Shorts Director |
-| Cut the presenter out of a messy room (BEN2/BiRefNet + ViTMatte default) | `skills/presenter-matting` | Shorts Director |
-| Frame presenter shots: measured face zone, callout dock, headroom | `skills/presenter-framing-vertical` | Shorts Director |
-| Turn speech into word-timed Arabic/English text (pinned ASR, GPU gate with the watcher, normalise to script, ASR QA, output format) | `skills/transcription` | Shorts Director |
-| Build word-synced Arabic/English burned-in captions | `skills/word-captions-arabic-english` | Shorts Director |
-| Source short fair-use B-roll clips (card: broll-licensing) | `skills/broll-fair-use-sourcing` | Shorts Director |
-| Log licences, sources and spans of every asset and tool | `skills/asset-licences-log` | Shorts Director |
-| Synthesise an original chiptune background loop | `skills/retro-bgm-sfx` | Shorts Director |
-| Synthesise an original 8-bit SFX kit | `skills/retro-sfx-synth` | Shorts Director |
-| Mix music under the voice (vocal-pocket EQ; card: loudness-mastering) | `skills/bgm-vocal-pocket-mix` | Shorts Director |
-| Build and render a 1080x1920 Remotion Short | `skills/remotion-vertical-short` | Shorts Director |
-| Open with a cold-open title (card: retention-editing) | `skills/short-cold-open` | Shorts Director |
-| Freeze the ending on the last clean frame before look-down | `skills/short-ending-freeze` | Shorts Director |
-| Build the end card / outro plate after voice and video end | `skills/end-card-stinger` | Shorts Director |
-| Mandatory iterative production loop (staged checkpoints, vN fail triage, retro hook) | `skills/iterative-production-loop` | Shorts Director |
-| Episode pack contract (generate or fail closed on plan, brand-kit, game logo, sprites, sidecars) | `skills/episode-pack-contract` | Shorts Director |
-| Run the QA pack and mechanical gate before showing a render | `skills/video-qa-gate` | Shorts Director |
-| Triage outside review feedback before changing anything | `skills/external-review-triage` | Shorts Director |
-| Deliver a finished video through a Drive folder and link | `skills/video-delivery-drive-and-publish` | Shorts Director |
-| Draft and lint publish metadata and pass the preflight | `skills/publish-metadata-preflight` | Shorts Director |
-| Design, pick, or QC a YouTube custom thumbnail (1280x720, 168x94) or Shorts cover frame | `skills/thumbnails` | Shorts Director |
-| Rights, made-for-kids, ads, AI provenance, dub, flash and SRT gate before delivery or publish | `skills/publish-gate` | Shorts Director |
-| Brief the presenter before a shoot (light, phone settings, room) | `skills/capture-brief-presenter` (stub; card `cards/aspects/lighting-capture.md`) | Shorts Director |
-| Denoise a noisy phone take first (CFR conform + fftdnoiz) | `skills/temporal-denoise` (stub; card `cards/aspects/denoise.md`) | Shorts Director |
-| Grade a presenter plate in node order, skin on the skin line | `skills/colour-grade-node-chain` (stub; card `cards/aspects/colour-grading.md`) | Shorts Director |
-| Stop matte edge shimmer (gated EMA, feather, light wrap) | `skills/matte-temporal-smoothing` (stub; card `cards/aspects/matting-cutout.md`) | Shorts Director |
-| Presenter matte must not flicker or flash (flicker gate, fog gate, originals only, licence log) | `skills/video-matting-flicker-free` (card `cards/aspects/matting-cutout.md`) | Shorts Director |
-| Edit a Short for retention (first cut, change cadence, loop, YouTube rules) | `skills/shorts-retention-editing` (stub; card `cards/aspects/retention-editing.md`) | Shorts Director |
-| Add motion beats (punch-in, kinetic word, pixel dissolve, shake, SFX) | `skills/motion-graphics-beats` (stub; card `cards/aspects/motion-graphics-beats.md`) | Shorts Director |
-| Use an anime character in an Automatest or school/course project video (never retro): package spec, art briefs, validator, 60 fps acting timeline, fframes render (never text), QA | `skills/anime-character-package` | Shorts Director |
-| Make a still background alive (ambient animated background: parallax, birds, fire flicker, smoke, foliage) for an retro, Automatest or school/course project video (retro included since owner request pt87u; real motion only, retro pixel profile, presenter zone): package spec, validator, loop timeline, fframes render (never text), render QA | `skills/ambient-background-package` | Shorts Director |
-| Move or reframe a plate: zoom in or out, push, pull, punch-in, angle cuts, slide, shake (rigid, capped, framing kept) | `skills/camera-moves` (card `cards/aspects/camera-moves.md`) | Shorts Director |
-| Open with or shift topic through the Control v4 pixel transformation intro (stepped dissolve, typed title card, sprite pop) | `skills/pixel-transform-intro` (card `cards/aspects/pixel-transform-intro.md`) | Shorts Director |
-| Animated title opener instead of static text (Handjet, Arabic-safe, seek-safe; audit any borrowed animation code) | `skills/motion-title-openers` | Shorts Director |
-| B-roll or a narrated film with no real source footage (Automatest B-roll, SHAFT and ChaosEngine tutorials, launches): licensed stills, beat-table gate, voice-timed hits, one camera move | `skills/no-source-documentary-broll` | Shorts Director |
-| Put whooshes and hits on the exact transition and reveal frames of a Remotion motion piece (synth kit for retro, Openverse CC0/PD/CC BY with credit) | `skills/motion-sfx-transitions` | Shorts Director |
-| Realistic foley, UI clicks, notifications, whooshes, impacts or ambience for course, Automatest, tutorial videos or an retro accent (8-bit stays the retro default): list, render, check and log earshot sounds, mix under the voice at the house offsets | `skills/earshot-sfx` | Shorts Director |
-| Check raw takes on arrival (ffprobe, level and clipping, messenger copies, Drive job folders) before transcription or trimming | `skills/source-ingest` | Shorts Director |
-| Restore, character-denoise, delight, skin-grade, and safely upscale degraded selfie-cam speaker video while locking eye/brow/beard detail | `skills/selfie-cam-restore` | Shorts Director |
-| After every delivered video: learning retrospective, lessons as diffs to one owner, QA misses as new checks, provisional limits promoted, metrics trend | `skills/video-retrospective` (card `cards/aspects/video-retrospective.md`) | Shorts Director |
+| Plan the whole production of a branded vertical Short (gates, stage order) | `skills/brand-video-pipeline` | Coach |
+| Create or check the brand kit manifest | `skills/brand-kit-manifest` | Coach |
+| Clean and level a presenter's recorded voice | `skills/voice-cleanup-loudness` | Coach |
+| Master a finished Short to the house loudness and true peak (card: loudness-mastering), measure loudness | `skills/loudness-mastering` | Coach |
+| Conform a presenter take to an edit list (cuts, speed-ups) | `skills/aroll-edit-conform` | Coach |
+| Trim pauses, filler words and retakes from speech (audio or video): EDL with reasons, review, frame-accurate render | `skills/speech-trim` | Coach |
+| Cut the presenter out of a messy room (BEN2/BiRefNet + ViTMatte default) | `skills/presenter-matting` | Coach |
+| Frame presenter shots: measured face zone, callout dock, headroom | `skills/presenter-framing-vertical` | Coach |
+| Turn speech into word-timed Arabic/English text (pinned ASR, GPU gate with the watcher, normalise to script, ASR QA, output format) | `skills/transcription` | Coach |
+| Build word-synced Arabic/English burned-in captions | `skills/word-captions-arabic-english` | Coach |
+| Source short fair-use B-roll clips (card: broll-licensing) | `skills/broll-fair-use-sourcing` | Coach |
+| Log licences, sources and spans of every asset and tool | `skills/asset-licences-log` | Coach |
+| Synthesise an original chiptune background loop | `skills/retro-bgm-sfx` | Coach |
+| Synthesise an original 8-bit SFX kit | `skills/retro-sfx-synth` | Coach |
+| Mix music under the voice (vocal-pocket EQ; card: loudness-mastering) | `skills/bgm-vocal-pocket-mix` | Coach |
+| Build and render a 1080x1920 Remotion Short | `skills/remotion-vertical-short` | Coach |
+| Open with a cold-open title (card: retention-editing) | `skills/short-cold-open` | Coach |
+| Freeze the ending on the last clean frame before look-down | `skills/short-ending-freeze` | Coach |
+| Build the end card / outro plate after voice and video end | `skills/end-card-stinger` | Coach |
+| Mandatory iterative production loop (staged checkpoints, vN fail triage, retro hook) | `skills/iterative-production-loop` | Coach |
+| Episode pack contract (generate or fail closed on plan, brand-kit, game logo, sprites, sidecars) | `skills/episode-pack-contract` | Coach |
+| Run the QA pack and mechanical gate before showing a render | `skills/video-qa-gate` | Coach |
+| Triage outside review feedback before changing anything | `skills/external-review-triage` | Coach |
+| Deliver a finished video through a Drive folder and link | `skills/video-delivery-drive-and-publish` | Coach |
+| Draft and lint publish metadata and pass the preflight | `skills/publish-metadata-preflight` | Coach |
+| Design, pick, or QC a YouTube custom thumbnail (1280x720, 168x94) or Shorts cover frame | `skills/thumbnails` | Coach |
+| Rights, made-for-kids, ads, AI provenance, dub, flash and SRT gate before delivery or publish | `skills/publish-gate` | Coach |
+| Brief the presenter before a shoot (light, phone settings, room) | `skills/capture-brief-presenter` (stub; card `cards/aspects/lighting-capture.md`) | Coach |
+| Denoise a noisy phone take first (CFR conform + fftdnoiz) | `skills/temporal-denoise` (stub; card `cards/aspects/denoise.md`) | Coach |
+| Grade a presenter plate in node order, skin on the skin line | `skills/colour-grade-node-chain` (stub; card `cards/aspects/colour-grading.md`) | Coach |
+| Stop matte edge shimmer (gated EMA, feather, light wrap) | `skills/matte-temporal-smoothing` (stub; card `cards/aspects/matting-cutout.md`) | Coach |
+| Presenter matte must not flicker or flash (flicker gate, fog gate, originals only, licence log) | `skills/video-matting-flicker-free` (card `cards/aspects/matting-cutout.md`) | Coach |
+| Edit a Short for retention (first cut, change cadence, loop, YouTube rules) | `skills/shorts-retention-editing` (stub; card `cards/aspects/retention-editing.md`) | Coach |
+| Add motion beats (punch-in, kinetic word, pixel dissolve, shake, SFX) | `skills/motion-graphics-beats` (stub; card `cards/aspects/motion-graphics-beats.md`) | Coach |
+| Use an anime character in an Automatest or school/course project video (never retro): package spec, art briefs, validator, 60 fps acting timeline, fframes render (never text), QA | `skills/anime-character-package` | Coach |
+| Make a still background alive (ambient animated background: parallax, birds, fire flicker, smoke, foliage) for an retro, Automatest or school/course project video (retro included since owner request pt87u; real motion only, retro pixel profile, presenter zone): package spec, validator, loop timeline, fframes render (never text), render QA | `skills/ambient-background-package` | Coach |
+| Move or reframe a plate: zoom in or out, push, pull, punch-in, angle cuts, slide, shake (rigid, capped, framing kept) | `skills/camera-moves` (card `cards/aspects/camera-moves.md`) | Coach |
+| Open with or shift topic through the Control v4 pixel transformation intro (stepped dissolve, typed title card, sprite pop) | `skills/pixel-transform-intro` (card `cards/aspects/pixel-transform-intro.md`) | Coach |
+| Animated title opener instead of static text (Handjet, Arabic-safe, seek-safe; audit any borrowed animation code) | `skills/motion-title-openers` | Coach |
+| B-roll or a narrated film with no real source footage (Automatest B-roll, SHAFT and ChaosEngine tutorials, launches): licensed stills, beat-table gate, voice-timed hits, one camera move | `skills/no-source-documentary-broll` | Coach |
+| Put whooshes and hits on the exact transition and reveal frames of a Remotion motion piece (synth kit for retro, Openverse CC0/PD/CC BY with credit) | `skills/motion-sfx-transitions` | Coach |
+| Realistic foley, UI clicks, notifications, whooshes, impacts or ambience for course, Automatest, tutorial videos or an retro accent (8-bit stays the retro default): list, render, check and log earshot sounds, mix under the voice at the house offsets | `skills/earshot-sfx` | Coach |
+| Check raw takes on arrival (ffprobe, level and clipping, messenger copies, Drive job folders) before transcription or trimming | `skills/source-ingest` | Coach |
+| Restore, character-denoise, delight, skin-grade, and safely upscale degraded selfie-cam speaker video while locking eye/brow/beard detail | `skills/selfie-cam-restore` | Coach |
+| After every delivered video: learning retrospective, lessons as diffs to one owner, QA misses as new checks, provisional limits promoted, metrics trend | `skills/video-retrospective` (card `cards/aspects/video-retrospective.md`) | Coach |
 <!-- ROUTER:DIRECTOR:END -->
 
-<!-- ROUTER:ORCHESTRATOR:START (Orchestrator appends rows here: dubbing, voice-clone and avatar experiments) -->
+<!-- ROUTER:ORCHESTRATOR:START (dubbing, voice-clone and avatar experiments) -->
 | Task type | Load | Owner |
 | :--- | :--- | :--- |
-| English narration in the owner's voice with English-clone / benchmark a new cloner against the anchor | `skills/tts-voice-clone-ab-tuning/SKILL.md` | Orchestrator |
-| Draft subtitles or a dub source from Egyptian Arabic speech with English terms (ASR choice, RAWI trial) | `skills/subtitle-asr-draft` | Orchestrator |
-| (a) Hosted HeyGen twin or dub: free-tier limits and consent | `skills/avatar-realistic-heygen-free-tier` | Orchestrator |
-| (a) Photoreal still of a fictional presenter from local models | `skills/avatar-realistic-synthetic-still` | Orchestrator |
-| (a) Someone proposes MuseTalk / Wav2Lip / SadTalker mouth repaint (hard rule: do not use) | `skills/avatar-realistic-musetalk-rejected` | Orchestrator |
-| (c) 2D character explainer rendered from HTML (HyperFrames) | `skills/avatar-hyperframes-character-eval` | Orchestrator |
+| English narration in the owner's voice with English-clone / benchmark a new cloner against the anchor | `skills/tts-voice-clone-ab-tuning/SKILL.md` | Coach |
+| Draft subtitles or a dub source from Egyptian Arabic speech with English terms (ASR choice, RAWI trial) | `skills/subtitle-asr-draft` | Coach |
+| (a) Hosted HeyGen twin or dub: free-tier limits and consent | `skills/avatar-realistic-heygen-free-tier` | Coach |
+| (a) Photoreal still of a fictional presenter from local models | `skills/avatar-realistic-synthetic-still` | Coach |
+| (a) Someone proposes MuseTalk / Wav2Lip / SadTalker mouth repaint (hard rule: do not use) | `skills/avatar-realistic-musetalk-rejected` | Coach |
+| (c) 2D character explainer rendered from HTML (HyperFrames) | `skills/avatar-hyperframes-character-eval` | Coach |
 <!-- ROUTER:ORCHESTRATOR:END -->
 
 Extra licence rows for the avatar, voice and dub stack: `references/avatar-voice-dub-license-addendum.md`.
 
-<!-- BEGIN shorts-director-field-skills (added by Shorts Director; additive) -->
+<!-- BEGIN shorts-field-skills (additive) -->
 ## Field-tested stage skills (retro, brand-agnostic)
 
 Beyond the three modes above, `skills/` holds 21 brand-agnostic, single-purpose stage skills for voice-led vertical Shorts, with scripts and
 Remotion templates: `brand-video-pipeline`, `brand-kit-manifest`, `voice-cleanup-loudness`, `loudness-mastering`, `aroll-edit-conform`, `presenter-matting`, `presenter-framing-vertical`, `word-captions-arabic-english`, `broll-fair-use-sourcing`, `asset-licences-log`, `retro-bgm-sfx`, `retro-sfx-synth`, `bgm-vocal-pocket-mix`, `remotion-vertical-short`, `short-cold-open`, `short-ending-freeze`, `end-card-stinger`, `video-qa-gate`, `external-review-triage`, `video-delivery-drive-and-publish`, `publish-metadata-preflight`, `publish-gate`. Each has "Use when" / "Do not use when" guidance. Set `VP` to this checkout (`export VP=$PWD`) before running their
 scripts. retro index and overrides: `skills/brand-overlay-loader/SKILL.md`.
-<!-- END shorts-director-field-skills -->
+<!-- END shorts-field-skills -->

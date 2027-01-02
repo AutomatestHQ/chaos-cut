@@ -166,11 +166,11 @@ Columns: purpose and triggers are curated (one line each). Deps are text-detecte
 | `skills/brand-overlay-loader/SKILL.md` | reference |  |
 | `skills/brand-overlay-loader/SKILL.md` | reference | retro field lessons, episodes 1 (remake) and 2 (Mario Short) |
 | `skills/brand-overlay-loader/SKILL.md` | reference | Field-tested overrides and open conflicts (retro) |
-| `skills/brand-overlay-loader/SKILL.md` | reference | Field-tested stage skills for retro Shorts (added by Shorts Director, retro owner) |
+| `skills/brand-overlay-loader/SKILL.md` | reference | Field-tested stage skills for retro Shorts (added by Coach, retro owner) |
 | `skills/brand-overlay-loader/SKILL.md` | reference | HD video restoration and matting (stub) |
 | `skills/brand-overlay-loader/SKILL.md` | reference | retro Gaming Flavor Reference (`@example-channel` Formula v8.1) |
 | `skills/brand-overlay-loader/SKILL.md` | reference | OST-Referenced Adaptive Game Music & Natural Studio Voice Guide (Formula v6) |
-| `skills/brand-overlay-loader/SKILL.md` | reference | retro owner preferences and hard gates (the shorts director's checklist) |
+| `skills/brand-overlay-loader/SKILL.md` | reference | retro owner preferences and hard gates (the checklist) |
 | `skills/brand-overlay-loader/SKILL.md` | reference | Top Game Essayist Craft & MIT-Licensed Skill Patterns (Formula v6) |
 | `skills/brand-overlay-loader/SKILL.md` | reference | Remotion Architecture, Audio Mastering, FFmpeg Export, and 17-Point Formula v8.0 QC Gate |
 | `skills/brand-overlay-loader/SKILL.md` | reference | retro Script Structure, Cold-Open to Mosaic-Outro Formula, and Google Drive Queue |
@@ -305,7 +305,7 @@ Columns: purpose and triggers are curated (one line each). Deps are text-detecte
 | `skills/video-qa-gate/scripts/skinhue.py` | video-qa-gate | skinhue.py VIDEO [...] [--ss 4] [--crop W:H:X:Y]: mean Y, Cb, Cr, hue angle and... |
 | `skills/video-qa-gate/scripts/split_headroom.py` | video-qa-gate | split_headroom.py ALPHA.mkv --panel Y0:Y1 --size WxH [--source-alpha PLATE_ALPH... |
 | `skills/video-qa-gate/scripts/voiceqa.py` | video-qa-gate | voiceqa.py REF.wav [CAND.wav ...]: noise floor, speech level, SNR proxy, 4-8 kH... |
-| `skills/video-qa-gate/scripts/vqmetrics.py` | video-qa-gate | Objective presenter-quality metrics (Shorts Director revamp). Usage: |
+| `skills/video-qa-gate/scripts/vqmetrics.py` | video-qa-gate | Objective presenter-quality metrics (Coach revamp). Usage: |
 | `skills/voice-cleanup-loudness/scripts/demucs_vocals.py` | voice-cleanup-loudness | Demucs htdemucs vocal isolation (CPU), soundfile I/O, no torchaudio. |
 | `skills/voice-cleanup-loudness/scripts/dfn_denoise.py` | voice-cleanup-loudness | Gentle DeepFilterNet3 denoise of a 48 kHz mono wav (CPU). MIT / Apache-2.0. |
 | `skills/voice-cleanup-loudness/scripts/voice_chain.sh` | voice-cleanup-loudness | Voice chain: raw -> (Demucs vocals) -> highpass 80 Hz -> linear gain to TARGET... |
@@ -368,7 +368,7 @@ Columns: purpose and triggers are curated (one line each). Deps are text-detecte
 | `references/house/canonical-copies.md` | Canonical copies (Level 3) |
 | `references/house/engine-overview.md` | Engine overview (Level 3 reference) |
 | `references/house/repo-study-top10.md` | Video-skill repo study (top-10 ranking + Raycfu reel list), 2026-12-11 |
-| `references/house/revamp-quality-findings.md` | retro REVAMP: presenter image-quality findings (Shorts Director, 2026-12-11, Africa/Cairo) |
+| `references/house/revamp-quality-findings.md` | retro REVAMP: presenter image-quality findings (Coach, 2026-12-11, Africa/Cairo) |
 | `references/house/router.md` | Full Task Router (Level 2 index) |
 | `references/house/standard-way-of-working.md` | Unified Standard Way of Working (`v3.0.0` - Canonical 7-Stage Dual-Stack DAG) |
 | `references/restoration-and-3pt-re*.md` | Restoration (stub; the old 3-point stage is gone) |
@@ -422,7 +422,7 @@ Columns: purpose and triggers are curated (one line each). Deps are text-detecte
 | --- | --- |
 | `tests/test_agy_lessons.py` | agy anime-broadcast lessons folded into the cards (PR #20): helpers, gates and drift guards. CPU on... |
 | `tests/test_audio_scripts_run.py` | REVAMP: run the real audio scripts on a synthetic clip (not only grep their text). |
-| `tests/test_avatar_voice_dub_skills.py` | Guards for the shared anime-avatar, voice-clone and dub skills (Course Producer sync 2026-12-11). |
+| `tests/test_avatar_voice_dub_skills.py` | Guards for the shared anime-avatar, voice-clone and dub skills (Coach sync 2026-12-11). |
 | `tests/test_cards.py` | Card restructure drift guard (REVAMP 2026-12-11). |
 | `tests/test_content_tracks.py` | Issue #18: retro-shorts is native-only; other stacks fail fast with a clear message. |
 | `tests/test_orchestrator_voice_avatar_skills.py` | Checks for the orchestrator's granular voice, subtitle-ASR and avatar-experiment skills (router coverage is te... |
@@ -432,12 +432,12 @@ Columns: purpose and triggers are curated (one line each). Deps are text-detecte
 | `tests/test_qa_checklist.py` | Dynamic QA checklist: per-skill qa.yaml declarations, the builder, and the two video templates. |
 | `tests/test_repo_hygiene.py` | Repo-wide hygiene gates: compilation, secret/private-path scanning, JSON manifest validity, packagi... |
 | `tests/test_revamp_quality_tools.py` | REVAMP quality tools: decided house values, QA metric CLIs, matte smoothing (synthetic clips, CPU,... |
-| `tests/test_review_round6.py` | Round 6 (Orchestrator + Course Producer review of e03ed08): caption bidi order, render wiring, no fallback numbers, h... |
+| `tests/test_review_round6.py` | Round 6 (Coach review of e03ed08): caption bidi order, render wiring, no fallback numbers, h... |
 | `tests/test_workstation_bootstrap.py` | Regression tests for Linux Mint GPU workstation bootstrap, uv-pip fallback, and pre-flight specs. |
 | `tests/test_digital_twin_runner.py` | Unit tests for SPDX commercial license firewall, 4-pass <=4.8 GB Digital Twin, 6x6 Cinema compiler... |
 | `tests/test_round10.py` | Round 10: house standards (b) headroom band + golden-ratio eye line, (d) final encode rate cap, (f)... |
-| `tests/test_round10_producer.py` | the course producer's re-review of e79c51c: ASR VRAM query failure -> CPU (P1), peak-aware free-VRAM requirement (... |
-| `tests/test_round8.py` | Round 8 (PR #20 open review items): exported QA inputs, edge-halo wiring, new QA checks, the course producer's re-... |
+| `tests/test_round10_producer.py` | the re-review of e79c51c: ASR VRAM query failure -> CPU (P1), peak-aware free-VRAM requirement (... |
+| `tests/test_round8.py` | Round 8 (PR #20 open review items): exported QA inputs, edge-halo wiring, new QA checks, the re-... |
 | `tests/test_round9.py` | Round 9: house literals leave the scripts (item 4), the drift scan covers scripts (item 2), VRAM un... |
 | `tests/test_skill_router.py` | Router completeness: every skills/*/SKILL.md is listed in the top-level SKILL.md Task Router and ha... |
 | `tests/test_v2_2_git_first_workflow.py` |  |

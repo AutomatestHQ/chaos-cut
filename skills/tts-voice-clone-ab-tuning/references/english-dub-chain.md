@@ -1,6 +1,6 @@
 # Approved English voice chain: Chatterbox Nano on the GPU workstation GPU (Automatest voice and English dubs)
 
-Use this chain for every Automatest voice-generation task and every English dub (course English edition, Automatest Shorts narration in English). Approved by the owner's blind ear picks on 2026-12-11 and moved to the GPU workstation GPU on 2026-12-12 by his decision (relayed by Course Producer). Decision record and blind-test history: [chatterbox-nano-default-voice.md](chatterbox-nano-default-voice.md).
+Use this chain for every Automatest voice-generation task and every English dub (course English edition, Automatest Shorts narration in English). Approved by the owner's blind ear picks on 2026-12-11 and moved to the GPU workstation GPU on 2026-12-12 by his decision (relayed by Coach). Decision record and blind-test history: [chatterbox-nano-default-voice.md](chatterbox-nano-default-voice.md).
 
 Scripts: [`shared/scripts/english_dub_chain/`](../../../shared/scripts/english_dub_chain/) (driver `run_english_dub_chain.sh`, `nano_render.py`, `chain_audio.py`, `audio_qa.py`, `dfn.py`, `endub_house.py`, install README and ROLLBACK, resolved requirement freezes).
 

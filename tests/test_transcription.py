@@ -631,7 +631,7 @@ class Fetch(unittest.TestCase):
             self.assertEqual(fam.main(["--root", t, "nope"]), 2)
 
 
-class OmarP2(unittest.TestCase):
+class ProducerP2(unittest.TestCase):
     """Review of 82c3a09, P2 items 4-9 and the house wording."""
 
     def test_arabic_indic_digits_fold_to_ascii_and_are_tagged_num(self):
@@ -811,8 +811,8 @@ class Verification(unittest.TestCase):
         self.assertNotIn("/workspace/", (SK / "qa.yaml").read_text(encoding="utf-8"))
 
 
-class KarimFixes(unittest.TestCase):
-    """Review by Orchestrator of 82c3a09: NaN, decision typos, content ids, surviving mutants, watcher env typo, literals, spoken_vs_script."""
+class CoachFixes(unittest.TestCase):
+    """Review by Coach of 82c3a09: NaN, decision typos, content ids, surviving mutants, watcher env typo, literals, spoken_vs_script."""
     QA = house_standards.get("asr.qa")
 
     @staticmethod

@@ -226,7 +226,7 @@ Exact pins: `requirements-lock.txt` (core), `scripts/setup/requirements/dfn3.txt
 
 ## Not downloadable / blocked
 
-- `rvm-mobilenetv3`: RobustVideoMatting: GPL-3.0 code and VideoMatte240K non-commercial data. BLOCKED by owner decision 2026-12-11 (AGENTS.md Commercial SPDX Firewall; skills/presenter-matting/scripts/rvm_composite.py always refuses). Removed from the extras profile 2026-12-12 (Orchestrator round 10 P1-2, Course Producer re-review P1-1); never downloaded, never installed. Matting route: BiRefNet or BEN2 + ViTMatte-small.
+- `rvm-mobilenetv3`: RobustVideoMatting: GPL-3.0 code and VideoMatte240K non-commercial data. BLOCKED by owner decision 2026-12-11 (AGENTS.md Commercial SPDX Firewall; skills/presenter-matting/scripts/rvm_composite.py always refuses). Removed from the extras profile 2026-12-12 (Orchestrator round 10 P1-2, Coach re-review P1-1); never downloaded, never installed. Matting route: BiRefNet or BEN2 + ViTMatte-small.
 - `insightface-buffalo_l`: Non-commercial licence: BLOCKED by design (patch_ditto_liveportrait_mediapipe.sh refuses when its cache exists). Do not install.
 - `owner-voice-reference`: private recording (ref/c09.wav, sha256 c7a4d73a55f05b5b2986b0cbfbbf1f5cbc965f3f2d4a66d159eddca666c6ba0c). Never committed; fetch from the owner's Drive with rclone (docs/setup/ACCOUNTS.md).
 - `qwen3-tts-lora-V`: fallback voice (V) LoRA trained on the owner's voice; private, not in this lock (TODO: record its path and hash when it is next used).

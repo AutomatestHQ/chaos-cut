@@ -2,7 +2,7 @@
 name: avatar-pixel-companion
 description: >-
   Use when a small acting pixel sprite companion (pixel companion, pixel companion) is needed.
-owner: Course Producer (moved, not changed)
+owner: Coach (moved, not changed)
 ---
 # Media card: avatar-pixel-companion
 

@@ -47,8 +47,8 @@ media = [
   "pillow>=10.0.0",
   "pymatting>=1.1.12",
   "soundfile>=0.12.1",
-  "faster-whisper==1.2.1",  # pinned to the lock (Course Producer P2)
-  "ctranslate2==4.9.5",  # pinned to the lock; faster-whisper backend (Course Producer O14)
+  "faster-whisper==1.2.1",  # pinned to the lock (Coach P2)
+  "ctranslate2==4.9.5",  # pinned to the lock; faster-whisper backend (Coach O14)
   "nara-wpe>=0.0.11",
 ]
 three-d = [

@@ -2,7 +2,7 @@
 name: avatar-anime-cartoon
 description: >-
   Use when an anime or cartoon avatar of a presenter or character must talk on screen.
-owner: Course Producer (moved; the owner's rule added)
+owner: Coach (moved; the owner's rule added)
 ---
 # Media card: avatar-anime-cartoon
 

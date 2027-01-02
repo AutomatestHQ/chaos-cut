@@ -4,7 +4,7 @@ description: Use when real presenter footage or a photoreal still must speak new
 ---
 # Avatar family (a): realistic digital twin
 
-> **the owner's rule (2026-12-11), flagged by Shorts Director:** the deliverable is full-face/head performance generation, never mouth-warp lip-sync (Wav2Lip/MuseTalk-style patch warping) as the final look: see [`cards/media-types/avatar-digital-twin.md`](../../cards/media-types/avatar-digital-twin.md). The `--mode musetalk` route below is **non-deliverable** (preview or comparison only). Nothing below was deleted.
+> **the owner's rule (2026-12-11), flagged by Coach:** the deliverable is full-face/head performance generation, never mouth-warp lip-sync (Wav2Lip/MuseTalk-style patch warping) as the final look: see [`cards/media-types/avatar-digital-twin.md`](../../cards/media-types/avatar-digital-twin.md). The `--mode musetalk` route below is **non-deliverable** (preview or comparison only). Nothing below was deleted.
 
 ## Use when
 - The owner explicitly asks for a photoreal talking twin (real footage or a real photo) for this deliverable.

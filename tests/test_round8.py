@@ -1,4 +1,4 @@
-"""Round 8 (PR #20 open review items): exported QA inputs, edge-halo wiring, new QA checks, the course producer's re-review items. CPU only."""
+"""Round 8 (PR #20 open review items): exported QA inputs, edge-halo wiring, new QA checks, the re-review items. CPU only."""
 import json
 import os
 import shutil
@@ -115,7 +115,7 @@ class CompositionUsesTheSameGeometry(unittest.TestCase):
 
 
 class ProducerReReview(unittest.TestCase):
-    """the course producer's re-review of b7dd72b: #3 run-twin, #4 Turbo/MuseTalk mentions, #5 (O5) VRAM-aware ASR pick, #7 relight wording, #10, P2."""
+    """the re-review of b7dd72b: #3 run-twin, #4 Turbo/MuseTalk mentions, #5 (O5) VRAM-aware ASR pick, #7 relight wording, #10, P2."""
 
     def test_run_twin_pass_names_match_the_real_passes_and_use_house_encode(self):
         sys.path.insert(0, str(ROOT / "shared/scripts")); import digital_twin_runner as tw
@@ -140,7 +140,7 @@ class ProducerReReview(unittest.TestCase):
     def test_turbo_and_musetalk_mentions_are_owner_override_only(self):
         import re
         import test_round10_producer as producer_mod
-        for p in producer_mod.repo_text_files():   # whole repo (Course Producer re-review 2026-12-12)
+        for p in producer_mod.repo_text_files():   # whole repo (Coach re-review 2026-12-12)
             rel = str(p.relative_to(ROOT))
             for line in rd(rel).splitlines():
                 if re.search(r"Chatterbox Turbo|Nano/Turbo|/\s*`?Turbo`?\b|MuseTalk", line):
@@ -173,7 +173,7 @@ class ProducerReReview(unittest.TestCase):
         for rel in ("skills/automatest-training/SKILL.md", "README.md", "references/house/router.md"):
             text = overlay_path(rel).read_text(encoding="utf-8") if rel.startswith("skills/automatest-training/") else rd(rel)
             self.assertIsNone(pat.search(text), rel)
-        # widened (Course Producer re-review 2026-12-12): repo-wide markdown scan, catches "relit" and "3-point relighting"
+        # widened (Coach re-review 2026-12-12): repo-wide markdown scan, catches "relit" and "3-point relighting"
         import test_round10_producer as producer_mod
         r = unittest.TestResult(); producer_mod.LeftoversGoneRepoWide("test_relight_wording_gone").run(r)
         self.assertEqual(r.failures + r.errors, [])
@@ -230,7 +230,7 @@ def _alpha(path, n, w=320, h=320, top=60, flat=False, present=None):
                    input=b"".join(frames), check=True)
 
 
-class KarimAddendum(unittest.TestCase):
+class CoachAddendum(unittest.TestCase):
     def setUp(self):
         need("ffmpeg")
         self.d = Path(tempfile.mkdtemp(prefix="r8karim-")); self.addCleanup(shutil.rmtree, self.d, ignore_errors=True)

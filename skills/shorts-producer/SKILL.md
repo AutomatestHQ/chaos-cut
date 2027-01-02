@@ -37,15 +37,15 @@ Provides the shared `1080x1920` (`9:16`, `30 fps`) production engine, retention 
    - Mount one continuous master audio track at Frame 0 (`-13.9` to -14 LUFS` (house key loudness.integrated_lufs), `TP <= -1.5 dBTP (house key loudness.true_peak_max_dbtp), `LRA 2.9-4.2 LU`), combining `100%`-isolated `MossFormer2_SE_48K` (NARA-WPE off by default since REVAMP) + `DeepFilterNet3 --pf` podcast voice (`0%` dry room bleed) studio speech with -25 LUFS (house key bgm.under_voice_lufs) ducked flavor music notched `-4.5 dB` at `2.4 kHz` and mono-PCM synthesized `48 kHz` WAV stingers.
    - Hold every callout badge for `>= 2.5s` (`75+` frames) with zero raw OS Unicode emojis.
 
-<!-- BEGIN shorts-director-field-skills (added by Shorts Director; additive, no existing text changed) -->
-## Field-tested stage skills for any 9:16 Short (Shorts Director)
+<!-- BEGIN shorts-field-skills (additive, no existing text changed) -->
+## Field-tested stage skills for any 9:16 Short (Coach)
 
 Brand-agnostic, single-purpose stage skills proven on rendered retro episodes:
 `brand-video-pipeline`, `brand-kit-manifest`, `voice-cleanup-loudness`, `loudness-mastering`, `aroll-edit-conform`, `presenter-matting`, `presenter-framing-vertical`, `word-captions-arabic-english`, `broll-fair-use-sourcing`, `asset-licences-log`, `retro-bgm-sfx`, `retro-sfx-synth`, `bgm-vocal-pocket-mix`, `remotion-vertical-short`, `short-cold-open`, `short-ending-freeze`, `end-card-stinger`, `video-qa-gate`, `external-review-triage`, `video-delivery-drive-and-publish`, `publish-metadata-preflight`. They take a brand
 kit, so a flavor skill can reuse them. Where they differ from the laws above (per-take measured face zone instead of a
 fixed band, linear master instead of loudnorm (TP gate -1.5 dBTP (house key loudness.true_peak_max_dbtp)), cold open at least 3 s (house key cold_open.min_s)), see
 `skills/brand-overlay-loader/SKILL.md`; flavor owners decide whether to adopt each row.
-<!-- END shorts-director-field-skills -->
+<!-- END shorts-field-skills -->
 
 ## Standard way of working
 

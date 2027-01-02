@@ -10,8 +10,8 @@
 
 ## Do not use when
 - You write Arabic copy or social posts rather than burned-in captions: use an Arabic RTL copy skill.
-- You caption a dub or translated track: use the dub pages owned by Orchestrator (`skills/meaning-first-dub-localization`).
-- You need a first ASR draft of subtitles or a dub source, or an ASR model bake-off for dialect speech: use `skills/subtitle-asr-draft` (Orchestrator). This skill starts from the approved script and syncs burned-in words.
+- You caption a dub or translated track: use the dub pages owned by Coach (`skills/meaning-first-dub-localization`).
+- You need a first ASR draft of subtitles or a dub source, or an ASR model bake-off for dialect speech: use `skills/subtitle-asr-draft` (Coach). This skill starts from the approved script and syncs burned-in words.
 
 
 Inputs: clean voice (`voice-cleanup-loudness`), the **approved script**, the EDL (`data/edl.json`). Outputs: `data/words.raw.json` (ASR, never edited), `data/words.source.json` (normalised, source timeline), `data/words.json` (edited timeline - the only file Remotion reads), `data/onset_snap_report.json`.

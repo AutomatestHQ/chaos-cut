@@ -3,7 +3,7 @@ name: captions-ar-en
 description: >-
   Use when burned-in word-synced captions are needed, especially mixed Arabic and English: ASR word timestamps normalised to the approved script, connected Arabic glyphs, isolated LTR terms, safe zones.
 owns: [asr, captions, text_alignment, typography]
-owner: Shorts Director
+owner: Coach
 ---
 # Aspect card: captions-ar-en
 
@@ -83,7 +83,7 @@ python3 skills/video-qa-gate/scripts/text_alignment.py check regions.json --vide
 
 ## Do not use when
 - Motion beats on stressed words: motion-graphics-beats card.
-- Subtitle files for a dub: the orchestrator's `subtitle-asr-draft`.
+- Subtitle files for a dub: Coach's `subtitle-asr-draft`.
 
 ## QA checks
 - [ ] ASR ran with the house profile (the raw JSON's `model` field shows it) and was aligned to the approved script

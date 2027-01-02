@@ -34,7 +34,7 @@ Why: after tuning the model (`tts-voice-clone-ab-tuning`), the remaining gap was
 
 ## In video-producer (sync 2026-12-11)
 - Single source of truth: `the upstream repository` `skills/expressive-voice-recording-script/SKILL.md`.
-- Names in backticks such as `video-qa-gate`, `voice-cleanup-loudness`, `word-captions-arabic-english` and `presenter-matting` refer to the general QA, loudness, caption and matting references maintained in this repo by Shorts Director. Loudness target everywhere: -14 LUFS (house key loudness.integrated_lufs) (see the loudness reference).
+- Names in backticks such as `video-qa-gate`, `voice-cleanup-loudness`, `word-captions-arabic-english` and `presenter-matting` refer to the general QA, loudness, caption and matting references maintained in this repo by Coach. Loudness target everywhere: -14 LUFS (house key loudness.integrated_lufs) (see the loudness reference).
 - Licences: check every new tool against `references/commercial-license-matrix.md` and `references/avatar-voice-dub-license-addendum.md`.
 - The filled-in Automatest course script (v2, 154 lines, about 12.5 min of speech in 5 takes) is `skills/brand-overlay-loader/SKILL.md`.
 

@@ -37,7 +37,7 @@ Verdicts: ADOPT-METHOD (we write our own code, credit logged), REFERENCE (read, 
 | 12 | [librosa/librosa](https://github.com/librosa/librosa) | ISC | 2026-12-12, 10.0k | n/a (Python audio) | Beat and tempo detection to cut on the music; optional for launch videos. | CPU | ADOPT as optional tool (no code written) |
 | 13 | [m-bain/whisperX](https://github.com/m-bain/whisperX) | BSD-2-Clause | 2026-11-21, 26.7k | n/a | Word timings; we already have the transcription pipeline. | GPU | SKIP (already covered) |
 | 14 | [remotion-dev/skills](https://github.com/remotion-dev/skills) | **No LICENSE file** | 2026-12-07, 9.2k | Official | Agent skills from the Remotion team. Reading is fine; do not copy. | n/a | REFERENCE |
-| 15 | [heygen-com/hyperframes](https://github.com/heygen-com/hyperframes) | Apache-2.0 (docs: MIT or Apache-2.0) | 2026-12-12, 98.9k | No: HTML to video | Already assessed by Orchestrator for character explainers. | Chrome | REFERENCE |
+| 15 | [heygen-com/hyperframes](https://github.com/heygen-com/hyperframes) | Apache-2.0 (docs: MIT or Apache-2.0) | 2026-12-12, 98.9k | No: HTML to video | Already assessed by Coach for character explainers. | Chrome | REFERENCE |
 | 16 | [Vincentwei1021/video-shotcraft](https://github.com/Vincentwei1021/video-shotcraft) | Apache-2.0 | 2026-12-09, 26.6k | Yes | 124 shot recipe cards for product promos (from the other creator's list). Worth a look for launch videos. | Yes | REFERENCE; candidate |
 | 17 | [patch-gg/pixelfx](https://github.com/patch-gg/pixelfx) | MIT | 2026-11-13, 12.4k | Sprite sheets | 244 pixel-art effects in code; fits the retro 8-bit look (never text). | CPU | REFERENCE; candidate for retro |
 | 18 | Other Remotion libraries: [lifeprompt-team/remotion-scenes](https://github.com/lifeprompt-team/remotion-scenes), [riaz37/remotion-ui](https://github.com/riaz37/remotion-ui), [degueba/onda](https://github.com/degueba/onda), [theexperiencecompany/keyloom](https://github.com/theexperiencecompany/keyloom), [GovinduSasanka/opus-motion-library](https://github.com/GovinduSasanka/opus-motion-library), [Curvable/motion](https://github.com/Curvable/motion), [diegolopezislas13-jpg/remotion-kinetic-kit](https://github.com/diegolopezislas13-jpg/remotion-kinetic-kit), [loerstudio/remotion-motion-graphics](https://github.com/loerstudio/remotion-motion-graphics) | MIT each | 2026-02 to 2026-12; 1 to 98 stars (opus-motion-library 69) | Yes | Latin motion components; none checked for RTL. | Yes | REFERENCE (same lint rule applies before any port) |
@@ -57,7 +57,7 @@ Licence policy applied: MIT, Apache-2.0, BSD, ISC, CC0, OFL allowed for code and
 | `skills/motion-title-openers/` | SKILL.md, qa.yaml (six items, stages script, rights, compose, render), `HandjetTitleOpener.tsx` + `openerMath.ts` + `brandFont.ts`, example composition, `opener_lint.py`, `opener_frames_check.py`, `workstation_example_render.sh`, THIRD_PARTY.md |
 | `skills/no-source-documentary-broll/` | SKILL.md, qa.yaml (eleven items, stages plan, script, voice, broll, compose, render, rights), `CameraBoard.tsx` + `cameraMath.ts` (C1 camera spline, log-space zoom, stamp and number roll in the safe box), example composition, `beat_table_lint.py`, `fetch_commons.py`, `licence_log_check.py`, `camera_move_check.py`, THIRD_PARTY.md |
 | `tests/test_motion_gen_skills.py` | 18 tests on synthetic inputs: lint rules, frame checks (safe zone, entrance dip, dead hold, plate flash), beat table rules, licence classification, camera spline (node), camera checks |
-| `references/house/router.md` | two rows in the Shorts Director block |
+| `references/house/router.md` | two rows in the Coach block |
 
 Shift-left design (cheapest first): beat table text lint, source lint, per-image licence check, one still, opener-only or 5-second probe render with a frame check, then the full Short. Each qa.yaml item names its stage; no qa.yaml contains a number (house keys only). The frame-check limits are provisional and printed with every report.
 
@@ -74,7 +74,7 @@ Shift-left design (cheapest first): beat table text lint, source lint, per-image
 3. AI-generated stills for Automatest B-roll when no free photo exists: allowed as labelled illustration with provenance (current). Confirm, and say whether the YouTube AI-content checkbox stays your publish-time decision.
 4. HOLD items (remotion-bits has no LICENSE file; vintage-documentary, remotion-templates, lemo-opuscar assert none): contact the authors, or just skip them?
 5. Which extra candidates deserve an A/B next: Video ShotCraft (launch videos), pixelfx (retro 8-bit effects), claude-animation-skills (stick-figure and map B-roll)?
-6. The fifth repo of Artem's list is unconfirmed; do you want me to ask him (a message from you or Shorts Director, only with your yes) or leave it?
+6. The fifth repo of Artem's list is unconfirmed; do you want me to ask him (a message from you or Coach, only with your yes) or leave it?
 7. The provisional check limits (entrance dip, hold spike, dead-hold frames, camera jerk and cut sizes) become house keys only after an A/B on real openers; OK to pin them after the first two real uses?
 
 

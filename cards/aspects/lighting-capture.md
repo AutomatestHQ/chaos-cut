@@ -3,7 +3,7 @@ name: lighting-capture
 description: >-
   Use when a presenter is about to shoot on a phone or webcam, or footage arrives noisy, flat-lit or with mixed colour temperature: send the capture brief; relight in post only as low-frequency gain.
 owns: [ingest, post_light]
-owner: Shorts Director
+owner: Coach
 ---
 # Aspect card: lighting-capture
 

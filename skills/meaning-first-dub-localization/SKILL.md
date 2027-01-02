@@ -66,7 +66,7 @@ Use `shared/scripts/english_dub_chain/cue_manifest.py` (`schema_version = 1`) to
 
 ## In video-producer (sync 2026-12-11)
 - Single source of truth: `the upstream repository` `skills/meaning-first-dub-localization/SKILL.md`.
-- Names in backticks such as `video-qa-gate`, `voice-cleanup-loudness`, `word-captions-arabic-english` and `presenter-matting` refer to the general QA, loudness, caption and matting references maintained in this repo by Shorts Director. Loudness target everywhere: -14 LUFS (house key loudness.integrated_lufs) (see the loudness reference).
+- Names in backticks such as `video-qa-gate`, `voice-cleanup-loudness`, `word-captions-arabic-english` and `presenter-matting` refer to the general QA, loudness, caption and matting references maintained in this repo by Coach. Loudness target everywhere: -14 LUFS (house key loudness.integrated_lufs) (see the loudness reference).
 - Licences: check every new tool against `references/commercial-license-matrix.md` and `references/avatar-voice-dub-license-addendum.md`.
 - **Rule for every dub in this repo:** never speed up speech (atempo 1.0, no time-stretch). If a line does not fit, rephrase it shorter or add a pause; the old 0.88-1.15x atempo clamp is retired.
 

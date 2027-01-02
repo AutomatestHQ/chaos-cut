@@ -12,7 +12,7 @@ SKILLS = [
 ]
 
 
-class KarimSkillsTest(unittest.TestCase):
+class CoachSkillsTest(unittest.TestCase):
     def test_frontmatter(self):
         for s in SKILLS:
             text = (ROOT / "skills" / s / "SKILL.md").read_text(encoding="utf-8")

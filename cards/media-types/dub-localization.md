@@ -2,7 +2,7 @@
 name: dub-localization
 description: >-
   Use when dubbing or translating recorded speech, or producing a voice-clone narration.
-owner: Course Producer / Orchestrator (moved, not changed)
+owner: Coach (moved, not changed)
 ---
 # Media card: dub-localization
 

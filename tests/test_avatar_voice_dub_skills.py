@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 # SPDX-License-Identifier: Apache-2.0
-"""Guards for the shared anime-avatar, voice-clone and dub skills (Course Producer sync 2026-12-11)."""
+"""Guards for the shared anime-avatar, voice-clone and dub skills (Coach sync 2026-12-11)."""
 from __future__ import annotations
 
 import json

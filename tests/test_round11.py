@@ -1,4 +1,4 @@
-"""Round 11 (Orchestrator round 10 + Course Producer re-review of PR 20 at 80318c5): matte flicker wired into the final gate, RVM blocked in the lock, stream_matte device and
+"""Round 11 (Orchestrator round 10 + Coach re-review of PR 20 at 80318c5): matte flicker wired into the final gate, RVM blocked in the lock, stream_matte device and
 revision rules, CI timeouts, float64 box blur, face-box validation, alpha_cleanup exit codes, BGM from frame 0, text-region export.
 numpy + ffmpeg + node (optional), CPU, a few seconds each. Runs under unittest (CI) and pytest."""
 import importlib.util
@@ -35,7 +35,7 @@ LOCK = json.loads((ROOT / "docs/setup/models.lock.json").read_text(encoding="utf
 
 
 class RvmBlocked(unittest.TestCase):
-    """Orchestrator P1-2 / Course Producer P1-1: the GPL-3.0 RobustVideoMatting weights are not installable; setup docs agree with AGENTS.md."""
+    """Orchestrator P1-2 / Coach P1-1: the GPL-3.0 RobustVideoMatting weights are not installable; setup docs agree with AGENTS.md."""
 
     def test_no_gpl_model_in_the_lock(self):
         for m in LOCK["models"]:
@@ -67,7 +67,7 @@ class RvmBlocked(unittest.TestCase):
 
 
 class StreamMatte(unittest.TestCase):
-    """Course Producer P1-2: no silent CPU fallback; BiRefNet and ViTMatte load at the revisions pinned in the lock."""
+    """Coach P1-2: no silent CPU fallback; BiRefNet and ViTMatte load at the revisions pinned in the lock."""
     sm = _load("stream_matte", ROOT / "shared/scripts/stream_matte.py")
 
     def test_auto_refuses_the_cpu(self):

@@ -3,7 +3,7 @@ name: qa-gate
 description: >-
   Use when before showing or delivering any render: QA pack plus the mechanical gate on the final file (format, loudness, colour, safe zones, picture speckle/boil/face luma, matte shimmer).
 owns: [qa_thresholds, qa_review, input_limited, launch_video]
-owner: Shorts Director
+owner: Coach
 ---
 # Aspect card: qa-gate
 

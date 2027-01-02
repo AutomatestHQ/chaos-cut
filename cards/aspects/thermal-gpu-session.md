@@ -3,7 +3,7 @@ name: thermal-gpu-session
 description: >-
   Use when running a GPU or heavy CPU job on the GPU workstation: VRAM gate, one model at a time, resident service stop/restore, power profile, thermal watch.
 owns: [workstation]
-owner: Course Producer (moved, not changed)
+owner: Coach (moved, not changed)
 ---
 # Aspect card: thermal-gpu-session
 

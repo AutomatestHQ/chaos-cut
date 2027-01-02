@@ -9,7 +9,7 @@ replaces a **verified** pin **only** with a passing A/B record. Enforced by CI (
 |-|-|
 | `verification` | `verified` or `unverified` (`n/a` for environment-variable names and accounts: no pin) |
 | `verified_at` | ISO date the pin was last verified (for unverified entries: the date it was pinned) |
-| `verified_by` | agent or person (`the owner (blind ear picks) + Course Producer (workstation acceptance)`, `CI + Shorts Director`) |
+| `verified_by` | agent or person (`the owner (blind ear picks) + Coach (workstation acceptance)`, `CI + Coach`) |
 | `verified_on` | device or profile (`linux-gpu-workstation`, `box`, `GitHub Actions ubuntu-latest`) |
 | `evidence` | repo path or link to the test, benchmark or A/B record that verified it. Repo paths must exist (the tests fail otherwise). Unverified entries use `unverified` or `pinned-from-<source>-<date>` |
 | `ab_record` | id of the A/B (or security exemption) record that put this pin in place (`docs/setup/ab-records/<id>.json`); the evidence must cite it |
@@ -23,7 +23,7 @@ Where it lives:
 - **Skill-local locks** (`skills/<skill>/models.lock.json`, e.g. `skills/transcription/models.lock.json` on `ChaosEngine/transcription`) must carry the same five fields on every entry.
   Both shapes are read: a `models` object keyed by name (the transcription layout) or a list with `id`. Its `checked` date becomes the `verified_at` of each entry. Minimum patch when that branch merges, per model:
   ```json
-  "whisper-large-v3": { "...existing keys...": "...", "verification": "verified", "verified_at": "2026-12-12", "verified_by": "Shorts Director (measured)",
+  "whisper-large-v3": { "...existing keys...": "...", "verification": "verified", "verified_at": "2026-12-12", "verified_by": "Coach (measured)",
     "verified_on": "linux-gpu-workstation", "evidence": "shared/house-standards.json#asr" }
   ```
   Entries without real evidence use `"verification": "unverified"` and `"evidence": "pinned-from-<source>-<date>"`. Run `python3 scripts/setup/check_ab_policy.py` to see what is missing.

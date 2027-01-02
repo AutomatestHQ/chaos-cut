@@ -44,37 +44,37 @@ python3 -m unittest discover -s tests -v
 bash -n shared/scripts/*.sh
 ```
 
-<!-- BEGIN shorts-director-field-skills (added by Shorts Director; additive) -->
+<!-- BEGIN shorts-field-skills (additive) -->
 ## 4. Field-tested stage skills
 
 `skills/brand-video-pipeline` and 20 sibling single-purpose stage skills (brand kit, voice, mastering, edit conform, matting, framing, captions, B-roll, licences log, retro BGM/SFX/mix, Remotion, cold open, ending freeze, end card, QA gate, review triage, Drive delivery, publish preflight) carry scripts and templates. Their tests: `python3 -m unittest tests.test_omg_field_skills`.
 YouTube/social publishing, uploading or posting needs the owner's explicit yes naming channel and final text (standing Drive delivery under Owner Directive #2 is covered in §6).
-<!-- END shorts-director-field-skills -->
+<!-- END shorts-field-skills -->
 
-<!-- BEGIN shorts-director-camera-fx (added by Shorts Director; additive) -->
+<!-- BEGIN shorts-camera-fx (additive) -->
 ## 5. Camera moves and the pixel transformation intro
 
 Zoom in or out, push, pull, punch-in, angle cuts, slide and shake: `skills/camera-moves` (rigid motion only, zoom and upscale caps, eye line and headroom kept; card `cards/aspects/camera-moves.md`). The Control v4 pixel transformation intro (stepped 8-bit dissolve that never covers the face, typed title card, sprite pop, reverse dissolve): `skills/pixel-transform-intro` (card `cards/aspects/pixel-transform-intro.md`). Both carry a `qa.yaml`. Tests: `python3 -m unittest tests.test_camera_fx`.
-<!-- END shorts-director-camera-fx -->
+<!-- END shorts-camera-fx -->
 
 
-<!-- BEGIN shorts-director-publish-gate (added by Shorts Director; additive) -->
+<!-- BEGIN shorts-publish-gate (additive) -->
 ## 6. Publish gate
 
 Before a final render goes to Drive, gets the "(Done) " prefix, or is uploaded Private: `skills/publish-gate` (rights and publisher policy, `made_for_kids` defaults `"no"` for retro/Automatest while `publish_gate.py` still requires an explicit dated owner record and keeps unknown channels fail-closed [Owner Directive #1], ad/originality checks, invisible AI provenance only, review-first dubbing, whole-video flash screen, Arabic/English SRT sidecars). After `qa_gate.sh` and `pre-delivery` pass, immediately upload deliverables + debug traces to Drive and apply the idempotent "(Done) " prefix, recording `standing_directive: "owner-directive-2"` + `renamed_on` or `owner_yes` (Owner Directive #2, 2026-12-18); the gate itself never uploads/renames/publishes, and YouTube upload/publish/schedule of any visibility requires the owner's explicit yes. Tests: `python3 -m unittest tests.test_publish_gate`.
-<!-- END shorts-director-publish-gate -->
+<!-- END shorts-publish-gate -->
 
-<!-- BEGIN shorts-director-earshot-sfx (added by Shorts Director; additive) -->
+<!-- BEGIN shorts-earshot-sfx (additive) -->
 ## 6b. Realistic sound effects
 
 Realistic foley, UI, whoosh and impact sounds (course, Automatest, tutorial videos, or one retro accent; 8-bit `retro-sfx-synth` stays the retro default): `skills/earshot-sfx` (pinned earshot install, render + check + licence row, loudness handled by the final master). Install: `bash skills/earshot-sfx/scripts/install_earshot.sh`. Tests: `python3 -m unittest tests.test_earshot_sfx`.
-<!-- END shorts-director-earshot-sfx -->
+<!-- END shorts-earshot-sfx -->
 
-<!-- BEGIN course-producer-voice-narration (added by Course Producer; additive) -->
+<!-- BEGIN voice-narration (additive) -->
 ## 6c. Script and audio in the owner's voice
 
 Prompt shape: "draft a script in my voice and speaking style announcing X, then generate the audio with my approved voice clone". Write the script with `skills/brand-overlay-loader/SKILL.md` (includes the mandatory "needs the owner to confirm" list), then render it ON THE GPU WORKSTATION with `skills/brand-overlay-loader/SKILL.md` (`shared/scripts/narration_render/README.md` has the prerequisites and the exact command sequence; start with `--dry-run`). Approved chain only (Chatterbox Nano, his real reference, DeepFilterNet3, house loudness); his ear decides; llama-coder stays off; the reference clip, weights and venvs never go into git or the cloud (`skills/brand-overlay-loader/SKILL.md`). Never publish or upload without his explicit yes. Tests: `python3 -m unittest tests.test_narration_render`.
-<!-- END course-producer-voice-narration -->
+<!-- END voice-narration -->
 
 ## 7. Learning retrospective and owner asks
 

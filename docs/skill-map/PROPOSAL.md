@@ -282,7 +282,7 @@ Mutation checks for the new tests: add a dead link, an undeclared sibling path, 
 1. Merge the topic branches (anime package, text alignment, English dub chain, sprite rule, GPU watch, round-10 fixes). Re-run `skillmap_audit.py` so the manifest includes them (their pending entries turn into real ones).
 2. Write `skillmap_move.py` and `tests/test_skill_map.py` (tests first, red on the current tree for the 12 dead links).
 3. Commit 1 moves, commit 2 rewrites, commit 3 installer, tests, generated entry and router.
-4. Run the full suite, the CI smoke command and the rename-history check; open the PR; Orchestrator reviews; the owner says yes before merge.
+4. Run the full suite, the CI smoke command and the rename-history check; open the PR; Coach reviews; the owner says yes before merge.
 5. Phase 3 (separate PRs): section 4.1 moves, section 6 splits, delete of drifted duplicates (delete guard code from the owner), box mirror regeneration.
 
 ## 10. Open questions for the owner

@@ -230,12 +230,12 @@ class TestDriverAndDocs(unittest.TestCase):
 
 
 class ReviewFixes(unittest.TestCase):
-    """Tests added for the Shorts Director review of PR #47."""
+    """Tests added for the Coach review of PR #47."""
 
     def test_plan_keeps_spoken_draft_paragraphs_and_subsections(self) -> None:
         with tempfile.TemporaryDirectory() as td:
             t = Path(td)
-            text = ("# Title\nSpeaker: the owner. Draft by Course Producer.\n\n## Full script\nOpening line here.\n\nDraft mode is a setting in the app.\n\n"
+            text = ("# Title\nSpeaker: the owner. Draft by Coach.\n\n## Full script\nOpening line here.\n\nDraft mode is a setting in the app.\n\n"
                     "### Details\nSpeaker volume is on the left.\n\n## Next section\nNot spoken.\n")
             s, out = t / "s.md", t / "jobs.json"
             s.write_text(text, encoding="utf-8")
@@ -249,7 +249,7 @@ class ReviewFixes(unittest.TestCase):
             self.assertEqual(r.returncode, 0, r.stderr)
             spoken = " ".join(j["text"] for j in json.loads(out.read_text(encoding="utf-8"))["full"])
             self.assertIn("Draft mode is a setting", spoken)
-            self.assertNotIn("Draft by Course Producer", spoken, "only the header line before the first heading is dropped")
+            self.assertNotIn("Draft by Coach", spoken, "only the header line before the first heading is dropped")
             self.assertIn("dropped the template header line", r.stderr)
 
     def test_render_chunks_dry_run(self) -> None:

@@ -30,7 +30,7 @@ def state(*entries):
 
 def record(rid, cand_rev="bbb", inc_rev="aaa", eid="m1", method="benchmark_regression", result="pass", **kw):
     r = {"id": rid, "candidate": {"id": eid, "pin": {"revision": cand_rev}}, "incumbent": {"id": eid, "pin": {"revision": inc_rev}}, "date": "2026-12-12",
-         "method": method, "metrics": {"wer": {"candidate": 0.1, "incumbent": 0.12}}, "result": result, "approver": {"name": "Shorts Director", "role": "agent"}}
+         "method": method, "metrics": {"wer": {"candidate": 0.1, "incumbent": 0.12}}, "result": result, "approver": {"name": "Coach", "role": "agent"}}
     r.update(kw)
     return r
 
@@ -84,7 +84,7 @@ class SchemaChecks(unittest.TestCase):
         """skills/transcription/models.lock.json keys models by name; the same five fields go on each entry."""
         doc = {"models": {"whisper-large-v3": {"kind": "hf", "repo": "Systran/faster-whisper-large-v3", "revision": "e" * 40,
                                                "files": [{"file": "model.bin", "sha256": "ab" * 32, "bytes": 5}],
-                                               "verification": "verified", "verified_at": "2026-12-12", "verified_by": "Shorts Director", "verified_on": "linux-gpu-workstation",
+                                               "verification": "verified", "verified_at": "2026-12-12", "verified_by": "Coach", "verified_on": "linux-gpu-workstation",
                                                "evidence": "shared/house-standards.json#asr"}}}
         with tempfile.TemporaryDirectory(dir=REPO) as t:
             root = Path(t)
