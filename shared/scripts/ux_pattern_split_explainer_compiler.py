@@ -26,18 +26,18 @@ _EXISTING_BDI_RE = re.compile(r'(<bdi dir="ltr">.*?</bdi>)', re.DOTALL)
 
 
 def wrap_ltr_technical_terms(ar_caption: str, terms: Sequence[str]) -> str:
-    """Isolate Latin UI tokens inside mixed Arabic-English captions with <bdi dir=\"ltr\">."""
+    """HTML-escape caption text and isolate Latin UI tokens with <bdi dir=\"ltr\">."""
+    if isinstance(terms, (str, bytes)):
+        raise ValueError("terms must be a sequence of strings, not a raw string")
     raw = _h.strip_cf_format_chars(_h.require_str(ar_caption, "ar_caption", max_len=16384))
-    clean_terms = sorted(
-        {
-            _h.strip_cf_format_chars(_h.require_str(term, "term", max_len=256)).strip()
-            for term in terms
-            if isinstance(term, str) and term.strip()
-        },
-        key=len,
-        reverse=True,
-    )
-    out = raw
+    out = html.escape(raw, quote=True)
+    cleaned_set: set[str] = set()
+    for idx, term in enumerate(terms):
+        t_raw = _h.require_str(term, f"terms[{idx}]", max_len=256)
+        t_clean = _h.strip_cf_format_chars(t_raw).strip()
+        if t_clean:
+            cleaned_set.add(t_clean)
+    clean_terms = sorted(cleaned_set, key=len, reverse=True)
     for t in clean_terms:
         esc_t = html.escape(t, quote=True)
         parts = _EXISTING_BDI_RE.split(out)
@@ -46,7 +46,7 @@ def wrap_ltr_technical_terms(ar_caption: str, terms: Sequence[str]) -> str:
             if idx % 2 == 1:
                 rebuilt.append(part)
             else:
-                rebuilt.append(part.replace(t, f'<bdi dir="ltr">{esc_t}</bdi>'))
+                rebuilt.append(part.replace(esc_t, f'<bdi dir="ltr">{esc_t}</bdi>'))
         out = "".join(rebuilt)
     return out
 

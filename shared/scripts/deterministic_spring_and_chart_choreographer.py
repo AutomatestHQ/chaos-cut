@@ -46,14 +46,25 @@ def spring_displacement(
     velocity_f = _h.require_finite_number(velocity, "velocity")
 
     t = frame_i / fps_f
-    omega_n = math.sqrt(stiffness_f / mass_f)
-    zeta = damping_f / (2.0 * math.sqrt(stiffness_f * mass_f))
+    k_over_m = stiffness_f / mass_f
+    k_times_m = stiffness_f * mass_f
+    if not (math.isfinite(k_over_m) and k_over_m > 0.0 and math.isfinite(k_times_m) and k_times_m > 0.0):
+        raise ValueError("spring stiffness/mass parameters underflowed or overflowed")
+    omega_n = math.sqrt(k_over_m)
+    denom = 2.0 * math.sqrt(k_times_m)
+    if not (math.isfinite(omega_n) and omega_n > 0.0 and math.isfinite(denom) and denom > 0.0):
+        raise ValueError("spring natural frequency or damping denominator underflowed/overflowed")
+    zeta = damping_f / denom
+    if not math.isfinite(zeta):
+        raise ValueError("spring damping ratio overflowed")
     x0 = 1.0
     v0 = velocity_f
     if math.isclose(zeta, 1.0, rel_tol=1e-9, abs_tol=1e-9):
         val = (x0 + (v0 + omega_n * x0) * t) * math.exp(-omega_n * t)
     elif zeta < 1.0:
         omega_d = omega_n * math.sqrt(1.0 - zeta * zeta)
+        if not (math.isfinite(omega_d) and omega_d > 0.0):
+            raise ValueError("underdamped spring frequency underflowed")
         b_coeff = (v0 + zeta * omega_n * x0) / omega_d
         val = math.exp(-zeta * omega_n * t) * (
             x0 * math.cos(omega_d * t) + b_coeff * math.sin(omega_d * t)
@@ -62,6 +73,8 @@ def spring_displacement(
         s_root = math.sqrt(zeta * zeta - 1.0)
         r1 = -omega_n * (zeta - s_root)
         r2 = -omega_n * (zeta + s_root)
+        if not (math.isfinite(r1 - r2) and (r1 - r2) != 0.0):
+            raise ValueError("overdamped spring roots collapsed")
         c1 = (v0 - r2 * x0) / (r1 - r2)
         c2 = x0 - c1
         val = c1 * math.exp(r1 * t) + c2 * math.exp(r2 * t)

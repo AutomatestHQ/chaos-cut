@@ -88,13 +88,16 @@ class TestWindowSeatCalloutAndMorphPlanner(unittest.TestCase):
         )
         self.assertTrue(all(m.x == 50.0 and m.progress == 1.0 for m in morph_rm))
 
-    def test_hardening_rejects_trailing_newline_hex_bool_and_nan(self) -> None:
+    def test_hardening_rejects_trailing_newline_hex_bool_nan_and_non_str_source(self) -> None:
         with self.assertRaises(ValueError):
             planner.plan_callout_pill("ok", frame_start=0, frame_end=10, x=500.0, y=500.0, accent_hex="#3C8527\n")
         with self.assertRaises(ValueError):
             planner.plan_callout_pill("ok", frame_start=False, frame_end=10, x=500.0, y=500.0)  # type: ignore[arg-type]
         with self.assertRaises(ValueError):
             planner.validate_house_loudness(float("nan"), -1.6)
+        for bad_src in (None, False, 0, [], {}):
+            with self.assertRaises(ValueError):
+                planner.validate_no_wall_clock_libs(bad_src)  # type: ignore[arg-type]
 
 
 if __name__ == "__main__":

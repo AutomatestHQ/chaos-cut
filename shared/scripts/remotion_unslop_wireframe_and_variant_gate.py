@@ -77,6 +77,8 @@ def audit_chrome_and_motion_slop(
     chrome_tags: Sequence[str], copy_text: str, profile: str = "studio_course"
 ) -> dict[str, Any]:
     """Audit chrome tags and copy text against domain-scoped anti-slop rules (escape/Cf-resilient)."""
+    if isinstance(chrome_tags, (str, bytes)):
+        raise ValueError("chrome_tags must be a sequence of tag strings, not a raw string")
     prof_s = _h.require_str(profile, "profile", non_empty=True, max_len=64)
     if prof_s not in PROFILES:
         raise ValueError(f"Unknown profile: {profile}")

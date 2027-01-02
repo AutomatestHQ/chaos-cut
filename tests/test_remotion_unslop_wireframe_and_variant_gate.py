@@ -90,13 +90,15 @@ class TestRemotionUnslopGate(unittest.TestCase):
         self.assertFalse(bad["ok"])
         self.assertIn("invalid_ffmpeg_protocol_whitelist", bad["reasons"])
 
-    def test_hardening_rejects_bool_and_nan(self) -> None:
+    def test_hardening_rejects_bool_nan_and_raw_str_tags(self) -> None:
         with self.assertRaises(ValueError):
             gate.verify_cloud_cpu_failover_parity({"vram_mib": False, "video_codec_remux": "copy"})
         with self.assertRaises(ValueError):
             gate.verify_wireframe_stage_safe_zone(
                 {"aspect": "9:16", "max_oklch_chroma": float("nan"), "content_bbox": (100, 400, 900, 1500)}
             )
+        with self.assertRaises(ValueError):
+            gate.audit_chrome_and_motion_slop("infinite_bounce", "clean", "studio_course")  # type: ignore[arg-type]
 
 
 if __name__ == "__main__":

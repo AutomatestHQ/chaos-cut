@@ -165,23 +165,29 @@ def validate_ffmpeg_protocol_whitelist(
 ) -> list[str]:
     """Validate FFmpeg argv against missing, duplicate, unsafe, or post-input -protocol_whitelist.
 
-    Returns a normalized list[str] copy on success or raises ValueError on any violation.
+    FFmpeg resets -protocol_whitelist per -i input; when require_before_input is True,
+    every -i must be preceded by its own single safe -protocol_whitelist, duplicate flags
+    for the same input are rejected, and trailing flags after the last -i are rejected.
     """
     if isinstance(args, (str, bytes)):
         raise ValueError("args must be a sequence of CLI tokens, not a raw string")
     tokens = [require_str(tok, f"args[{i}]", max_len=4096) for i, tok in enumerate(args)]
-    first_input_idx: int | None = None
-    whitelist_positions: list[int] = []
+    seen_any_input = False
+    whitelist_for_pending_input = 0
 
     i = 0
     while i < len(tokens):
         tok = tokens[i]
-        if tok == "-i" and first_input_idx is None:
-            first_input_idx = i
+        if tok == "-i":
+            if i + 1 >= len(tokens):
+                raise ValueError("missing input operand after -i")
+            seen_any_input = True
+            if require_before_input and whitelist_for_pending_input == 0:
+                raise ValueError(f"missing -protocol_whitelist before -i at index {i}")
+            whitelist_for_pending_input = 0
             i += 2
             continue
         if tok == "-protocol_whitelist" or tok.startswith("-protocol_whitelist="):
-            whitelist_positions.append(i)
             if tok == "-protocol_whitelist":
                 if i + 1 >= len(tokens):
                     raise ValueError("missing value after -protocol_whitelist")
@@ -198,23 +204,22 @@ def validate_ffmpeg_protocol_whitelist(
             for proto in parts:
                 if _PROTOCOL_TOKEN_RE.fullmatch(proto) is None or proto not in allowed_protocols:
                     raise ValueError(f"disallowed protocol in -protocol_whitelist: {proto!r}")
+            whitelist_for_pending_input += 1
+            if whitelist_for_pending_input > 1:
+                raise ValueError("duplicate -protocol_whitelist flags for the same input are forbidden")
             continue
         i += 1
 
-    if len(whitelist_positions) > 1:
-        raise ValueError("duplicate -protocol_whitelist flags are forbidden")
-    if first_input_idx is not None:
-        if require_before_input and not whitelist_positions:
-            raise ValueError("missing -protocol_whitelist before first -i")
-        if any(pos > first_input_idx for pos in whitelist_positions):
-            raise ValueError("-protocol_whitelist must appear before the first -i")
+    if seen_any_input and whitelist_for_pending_input > 0:
+        raise ValueError("trailing -protocol_whitelist after the last -i is forbidden")
     return tokens
 
 
 def load_house_loudness_defaults() -> dict[str, Any]:
-    """Load house loudness and limiter constants dynamically from shared/house-standards.json."""
+    """Load house loudness, limiter, and audio sample-rate constants dynamically from shared/house-standards.json."""
     data = json.loads(_HOUSE_STANDARDS_PATH.read_text(encoding="utf-8"))
     loud = data["loudness"]
+    qa = data["qa_thresholds"]
     return {
         "integrated_lufs": require_finite_number(loud["integrated_lufs"], "loudness.integrated_lufs"),
         "true_peak_max_dbtp": require_finite_number(loud["true_peak_max_dbtp"], "loudness.true_peak_max_dbtp"),
@@ -224,5 +229,8 @@ def load_house_loudness_defaults() -> dict[str, Any]:
         "alimiter_auto_level": require_bool(loud["alimiter_auto_level"], "loudness.alimiter_auto_level"),
         "master_lufs_tol_strict": require_finite_number(
             loud["master_lufs_tol_strict"], "loudness.master_lufs_tol_strict", strict_gt=0.0
+        ),
+        "audio_sample_rate_hz": require_strict_int(
+            qa["audio_sample_rate_hz"], "qa_thresholds.audio_sample_rate_hz", min_value=8000, max_value=192_000
         ),
     }

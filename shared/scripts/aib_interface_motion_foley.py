@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import math
 from pathlib import Path
+import re
 import sys
 from typing import Sequence
 
@@ -15,6 +16,7 @@ import _cut3_hardening as _h  # noqa: E402
 _HOUSE_LOUDNESS = _h.load_house_loudness_defaults()
 HOUSE_TRUE_PEAK_MAX_DBTP = _HOUSE_LOUDNESS["true_peak_max_dbtp"]
 ALIMITER_LIMIT_LINEAR_2DBTP = _HOUSE_LOUDNESS["alimiter_limit_linear_2dbtp"]
+HOUSE_AUDIO_SAMPLE_RATE_HZ = _HOUSE_LOUDNESS["audio_sample_rate_hz"]
 
 BLOCKED_LICENSES = frozenset(
     {
@@ -30,6 +32,11 @@ BLOCKED_LICENSES = frozenset(
     }
 )
 _BLOCKED_LICENSES_NORM = frozenset(" ".join(x.lower().split()) for x in BLOCKED_LICENSES)
+_SPDX_SPLIT_RE = re.compile(r"[(),;]+|\b(?:and|or|with)\b", re.IGNORECASE)
+_BLOCKED_PATTERNS = tuple(
+    re.compile(rf"(?<![a-z0-9]){re.escape(item)}(?![a-z0-9])", re.IGNORECASE)
+    for item in _BLOCKED_LICENSES_NORM
+)
 
 AGENTIC_STATES = (
     "idle",
@@ -45,10 +52,15 @@ AGENTIC_STATES = (
 
 
 def assert_clean_license(spdx: str) -> None:
-    """Fail closed if a license identifier matches the clean-room firewall (obfuscation-resilient)."""
-    raw = _h.require_str(spdx, "spdx", non_empty=True, max_len=256)
+    """Fail closed if a single or compound SPDX license matches the clean-room firewall."""
+    raw = _h.require_str(spdx, "spdx", non_empty=True, max_len=512)
     decoded = " ".join(_h.decode_escapes_fixed_point(raw).lower().split())
     if raw in BLOCKED_LICENSES or decoded in _BLOCKED_LICENSES_NORM:
+        raise ValueError(f"License blocked by clean-room firewall: {spdx}")
+    clauses = [" ".join(part.strip().split()) for part in _SPDX_SPLIT_RE.split(decoded) if part.strip()]
+    if any(clause in _BLOCKED_LICENSES_NORM for clause in clauses) or any(
+        pat.search(decoded) for pat in _BLOCKED_PATTERNS
+    ):
         raise ValueError(f"License blocked by clean-room firewall: {spdx}")
 
 
@@ -80,7 +92,9 @@ def _goertzel_mag(samples: Sequence[float], sample_rate: int, freq_hz: float) ->
     return math.sqrt(power) / n
 
 
-def voice_glow_envelope(pcm_samples: Sequence[float], sample_rate: int = 48000) -> dict[str, object]:
+def voice_glow_envelope(
+    pcm_samples: Sequence[float], sample_rate: int = HOUSE_AUDIO_SAMPLE_RATE_HZ
+) -> dict[str, object]:
     """Pure-stdlib RMS + 3-band Goertzel formant energy (zero ML weights)."""
     sr = _h.require_strict_int(sample_rate, "sample_rate", min_value=1, max_value=384_000)
     samples = [_h.require_finite_number(x, f"pcm_samples[{i}]") for i, x in enumerate(pcm_samples)]
@@ -239,8 +253,10 @@ def distortion_wave_uv(u: float, v: float, cx: float, cy: float, t_s: float) -> 
     return (u_f + (dx / dist) * amp, v_f + (dy / dist) * amp)
 
 
-def synthesize_ui_foley_pcm16(kind: str, sample_rate: int = 48000) -> list[int]:
-    """Zero-asset procedural PCM16 sound generator clamped strictly below house -1.5 dBTP (<= 27525)."""
+def synthesize_ui_foley_pcm16(
+    kind: str, sample_rate: int = HOUSE_AUDIO_SAMPLE_RATE_HZ
+) -> list[int]:
+    """Zero-asset procedural PCM16 sound generator clamped below house true_peak_max_dbtp."""
     kind_s = _h.require_str(kind, "kind", non_empty=True, max_len=32)
     sr = _h.require_strict_int(sample_rate, "sample_rate", min_value=8000, max_value=192_000)
     house_peak = int(32767 * (10.0 ** (HOUSE_TRUE_PEAK_MAX_DBTP / 20.0)))

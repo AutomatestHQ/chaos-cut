@@ -47,11 +47,20 @@ class TestUxPatternSplitExplainerCompiler(unittest.TestCase):
         self.assertFalse(bad["ok"])
         self.assertEqual(len(bad["violations"]), 5)
 
-    def test_bdi_wrap_does_not_corrupt_attributes_and_hardening_rejects_bad_types(self) -> None:
+    def test_bdi_wrap_escapes_xss_forged_bdi_cf_terms_and_bad_types(self) -> None:
         wrapped = comp.wrap_ltr_technical_terms("عرض Settings و dir", ("Settings", "dir", "ltr"))
         self.assertIn('<bdi dir="ltr">Settings</bdi>', wrapped)
         self.assertIn('<bdi dir="ltr">dir</bdi>', wrapped)
-        self.assertNotIn('<bdi <bdi', wrapped)
+        self.assertNotIn("<bdi <bdi", wrapped)
+        xss = comp.wrap_ltr_technical_terms('<bdi dir="ltr"><script>alert(1)</script></bdi> Settings', ("Settings",))
+        self.assertNotIn("<script>", xss)
+        self.assertIn("&lt;script&gt;", xss)
+        cf_only = comp.wrap_ltr_technical_terms("سلام", ("\u200b",))
+        self.assertEqual(cf_only, "سلام")
+        with self.assertRaises(ValueError):
+            comp.wrap_ltr_technical_terms("سلام", "Settings")  # type: ignore[arg-type]
+        with self.assertRaises(ValueError):
+            comp.wrap_ltr_technical_terms("سلام", [123])  # type: ignore[list-item]
         with self.assertRaises(ValueError):
             comp.compile_ux_split_explainer_scene({"fps": True})
         with self.assertRaises(ValueError):

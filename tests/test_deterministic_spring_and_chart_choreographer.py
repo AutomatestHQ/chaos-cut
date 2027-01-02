@@ -70,11 +70,15 @@ class TestDeterministicSpringChoreographer(unittest.TestCase):
         self.assertEqual(mod.resolve_reduced_motion_frame(3, total_frames=30, reduced_motion=True), 24)
         self.assertEqual(mod.resolve_reduced_motion_frame(3, total_frames=30, reduced_motion=False), 3)
 
-    def test_hardening_rejects_bool_nan_and_unbounded(self) -> None:
+    def test_hardening_rejects_bool_nan_underflow_overflow_and_unbounded(self) -> None:
         with self.assertRaises(ValueError):
             mod.spring_displacement(True)  # type: ignore[arg-type]
         with self.assertRaises(ValueError):
             mod.spring_displacement(5, fps=float("nan"))
+        with self.assertRaises(ValueError):
+            mod.spring_displacement(5, mass=1e-200, stiffness=1e-200)
+        with self.assertRaises(ValueError):
+            mod.spring_displacement(5, mass=1e200, stiffness=1e200)
         with self.assertRaises(ValueError):
             mod.generate_chart_keyframes(total_frames=True)  # type: ignore[arg-type]
         with self.assertRaises(ValueError):

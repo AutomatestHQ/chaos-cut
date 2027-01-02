@@ -21,8 +21,10 @@ class TestUnslopStoryPlanner(unittest.TestCase):
         self.assertIn("--no-sandbox", cfg["args"])
         self.assertIn("--disable-dev-shm-usage", cfg["args"])
         self.assertTrue(cfg["container_safe"])
-        with self.assertRaises(ValueError):
-            MOD.build_chromium_launch_args({"CHAOSCUT_CHROMIUM_BIN": "--evil-flag"})
+        self.assertIsNone(MOD.build_chromium_launch_args({"CHAOSCUT_CHROMIUM_BIN": "   "})["executable_path"])
+        for bad_bin in ("--evil-flag", "\u200b--evil-flag", "/usr/bin/chr\x7f"):
+            with self.assertRaises(ValueError):
+                MOD.build_chromium_launch_args({"CHAOSCUT_CHROMIUM_BIN": bad_bin})
 
     def test_arabic_rtl_word_cluster_and_bdi_wrapping(self) -> None:
         out = MOD.format_bilingual_rtl_title("\u062a\u062d\u0633\u064a\u0646 UI \u0648 OKLCH \u0644\u0644\u0645\u0648\u0642\u0639")
@@ -45,6 +47,11 @@ class TestUnslopStoryPlanner(unittest.TestCase):
                 MOD.story_output_confinement(root / ".." / "escape.mp4", root)
             with self.assertRaises(ValueError):
                 MOD.story_output_confinement(root, root)
+            for bad_path in (None, False, 123):
+                with self.assertRaises(ValueError):
+                    MOD.story_output_confinement(bad_path, root)  # type: ignore[arg-type]
+                with self.assertRaises(ValueError):
+                    MOD.story_output_confinement(root / "a.mp4", bad_path)  # type: ignore[arg-type]
 
     def test_log_harmonic_beats_cover_us01_to_us10_under_300_frames(self) -> None:
         beats = MOD.plan_split_wipe_beats(duration_sec=9.0, fps=30)

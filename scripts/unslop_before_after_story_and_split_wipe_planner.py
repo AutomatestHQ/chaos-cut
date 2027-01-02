@@ -35,10 +35,15 @@ def build_chromium_launch_args(env: Mapping[str, str] | None = None) -> dict[str
     raw_binary = e.get("CHAOSCUT_CHROMIUM_BIN") or e.get("PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH") or ""
     binary: str | None = None
     if raw_binary:
-        cand = _h.require_str(raw_binary, "chromium_bin", max_len=1024).strip()
-        if any(ord(ch) < 32 for ch in cand) or cand.startswith("-"):
-            raise ValueError(f"unsafe_chromium_binary:{cand!r}")
-        binary = cand
+        raw_s = _h.require_str(raw_binary, "chromium_bin", max_len=1024)
+        stripped_cf = _h.strip_cf_format_chars(raw_s)
+        if stripped_cf != raw_s:
+            raise ValueError("unsafe_chromium_binary:invisible_format_chars")
+        cand = stripped_cf.strip()
+        if cand:
+            if any(ord(ch) < 32 or ord(ch) == 127 for ch in cand) or cand.startswith("-"):
+                raise ValueError(f"unsafe_chromium_binary:{cand!r}")
+            binary = cand
     args = [
         "--no-sandbox",
         "--disable-dev-shm-usage",
@@ -67,8 +72,12 @@ def format_bilingual_rtl_title(text: str) -> str:
 
 def story_output_confinement(output_path: str | Path, allowed_root: str | Path) -> Path:
     """Confine resolved output path strictly inside allowed_root via os.path.realpath."""
-    out_s = _h.require_str(str(output_path), "output_path", non_empty=True, max_len=4096)
-    root_s = _h.require_str(str(allowed_root), "allowed_root", non_empty=True, max_len=4096)
+    if not isinstance(output_path, (str, os.PathLike)):
+        raise ValueError("output_path must be a str or os.PathLike")
+    if not isinstance(allowed_root, (str, os.PathLike)):
+        raise ValueError("allowed_root must be a str or os.PathLike")
+    out_s = _h.require_str(os.fspath(output_path), "output_path", non_empty=True, max_len=4096)
+    root_s = _h.require_str(os.fspath(allowed_root), "allowed_root", non_empty=True, max_len=4096)
     root_real = Path(os.path.realpath(root_s))
     out_real = Path(os.path.realpath(out_s))
     if out_real == root_real:
@@ -87,6 +96,8 @@ def plan_split_wipe_beats(
     tau_sec: float = 0.28,
 ) -> list[dict[str, Any]]:
     """Allocate log-harmonic split-wipe frame beats under the 10 s / 300-frame cap."""
+    if isinstance(tips, (str, bytes)):
+        raise ValueError("tips must be a sequence of tip identifiers, not a raw string")
     dur_f = _h.require_finite_number(duration_sec, "duration_sec")
     if not (0.5 <= dur_f <= MAX_DURATION_SEC):
         raise ValueError(f"duration_out_of_bounds:{duration_sec}")

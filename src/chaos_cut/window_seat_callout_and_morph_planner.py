@@ -100,14 +100,14 @@ class FlipMorphFrame:
 
 def validate_no_wall_clock_libs(source_text: str) -> dict[str, Any]:
     """Reject wall-clock animation libraries that break frame-pure 30 fps renders."""
-    text = _h.require_str(source_text or "", "source_text", max_len=1_000_000, reject_nul=False)
+    text = _h.require_str(source_text, "source_text", max_len=1_000_000, reject_nul=False)
     decoded = _h.decode_escapes_fixed_point(text)
     hits = [lib for lib, pat in _WALL_CLOCK_PATTERNS if pat.search(text) or pat.search(decoded)]
     return {"ok": not hits, "banned_hits": hits, "vram_mib": TARGET_VRAM_MIB}
 
 
 def validate_house_loudness(integrated_lufs: float, true_peak_dbtp: float) -> dict[str, Any]:
-    """Validate audio master against dynamic house targets (-14.0 LUFS, <= -1.5 dBTP)."""
+    """Validate audio master against dynamic house loudness and true-peak targets."""
     lufs_f = _h.require_finite_number(integrated_lufs, "integrated_lufs")
     peak_f = _h.require_finite_number(true_peak_dbtp, "true_peak_dbtp")
     lufs_ok = abs(lufs_f - HOUSE_TARGET_LUFS) <= HOUSE_LUFS_TOLERANCE

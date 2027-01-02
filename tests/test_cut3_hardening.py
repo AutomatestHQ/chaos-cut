@@ -37,6 +37,18 @@ class TestCut3Hardening(unittest.TestCase):
     def test_ffmpeg_protocol_whitelist_blocks_duplicates_post_input_and_unsafe(self) -> None:
         ok = h.validate_ffmpeg_protocol_whitelist(["-protocol_whitelist", "file,pipe", "-i", "in.mp4", "out.mp4"])
         self.assertEqual(ok[0], "-protocol_whitelist")
+        ok_multi = h.validate_ffmpeg_protocol_whitelist(
+            ["-protocol_whitelist", "file,pipe", "-i", "a.mp4", "-protocol_whitelist", "file", "-i", "b.mp4", "out.mp4"]
+        )
+        self.assertEqual(len(ok_multi), 9)
+        with self.assertRaises(ValueError):
+            h.validate_ffmpeg_protocol_whitelist(
+                ["-protocol_whitelist", "file", "-i", "a.mp4", "-i", "http://evil.invalid/ssrf.mp4", "out.mp4"]
+            )
+        with self.assertRaises(ValueError):
+            h.validate_ffmpeg_protocol_whitelist(
+                ["-protocol_whitelist", "file", "-i", "a.mp4", "-protocol_whitelist", "file", "out.mp4"]
+            )
         with self.assertRaises(ValueError):
             h.validate_ffmpeg_protocol_whitelist(
                 ["-protocol_whitelist", "file", "-protocol_whitelist", "file", "-i", "in.mp4"]

@@ -60,9 +60,13 @@ class TestAibInterfaceMotionFoley(unittest.TestCase):
             "bencho\u200b pro",
             "UNVERIFIED_LICENSE",
             "cc-by-nc-4.0\n",
+            "MIT OR CC-BY-NC-4.0",
+            "Apache-2.0 WITH Commons Clause",
+            "(MIT AND Bencho-Pro)",
         ):
             with self.assertRaises(ValueError):
                 m.assert_clean_license(bad)
+        m.assert_clean_license("MIT OR Apache-2.0")
         with self.assertRaises(ValueError):
             m.border_beam_frame(True)  # type: ignore[arg-type]
         with self.assertRaises(ValueError):
