@@ -21,6 +21,7 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 import errno
+import fcntl
 import ipaddress
 import math
 import os
@@ -35,6 +36,7 @@ _THIS_DIR = str(Path(__file__).resolve().parent)
 if _THIS_DIR not in sys.path:
     sys.path.insert(0, _THIS_DIR)
 
+import _cut3_hardening  # noqa: E402
 import house_standards  # noqa: E402
 import voice_weights_firewall  # noqa: E402
 
@@ -43,9 +45,8 @@ EXPORT_MARKER_PATTERNS: tuple[re.Pattern[str], ...] = (
     re.compile(r"(?:^|[/_ -])final(?:[/_ .-]|$)", re.IGNORECASE),
     re.compile(r"_part[0-9]+", re.IGNORECASE),
 )
-EXPORT_FILENAME_PATTERN = re.compile(r"^[A-Za-z].*_[0-9]+\.(?:mp4|mov|mkv)$")
+EXPORT_FILENAME_PATTERN = re.compile(r"^[A-Za-z].*_[0-9]+\.(?:mp4|mov|mkv)$", re.IGNORECASE)
 RAW_CAMERA_TIMESTAMP_RE = re.compile(r"^202[0-9]{5}_[0-9]{6}_[0-9]+\.")
-URI_SCHEME_RE = re.compile(r"^[A-Za-z][A-Za-z0-9+.-]*:")
 CLAUSE_MIN_S = 4.0
 CLAUSE_MAX_S = 11.5
 ARCH1_MTL_VOCAB_SIZE = 2352
@@ -83,31 +84,17 @@ class ShootTierVerdict:
 
 
 def _is_finite_number(value: object) -> bool:
-    if isinstance(value, bool) or not isinstance(value, (int, float)):
+    try:
+        _cut3_hardening.require_finite_number(value, "metric")
+        return True
+    except ValueError:
         return False
-    return math.isfinite(float(value))
-
-
-def _require_strict_int(value: object, name: str) -> int:
-    if isinstance(value, bool) or not isinstance(value, int):
-        raise ValueError(f"{name} must be an int (got {value!r})")
-    return value
-
-
-def _require_finite_float(value: object, name: str) -> float:
-    if not _is_finite_number(value):
-        raise ValueError(f"{name} must be a finite number (got {value!r})")
-    return float(value)
-
-
-def _has_control_chars(value: str) -> bool:
-    return any(ord(ch) < 0x20 or ord(ch) == 0x7F for ch in value)
 
 
 def _validate_loopback_host(host: str) -> str:
     if not isinstance(host, str) or not host or host != host.strip() or "%" in host:
         raise ValueError(f"Invalid loopback_host: {host!r}")
-    if any(ch.isspace() for ch in host) or _has_control_chars(host):
+    if any(ch.isspace() for ch in host) or _cut3_hardening.has_cf_or_ctrl_chars(host):
         raise ValueError(f"Invalid loopback_host: {host!r}")
     try:
         addr = ipaddress.ip_address(host)
@@ -119,7 +106,7 @@ def _validate_loopback_host(host: str) -> str:
 
 
 def _encode_rel_folder(folder: str) -> str:
-    if not isinstance(folder, str) or not folder or _has_control_chars(folder):
+    if not isinstance(folder, str) or not folder or _cut3_hardening.has_cf_or_ctrl_chars(folder):
         raise ValueError(f"Invalid folder: {folder!r}")
     if "\\" in folder or "?" in folder or "#" in folder:
         raise ValueError(f"Forbidden URL character in folder: {folder!r}")
@@ -135,7 +122,7 @@ def _encode_rel_folder(folder: str) -> str:
 
 
 def _encode_filename(filename: str) -> str:
-    if not isinstance(filename, str) or not filename or _has_control_chars(filename):
+    if not isinstance(filename, str) or not filename or _cut3_hardening.has_cf_or_ctrl_chars(filename):
         raise ValueError(f"Invalid filename: {filename!r}")
     if "/" in filename or "\\" in filename or "?" in filename or "#" in filename:
         raise ValueError(f"Forbidden path/URL character in filename: {filename!r}")
@@ -148,20 +135,15 @@ def _split_confined_rel_parts(
     output_wav_path: str,
     *,
     allowed_root: str | Path | None = None,
-) -> tuple[Path | None, tuple[str, ...]]:
-    if not isinstance(output_wav_path, str) or not output_wav_path or _has_control_chars(output_wav_path):
-        raise ValueError(f"Invalid output_wav_path: {output_wav_path!r}")
-    if output_wav_path.startswith("-"):
-        raise ValueError(f"Option-like output_wav_path rejected: {output_wav_path!r}")
-    if URI_SCHEME_RE.match(output_wav_path):
-        raise ValueError(f"URI scheme rejected in output_wav_path: {output_wav_path!r}")
-    if output_wav_path.endswith("/"):
+) -> tuple[Path | None, Path, tuple[str, ...]]:
+    clean = _cut3_hardening.guard_ffmpeg_operand(output_wav_path, "output_wav_path")
+    if clean.endswith(("/", "/.")) or clean == ".":
         raise ValueError(f"Directory output_wav_path rejected: {output_wav_path!r}")
-    candidate = Path(output_wav_path)
+    candidate = Path(clean)
     if ".." in candidate.parts:
         raise ValueError(f"Path traversal rejected in output_wav_path: {output_wav_path!r}")
     if allowed_root is None:
-        return None, ()
+        return None, candidate, ()
     root_raw = Path(allowed_root)
     if not root_raw.exists() or not root_raw.is_dir():
         raise ValueError(f"allowed_root must be an existing directory: {allowed_root!r}")
@@ -181,35 +163,21 @@ def _split_confined_rel_parts(
     parts = tuple(p for p in rel.parts if p != ".")
     if not parts or any(p in ("", "..") for p in parts):
         raise ValueError(f"Invalid confined output path: {output_wav_path!r}")
-    return root_real, parts
+    return root_real, candidate, parts
 
 
-def verify_confined_output_path(
-    output_wav_path: str,
-    *,
-    allowed_root: str | Path | None = None,
-) -> Path:
-    """Validate output path syntax, reject traversal/options/URI schemes, and block symlinks."""
-    root_real, parts = _split_confined_rel_parts(output_wav_path, allowed_root=allowed_root)
-    if root_real is None:
-        candidate = Path(output_wav_path)
-        try:
-            st = os.lstat(candidate)
-        except FileNotFoundError:
-            return candidate
-        if stat.S_ISLNK(st.st_mode):
-            raise ValueError(f"Symlink output_wav_path rejected: {output_wav_path!r}")
-        if not stat.S_ISREG(st.st_mode):
-            raise ValueError(f"Non-regular output_wav_path rejected: {output_wav_path!r}")
-        return candidate
-
-    cur = root_real
+def _walk_check_components(base: Path, parts: tuple[str, ...]) -> Path:
+    cur = base
     for idx, part in enumerate(parts):
         cur = cur / part
         try:
             st = os.lstat(cur)
         except FileNotFoundError:
             continue
+        except OSError as exc:
+            if exc.errno == errno.ENOTDIR:
+                raise ValueError(f"Non-directory parent in output_wav_path: {cur}") from exc
+            raise
         if stat.S_ISLNK(st.st_mode):
             raise ValueError(f"Symlink component rejected in output_wav_path: {cur}")
         is_leaf = idx == len(parts) - 1
@@ -220,13 +188,30 @@ def verify_confined_output_path(
     return cur
 
 
+def verify_confined_output_path(
+    output_wav_path: str,
+    *,
+    allowed_root: str | Path | None = None,
+) -> Path:
+    """Validate output path syntax, reject traversal/options/URI schemes, and block symlinks."""
+    root_real, candidate, parts = _split_confined_rel_parts(output_wav_path, allowed_root=allowed_root)
+    if root_real is None:
+        anchor = Path(candidate.anchor) if candidate.is_absolute() else Path(".")
+        rel_parts = tuple(p for p in candidate.parts if p not in (candidate.anchor, "."))
+        if not rel_parts:
+            raise ValueError(f"Directory output_wav_path rejected: {output_wav_path!r}")
+        checked = _walk_check_components(anchor, rel_parts)
+        return checked if candidate.is_absolute() else Path(*rel_parts)
+    return _walk_check_components(root_real, parts)
+
+
 def open_output_wav_nofollow(
     output_wav_path: str,
     *,
     allowed_root: str | Path,
 ) -> int:
     """Open an output WAV file descriptor confined under allowed_root with O_NOFOLLOW at every hop."""
-    root_real, parts = _split_confined_rel_parts(output_wav_path, allowed_root=allowed_root)
+    root_real, _candidate, parts = _split_confined_rel_parts(output_wav_path, allowed_root=allowed_root)
     assert root_real is not None
     dir_flags = os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW
     cur_fd = os.open(root_real, dir_flags)
@@ -248,11 +233,23 @@ def open_output_wav_nofollow(
             os.close(cur_fd)
             cur_fd = next_fd
         try:
-            leaf_fd = os.open(parts[-1], os.O_WRONLY | os.O_CREAT | os.O_NOFOLLOW, 0o600, dir_fd=cur_fd)
+            leaf_fd = os.open(
+                parts[-1],
+                os.O_WRONLY | os.O_CREAT | os.O_NOFOLLOW | os.O_NONBLOCK,
+                0o600,
+                dir_fd=cur_fd,
+            )
         except OSError as exc:
             if exc.errno == errno.ELOOP:
                 raise ValueError(f"Symlink output target rejected: {parts[-1]!r}") from exc
+            if exc.errno == errno.ENXIO:
+                raise ValueError(f"Non-regular output target rejected (FIFO/device): {parts[-1]!r}") from exc
             raise
+        if not stat.S_ISREG(os.fstat(leaf_fd).st_mode):
+            os.close(leaf_fd)
+            raise ValueError(f"Non-regular output target rejected: {parts[-1]!r}")
+        flags = fcntl.fcntl(leaf_fd, fcntl.F_GETFL)
+        fcntl.fcntl(leaf_fd, fcntl.F_SETFL, flags & ~os.O_NONBLOCK)
         return leaf_fd
     finally:
         os.close(cur_fd)
@@ -273,8 +270,8 @@ def classify_studio_shoot_tier(
     if (
         not isinstance(shoot.folder, str)
         or not isinstance(shoot.filename, str)
-        or _has_control_chars(shoot.folder)
-        or _has_control_chars(shoot.filename)
+        or _cut3_hardening.has_cf_or_ctrl_chars(shoot.folder)
+        or _cut3_hardening.has_cf_or_ctrl_chars(shoot.filename)
     ):
         return ShootTierVerdict("EXCLUDED", False, False, "Invalid control character in shoot path metadata.")
     if not all(
@@ -342,12 +339,8 @@ def select_lightweight_audio_twin_containers(
     """Deduplicate identical multi-container captures (e.g. 0.19 GB .mkv vs 11.9 GB .mp4 of same take)."""
     by_stem: dict[tuple[str, str, int], list[RawStudioShootMeta]] = {}
     for s in shoots:
-        dur = _require_finite_float(s.duration_s, "duration_s")
-        size = _require_finite_float(s.size_gb, "size_gb")
-        if dur <= 0.0:
-            raise ValueError(f"duration_s must be > 0 (got {dur})")
-        if size < 0.0:
-            raise ValueError(f"size_gb must be >= 0 (got {size})")
+        dur = _cut3_hardening.require_finite_number(s.duration_s, "duration_s", strict_gt=0.0)
+        _cut3_hardening.require_finite_number(s.size_gb, "size_gb", min_value=0.0)
         stem = s.filename.rsplit(".", 1)[0].lower()
         key = (s.folder, stem, int(round(dur)))
         by_stem.setdefault(key, []).append(s)
@@ -372,13 +365,11 @@ def build_http_range_audio_extract_command(
     allowed_output_root: str | Path | None = None,
 ) -> list[str]:
     """Construct read-only loopback HTTP-Range `ffmpeg -vn` 24-bit PCM stream extraction argv."""
-    port = _require_strict_int(loopback_port, "loopback_port")
-    if not (1024 <= port <= 65535):
-        raise ValueError(f"Invalid loopback_port: {loopback_port}")
+    port = _cut3_hardening.require_strict_int(loopback_port, "loopback_port", min_value=1024, max_value=65535)
     host_lit = _validate_loopback_host(loopback_host)
     enc_folder = _encode_rel_folder(folder)
     enc_file = _encode_filename(filename)
-    verify_confined_output_path(output_wav_path, allowed_root=allowed_output_root)
+    resolved_out = verify_confined_output_path(output_wav_path, allowed_root=allowed_output_root)
 
     url = f"http://{host_lit}:{port}/{enc_folder}/{enc_file}"
     parsed = urllib.parse.urlsplit(url)
@@ -394,16 +385,18 @@ def build_http_range_audio_extract_command(
         raise ValueError(f"Constructed HTTP-Range URL failed invariant check: {url!r}")
     _validate_loopback_host(parsed.hostname)
 
-    sample_rate_hz = _require_strict_int(house_standards.get("qa_thresholds.audio_sample_rate_hz"), "audio_sample_rate_hz")
-    if sample_rate_hz <= 0:
-        raise ValueError(f"Invalid house audio sample rate: {sample_rate_hz}")
+    sample_rate_hz = _cut3_hardening.require_strict_int(
+        house_standards.get("qa_thresholds.audio_sample_rate_hz"),
+        "audio_sample_rate_hz",
+        min_value=1,
+    )
 
     return [
         "ffmpeg", "-nostdin", "-v", "error", "-y",
         "-protocol_whitelist", "http,tcp",
         "-i", url,
         "-vn", "-ac", "2", "-ar", str(sample_rate_hz), "-c:a", "pcm_s24le",
-        output_wav_path,
+        str(resolved_out),
     ]
 
 
@@ -417,7 +410,7 @@ def apply_longest_first_bilingual_lexicon(
     if not lexicon:
         return text
     for term, spoken in lexicon.items():
-        if not isinstance(term, str) or not term:
+        if not isinstance(term, str) or not term.strip():
             raise ValueError(f"Lexicon term must be a non-empty string (got {term!r})")
         if not isinstance(spoken, str):
             raise ValueError(f"Lexicon replacement for {term!r} must be a string")
@@ -459,20 +452,16 @@ def verify_causal_shifted_t3_gate0(
     vocab_size: int = ARCH1_MTL_VOCAB_SIZE,
 ) -> tuple[int, float]:
     """Verify causal 1-token shift (`logits[:, :-1]` vs `labels[:, 1:]`), vocab bound, and 0 <= loss < ln(vocab)."""
-    logits_len = _require_strict_int(logits_seq_len, "logits_seq_len")
-    labels_len = _require_strict_int(labels_seq_len, "labels_seq_len")
-    max_tok = _require_strict_int(max_token_id, "max_token_id")
-    vocab = _require_strict_int(vocab_size, "vocab_size")
-    loss = _require_finite_float(initial_val_loss, "initial_val_loss")
+    logits_len = _cut3_hardening.require_strict_int(logits_seq_len, "logits_seq_len", min_value=2)
+    labels_len = _cut3_hardening.require_strict_int(labels_seq_len, "labels_seq_len", min_value=2)
+    vocab = _cut3_hardening.require_strict_int(vocab_size, "vocab_size", min_value=2)
+    max_tok = _cut3_hardening.require_strict_int(max_token_id, "max_token_id", min_value=0)
+    loss = _cut3_hardening.require_finite_number(initial_val_loss, "initial_val_loss", min_value=0.0)
 
-    if vocab < 2:
-        raise ValueError(f"vocab_size must be >= 2 (got {vocab})")
-    if logits_len != labels_len or logits_len < 2:
+    if logits_len != labels_len:
         raise ValueError(f"Mismatched or degenerate T3 sequence lengths: {logits_len} vs {labels_len}")
-    if max_tok < 0 or max_tok >= vocab:
+    if max_tok >= vocab:
         raise ValueError(f"Token ID {max_tok} out of mtl_tokenizer.json bounds [0, {vocab - 1}]")
-    if loss < 0.0:
-        raise ValueError(f"Initial validation loss must be >= 0 (got {loss})")
     ceiling = math.log(float(vocab))
     if loss >= ceiling:
         raise ValueError(
@@ -490,7 +479,7 @@ def filter_qwen3_speaker_encoder_graft_keys(
     seen: set[str] = set()
     grafted: list[str] = []
     for key in upstream_base_tensor_keys:
-        if not isinstance(key, str) or not key or _has_control_chars(key) or any(ch.isspace() for ch in key):
+        if not isinstance(key, str) or not key or _cut3_hardening.has_cf_or_ctrl_chars(key) or any(ch.isspace() for ch in key):
             raise ValueError(f"Invalid tensor key in safetensors header: {key!r}")
         if key in seen:
             raise ValueError(f"Duplicate tensor key in safetensors header: {key!r}")
@@ -517,16 +506,12 @@ def has_unscripted_word_insertion(
     banned_hallucinations: Sequence[str] = ("وكمان", "الأسم", "الاسم"),
 ) -> bool:
     """Detect autoregressive T3 tail word insertions (such as VSR-v10 seed=1234 'وكمان الاسم') before blind pairing."""
-    dur = _require_finite_float(duration_s, "duration_s")
-    max_dur = _require_finite_float(max_expected_duration_s, "max_expected_duration_s")
-    if dur < 0.0:
-        raise ValueError(f"duration_s must be >= 0 (got {dur})")
-    if max_dur <= 0.0:
-        raise ValueError(f"max_expected_duration_s must be > 0 (got {max_dur})")
+    dur = _cut3_hardening.require_finite_number(duration_s, "duration_s", min_value=0.0)
+    max_dur = _cut3_hardening.require_finite_number(max_expected_duration_s, "max_expected_duration_s", strict_gt=0.0)
     if not isinstance(asr_transcript, str) or not isinstance(script_text, str):
         raise ValueError("asr_transcript and script_text must be strings")
     for tok in banned_hallucinations:
-        if tok and tok in asr_transcript and tok not in script_text:
+        if tok and asr_transcript.count(tok) > script_text.count(tok):
             return True
     return dur > max_dur
 
@@ -544,12 +529,21 @@ def validate_az_lora_model_spdx(
     """Enforce Phase-2 hard-firewalled exclusions and delegate SPDX validation to voice_weights_firewall."""
     if not isinstance(model_id, str) or not model_id.strip():
         raise voice_weights_firewall.WeightsFirewallError("Model id must be a non-empty string")
-    if model_id.strip().lower() in PHASE2_HARD_BLOCKED_MODELS:
+    if _cut3_hardening.has_cf_or_ctrl_chars(model_id):
         raise voice_weights_firewall.WeightsFirewallError(
-            f"Model {model_id.strip()!r} is hard-firewalled by Wave VSR-AZ Phase-2 SPDX policy"
+            f"Model id contains forbidden control or Cf character: {model_id!r}"
+        )
+    stripped = model_id.strip()
+    if stripped.endswith("/"):
+        raise voice_weights_firewall.WeightsFirewallError(
+            f"Model id must not have trailing slash: {model_id!r}"
+        )
+    if stripped.lower() in PHASE2_HARD_BLOCKED_MODELS:
+        raise voice_weights_firewall.WeightsFirewallError(
+            f"Model {stripped!r} is hard-firewalled by Wave VSR-AZ Phase-2 SPDX policy"
         )
     return voice_weights_firewall.validate_model_weights(
-        model_id,
+        stripped,
         code_spdx=code_spdx,
         weights_spdx=weights_spdx,
         tokenizer_spdx=tokenizer_spdx,

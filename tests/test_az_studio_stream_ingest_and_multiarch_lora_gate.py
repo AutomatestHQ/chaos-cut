@@ -161,6 +161,20 @@ class AzStudioStreamIngestAndMultiArchLoraGateTests(unittest.TestCase):
         )
         self.assertEqual(az.classify_studio_shoot_tier(editor_export, expected_owner_email=owner).tier, "EXCLUDED")
 
+        upper_export = az.RawStudioShootMeta(
+            folder="2026-11-05 AI",
+            filename="EditedExport_1.MP4",
+            drive_id="drv_fixture_upper_ext",
+            owner_email=owner,
+            duration_s=1816.74,
+            size_gb=0.19,
+            peak_dbfs=-7.06,
+            raw_snr_p90_p10_db=75.57,
+            p10_noise_floor_dbfs=-97.46,
+            pause_tail_40_120ms_db=-60.12,
+        )
+        self.assertEqual(az.classify_studio_shoot_tier(upper_export, expected_owner_email=owner).tier, "EXCLUDED")
+
     def test_mkv_lightweight_dedup_and_http_range_command(self) -> None:
         mp4 = az.RawStudioShootMeta("2026-11-05 AI", "20261105_082101_1.mp4", "id1", "owner@example.org", 1816.74, 11.9, -7.06, 75.6, -97.5, -60.1)
         mkv = az.RawStudioShootMeta("2026-11-05 AI", "20261105_082101_1.mkv", "id2", "owner@example.org", 1816.74, 0.19, -7.06, 75.5, -97.4, -60.1)
@@ -240,7 +254,20 @@ class AzStudioStreamIngestAndMultiArchLoraGateTests(unittest.TestCase):
                         output_wav_path=out_wav,
                         allowed_output_root=root,
                     )
-            for bad_out in ("-f", "pipe:1", "file:///etc/passwd", str(root / ".." / "escape.wav")):
+            for bad_out in (
+                "-f",
+                " -f",
+                "pipe:1",
+                "file:///etc/passwd",
+                " file:///etc/passwd",
+                "async_http:foo.wav",
+                "sub_proto:bar.wav",
+                "a,b:c.wav",
+                "foo\x85bar.wav",
+                "foo\u200bbar.wav",
+                "missing/.",
+                str(root / ".." / "escape.wav"),
+            ):
                 with self.assertRaises(ValueError, msg=bad_out):
                     az.build_http_range_audio_extract_command(
                         loopback_port=18923,
@@ -252,6 +279,15 @@ class AzStudioStreamIngestAndMultiArchLoraGateTests(unittest.TestCase):
 
             real_dir = root / "real"
             real_dir.mkdir()
+            rel_cmd = az.build_http_range_audio_extract_command(
+                loopback_port=18923,
+                folder="ok",
+                filename="take.mkv",
+                output_wav_path="rel_out.wav",
+                allowed_output_root=real_dir,
+            )
+            self.assertEqual(rel_cmd[-1], str(real_dir.resolve(strict=True) / "rel_out.wav"))
+
             sym_dir = root / "sym_dir"
             sym_dir.symlink_to(real_dir)
             with self.assertRaises(ValueError):
@@ -263,7 +299,20 @@ class AzStudioStreamIngestAndMultiArchLoraGateTests(unittest.TestCase):
                     allowed_output_root=root,
                 )
             with self.assertRaises(ValueError):
+                az.verify_confined_output_path(str(sym_dir / "out.wav"), allowed_root=None)
+            regular_parent = real_dir / "not_a_dir"
+            regular_parent.write_bytes(b"x")
+            with self.assertRaises(ValueError):
+                az.verify_confined_output_path(str(regular_parent / "out.wav"), allowed_root=None)
+            with self.assertRaises(ValueError):
+                az.verify_confined_output_path("missing/.", allowed_root=None)
+            with self.assertRaises(ValueError):
                 az.open_output_wav_nofollow(str(sym_dir / "out.wav"), allowed_root=root)
+
+            fifo_path = real_dir / "trap.wav"
+            os.mkfifo(fifo_path)
+            with self.assertRaises(ValueError):
+                az.open_output_wav_nofollow(str(fifo_path), allowed_root=root)
 
             sym_file = real_dir / "sym.wav"
             target_file = real_dir / "target.wav"
@@ -301,6 +350,8 @@ class AzStudioStreamIngestAndMultiArchLoraGateTests(unittest.TestCase):
 
         with self.assertRaises(ValueError):
             az.apply_longest_first_bilingual_lexicon("test", {"": "x"})
+        with self.assertRaises(ValueError):
+            az.apply_longest_first_bilingual_lexicon("test", {"   ": "x"})
 
         ok, reason = az.validate_bilingual_clause_hygiene(
             duration_s=7.4,
@@ -336,6 +387,13 @@ class AzStudioStreamIngestAndMultiArchLoraGateTests(unittest.TestCase):
                 duration_s=24.08,
             )
         )
+        self.assertTrue(
+            az.has_unscripted_word_insertion(
+                asr_transcript="وكمان وكمان test",
+                script_text="وكمان test",
+                duration_s=5.0,
+            )
+        )
         with self.assertRaises(ValueError):
             az.has_unscripted_word_insertion(asr_transcript="a", script_text="a", duration_s=float("nan"))
         with self.assertRaises(ValueError):
@@ -358,6 +416,7 @@ class AzStudioStreamIngestAndMultiArchLoraGateTests(unittest.TestCase):
             dict(logits_seq_len=100, labels_seq_len=100, max_token_id=721, initial_val_loss=float("nan")),
             dict(logits_seq_len=True, labels_seq_len=True, max_token_id=0, initial_val_loss=0.1),
             dict(logits_seq_len=10, labels_seq_len=10, max_token_id=0, initial_val_loss=0.1, vocab_size=1),
+            dict(logits_seq_len=10, labels_seq_len=10, max_token_id=0, initial_val_loss=0.1, vocab_size=10**400),
         ):
             with self.assertRaises(ValueError, msg=repr(kwargs)):
                 az.verify_causal_shifted_t3_gate0(**kwargs)
@@ -373,9 +432,18 @@ class AzStudioStreamIngestAndMultiArchLoraGateTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             az.filter_qwen3_speaker_encoder_graft_keys(["speaker_encoder."], "base")
         with self.assertRaises(ValueError):
+            az.filter_qwen3_speaker_encoder_graft_keys(["speaker_encoder.\u200bweight"], "base")
+        with self.assertRaises(ValueError):
             az.filter_qwen3_speaker_encoder_graft_keys(["speaker_encoder.a"], "unknown_mode")
 
-        for blocked in ("debpalash/VoiceStudio", "k2-fsa/OmniVoice", "bosonai/higgs-audio-v2-tokenizer"):
+        for blocked in (
+            "debpalash/VoiceStudio",
+            "debpalash/VoiceStudio\u200b",
+            "debpalash/VoiceStudio/",
+            "k2-fsa/OmniVoice",
+            "bosonai/higgs-audio-v2-tokenizer",
+            "bosonai/higgs-audio-v2-tokenizer/",
+        ):
             with self.assertRaises(az.voice_weights_firewall.WeightsFirewallError, msg=blocked):
                 az.validate_az_lora_model_spdx(
                     blocked,
