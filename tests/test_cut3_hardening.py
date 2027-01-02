@@ -68,7 +68,7 @@ class TestCut3Hardening(unittest.TestCase):
             "http://example.invalid/ssrf",
             "file:///etc/passwd",
             "concat:a.mp4|b.mp4",
-            "android_content://media/external/video/1",
+            "android_content://local.provider/video/1",
             "-bad.mp4",
             "\u200b-i",
             "\u200bhttp://example.invalid/",

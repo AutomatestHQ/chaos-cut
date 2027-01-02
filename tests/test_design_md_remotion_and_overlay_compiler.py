@@ -76,7 +76,7 @@ class TestRemotionCompiler(unittest.TestCase):
             "file,,:/etc/passwd",
             "pipe,,:0",
             "foo::bar",
-            "android_content://media/external/video/1",
+            "android_content://local.provider/video/1",
             "\u200bhttp://127.0.0.1/meta",
             "\u200b-f",
             "\u202ehttp://127.0.0.1/x.mp4",
