@@ -349,6 +349,7 @@ chaos-cut/
 │   ├── test_fgs_a2f_ridge_and_bilingual_jali_60hz.py
 │   ├── test_broll_and_transcript_hybrid_rag.py
 │   ├── test_visual_context_asr_and_disentangled_dub_engine.py
+│   ├── test_az_studio_stream_ingest_and_multiarch_lora_gate.py
 │   └── test_oss_demo_smoke.py
 ```
 
