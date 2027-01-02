@@ -1,4 +1,4 @@
-# retro REVAMP: presenter image-quality findings (Shorts Director, 2026-12-11, Africa/Cairo)
+# retro REVAMP: presenter image-quality findings (Coach, 2026-12-11, Africa/Cairo)
 
 > Level 3 evidence for the REVAMP EPIC decisions. Copied from the research run (retro-studio/research/revamp, 2026-12-11). Paths like `exp/`, `metrics/`, `gpu/` refer to that research folder, not this repo. House numbers derived from it live in `shared/house-standards.json`.
 
@@ -107,7 +107,7 @@ Note: BiRefNet+ViTMatte here = 68 s for 150 frames (~0.45 s/frame) vs 858 s in t
 - **remotion-vertical-short**: render once at CRF 16 (or ProRes) and make the final encode the ONLY lossy x264 pass with the settings in section 3 step 9.
 - **New skill `capture-brief-phone-presenter`**: the lighting/phone-settings checklist above, sent to the presenter before each shoot.
 - **voice-cleanup-loudness / podcast_voice_isolator.py**: DFN3 `--pf -a 24` (not uncapped/42); drop NARA-WPE (no measurable dereverb on phone audio) and afftdn; keep HPF 80 Hz, 200-400 Hz cut, 3:1 comp, 3-5 kHz presence, 5-8 kHz de-ess; room tone under J/L cuts.
-  - Superseded 2026-12-12 (Course Producer re-review P2): the podcast chain (podcast_voice_isolator.py) runs DeepFilterNet3 at 42 dB (house key denoise.podcast_atten_lim_db), not 24; 24 dB is the Shorts/presenter chain only.
+  - Superseded 2026-12-12 (Coach re-review P2): the podcast chain (podcast_voice_isolator.py) runs DeepFilterNet3 at 42 dB (house key denoise.podcast_atten_lim_db), not 24; 24 dB is the Shorts/presenter chain only.
 - **Every skill and script that mentions grain** (`noise=alls=2:allf=t`, "1.5 % sensor grain"): delete; add "no grain on presenter plates; deband backgrounds only after the YT-sim check".
 - **remotion-vertical-short / loudness-mastering / video-delivery**: final encode = x264 slow, `-tune film -crf 18`, aq-mode 3, deblock -1,-1, closed GOP 15; reject PR #17's CRF 6 yuv444p -> CRF 13 path; add `tools/enc_test.sh`-style YT-sim (VP9 3 Mbps) to the QA gate.
 - **Any ffmpeg `vignette` use**: always `dither=0` (default dither doubled background boil).
@@ -188,7 +188,7 @@ Arabic renders connected (Handjet). QA notes for the real build: kinetic words o
 2. Power profile: stay on power-saver (original) for GPU jobs; balanced is 20 % faster but hit 94.6 C CPU. If a profile is ever switched, wrap it in `trap 'powerprofilesctl set "$ORIG"' EXIT` (as `~/ai/retro-revamp/power_test.sh` does).
 3. Grain: delete the 1.5 % temporal grain rule; no grain on presenter plates; deband backgrounds only where needed.
 4. DeepFilterNet3: `--pf -a 24` default; NARA-WPE and afftdn out of the voice chain.
-   - Superseded 2026-12-12 (Course Producer re-review P2): the podcast chain (podcast_voice_isolator.py) runs DeepFilterNet3 at 42 dB (house key denoise.podcast_atten_lim_db), not 24; 24 dB is the Shorts/presenter chain only.
+   - Superseded 2026-12-12 (Coach re-review P2): the podcast chain (podcast_voice_isolator.py) runs DeepFilterNet3 at 42 dB (house key denoise.podcast_atten_lim_db), not 24; 24 dB is the Shorts/presenter chain only.
 
 ### 8.9 Still not done
 - AI video denoise (BasicVSR++/RVRT/VRT) and faster-whisper CUDA on the GPU workstation.
@@ -288,4 +288,4 @@ Arabic renders connected (Handjet). QA notes for the real build: kinetic words o
 3. B-roll is a single still with a Ken Burns move. The real fair-use gameplay clips are not on the box.
 4. The light wrap is static-background only, with no colour match of the key to the background.
 5. The face metrics against old v2 and ep02 need face-tracked ROIs.
-6. There's no independent adversarial review yet. Course Producer, Orchestrator and agy are due to review.
+6. There's no independent adversarial review yet. Coach and agy are due to review.

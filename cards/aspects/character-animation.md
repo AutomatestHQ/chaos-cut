@@ -3,7 +3,7 @@ name: character-animation
 description: >-
   Use when an anime or cartoon character talks on screen at 60 fps from real animated frames: expressive cue coverage, listening loops for silent co-hosts, pause glances, living 60 fps backgrounds and the long-composite render path.
 owns: [anime, ambient]
-owner: Shorts Director
+owner: Coach
 ---
 # Aspect card: character-animation
 

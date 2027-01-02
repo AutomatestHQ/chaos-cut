@@ -1,6 +1,6 @@
 # ROLLBACK (everything is under ~/ai/voice/english-dub-chain unless noted)
 
-Created 2026-12-12 by Course Producer. No sudo, no system packages, no external agent-harness configs or API key env vars touched, nothing started permanently, port 8080 and llama-coder untouched.
+Created 2026-12-12 by Coach. No sudo, no system packages, no external agent-harness configs or API key env vars touched, nothing started permanently, port 8080 and llama-coder untouched.
 
 ## Full removal (reversible by re-running install_envs.sh + fetch_nano_weights.py)
     rm -rf ~/ai/voice/english-dub-chain          # ~9.6 GB, includes both venvs, weights, src, archive, outputs

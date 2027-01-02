@@ -48,7 +48,7 @@
       -16.0,
       -14.0
     ],
-    "under_voice_note": "relative to the voice: gap = voice LUFS - music LUFS over voiced 400 ms blocks of the delivered stems; under_voice_lufs is the derived absolute value at the -14 master; decided by Shorts Director under the owner's delegation (research and decide), 2026-12-12; proposal /workspace/retro-studio/research/house-standards-2026-12-12/PROPOSAL.md",
+    "under_voice_note": "relative to the voice: gap = voice LUFS - music LUFS over voiced 400 ms blocks of the delivered stems; under_voice_lufs is the derived absolute value at the -14 master; decided by Coach under the owner's delegation (research and decide), 2026-12-12; proposal /workspace/retro-studio/research/house-standards-2026-12-12/PROPOSAL.md",
     "vocal_pocket_eq": "equalizer=f=2400:width_type=o:width=1.8:g=-4.5",
     "highpass_hz": 120,
     "long_dialogue": {
@@ -189,8 +189,8 @@
       "peak_ceiling_gb": 4.8,
       "gate_mib_per_gb": 993.3333333,
       "guard_margin_mib": 28,
-      "units_note": "Course Producer O13: one source for the VRAM limit. peak_ceiling_gb (4.8 GB, the owner's limit) is the only stored limit. The nvidia-smi gate in MiB = round(peak_ceiling_gb * gate_mib_per_gb) = 4768 MiB; the guard kill limit = gate - guard_margin_mib = 4740 MiB. gate_mib_per_gb is the conversion between the 4.8 GB ceiling and the 4768 MiB gate the skills already use (the ceiling was 4.85 until 2026-12-14, lowered to the owner's 4.8 with the factor adjusted so the MiB gate and guard did not move); it is defined here once and nowhere else. Scripts read these through house_standards.vram_limits() or house_standards.py vram.",
-      "decided": "existing repo limits, unified 2026-12-12 (Course Producer O13); no limit changed"
+      "units_note": "Coach O13: one source for the VRAM limit. peak_ceiling_gb (4.8 GB, the owner's limit) is the only stored limit. The nvidia-smi gate in MiB = round(peak_ceiling_gb * gate_mib_per_gb) = 4768 MiB; the guard kill limit = gate - guard_margin_mib = 4740 MiB. gate_mib_per_gb is the conversion between the 4.8 GB ceiling and the 4768 MiB gate the skills already use (the ceiling was 4.85 until 2026-12-14, lowered to the owner's 4.8 with the factor adjusted so the MiB gate and guard did not move); it is defined here once and nowhere else. Scripts read these through house_standards.vram_limits() or house_standards.py vram.",
+      "decided": "existing repo limits, unified 2026-12-12 (Coach O13); no limit changed"
     },
     "power_profile_during_gpu_jobs": "power-saver; the gpu-watch governor (skills/gpu-watch) may switch to workstation.watch.power.gpu_job_profile while a loading lease is active and restores the owner's profile when idle (owner t80u); never performance",
     "measured": "BiRefNet+ViTMatte 90 frames: power-saver 71.2 s, CPU peak 87.8 C; balanced 57.1 s, CPU peak 94.6 C (reboot point 95-96 C)",
@@ -255,7 +255,7 @@
           "workers_when_shared": 3
         }
       },
-      "decided": "owner t80u 2026-12-12: GPU preferred, a watcher feeds the agent, the agent schedules GPU/CPU lanes and manages fans and energy mode. Interval, history, waits and lease numbers chosen by Shorts Director (defaults, flag to change); fan bands sit under workstation.thermal.pause_c; balanced only after a measured render-preset peak (workstation.fan rule); performance never automatic (balanced measured 94.6 C CPU, workstation.measured).",
+      "decided": "owner t80u 2026-12-12: GPU preferred, a watcher feeds the agent, the agent schedules GPU/CPU lanes and manages fans and energy mode. Interval, history, waits and lease numbers chosen by Coach (defaults, flag to change); fan bands sit under workstation.thermal.pause_c; balanced only after a measured render-preset peak (workstation.fan rule); performance never automatic (balanced measured 94.6 C CPU, workstation.measured).",
       "source": "skills/gpu-watch",
       "protect": {
         "admission": {
@@ -586,7 +586,7 @@
     },
     "video_bitrate_bps_max_30fps": 12000000,
     "video_bitrate_bps_max_60fps": 16000000,
-    "video_bitrate_note": "average video stream bit_rate of the delivered file (ffprobe); audio window qa_thresholds.audio_bitrate_bps_range unchanged; decided by Shorts Director under the owner's delegation (research and decide), 2026-12-12; proposal /workspace/retro-studio/research/house-standards-2026-12-12/PROPOSAL.md",
+    "video_bitrate_note": "average video stream bit_rate of the delivered file (ffprobe); audio window qa_thresholds.audio_bitrate_bps_range unchanged; decided by Coach under the owner's delegation (research and decide), 2026-12-12; proposal /workspace/retro-studio/research/house-standards-2026-12-12/PROPOSAL.md",
     "alpha_align": {
       "face_box_coverage_min": 0.95,
       "top_to_face_bottom_over_face_h_range": [
@@ -618,7 +618,7 @@
       "device": "cuda",
       "vram_mib_measured": 2743,
       "free_vram_mib_min": 4147,
-      "free_vram_note": "free_vram_mib_min is a FLOOR set equal to the formula result on the reference 6144 MiB card (6144 - 4740 guard + 2743 model = 4147), so the stored number and the computed threshold agree there; on a larger card the formula is higher and wins, on a smaller one nothing runs under the floor. (Course Producer P2-9, 2026-12-12.) auto pick uses the GPU only when nvidia-smi can be read AND free VRAM >= max(free_vram_mib_min, total - workstation.vram guard + vram_mib_measured), so used + model peak stays under the guard (a fixed 3300 MiB free did not cap the peak: 2844 used + 2743 model = 5587 > 4740 guard). If the query fails (no nvidia-smi, non-zero exit) auto mode picks the CPU. An explicit --device cuda bypasses this check (Course Producer re-review P1/P2, 2026-12-12)"
+      "free_vram_note": "free_vram_mib_min is a FLOOR set equal to the formula result on the reference 6144 MiB card (6144 - 4740 guard + 2743 model = 4147), so the stored number and the computed threshold agree there; on a larger card the formula is higher and wins, on a smaller one nothing runs under the floor. (Coach P2-9, 2026-12-12.) auto pick uses the GPU only when nvidia-smi can be read AND free VRAM >= max(free_vram_mib_min, total - workstation.vram guard + vram_mib_measured), so used + model peak stays under the guard (a fixed 3300 MiB free did not cap the peak: 2844 used + 2743 model = 5587 > 4740 guard). If the query fails (no nvidia-smi, non-zero exit) auto mode picks the CPU. An explicit --device cuda bypasses this check (Coach re-review P1/P2, 2026-12-12)"
     },
     "cpu_fallback": {
       "model": "medium",
@@ -664,7 +664,7 @@
       "thermal": "built-in check holds at workstation.thermal.pause_c (hottest of GPU and CPU Tctl); an unreadable temperature also holds",
       "cpu_temp_required": true,
       "cpu_temp_note": "true = hold when the CPU temperature (k10temp/coretemp hwmon) cannot be read; set false only on a machine whose CPU sensor has another driver name and has been checked by hand",
-      "decided": "owner 2026-12-12 (t80u): GPU is faster and more accurate, do not fall back to CPU; the course producer's earlier auto-CPU fallback in asr_profile.py stays for the legacy transcribe_words.py only"
+      "decided": "owner 2026-12-12 (t80u): GPU is faster and more accurate, do not fall back to CPU; the earlier auto-CPU fallback in asr_profile.py stays for the legacy transcribe_words.py only"
     },
     "qa": {
       "status": "initial thresholds from the two measured episodes and the AGENTS.md word-timing rules; tune after more real runs",
@@ -792,7 +792,7 @@
     "rules": "Every burned-in caption and every text card (character name, chapter or title card, lower third, HUD label) follows one layout. 1) One shared baseline per line, words are never centred one by one. 2) Even word spacing, every word owns a slot of equal padding. 3) The line block is centred by its INK box on the declared axis (the safe-area axis, or the declared left/right edge). 4) Padding is symmetric, left and right, top and bottom, against the plate or card. 5) The highlight changes colour or a pill over the constant slot, never word size, padding, line wrapping or glyph position (0 px active-word shift), and every highlight pill's vertical centre sits co-planar with the line's cap-band centre (never dragged down by descenders). 6) Multi-line blocks are balanced and share one line pitch. 7) Arabic keeps connected glyphs, RTL order and inline LTR terms in one run. 8) Text stays inside the safe zone of its orientation.",
     "scope": "vertical 1080x1920 and horizontal 1920x1080, Shorts, long-form, broadcast and training layouts; the center_offset limit scales with frame width over 1080",
     "measure": "skills/video-qa-gate/scripts/text_alignment.py reads the ink boxes of the rendered frames inside each declared region (and the renderer's text_layout/v1 export where it exists); shared/scripts/text_layout.py is the layout code every Pillow renderer uses",
-    "decided": "owner rule 2026-12-12 (WW2 horizontal render: subtitle words misaligned; 'alignment is important and so is symmetry'); numbers set by Shorts Director under the owner's delegation, calibrated on the before and after WW2 renders, not yet on other productions",
+    "decided": "owner rule 2026-12-12 (WW2 horizontal render: subtitle words misaligned; 'alignment is important and so is symmetry'); numbers set by Coach under the owner's delegation, calibrated on the before and after WW2 renders, not yet on other productions",
     "mixed_font_rule": "a caption line that mixes Arabic and Latin runs (two fonts of the brand pair) is checked like any line: one shared baseline (baseline_dev_px_max) across both scripts, plus the pair size match in typography.pair",
     "pill_coplanar_dev_px_max": 2
   },
@@ -867,7 +867,7 @@
       "tau_frames": 3
     },
     "rigid_only": "every camera move is one uniform scale about a fixed origin plus a translation of the whole plate; no rotation, skew, perspective, non-uniform scale, lens or displacement warp, or blur on the plate",
-    "status": "interim: punch_in numbers come from the v4 Control render and motion-graphics-beats; effective_upscale_max, ramp.min_s and the angle_cut limits are set by Shorts Director from the owner's no-distortion, no-upscaling-past-the-cap rule and are NOT yet measured on real takes; confirm or replace after the first A/B",
+    "status": "interim: punch_in numbers come from the v4 Control render and motion-graphics-beats; effective_upscale_max, ramp.min_s and the angle_cut limits are set by Coach from the owner's no-distortion, no-upscaling-past-the-cap rule and are NOT yet measured on real takes; confirm or replace after the first A/B",
     "decided": "owner request pt91u (2026-12-12): camera angles, zoom in and zoom out as reusable effects; no warping; no upscaling past the quality cap",
     "source": "skills/camera-moves; v4 Control render (RerenderV4.tsx Punch and ColdOpen); references/house/revamp-quality-findings.md 8.6",
     "measure": {
@@ -928,7 +928,7 @@
     "long_form_min_s": 180,
     "same_sample_min_gap_s": 1.5,
     "confidence": "low: house choices, revisit after counting 3-5 reference Shorts",
-    "decided": "decided by Shorts Director under the owner's delegation (research and decide), 2026-12-12; proposal /workspace/retro-studio/research/house-standards-2026-12-12/PROPOSAL.md"
+    "decided": "decided by Coach under the owner's delegation (research and decide), 2026-12-12; proposal /workspace/retro-studio/research/house-standards-2026-12-12/PROPOSAL.md"
   },
   "explainer": {
     "words_per_s": 2.2,
@@ -1028,7 +1028,7 @@
       "source_cropped_hair": "RESHOOT_FLAG",
       "measure": "final presenter alpha, alpha >= framing.split_headroom.alpha_thr; panel top to first presenter row; headroom outside [min, max] FAILs; never skip source-cropped frames silently",
       "status": "band: more headroom is NOT better (owner correction 2026-12-12); confidence medium",
-      "decided": "headroom band (golden-ratio eye line) set by Shorts Director under the owner's 2026-12-12 delegation",
+      "decided": "headroom band (golden-ratio eye line) set by Coach under the owner's 2026-12-12 delegation",
       "min_frac": 0.04,
       "max_frac": 0.23,
       "hair_to_eye_frac_of_panel": {
@@ -1052,7 +1052,7 @@
       "undetected": "a presenter frame where no face is found is reported and counted; more than undetected_pct_max of presenter frames fails (never a silent pass)",
       "undetected_pct_max": 10,
       "sources": "target 1/phi^2 = 0.382 (golden section of the height); min 0.33 = upper rule-of-thirds line (Spahr, Composing the Frame: keep the eye line a third of the way down; SCVO interview framing); max 0.42 = house band around the target, no better-supported max found; eyes roughly halfway between crown and chin (classical facial canon, plasticsurgerykey facial proportions)",
-      "decided": "headroom band (golden-ratio eye line) set by Shorts Director under the owner's 2026-12-12 delegation"
+      "decided": "headroom band (golden-ratio eye line) set by Coach under the owner's 2026-12-12 delegation"
     },
     "screen_center_1080x1920": {
       "target_cx_px": 540.0,
@@ -1710,7 +1710,7 @@
       "common.punch_in_scale",
       "breath handling (keep vs -6 dB)"
     ],
-    "source": "research/speech-trim-2026-12-12/RESEARCH.md (Shorts Director, 2026-12-12)"
+    "source": "research/speech-trim-2026-12-12/RESEARCH.md (Coach, 2026-12-12)"
   },
   "ingest": {
     "video": {
@@ -1742,7 +1742,7 @@
     },
     "duration_min_s": 1.0,
     "unmeasured": "first-guess thresholds set 2026-12-12 from the delivery size (delivery.short_width/height), the presenter upscale ceiling (picture.upscale) and the two WhatsApp copies measured on the box (720x1280 HEVC about 2.55 Mbps, audio peaks -0.02 and -0.05 dBFS); replace with numbers from original Drive takes",
-    "decided": "Shorts Director defaults for gap 4 (owner approved the gap item 2026-12-12); thresholds not yet owner-confirmed",
+    "decided": "Coach defaults for gap 4 (owner approved the gap item 2026-12-12); thresholds not yet owner-confirmed",
     "provisional": true,
     "provisional_note": "Thresholds are provisional first guesses (2026-12-12). Promote after two real uses (video-retrospective); the owner confirms before they lock."
   },
@@ -2012,7 +2012,7 @@
       "rights_and_brand.logo_min_ssim",
       "rights_and_brand.endscreen_zones_1920x1080"
     ],
-    "decided": "Shorts Director & Orchestrator plan review (issues #61, #62, 2026-12-14); thresholds provisional until two full launch-video renders"
+    "decided": "Coach plan review (issues #61, #62, 2026-12-14); thresholds provisional until two full launch-video renders"
   },
   "production_loop": {
     "_doc": "Iterative production loop run timing (shared/scripts/production_loop.py check-timing). Background runners are killed at hard_kill; scope each run to one stage within stage_cap and wrap up (write the checkpoint) by wrap_up.",

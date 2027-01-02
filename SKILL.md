@@ -35,13 +35,13 @@ The repo is self-contained: [docs/setup/INSTALL.md](docs/setup/INSTALL.md) (step
 ## Task Router
 | Output | Level 1 media card | Owner |
 | --- | --- | --- |
-| retro gaming Short, mode `retro-shorts` (9:16) / retro long-form story (16:9) | [`cards/media-types/vertical-short.md`](cards/media-types/vertical-short.md) / [`retro-long-form-story.md`](cards/media-types/long-form-explainer.md) | Shorts Director |
-| **"Generate a voiceover using my voice to this script"** (English clone, real reference clip, workstation GPU, upload to a new private Drive folder) | [`skills/brand-overlay-loader/SKILL.md`](skills/brand-overlay-loader/SKILL.md) | Course Producer |
-| **"Produce that voiceover into an Automatest video" / "Produce this Automatest video" + a Drive folder** (launch/teaching video or horizontal Short; audio+transcript = anime presenter, video = footage presenter) | [`skills/brand-overlay-loader/SKILL.md`](skills/brand-overlay-loader/SKILL.md) (locked formula: `<episode-workspace>`) | Course Producer |
-| Automatest Short, mode `automatest-shorts` (9:16) / course, mode `automatest-training` (16:9) | [`cards/media-types/vertical-short.md`](cards/media-types/vertical-short.md) / [`automatest-course.md`](cards/media-types/long-form-explainer.md) | Course Producer |
-| Script or announcement in the owner's voice, then audio with his approved clone | [`skills/brand-overlay-loader/SKILL.md`](skills/brand-overlay-loader/SKILL.md) then [`skills/brand-overlay-loader/SKILL.md`](skills/brand-overlay-loader/SKILL.md) | Course Producer |
-| Dub, translate, voice clone | [`cards/media-types/dub-localization.md`](cards/media-types/dub-localization.md) | Course Producer / Orchestrator |
-| Avatar: anime/cartoon, digital twin, pixel companion | [`anime`](cards/media-types/avatar-anime-cartoon.md) / [`twin`](cards/media-types/avatar-digital-twin.md) / [`pixel`](cards/media-types/avatar-pixel-companion.md) | Course Producer / Orchestrator |
+| retro gaming Short, mode `retro-shorts` (9:16) / retro long-form story (16:9) | [`cards/media-types/vertical-short.md`](cards/media-types/vertical-short.md) / [`retro-long-form-story.md`](cards/media-types/long-form-explainer.md) | Coach |
+| **"Generate a voiceover using my voice to this script"** (English clone, real reference clip, workstation GPU, upload to a new private Drive folder) | [`skills/brand-overlay-loader/SKILL.md`](skills/brand-overlay-loader/SKILL.md) | Coach |
+| **"Produce that voiceover into an Automatest video" / "Produce this Automatest video" + a Drive folder** (launch/teaching video or horizontal Short; audio+transcript = anime presenter, video = footage presenter) | [`skills/brand-overlay-loader/SKILL.md`](skills/brand-overlay-loader/SKILL.md) (locked formula: `<episode-workspace>`) | Coach |
+| Automatest Short, mode `automatest-shorts` (9:16) / course, mode `automatest-training` (16:9) | [`cards/media-types/vertical-short.md`](cards/media-types/vertical-short.md) / [`automatest-course.md`](cards/media-types/long-form-explainer.md) | Coach |
+| Script or announcement in the owner's voice, then audio with his approved clone | [`skills/brand-overlay-loader/SKILL.md`](skills/brand-overlay-loader/SKILL.md) then [`skills/brand-overlay-loader/SKILL.md`](skills/brand-overlay-loader/SKILL.md) | Coach |
+| Dub, translate, voice clone | [`cards/media-types/dub-localization.md`](cards/media-types/dub-localization.md) | Coach |
+| Avatar: anime/cartoon, digital twin, pixel companion | [`anime`](cards/media-types/avatar-anime-cartoon.md) / [`twin`](cards/media-types/avatar-digital-twin.md) / [`pixel`](cards/media-types/avatar-pixel-companion.md) | Coach |
 | Unbranded Short or long-form | [`cards/media-types/unbranded.md`](cards/media-types/unbranded.md) | shared |
 | One aspect or one skill directly | [`references/house/router.md`](references/house/router.md) | shared |
 
@@ -52,5 +52,5 @@ The repo is self-contained: [docs/setup/INSTALL.md](docs/setup/INSTALL.md) (step
 - Fair-use B-roll only (length: `cards/aspects/broll-licensing.md`); music and SFX royalty-free or self-synthesised.
 - Shared invariants: [`references/house/standard-way-of-working.md`](references/house/standard-way-of-working.md). Engine presets & SPDX matrix: [`references/engine/digital-twin-cinema-and-presets.md`](references/engine/digital-twin-cinema-and-presets.md), [`commercial-license-matrix.md`](references/engine/commercial-license-matrix.md), [`restoration`](references/engine/restoration-and-3pt-relighting.md). Old engine notes: [`references/house/engine-overview.md`](references/house/engine-overview.md).
 - Speaker A-roll denoise: prefer 4-zone `FastDVDnet` (`cards/aspects/denoise.md`) over legacy `fftdnoiz`; missing `models.lock.json` weights auto-fetch with SHA-256 verification.
-- Owners: Shorts Director (retro), Course Producer (Automatest, anime rig, voice clone, dub), Orchestrator (dub, voice clone and avatar lessons; merges). General skills are shared; add sections, do not rewrite another owner's rules.
+- Owner: Coach (retro, Automatest, anime rig, voice clone, dub, and avatar lessons; merges). General skills are shared; add sections, do not rewrite another owner's rules.
 - Retired/folded skill aliases live in `retired_skills.json` (canonical Automatest motion-graphics rules live in `skills/brand-overlay-loader/SKILL.md` and `skills/brand-overlay-loader/SKILL.md`).

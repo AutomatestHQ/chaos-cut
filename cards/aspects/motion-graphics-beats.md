@@ -3,7 +3,7 @@ name: motion-graphics-beats
 description: >-
   Use when a Remotion Short needs motion beats: spring punch-in, kinetic word pop, staggered phrase, 8-bit pixel dissolve, impact shake and an SFX on each beat, words docked off the face and chest logo.
 owns: [motion, style_packs]
-owner: Shorts Director
+owner: Coach
 ---
 # Aspect card: motion-graphics-beats
 

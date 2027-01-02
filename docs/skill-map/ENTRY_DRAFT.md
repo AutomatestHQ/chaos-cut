@@ -188,7 +188,7 @@ graph LR
 - Anime and cartoon characters: no neural lip-sync, drawn mouth shapes at 60 fps, never in retro videos; fframes renders characters and backgrounds, never text.
 - Pixel sprite: pixel companion is required in every retro video; for Automatest and other projects a pixel sprite of that video's presenter is optional. Motion is real movement or a clean pop in, hold and pop out; a two-frame loop is banned.
 - GPU work on the GPU workstation goes through the session and fan skills; llama-coder stays off.
-- Shared invariants: `references/house/standard-way-of-working.md`. Owners: Shorts Director (retro), Course Producer (Automatest, anime rig, voice clone, dub), Orchestrator (dub, voice and avatar lessons; merges).
+- Shared invariants: `references/house/standard-way-of-working.md`. Owner: Coach (retro, Automatest, anime rig, voice clone, dub, and avatar lessons; merges).
 
 ## 6. All skills by category (generated from the manifest; do not edit by hand)
 <!-- SKILLMAP:TABLE:START -->

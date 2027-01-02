@@ -3,7 +3,7 @@ name: explainer-structure
 description: >-
   Use when scripting or storyboarding an explainer, course segment, gaming-story video or narrated animation: beat order, words per scene, one concept per scene, graphics ahead of the word, open loops and callbacks.
 owns: [explainer]
-owner: Shorts Director (shared)
+owner: Coach (shared)
 ---
 # Aspect card: explainer-structure
 

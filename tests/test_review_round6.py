@@ -1,4 +1,4 @@
-"""Round 6 (Orchestrator + Course Producer review of e03ed08): caption bidi order, render wiring, no fallback numbers, hygiene, garble."""
+"""Round 6 (Coach review of e03ed08): caption bidi order, render wiring, no fallback numbers, hygiene, garble."""
 from __future__ import annotations
 
 import json, os, re, shutil, subprocess, sys, tempfile, unittest

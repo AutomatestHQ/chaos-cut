@@ -36,9 +36,9 @@ Other candidates on the 2026-12-06 licence check: faster-whisper with large-v3-t
 - Pipeline: dialect ASR draft, human pass (`python3 skills/subtitle-asr-draft/scripts/lint_deviations.py data/deviations.json` to flag imperative hamza slips like `وأفتكر`/`أسمع` -> `وافتكر`/`اسمع` and repeated ad-lib stems like `فاكر...فاكرها`), word times from a separate alignment step, burn in.
 - QA on rendered frames: zoom-crop every overlay and check a shared baseline and spacing, so Latin text does not sit above the Arabic baseline or touch it.
 
-<!-- BEGIN shorts-director-crosslink (added by Shorts Director; additive) -->
+<!-- BEGIN shorts-crosslink (additive) -->
 Related: for word-synced burned-in captions normalised to an approved script (onset snap, edit remap, RTL with inline LTR terms), see `skills/word-captions-arabic-english`.
-<!-- END shorts-director-crosslink -->
+<!-- END shorts-crosslink -->
 
 ## Standard way of working
 

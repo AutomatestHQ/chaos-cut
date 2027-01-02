@@ -6,7 +6,7 @@ description: Use when a Short needs a 16-bit pixel-art mini-character acting bes
 
 ## Use when
 - A 9:16 Short wants a small companion character that reacts (idle scan, explain, probe, easter eggs, signature point) in a 220x220 dock.
-- Automatest Shorts (`pixel companion`) or retro Shorts (`pixel companion`, owned by the shorts director's retro skills).
+- Automatest Shorts (`pixel companion`) or retro Shorts (`pixel companion`, owned by the retro skills).
 
 ## Don't use when
 - 16:9 `automatest-training` lectures: the controller refuses sprites there by design.
@@ -27,7 +27,7 @@ description: Use when a Short needs a 16-bit pixel-art mini-character acting bes
 6. One-shot hit reactions use `scripts/pixelfx_act.py`: seeded `draw(t, seed)`, separate color and light buffers, 12 fps pose holds, and an `.act` timing record.
 
 ## Detail references
-`skills/brand-overlay-loader/SKILL.md` (pixel companion), `skills/shorts-producer/SKILL.md`, `skills/brand-overlay-loader/SKILL.md` (pixel companion, Shorts Director), `shared/remotion-template/AnimatedPixelCharacter.tsx`.
+`skills/brand-overlay-loader/SKILL.md` (pixel companion), `skills/shorts-producer/SKILL.md`, `skills/brand-overlay-loader/SKILL.md` (pixel companion, Coach), `shared/remotion-template/AnimatedPixelCharacter.tsx`.
 
 ## The three avatar families
 | Family | Skill | Use for |

@@ -3,7 +3,7 @@ name: shorts-formula
 description: >-
   Use when producing any vertical Short or TikTok with a presenter, for any brand: the shared formula (B-roll density, top/bottom split layout, mandatory mascot, face keep-out and headroom, cold open, captions, motion graphics) with the brand style set only by the brand kit's style_pack.
 owns: [shorts_formula]
-owner: Shorts Director (shared; Automatest media card owned by Course Producer)
+owner: Coach (shared; Automatest media card owned by Coach)
 ---
 # Aspect card: shorts-formula
 

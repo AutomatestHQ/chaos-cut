@@ -3,7 +3,7 @@ name: pixel-transform-intro
 description: >-
   Use when an 8-bit styled Short (retro) opens with, or shifts topic through, the Control v4 pixel transformation intro: stepped pixel dissolve that never covers the face, typed retro title card with a sprite pop, reverse dissolve into the plate.
 owns: [pixel_transform]
-owner: Shorts Director
+owner: Coach
 ---
 # Aspect card: pixel-transform-intro
 

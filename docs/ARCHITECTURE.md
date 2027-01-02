@@ -332,13 +332,13 @@ Script and audio in the owner's own voice ("draft a script in my voice and speak
 
 The Task Router table in the top-level [SKILL.md](../SKILL.md) maps every task type to the skill(s) to load and covers every `skills/*/SKILL.md` (checked by `tests/test_skill_router.py`).
 
-<!-- BEGIN shorts-director-field-skills (added by Shorts Director; additive) -->
+<!-- BEGIN shorts-field-skills (additive) -->
 ## Field-tested stage skills
 
 `skills/` also contains 21 brand-agnostic, single-purpose stage skills proven on rendered, reviewed episodes (voice-led 1080x1920 Shorts):
 `brand-video-pipeline`, `brand-kit-manifest`, `voice-cleanup-loudness`, `loudness-mastering`, `aroll-edit-conform`, `presenter-matting`, `presenter-framing-vertical`, `word-captions-arabic-english`, `broll-fair-use-sourcing`, `asset-licences-log`, `retro-bgm-sfx`, `retro-sfx-synth`, `bgm-vocal-pocket-mix`, `remotion-vertical-short`, `short-cold-open`, `short-ending-freeze`, `end-card-stinger`, `video-qa-gate`, `external-review-triage`, `video-delivery-drive-and-publish`, `publish-metadata-preflight`.
 Brand-specific overrides live in the private brand overlay ([skills/brand-overlay-loader/SKILL.md](../skills/brand-overlay-loader/SKILL.md)).
-<!-- END shorts-director-field-skills -->
+<!-- END shorts-field-skills -->
 
 ## Standard Way of Working
 

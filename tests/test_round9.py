@@ -122,7 +122,7 @@ class HouseLiteralsLeaveScripts(unittest.TestCase):
 
 
 class VramUnitsDefinedOnce(unittest.TestCase):
-    """Course Producer O13: 4.8 GB, the 4768 MiB gate and the 4740 MiB guard come from one house key."""
+    """Coach O13: 4.8 GB, the 4768 MiB gate and the 4740 MiB guard come from one house key."""
 
     def test_mib_values_are_derived_from_the_single_gb_key(self) -> None:
         v = house_standards.vram_limits()
@@ -147,7 +147,7 @@ class VramUnitsDefinedOnce(unittest.TestCase):
         self.assertEqual(schema["properties"]["peakVramCeilingGb"]["maximum"], house_standards.vram_limits()["peak_ceiling_gb"])
 
 class DepsAndReadmeLayout(unittest.TestCase):
-    """Course Producer O14: ctranslate2 declared and pinned to the lock; docs/ARCHITECTURE.md layout lists cards/ and every test file."""
+    """Coach O14: ctranslate2 declared and pinned to the lock; docs/ARCHITECTURE.md layout lists cards/ and every test file."""
 
     def test_ctranslate2_is_declared_and_matches_the_lock(self) -> None:
         py = (ROOT / "pyproject.toml").read_text(encoding="utf-8")

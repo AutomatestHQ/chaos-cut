@@ -2,7 +2,7 @@
 name: avatar-digital-twin
 description: >-
   Use when a realistic digital twin of a real person must perform new speech (owner's explicit choice per deliverable).
-owner: Course Producer / Orchestrator (moved; the owner's rule added)
+owner: Coach (moved; the owner's rule added)
 ---
 # Media card: avatar-digital-twin
 

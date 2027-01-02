@@ -200,7 +200,7 @@
    "notes": "libass for the ass/subtitles filters, libfreetype+libharfbuzz+libfribidi for Arabic drawtext, librubberband for the rubberband filter, libzimg for zscale.",
    "verification": "verified",
    "verified_at": "2026-12-12",
-   "verified_by": "CI + Shorts Director",
+   "verified_by": "CI + Coach",
    "verified_on": "box (ffmpeg 7.1.6) and workstation (6.1.1)",
    "evidence": ".github/workflows/ci.yml; scripts/setup/doctor.py ffmpeg-features (encoders libx264/aac, filters loudnorm/ass/rubberband/zscale) PASS on the box 2026-12-12"
   },
@@ -227,7 +227,7 @@
    ],
    "verification": "verified",
    "verified_at": "2026-12-12",
-   "verified_by": "CI + Shorts Director",
+   "verified_by": "CI + Coach",
    "verified_on": "box and GitHub Actions ubuntu-latest",
    "evidence": ".github/workflows/ci.yml; full suite 213 tests OK on the box 2026-12-12"
   },
@@ -255,7 +255,7 @@
    ],
    "verification": "verified",
    "verified_at": "2026-12-12",
-   "verified_by": "CI + Shorts Director",
+   "verified_by": "CI + Coach",
    "verified_on": "box and GitHub Actions ubuntu-latest",
    "evidence": ".github/workflows/ci.yml; full suite 213 tests OK on the box 2026-12-12"
   },
@@ -285,7 +285,7 @@
    ],
    "verification": "verified",
    "verified_at": "2026-12-12",
-   "verified_by": "Shorts Director",
+   "verified_by": "Coach",
    "verified_on": "box (0.13.13) and workstation (0.13.14)",
    "evidence": "scripts/setup/bootstrap.sh dry run; venv-min-test created from requirements-lock.txt 2026-12-12"
   },
@@ -312,7 +312,7 @@
    ],
    "verification": "verified",
    "verified_at": "2026-12-12",
-   "verified_by": "CI + Shorts Director",
+   "verified_by": "CI + Coach",
    "verified_on": "box and GitHub Actions ubuntu-latest",
    "evidence": ".github/workflows/ci.yml; full suite 213 tests OK on the box 2026-12-12"
   },
@@ -340,7 +340,7 @@
    ],
    "verification": "verified",
    "verified_at": "2026-12-12",
-   "verified_by": "CI + Shorts Director",
+   "verified_by": "CI + Coach",
    "verified_on": "box and GitHub Actions ubuntu-latest",
    "evidence": ".github/workflows/ci.yml; full suite 213 tests OK on the box 2026-12-12"
   },
@@ -369,7 +369,7 @@
    "notes": "macOS: brew install flock; setsid is Linux-only.",
    "verification": "verified",
    "verified_at": "2026-12-12",
-   "verified_by": "Shorts Director",
+   "verified_by": "Coach",
    "verified_on": "box",
    "evidence": "skills/remotion-vertical-short/scripts/render_short.sh (flock) used on the box"
   },
@@ -400,7 +400,7 @@
    ],
    "verification": "verified",
    "verified_at": "2026-12-12",
-   "verified_by": "Shorts Director",
+   "verified_by": "Coach",
    "verified_on": "box",
    "evidence": "scripts/setup/doctor.py font checks PASS 2026-12-12"
   },
@@ -428,7 +428,7 @@
    ],
    "verification": "unverified",
    "verified_at": "2026-12-12",
-   "verified_by": "Shorts Director (pin recorded, not tested)",
+   "verified_by": "Coach (pin recorded, not tested)",
    "verified_on": "none",
    "evidence": "pinned-from-docs-and-scripts-in-repo-2026-12-12"
   },
@@ -455,7 +455,7 @@
    "notes": "Listed because it was requested; no committed script invokes it.",
    "verification": "unverified",
    "verified_at": "2026-12-12",
-   "verified_by": "Shorts Director (pin recorded, not tested)",
+   "verified_by": "Coach (pin recorded, not tested)",
    "verified_on": "none",
    "evidence": "pinned-from-docs-and-scripts-in-repo-2026-12-12"
   },
@@ -481,7 +481,7 @@
    ],
    "verification": "unverified",
    "verified_at": "2026-12-12",
-   "verified_by": "Shorts Director (pin recorded, not tested)",
+   "verified_by": "Coach (pin recorded, not tested)",
    "verified_on": "none",
    "evidence": "pinned-from-docs-and-scripts-in-repo-2026-12-12"
   },
@@ -507,7 +507,7 @@
    ],
    "verification": "unverified",
    "verified_at": "2026-12-12",
-   "verified_by": "Shorts Director (pin recorded, not tested)",
+   "verified_by": "Coach (pin recorded, not tested)",
    "verified_on": "none",
    "evidence": "pinned-from-docs-and-scripts-in-repo-2026-12-12"
   },
@@ -537,7 +537,7 @@
    ],
    "verification": "verified",
    "verified_at": "2026-12-12",
-   "verified_by": "Shorts Director",
+   "verified_by": "Coach",
    "verified_on": "box and workstation (2024.04.09)",
    "evidence": "<episode-workspace> used on the box"
   },
@@ -564,7 +564,7 @@
    ],
    "verification": "verified",
    "verified_at": "2026-12-12",
-   "verified_by": "Shorts Director",
+   "verified_by": "Coach",
    "verified_on": "box (2.103.0) and workstation (2.106.1)",
    "evidence": "used for every push of this repo 2026-12-12"
   },
@@ -593,7 +593,7 @@
    "notes": "Remote name gdrive:. Setup steps in docs/setup/ACCOUNTS.md; never commit rclone.conf.",
    "verification": "verified",
    "verified_at": "2026-12-12",
-   "verified_by": "Shorts Director",
+   "verified_by": "Coach",
    "verified_on": "workstation (1.60.1)",
    "evidence": "skills/video-delivery-drive-and-publish/SKILL.md; Drive fetch used 2026-12-11"
   },
@@ -618,7 +618,7 @@
    ],
    "verification": "verified",
    "verified_at": "2026-12-14",
-   "verified_by": "Shorts Director (measured A/B on the GPU workstation through gpusched) + CI",
+   "verified_by": "Coach (measured A/B on the GPU workstation through gpusched) + CI",
    "verified_on": "linux-gpu-workstation (RTX 3060 Laptop 6 GB, driver 595.112.07, Linux Mint 22.3)",
    "evidence": "docs/setup/ab-records/gitleaks-8.30.1-2026-12-14.json; docs/setup/ab-evidence/deps-update-2026-12-14.md; .github/workflows/ci.yml",
    "ab_record": "gitleaks-8.30.1-2026-12-14"
@@ -644,7 +644,7 @@
    ],
    "verification": "unverified",
    "verified_at": "2026-12-12",
-   "verified_by": "Shorts Director (pin recorded, not tested)",
+   "verified_by": "Coach (pin recorded, not tested)",
    "verified_on": "none",
    "evidence": "pinned-from-docs-and-scripts-in-repo-2026-12-12"
   },
@@ -669,7 +669,7 @@
    ],
    "verification": "unverified",
    "verified_at": "2026-12-12",
-   "verified_by": "Shorts Director (pin recorded, not tested)",
+   "verified_by": "Coach (pin recorded, not tested)",
    "verified_on": "none",
    "evidence": "pinned-from-docs-and-scripts-in-repo-2026-12-12"
   },
@@ -764,7 +764,7 @@
    ],
    "verification": "unverified",
    "verified_at": "2026-12-12",
-   "verified_by": "Shorts Director (pin recorded, not tested)",
+   "verified_by": "Coach (pin recorded, not tested)",
    "verified_on": "none",
    "evidence": "pinned-from-docs-and-scripts-in-repo-2026-12-12"
   },
@@ -790,7 +790,7 @@
    ],
    "verification": "unverified",
    "verified_at": "2026-12-12",
-   "verified_by": "Shorts Director (pin recorded, not tested)",
+   "verified_by": "Coach (pin recorded, not tested)",
    "verified_on": "none",
    "evidence": "pinned-from-docs-and-scripts-in-repo-2026-12-12"
   },
@@ -813,7 +813,7 @@
    "notes": "Build deps: clang + libclang (bindgen), pkg-config, FFmpeg dev libs (libavcodec-dev libavformat-dev libavutil-dev libswscale-dev libswresample-dev libavfilter-dev libavdevice-dev), libx264-dev, nasm. Env fix needed on Debian: BINDGEN_EXTRA_CLANG_ARGS=-I$(gcc -print-file-name=include). TODO(ChaosEngine/anime-pkg-spec): its template crate is not on origin yet.",
    "verification": "unverified",
    "verified_at": "2026-12-12",
-   "verified_by": "Shorts Director (pin recorded, not tested)",
+   "verified_by": "Coach (pin recorded, not tested)",
    "verified_on": "none",
    "evidence": "pinned-from-docs-and-scripts-in-repo-2026-12-12"
   },
@@ -840,7 +840,7 @@
    ],
    "verification": "unverified",
    "verified_at": "2026-12-12",
-   "verified_by": "Shorts Director (pin recorded, not tested)",
+   "verified_by": "Coach (pin recorded, not tested)",
    "verified_on": "none",
    "evidence": "pinned-from-docs-and-scripts-in-repo-2026-12-12"
   },
@@ -862,7 +862,7 @@
    "required": false,
    "verification": "unverified",
    "verified_at": "2026-12-12",
-   "verified_by": "Shorts Director (pin recorded, not tested)",
+   "verified_by": "Coach (pin recorded, not tested)",
    "verified_on": "none",
    "evidence": "pinned-from-docs-and-scripts-in-repo-2026-12-12"
   },
@@ -891,9 +891,9 @@
    "notes": "The CUDA runtime comes inside the PyTorch wheels (cu13 in the media-gpu venv and, since 2026-12-14, the Nano venv) and ctranslate2 wheels; a system CUDA toolkit (nvcc) is NOT required.",
    "verification": "verified",
    "verified_at": "2026-12-12",
-   "verified_by": "Shorts Director",
+   "verified_by": "Coach",
    "verified_on": "workstation (595.112.07, CUDA 13.2 capable)",
-   "evidence": "shared/house-standards.json#asr; Course Producer acceptance GPU run 2026-12-12 (peak VRAM 2779 MiB)"
+   "evidence": "shared/house-standards.json#asr; Coach acceptance GPU run 2026-12-12 (peak VRAM 2779 MiB)"
   },
   {
    "layer": "gpu",
@@ -915,7 +915,7 @@
    ],
    "verification": "verified",
    "verified_at": "2026-12-14",
-   "verified_by": "Shorts Director (measured A/B on the GPU workstation through gpusched) + the owner (blind listening, Nano 2026-12-14)",
+   "verified_by": "Coach (measured A/B on the GPU workstation through gpusched) + the owner (blind listening, Nano 2026-12-14)",
    "verified_on": "linux-gpu-workstation (RTX 3060 Laptop 6 GB, driver 595.112.07, Linux Mint 22.3)",
    "evidence": "docs/setup/ab-records/nano-cuda-runtime-cu13-2026-12-14.json; docs/setup/ab-records/cuda-runtime-cu13-media-gpu-2026-12-14.json; docs/setup/ab-evidence/deps-update-2026-12-14.md; docs/setup/ab-evidence/nano-torch-2.15-blind-2026-12-14.md",
    "note": "ctranslate2 4.9.3 runs on CUDA inside the cu13 media-gpu venv without LD_LIBRARY_PATH (measured 2026-12-14); Nano moved to the same cu13 wheels (2026-12-14); the old cu124 Nano venv stays on the GPU workstation as rollback",
@@ -946,7 +946,7 @@
    ],
    "verification": "unverified",
    "verified_at": "2026-12-12",
-   "verified_by": "Shorts Director (pin recorded, not tested)",
+   "verified_by": "Coach (pin recorded, not tested)",
    "verified_on": "none",
    "evidence": "pinned-from-docs-and-scripts-in-repo-2026-12-12"
   },
@@ -971,7 +971,7 @@
    ],
    "verification": "unverified",
    "verified_at": "2026-12-12",
-   "verified_by": "Shorts Director (pin recorded, not tested)",
+   "verified_by": "Coach (pin recorded, not tested)",
    "verified_on": "none",
    "evidence": "pinned-from-docs-and-scripts-in-repo-2026-12-12"
   },
@@ -997,7 +997,7 @@
    ],
    "verification": "unverified",
    "verified_at": "2026-12-12",
-   "verified_by": "Shorts Director (pin recorded, not tested)",
+   "verified_by": "Coach (pin recorded, not tested)",
    "verified_on": "none",
    "evidence": "pinned-from-docs-and-scripts-in-repo-2026-12-12"
   },
@@ -1023,7 +1023,7 @@
    ],
    "verification": "unverified",
    "verified_at": "2026-12-12",
-   "verified_by": "Shorts Director (pin recorded, not tested)",
+   "verified_by": "Coach (pin recorded, not tested)",
    "verified_on": "none",
    "evidence": "pinned-from-docs-and-scripts-in-repo-2026-12-12"
   },
@@ -1045,7 +1045,7 @@
    "required": false,
    "verification": "unverified",
    "verified_at": "2026-12-12",
-   "verified_by": "Shorts Director (pin recorded, not tested)",
+   "verified_by": "Coach (pin recorded, not tested)",
    "verified_on": "none",
    "evidence": "pinned-from-docs-and-scripts-in-repo-2026-12-12"
   },
@@ -1069,7 +1069,7 @@
    "pending_branch": "ChaosEngine/gpu-watch",
    "verification": "unverified",
    "verified_at": "2026-12-12",
-   "verified_by": "Shorts Director (pin recorded, not tested)",
+   "verified_by": "Coach (pin recorded, not tested)",
    "verified_on": "none",
    "evidence": "pinned-from-pending-branch-ChaosEngine/gpu-watch-2026-12-12"
   },
@@ -1091,7 +1091,7 @@
    ],
    "verification": "unverified",
    "verified_at": "2026-12-12",
-   "verified_by": "Shorts Director (pin recorded, not tested)",
+   "verified_by": "Coach (pin recorded, not tested)",
    "verified_on": "none",
    "evidence": "pinned-from-docs-and-scripts-in-repo-2026-12-12"
   },
@@ -1118,7 +1118,7 @@
    "required": true,
    "verification": "verified",
    "verified_at": "2026-12-12",
-   "verified_by": "CI + Shorts Director",
+   "verified_by": "CI + Coach",
    "verified_on": "box and GitHub Actions ubuntu-latest",
    "evidence": ".github/workflows/ci.yml; requirements-lock.txt; 213 tests OK 2026-12-12"
   },
@@ -1173,7 +1173,7 @@
    "required": true,
    "verification": "verified",
    "verified_at": "2026-12-12",
-   "verified_by": "CI + Shorts Director",
+   "verified_by": "CI + Coach",
    "verified_on": "box and GitHub Actions ubuntu-latest",
    "evidence": ".github/workflows/ci.yml; requirements-lock.txt; 213 tests OK 2026-12-12"
   },
@@ -1200,7 +1200,7 @@
    "required": true,
    "verification": "verified",
    "verified_at": "2026-12-12",
-   "verified_by": "CI + Shorts Director",
+   "verified_by": "CI + Coach",
    "verified_on": "box and GitHub Actions ubuntu-latest",
    "evidence": ".github/workflows/ci.yml; requirements-lock.txt; 213 tests OK 2026-12-12"
   },
@@ -1227,7 +1227,7 @@
    "required": true,
    "verification": "verified",
    "verified_at": "2026-12-12",
-   "verified_by": "CI + Shorts Director",
+   "verified_by": "CI + Coach",
    "verified_on": "box and GitHub Actions ubuntu-latest",
    "evidence": ".github/workflows/ci.yml; requirements-lock.txt; 213 tests OK 2026-12-12"
   },
@@ -1255,7 +1255,7 @@
    "required": true,
    "verification": "verified",
    "verified_at": "2026-12-12",
-   "verified_by": "CI + Shorts Director",
+   "verified_by": "CI + Coach",
    "verified_on": "box and GitHub Actions ubuntu-latest",
    "evidence": ".github/workflows/ci.yml; requirements-lock.txt; 213 tests OK 2026-12-12"
   },
@@ -1281,7 +1281,7 @@
    "required": false,
    "verification": "verified",
    "verified_at": "2026-12-12",
-   "verified_by": "CI + Shorts Director",
+   "verified_by": "CI + Coach",
    "verified_on": "box and GitHub Actions ubuntu-latest",
    "evidence": ".github/workflows/ci.yml; requirements-lock.txt; 213 tests OK 2026-12-12"
   },
@@ -1309,7 +1309,7 @@
    "required": true,
    "verification": "verified",
    "verified_at": "2026-12-12",
-   "verified_by": "CI + Shorts Director",
+   "verified_by": "CI + Coach",
    "verified_on": "box and GitHub Actions ubuntu-latest",
    "evidence": ".github/workflows/ci.yml; requirements-lock.txt; 213 tests OK 2026-12-12"
   },
@@ -1363,7 +1363,7 @@
    "required": false,
    "verification": "verified",
    "verified_at": "2026-12-12",
-   "verified_by": "CI + Shorts Director",
+   "verified_by": "CI + Coach",
    "verified_on": "box and GitHub Actions ubuntu-latest",
    "evidence": ".github/workflows/ci.yml; requirements-lock.txt; 213 tests OK 2026-12-12"
   },
@@ -1390,7 +1390,7 @@
    "required": true,
    "verification": "verified",
    "verified_at": "2026-12-12",
-   "verified_by": "CI + Shorts Director",
+   "verified_by": "CI + Coach",
    "verified_on": "box and GitHub Actions ubuntu-latest",
    "evidence": ".github/workflows/ci.yml; requirements-lock.txt; 213 tests OK 2026-12-12"
   },
@@ -1446,7 +1446,7 @@
    "pin_status": "media-gpu and Nano both on 2.15.0 under passing A/B records (2026-12-14). Nano moved from 2.6.0 after the owner's blind listening (no audible difference); chatterbox is installed --no-deps, so its torch==2.6.0 pin is overridden. dfn3 venv bumped 2.2.2+cpu -> 2.8.0+cpu under security_exemption (#207, CVE-2025-32434, bit-exact float32 parity); 2.8.0 is the upstream ceiling for deepfilternet==0.5.6",
    "verification": "verified",
    "verified_at": "2027-01-02",
-   "verified_by": "Shorts Director + the owner (Nano/media-gpu 2026-12-14) + ChaosEngine (dfn3 security_exemption #207 bit-exact parity 2027-01-02)",
+   "verified_by": "Coach + the owner (Nano/media-gpu 2026-12-14) + ChaosEngine (dfn3 security_exemption #207 bit-exact parity 2027-01-02)",
    "verified_on": "linux-gpu-workstation + linux-x86_64 CPython 3.11.18 CPU",
    "evidence": "docs/setup/ab-records/torch-dfn3-2.8.0-cpu-2027-01-02.json; docs/setup/ab-records/dfn3-txt-torch-2.8.0-filelock-4.5.1-2027-01-02.json; docs/setup/ab-records/nano-torch-2.15.0-2026-12-14.json; docs/setup/ab-records/torch-2.15.0-media-gpu-2026-12-14.json; docs/setup/ab-evidence/deps-update-2026-12-14.md; docs/setup/ab-evidence/nano-torch-2.15-blind-2026-12-14.md; skills/tts-voice-clone-ab-tuning/references/chatterbox-nano-default-voice.md",
    "note": "media-gpu 2.15.0 measured 2026-12-14; Nano 2.15.0 verified by owner blind listening 2026-12-14; dfn3 bumped 2.2.2+cpu->2.8.0+cpu (CVE-2025-32434, exact=True corr=1.0, follow-up owner blind due 2027-01-16)",
@@ -1475,7 +1475,7 @@
    "required": false,
    "verification": "verified",
    "verified_at": "2027-01-02",
-   "verified_by": "Shorts Director + the owner (Nano/media-gpu 2026-12-14) + ChaosEngine (dfn3 security_exemption #207 bit-exact parity 2027-01-02)",
+   "verified_by": "Coach + the owner (Nano/media-gpu 2026-12-14) + ChaosEngine (dfn3 security_exemption #207 bit-exact parity 2027-01-02)",
    "verified_on": "linux-gpu-workstation + linux-x86_64 CPython 3.11.18 CPU",
    "evidence": "docs/setup/ab-records/torchaudio-dfn3-2.8.0-cpu-2027-01-02.json; docs/setup/ab-records/dfn3-txt-torch-2.8.0-filelock-4.5.1-2027-01-02.json; docs/setup/ab-records/nano-torchaudio-2.11.1-2026-12-14.json; docs/setup/ab-records/torchaudio-2.11.1-media-gpu-2026-12-14.json; docs/setup/ab-evidence/deps-update-2026-12-14.md; docs/setup/ab-evidence/nano-torch-2.15-blind-2026-12-14.md; skills/tts-voice-clone-ab-tuning/references/chatterbox-nano-default-voice.md",
    "note": "2.11.1 is the newest torchaudio (needs torch >= 2.11); dfn3 bumped 2.2.2+cpu->2.8.0+cpu alongside torch 2.8.0+cpu (last torchaudio shipping torchaudio.backend.common.AudioMetaData required by deepfilternet==0.5.6)",
@@ -1504,7 +1504,7 @@
    "pin_status": "the torchvision release for torch 2.15.0 (needs torch >= 2.14)",
    "verification": "verified",
    "verified_at": "2026-12-14",
-   "verified_by": "Shorts Director (measured A/B on the GPU workstation through gpusched)",
+   "verified_by": "Coach (measured A/B on the GPU workstation through gpusched)",
    "verified_on": "linux-gpu-workstation (RTX 3060 Laptop 6 GB, driver 595.112.07, Linux Mint 22.3)",
    "evidence": "docs/setup/ab-records/torchvision-0.29.2-2026-12-14.json; docs/setup/ab-evidence/deps-update-2026-12-14.md",
    "note": "BiRefNet preprocessing in stream_matte; A/B with the torch stack",
@@ -1534,7 +1534,7 @@
    "pin_status": "media-gpu and Nano on 5.27.1 under passing A/B records (2026-12-14); chatterbox transformers==5.2.0 pin overridden (--no-deps)",
    "verification": "verified",
    "verified_at": "2026-12-14",
-   "verified_by": "Shorts Director (measured A/B on the GPU workstation through gpusched) + the owner (blind listening, Nano 2026-12-14)",
+   "verified_by": "Coach (measured A/B on the GPU workstation through gpusched) + the owner (blind listening, Nano 2026-12-14)",
    "verified_on": "linux-gpu-workstation (RTX 3060 Laptop 6 GB, driver 595.112.07, Linux Mint 22.3)",
    "evidence": "docs/setup/ab-records/nano-transformers-5.27.1-2026-12-14.json; docs/setup/ab-records/transformers-5.27.1-media-gpu-2026-12-14.json; docs/setup/ab-evidence/deps-update-2026-12-14.md; docs/setup/ab-evidence/nano-torch-2.15-blind-2026-12-14.md",
    "note": "BiRefNet (trust_remote_code), ViTMatte and wav2vec2 Arabic CTC load and match on 5.27.1; Chatterbox Nano renders match the 5.2.0 renders (2026-12-14)",
@@ -1563,7 +1563,7 @@
    "pin_status": "version seen in the box tools-py; julius 0.2.8 and einops 0.8.2 come with it",
    "verification": "unverified",
    "verified_at": "2026-12-12",
-   "verified_by": "Shorts Director (pin recorded, not tested)",
+   "verified_by": "Coach (pin recorded, not tested)",
    "verified_on": "none",
    "evidence": "pinned-from-docs-and-scripts-in-repo-2026-12-12",
    "note": "version seen in the box tools-py; julius 0.2.8 and einops 0.8.2 come with it"
@@ -1590,7 +1590,7 @@
    "required": false,
    "verification": "unverified",
    "verified_at": "2026-12-12",
-   "verified_by": "Shorts Director (pin recorded, not tested)",
+   "verified_by": "Coach (pin recorded, not tested)",
    "verified_on": "none",
    "evidence": "pinned-from-docs-and-scripts-in-repo-2026-12-12"
   },
@@ -1646,7 +1646,7 @@
    "pin_status": "floor only (as in the patch script); no exact pin recorded",
    "verification": "unverified",
    "verified_at": "2026-12-12",
-   "verified_by": "Shorts Director (pin recorded, not tested)",
+   "verified_by": "Coach (pin recorded, not tested)",
    "verified_on": "none",
    "evidence": "pinned-from-docs-and-scripts-in-repo-2026-12-12",
    "note": "floor only (as in the patch script); no exact pin recorded"
@@ -1674,7 +1674,7 @@
    "pin_status": "pinned to workstation video-ai venv; SPDX-audited 2026-12-19",
    "verification": "unverified",
    "verified_at": "2026-12-12",
-   "verified_by": "Shorts Director (pin recorded, not tested)",
+   "verified_by": "Coach (pin recorded, not tested)",
    "verified_on": "none",
    "evidence": "pinned-from-docs-and-scripts-in-repo-2026-12-12",
    "note": "Measured in ~/.local/share/uv-envs/video-ai (clearvoice 0.1.2, Apache-2.0; 21 transitive deps audited: MIT/BSD/Apache-2.0/ISC/MPL-2.0, zero CC-BY-NC/GPL/AGPL; torchaudio 2.11.1 license header absent, classifier BSD, upstream BSD-2-Clause). Isolated in venvs.clearvoice because clearvoice==0.1.2 requires numpy<2.0,>=1.24.3, soundfile==0.12.1, and GUI opencv-python==4.10.0.84 (incompatible with core requirements-lock.txt numpy==2.5.5, scipy==1.18.1, soundfile==0.14.0, opencv-python-headless==5.1.0.95). Keep verification=unverified until clean-venv install test."
@@ -1730,7 +1730,7 @@
    "required": false,
    "verification": "verified",
    "verified_at": "2026-12-12",
-   "verified_by": "the owner (blind ear picks) + Course Producer (workstation acceptance)",
+   "verified_by": "the owner (blind ear picks) + Coach (workstation acceptance)",
    "verified_on": "linux-gpu-workstation (RTX 3060 Laptop 6 GB, Linux Mint 22.3)",
    "evidence": "scripts/setup/requirements/dfn3.txt; skills/tts-voice-clone-ab-tuning/references/chatterbox-nano-default-voice.md; owner blind ear picks 2026-12-11 and workstation acceptance run 2026-12-12 (-14.0 LUFS, -1.7 dBTP, parity corr 0.99999999) recorded in the GPU workstation install README (~/ai/voice/english-dub-chain/README.md, not in this repo)"
   },
@@ -1757,7 +1757,7 @@
    "notes": "PyPI 0.1.7 has no Nano. Upstream retired Aug 2026: never install latest. TODO(ChaosEngine/english-dub-chain): driver scripts land on that branch.",
    "verification": "verified",
    "verified_at": "2026-12-12",
-   "verified_by": "the owner (blind ear picks) + Course Producer (workstation acceptance)",
+   "verified_by": "the owner (blind ear picks) + Coach (workstation acceptance)",
    "verified_on": "linux-gpu-workstation (RTX 3060 Laptop 6 GB, Linux Mint 22.3)",
    "evidence": "skills/tts-voice-clone-ab-tuning/references/chatterbox-nano-default-voice.md; owner blind ear picks 2026-12-11 and workstation acceptance run 2026-12-12 (-14.0 LUFS, -1.7 dBTP, parity corr 0.99999999) recorded in the GPU workstation install README (~/ai/voice/english-dub-chain/README.md, not in this repo)"
   },
@@ -1783,7 +1783,7 @@
    "required": false,
    "verification": "verified",
    "verified_at": "2026-12-12",
-   "verified_by": "the owner (blind ear picks) + Course Producer (workstation acceptance)",
+   "verified_by": "the owner (blind ear picks) + Coach (workstation acceptance)",
    "verified_on": "linux-gpu-workstation (RTX 3060 Laptop 6 GB, Linux Mint 22.3)",
    "evidence": "skills/tts-voice-clone-ab-tuning/references/chatterbox-nano-default-voice.md; owner blind ear picks 2026-12-11 and workstation acceptance run 2026-12-12 (-14.0 LUFS, -1.7 dBTP, parity corr 0.99999999) recorded in the GPU workstation install README (~/ai/voice/english-dub-chain/README.md, not in this repo)"
   },
@@ -1810,7 +1810,7 @@
    "pin_status": "13.620.70 measured 2026-12-14",
    "verification": "verified",
    "verified_at": "2026-12-14",
-   "verified_by": "Shorts Director (measured A/B on the GPU workstation through gpusched)",
+   "verified_by": "Coach (measured A/B on the GPU workstation through gpusched)",
    "verified_on": "linux-gpu-workstation (RTX 3060 Laptop 6 GB, driver 595.112.07, Linux Mint 22.3)",
    "evidence": "docs/setup/ab-records/nvidia-ml-py-13.620.70-2026-12-14.json; docs/setup/ab-evidence/deps-update-2026-12-14.md",
    "note": "optional; gpuwatch talks to libnvidia-ml through ctypes",
@@ -2491,7 +2491,7 @@
    "required": true,
    "verification": "verified",
    "verified_at": "2026-12-14",
-   "verified_by": "Shorts Director (measured A/B on the GPU workstation through gpusched)",
+   "verified_by": "Coach (measured A/B on the GPU workstation through gpusched)",
    "verified_on": "linux-gpu-workstation (RTX 3060 Laptop 6 GB, driver 595.112.07, Linux Mint 22.3)",
    "evidence": "docs/setup/ab-records/fonttools-4.69.1-2026-12-14.json; docs/setup/ab-evidence/deps-update-2026-12-14.md; tests/test_typography.py",
    "ab_record": "fonttools-4.69.1-2026-12-14"
@@ -2518,7 +2518,7 @@
    "required": false,
    "verification": "verified",
    "verified_at": "2026-12-14",
-   "verified_by": "Shorts Director (install and four-sound smoke test with astats)",
+   "verified_by": "Coach (install and four-sound smoke test with astats)",
    "verified_on": "linux-gpu-workstation (Python 3.12.3, uv venv, CPU)",
    "evidence": "skills/earshot-sfx/scripts/smoke_test.sh; tests/test_earshot_sfx.py; research/motion-gen-2026-12-12/RESEARCH.md (ADOPT LATER)"
   },
@@ -2544,7 +2544,7 @@
    ],
    "verification": "verified",
    "verified_at": "2026-12-14",
-   "verified_by": "Course Producer (watermark CRF 23 robustness sweep and C2PA sign/verify on the box)",
+   "verified_by": "Coach (watermark CRF 23 robustness sweep and C2PA sign/verify on the box)",
    "verified_on": "box",
    "evidence": "skills/publish-gate/scripts/hidden_markers.py; tests/test_hidden_markers.py; shared/templates/automatest-launch-video/RUNBOOK.md"
   },
@@ -2571,7 +2571,7 @@
    ],
    "verification": "verified",
    "verified_at": "2026-12-14",
-   "verified_by": "Course Producer (watermark CRF 23 robustness sweep and C2PA sign/verify on the box)",
+   "verified_by": "Coach (watermark CRF 23 robustness sweep and C2PA sign/verify on the box)",
    "verified_on": "box",
    "evidence": "skills/publish-gate/scripts/hidden_markers.py; tests/test_hidden_markers.py; shared/templates/automatest-launch-video/RUNBOOK.md"
   },
@@ -2598,7 +2598,7 @@
    ],
    "verification": "verified",
    "verified_at": "2026-12-14",
-   "verified_by": "Course Producer (watermark CRF 23 robustness sweep and C2PA sign/verify on the box)",
+   "verified_by": "Coach (watermark CRF 23 robustness sweep and C2PA sign/verify on the box)",
    "verified_on": "box",
    "evidence": "skills/publish-gate/scripts/hidden_markers.py; tests/test_hidden_markers.py; shared/templates/automatest-launch-video/RUNBOOK.md"
   },

@@ -6,8 +6,8 @@ For the skill-tree manifest (ChaosEngine/skill-tree). Self-contained folder: mov
 | --- | --- |
 | name | `transcription` |
 | category | audio-speech (feeds captions, subtitles, dub, lip-sync timing) |
-| owner | Shorts Director |
-| reviewers | Orchestrator (test automation), Course Producer (ASR user) |
+| owner | Coach |
+| reviewers | Coach (test automation), Coach (ASR user) |
 | depends on | `shared/house-standards.json` (keys `asr.*`, `workstation.thermal`, `workstation.vram`), `shared/scripts/house_standards.py` |
 | soft dependency | GPU watcher `skills/gpu-watch` (contract: `references/gpu-gate-contract.md`); works without it (built-in gate) |
 | used by | `word-captions-arabic-english`, `subtitle-asr-draft`, `meaning-first-dub-localization` (WER read-back), `anime-viseme-timing`, `tts-best-of-n-take-selection` |

@@ -3,7 +3,7 @@ name: speech-trim
 description: >-
   Use when trimming pauses, filler words and retakes from recorded speech (audio-only or video) so no cut is felt: pause targets per profile, intentional pauses kept, cuts in silence with micro-crossfades, room tone, frame-locked video cuts, EDL review.
 owns: [speech_trim]
-owner: Shorts Director
+owner: Coach
 ---
 # Aspect card: speech-trim
 

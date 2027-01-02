@@ -25,7 +25,7 @@ Avatar families: `skills/avatar-realistic-digital-twin`, `skills/anime-portrait-
 
 ## In video-producer (sync 2026-12-11)
 - Single source of truth: `the upstream repository` `skills/avatar-likeness-voice-acceptance/SKILL.md`.
-- Names in backticks such as `video-qa-gate`, `voice-cleanup-loudness`, `word-captions-arabic-english` and `presenter-matting` refer to the general QA, loudness, caption and matting references maintained in this repo by Shorts Director. Loudness target everywhere: -14 LUFS (house key loudness.integrated_lufs) (see the loudness reference).
+- Names in backticks such as `video-qa-gate`, `voice-cleanup-loudness`, `word-captions-arabic-english` and `presenter-matting` refer to the general QA, loudness, caption and matting references maintained in this repo by Coach. Loudness target everywhere: -14 LUFS (house key loudness.integrated_lufs) (see the loudness reference).
 - Licences: check every new tool against `references/commercial-license-matrix.md` and `references/avatar-voice-dub-license-addendum.md`.
 - The repo's MediaPipe-for-InsightFace swap (`shared/scripts/mediapipe_insightface_swap.py`) fixes the LivePortrait / Ditto **licence** problem only. It does not lift the owner's quality and style rejections (mouth repaint on realistic footage; yaw turns on the 2D portrait).
 
