@@ -1,0 +1,23 @@
+# Skill QA declaration. Schema: docs/skill-map/QA_SCHEMA.md. Thresholds name house keys only (shared/house-standards.json).
+schema: video-producer/skill-qa/v1
+skill: presenter-dereverb-shift-right
+status: active
+items:
+- id: presenter-dereverb-shift-right.postmux_echo_gate
+  title: Post-mux pause-tail reverb and decay drop verified after lossless video copy remux
+  description: Post-mux presenter audio passes pause-tail RMS, early-to-late decay drop, house true-peak ceiling, and gated WPE exemption checks.
+  kind: mechanical
+  severity: blocker
+  stage: qa
+  layer: metric
+  thresholds:
+  - key: loudness.true_peak_max_dbtp
+    op: <=
+    label: true peak dBTP
+  when_any:
+  - presenter_footage
+  source: skills/presenter-dereverb-shift-right/SKILL.md
+  check:
+    script: repo:shared/scripts/postmux_echo_gate.py
+    args: --telemetry POSTMUX_ECHO_TELEMETRY_JSON
+    pass: exit code 0

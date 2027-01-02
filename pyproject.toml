@@ -208,6 +208,13 @@ py-modules = [
   "aib_interface_motion_foley",
   "remotion_unslop_wireframe_and_variant_gate",
   "tri_viewport_bento_microinteraction_stage",
+  "postmux_echo_gate",
+  "skh_studio_subskill_pack_and_ref_dedup_gate",
+  "studio_microgen_remotion_and_filtergraph_compiler",
+  "fgs_triangle_3dgs_and_capture_rig",
+  "fgs_a2f_ridge_and_bilingual_jali_60hz",
+  "broll_and_transcript_hybrid_rag",
+  "visual_context_asr_and_disentangled_dub_engine",
 ]
 
 [tool.setuptools.package-data]

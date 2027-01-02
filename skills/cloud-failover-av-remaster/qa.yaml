@@ -1,0 +1,26 @@
+# Skill QA declaration. Schema: docs/skill-map/QA_SCHEMA.md. Thresholds name house keys only (shared/house-standards.json).
+schema: video-producer/skill-qa/v1
+skill: cloud-failover-av-remaster
+status: active
+items:
+- id: cloud-failover-av-remaster.loudness_gate
+  title: CPU-only Cloud-VM failover master hits house loudness and true-peak ceiling
+  description: Output mastered on CPU-only Cloud VM satisfies house integrated loudness target and true-peak ceiling.
+  kind: mechanical
+  severity: blocker
+  stage: render
+  layer: metric
+  thresholds:
+  - key: loudness.integrated_lufs
+    op: ==
+    label: integrated LUFS
+  - key: loudness.true_peak_max_dbtp
+    op: <=
+    label: true peak dBTP
+  when_any:
+  - presenter_footage
+  source: skills/cloud-failover-av-remaster/SKILL.md
+  check:
+    script: skill:loudness-mastering/scripts/measure_loudness.sh
+    args: '{final} {report}'
+    pass: report shows both integrated loudness and true peak within house limits

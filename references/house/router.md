@@ -126,6 +126,8 @@ Single entry point: find the task type, load the listed skill(s) by path. Each s
 | Realistic foley, UI clicks, notifications, whooshes, impacts or ambience for course, Automatest, tutorial videos or an retro accent (8-bit stays the retro default): list, render, check and log earshot sounds, mix under the voice at the house offsets | `skills/earshot-sfx` | Coach |
 | Check raw takes on arrival (ffprobe, level and clipping, messenger copies, Drive job folders) before transcription or trimming | `skills/source-ingest` | Coach |
 | Restore, character-denoise, delight, skin-grade, and safely upscale degraded selfie-cam speaker video while locking eye/brow/beard detail | `skills/selfie-cam-restore` | Coach |
+| Remaster presenter videos and 9:16 Shorts on CPU-only Cloud VMs when a local GPU workstation is offline | `skills/cloud-failover-av-remaster` | shared |
+| Remove room echo from presenter voice tracks, remux losslessly with `-c:v copy`, and enforce post-mux echo QA gates | `skills/presenter-dereverb-shift-right` | shared |
 | After every delivered video: learning retrospective, lessons as diffs to one owner, QA misses as new checks, provisional limits promoted, metrics trend | `skills/video-retrospective` (card `cards/aspects/video-retrospective.md`) | Coach |
 <!-- ROUTER:DIRECTOR:END -->
 

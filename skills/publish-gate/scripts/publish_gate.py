@@ -81,16 +81,19 @@ class Gate:
         *,
         require_trusted_c2pa: bool = False,
         check_loudness: bool = False,
+        check_postmux_echo: bool = False,
     ):
         self.m, self.root, self.final, self.phase, self.today, self.out_dir, self.plan = manifest, root, final, phase, today, out_dir, plan
         self.require_trusted_c2pa = require_trusted_c2pa
         self.check_loudness = check_loudness
+        self.check_postmux_echo = check_postmux_echo
         self.p = PHASES[phase]
         self.results: list[dict] = []
         self.group = ""
         self._normalise(self.m)
         self._probe: dict | None = None
         self._loudness: dict | None = None
+        self._postmux_echo: dict | None = None
         self._meta: dict | None = None
         self._meta_raw = None
         self._meta_error: str | None = None
@@ -1101,6 +1104,71 @@ class Gate:
                     f"true peak {lm['true_peak_dbtp']:.2f} dBTP (ceiling {tp_max:.1f} dBTP)",
                     "Re-master with skills/loudness-mastering/scripts/master_linear.sh so true peak stays <= loudness.true_peak_max_dbtp",
                 )
+        raw_vpe = self.m.get("verify_postmux_echo")
+        if raw_vpe is not None and not isinstance(raw_vpe, bool):
+            self.add(
+                "verify_postmux_echo_type",
+                "FAIL",
+                f"verify_postmux_echo must be a boolean, got {type(raw_vpe).__name__}",
+                "Set verify_postmux_echo to true or false (or omit it)",
+            )
+        has_echo_payload = ("postmux_echo_telemetry" in self.m) or ("postmux_echo_telemetry_file" in self.m)
+        if self.check_postmux_echo or raw_vpe is True or has_echo_payload:
+            import postmux_echo_gate as _peg
+
+            telem_obj = self.m.get("postmux_echo_telemetry")
+            unsafe_telem_err: str | None = None
+            if telem_obj is None and "postmux_echo_telemetry_file" in self.m:
+                raw_tf = self.m.get("postmux_echo_telemetry_file")
+                if not isinstance(raw_tf, str) or not raw_tf.strip():
+                    unsafe_telem_err = "postmux_echo_telemetry_file must be a non-empty string path"
+                else:
+                    tf_p, tf_err = self._safe_root_path(raw_tf)
+                    if tf_err is not None:
+                        unsafe_telem_err = f"unsafe postmux_echo_telemetry_file path: {tf_err}"
+                    elif tf_p is None or not tf_p.is_file():
+                        unsafe_telem_err = f"missing postmux_echo_telemetry_file: {raw_tf!r}"
+                    else:
+                        try:
+                            loaded_telem = json.loads(tf_p.read_text(encoding="utf-8"))
+                            if isinstance(loaded_telem, dict):
+                                telem_obj = loaded_telem
+                            else:
+                                unsafe_telem_err = "postmux_echo_telemetry_file JSON root must be an object"
+                        except (OSError, ValueError) as exc:
+                            unsafe_telem_err = f"unreadable postmux_echo_telemetry_file: {exc}"
+            raw_no_wpe = self.m.get("allow_no_wpe_flag", False)
+            raw_exempt = self.m.get("explicit_echo_exempt_reason", "")
+            if unsafe_telem_err is not None:
+                self._postmux_echo = {"ok": False, "errors": [unsafe_telem_err]}
+                self.add(
+                    "postmux_echo",
+                    "FAIL",
+                    unsafe_telem_err,
+                    "Point postmux_echo_telemetry_file at a regular JSON file inside the episode root without symlinks",
+                )
+            elif not isinstance(raw_no_wpe, bool) or not isinstance(raw_exempt, str):
+                self.add(
+                    "postmux_echo",
+                    "FAIL",
+                    "invalid allow_no_wpe_flag or explicit_echo_exempt_reason type in manifest",
+                    "Use boolean allow_no_wpe_flag and string explicit_echo_exempt_reason",
+                )
+            else:
+                verdict = _peg.evaluate_postmux_echo_telemetry(
+                    telem_obj if isinstance(telem_obj, dict) else None,
+                    allow_no_wpe_flag=raw_no_wpe,
+                    explicit_non_echo_reason=raw_exempt,
+                )
+                self._postmux_echo = verdict
+                self.ok(
+                    "postmux_echo",
+                    bool(verdict.get("ok")),
+                    "post-mux echo/reverb-tail telemetry passed"
+                    if verdict.get("ok")
+                    else f"post-mux echo gate failed: {', '.join(verdict.get('errors', []))}",
+                    "Re-run presenter dereverb and verify with shared/scripts/postmux_echo_gate.py",
+                )
         sha = self.m.get("final_sha256")
         actual = self.sha(self.final)
         if sha:
@@ -1338,6 +1406,7 @@ def main(argv=None) -> int:
     ap.add_argument("--log", type=Path)
     ap.add_argument("--require-trusted-c2pa", action="store_true", help="Fail closed on missing c2patool, unsigned MP4, or signingCredential.untrusted")
     ap.add_argument("--check-loudness", action="store_true", help="Measure final MP4 integrated LUFS and true peak via ffmpeg ebur128 against house-standards.json")
+    ap.add_argument("--check-postmux-echo", action="store_true", help="Enforce post-mux echo/reverb-tail gate via shared/scripts/postmux_echo_gate.py")
     ap.add_argument("--trace-cell-out", type=Path, help="Optional output path for immutable Wave OVM SHA-256 TraceCell JSON manifest")
     ap.add_argument("--trace-partition", choices=["dev", "held_out_final"], default="dev", help="Dataset partition for --trace-cell-out")
     a = ap.parse_args(argv)
@@ -1362,7 +1431,7 @@ def main(argv=None) -> int:
     if fin is not None and not fin.is_absolute():
         fin = root / fin
     out = (a.out_dir or (root / "qa" / "publish_gate")).resolve()
-    g = Gate(m, root, fin, a.phase, today, out, a.plan, require_trusted_c2pa=req_trusted, check_loudness=bool(a.check_loudness))
+    g = Gate(m, root, fin, a.phase, today, out, a.plan, require_trusted_c2pa=req_trusted, check_loudness=bool(a.check_loudness), check_postmux_echo=bool(a.check_postmux_echo))
     g.run([x for x in a.only.split(",") if x] if a.only else None)
     counts = {k: sum(1 for r in g.results if r["status"] == k) for k in ("PASS", "FAIL", "WARN", "NOTE", "INFO")}
     next_act = "FIX_PUBLISH_GATE_FAILS" if counts["FAIL"] else ("DELIVER_THEN_RUN_RETROSPECTIVE" if a.phase == "pre-delivery" else "READY_FOR_OWNER_PUBLISH_YES")
@@ -1370,6 +1439,8 @@ def main(argv=None) -> int:
            "counts": counts, "verdict": "FAIL" if counts["FAIL"] else "PASS", "next_action": next_act, "results": g.results}
     if g._loudness is not None:
         rep["loudness"] = g._loudness
+    if g._postmux_echo is not None:
+        rep["postmux_echo"] = g._postmux_echo
     if a.trace_cell_out:
         if counts["FAIL"] > 0:
             print(
