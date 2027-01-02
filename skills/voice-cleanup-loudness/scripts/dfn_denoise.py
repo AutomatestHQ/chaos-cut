@@ -5,7 +5,7 @@ Model: --model-base-dir DIR (or env DFN_MODEL_BASE_DIR) is a pinned local DeepFi
 so nothing is downloaded into ~/.cache/DeepFilterNet. Without it, init_df keeps its default (download/cache) behaviour.
 The approved English dub chain keeps its model at $ENDUB_ROOT/models/DeepFilterNet3 (shared/scripts/english_dub_chain/).
 atten_lim_db caps how much noise is removed (the house Shorts/presenter limit leaves a faint bed; 100 = unlimited and can sound dead).
-Environment (separate venv): python 3.12, torch==2.2.2+cpu, torchaudio==2.2.2+cpu, numpy<2, deepfilternet==0.5.6, deepfilterlib==0.5.6, loguru, appdirs, soundfile.
+Environment (separate venv): python 3.12, torch==2.8.0+cpu, torchaudio==2.8.0+cpu, numpy<2, deepfilternet==0.5.6, deepfilterlib==0.5.6, loguru, appdirs, soundfile.
 Re-level to the house loudness afterwards with the loudness-mastering scripts; keep true peak at or below the house true-peak ceiling."""
 import argparse
 import os

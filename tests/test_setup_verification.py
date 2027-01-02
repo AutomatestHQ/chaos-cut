@@ -409,6 +409,68 @@ class UpdateCheck(unittest.TestCase):
             self.assertEqual(C.run(base, TODAY, root, logs.append), 1, logs)
             self.assertTrue(any("needs ab_record" in x for x in logs), logs)
 
+    def test_npm_overrides_extracted_and_enforced_by_ab_policy(self):
+        pkg_text = json.dumps({
+            "dependencies": {"@motion-canvas/core": "3.17.2", "vite": "6.4.6"},
+            "overrides": {
+                "ws": "8.23.4",
+                "@motion-canvas/vite-plugin": {"vite": "$vite"},
+            },
+        })
+        parsed = V.npm_packages(pkg_text)
+        self.assertEqual(parsed["@motion-canvas/core"], "3.17.2")
+        self.assertEqual(parsed["overrides:ws"], "8.23.4")
+        self.assertEqual(parsed["overrides:@motion-canvas/vite-plugin>vite"], "$vite")
+
+        def _state(doc):
+            return {
+                "s::pkg.json": {
+                    "entry": {"id": "pkg.json", "verification": "verified", "evidence": "x"},
+                    "sig": {"packages": V.npm_packages(json.dumps(doc))},
+                    "file": "s",
+                    "id": "pkg.json",
+                }
+            }
+
+        base_doc = {
+            "dependencies": {"vite": "6.4.6"},
+            "overrides": {
+                "ws": "8.23.4",
+                "@motion-canvas/vite-plugin": {"vite": "$vite"},
+            },
+        }
+        mod_doc = {
+            "dependencies": {"vite": "6.4.6"},
+            "overrides": {
+                "ws": "8.23.5",
+                "@motion-canvas/vite-plugin": {"vite": "$vite"},
+            },
+        }
+        rem_doc = {
+            "dependencies": {"vite": "6.4.6"},
+            "overrides": {
+                "@motion-canvas/vite-plugin": {"vite": "$vite"},
+            },
+        }
+        add_doc = {
+            "dependencies": {"vite": "6.4.6"},
+            "overrides": {
+                "ws": "8.23.4",
+                "@motion-canvas/vite-plugin": {"vite": "$vite"},
+                "rollup": "4.50.0",
+            },
+        }
+        for label, cand in (("modify", mod_doc), ("remove", rem_doc), ("add", add_doc)):
+            f, _, _ = V.evaluate(_state(base_doc), _state(cand), {}, TODAY)
+            self.assertTrue(any("needs ab_record" in x for x in f), (label, f))
+
+        # Adding a normal direct dependency (non-override) remains allowed
+        add_dep_doc = {
+            "dependencies": {"vite": "6.4.6", "clsx": "2.1.1"},
+            "overrides": base_doc["overrides"],
+        }
+        self.assertEqual(V.evaluate(_state(base_doc), _state(add_dep_doc), {}, TODAY)[0], [])
+
 
 if __name__ == "__main__":
     unittest.main()

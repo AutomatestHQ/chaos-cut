@@ -4,7 +4,7 @@ Skill: `skills/brand-overlay-loader/SKILL.md`. Presenter: `<brand-overlay>/chara
 
 ## One-time setup
 1. `cp local.env.example local.env` and fill in the paths (git-ignored).
-2. `cd mc-launch && npm ci` (lockfile `package-lock.json`; Motion Canvas 3.17.2, vite 5.4.21 and puppeteer-core 23.11.1 pinned exactly; package name `mc-launch-renderer`). Chrome or Chromium must be installed.
+2. `cd mc-launch && npm ci` (lockfile `package-lock.json`; Motion Canvas 3.17.2, vite 6.4.6 and puppeteer-core 26.3.0 pinned exactly; package name `mc-launch-renderer`). Chrome or Chromium must be installed.
 5. Provenance stamp tools (optional, never a gate): a Python env with `c2pa-python` and `invisible-watermark` (point `PROV_PYTHON` at it), the original Grok Imagine portrait JPEG with its C2PA manifest (`PROVENANCE_INGREDIENT`), and a signing key folder (`PROVENANCE_KEYS`: `leaf_chain.pem` + `leaf.pk8.key`, kept outside git, never committed). A local test CA chain is fine; validators then report `signingCredential.untrusted`.
 
 **Where `words.json` comes from:** `WORDS_JSON` in `local.env` is the word-level timing of the FINAL voice WAV. Make it once per voice file with a local ASR that outputs word timestamps (for example faster-whisper with `word_timestamps=True`), in the shape `[{"words":[{"w":"...","s":<start s>,"e":<end s>}]}, ...]`. Check it by ear or against the script at every cut point, because director cues and hard cuts snap to these onsets. If the voice file changes, regenerate it.

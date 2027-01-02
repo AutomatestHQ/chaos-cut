@@ -15,28 +15,28 @@
     },
     "lockup_light": {
       "path": "lockup-light.svg",
-      "sha256": "f61a3eb80bfce56d21640beebd5484d553aceb6eaf026187e45629e812bffcd4",
+      "sha256": "3a10aa462a494c82531d3b77a27c1a186bd6f17d09cdec267e87b79b2db36090",
       "viewBox": "0 0 2400 1024",
       "surface_plate": "#FFFFFF",
       "min_clear_space": "0.5h"
     },
     "lockup_dark": {
       "path": "lockup-dark.svg",
-      "sha256": "b0647fc0b36b048e845c9343f19a8eaab4a652962f1ecf983a89daaf429bca06",
+      "sha256": "3e38a59cb99fec5dea7d8adabdaa4135862a86b6ddf59b96b3b6782f3212a168",
       "viewBox": "0 0 2400 1024",
       "surface_plate": "#0F172A",
       "min_clear_space": "0.5h"
     },
     "chaoscut_lockup_light": {
       "path": "chaoscut-lockup-light.svg",
-      "sha256": "f61a3eb80bfce56d21640beebd5484d553aceb6eaf026187e45629e812bffcd4",
+      "sha256": "3a10aa462a494c82531d3b77a27c1a186bd6f17d09cdec267e87b79b2db36090",
       "viewBox": "0 0 2400 1024",
       "surface_plate": "#FFFFFF",
       "min_clear_space": "0.5h"
     },
     "chaoscut_lockup_dark": {
       "path": "chaoscut-lockup-dark.svg",
-      "sha256": "b0647fc0b36b048e845c9343f19a8eaab4a652962f1ecf983a89daaf429bca06",
+      "sha256": "3e38a59cb99fec5dea7d8adabdaa4135862a86b6ddf59b96b3b6782f3212a168",
       "viewBox": "0 0 2400 1024",
       "surface_plate": "#0F172A",
       "min_clear_space": "0.5h"

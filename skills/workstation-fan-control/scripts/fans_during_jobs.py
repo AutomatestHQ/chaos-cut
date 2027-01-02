@@ -46,8 +46,17 @@ RUNNER_BIN_NAMES = ("Runner.Worker",)
 DOTNET_BIN_NAMES = ("dotnet", "dotnet.exe")
 
 
-def _env_float(name: str, default: float) -> float:
-    raw = os.environ.get(name)
+DEFAULT_CPU_ENGAGE_C = 72.0
+DEFAULT_CPU_RELEASE_C = 60.0
+DEFAULT_RELEASE_HOLD_S = 45.0
+DEFAULT_LOAD_ENGAGE = 4.0
+DEFAULT_LOAD_SUSTAIN_S = 10.0
+DEFAULT_RUNNER_WORKER_ENGAGE = True
+
+
+def _env_float(name: str, default: float, env: dict[str, str] | os._Environ[str] | None = None) -> float:
+    src = os.environ if env is None else env
+    raw = src.get(name)
     if raw is None or not raw.strip():
         return default
     try:
@@ -57,19 +66,42 @@ def _env_float(name: str, default: float) -> float:
     return val if math.isfinite(val) else default
 
 
-def _env_bool(name: str, default: bool) -> bool:
-    raw = os.environ.get(name)
+def _env_bool(name: str, default: bool, env: dict[str, str] | os._Environ[str] | None = None) -> bool:
+    src = os.environ if env is None else env
+    raw = src.get(name)
     if raw is None or not raw.strip():
         return default
     return raw.strip().lower() in {"1", "true", "yes", "on"}
 
 
-CPU_ENGAGE_C = _env_float("FANS_CPU_ENGAGE_C", 72.0)
-CPU_RELEASE_C = _env_float("FANS_CPU_RELEASE_C", 60.0)
-RELEASE_HOLD_S = _env_float("FANS_RELEASE_HOLD_S", 45.0)
-LOAD_ENGAGE = _env_float("FANS_LOAD_ENGAGE", 4.0)
-LOAD_SUSTAIN_S = _env_float("FANS_LOAD_SUSTAIN_S", 10.0)
-RUNNER_WORKER_ENGAGE = _env_bool("FANS_RUNNER_WORKER_ENGAGE", True)
+def load_thresholds(
+    env: dict[str, str] | os._Environ[str] | None = None,
+) -> tuple[float, float, float, float, float, bool]:
+    cpu_engage_c = _env_float("FANS_CPU_ENGAGE_C", DEFAULT_CPU_ENGAGE_C, env=env)
+    cpu_release_c = _env_float("FANS_CPU_RELEASE_C", DEFAULT_CPU_RELEASE_C, env=env)
+    if cpu_release_c >= cpu_engage_c:
+        cpu_engage_c, cpu_release_c = DEFAULT_CPU_ENGAGE_C, DEFAULT_CPU_RELEASE_C
+    release_hold_s = _env_float("FANS_RELEASE_HOLD_S", DEFAULT_RELEASE_HOLD_S, env=env)
+    if release_hold_s < 0.0:
+        release_hold_s = DEFAULT_RELEASE_HOLD_S
+    load_engage = _env_float("FANS_LOAD_ENGAGE", DEFAULT_LOAD_ENGAGE, env=env)
+    if load_engage <= 0.0:
+        load_engage = DEFAULT_LOAD_ENGAGE
+    load_sustain_s = _env_float("FANS_LOAD_SUSTAIN_S", DEFAULT_LOAD_SUSTAIN_S, env=env)
+    if load_sustain_s < 0.0:
+        load_sustain_s = DEFAULT_LOAD_SUSTAIN_S
+    runner_worker_engage = _env_bool("FANS_RUNNER_WORKER_ENGAGE", DEFAULT_RUNNER_WORKER_ENGAGE, env=env)
+    return (cpu_engage_c, cpu_release_c, release_hold_s, load_engage, load_sustain_s, runner_worker_engage)
+
+
+(
+    CPU_ENGAGE_C,
+    CPU_RELEASE_C,
+    RELEASE_HOLD_S,
+    LOAD_ENGAGE,
+    LOAD_SUSTAIN_S,
+    RUNNER_WORKER_ENGAGE,
+) = load_thresholds()
 
 
 def hw(name: str, sysfs_root: Path = Path("/sys")) -> Path | None:
@@ -403,6 +435,29 @@ class FanController:
         self.runner_worker_engage = bool(runner_worker_engage)
         self.renew_s = float(renew_s)
 
+        for name, val in (
+            ("cpu_engage_c", self.cpu_engage_c),
+            ("cpu_release_c", self.cpu_release_c),
+            ("release_hold_s", self.release_hold_s),
+            ("load_engage", self.load_engage),
+            ("load_sustain_s", self.load_sustain_s),
+            ("renew_s", self.renew_s),
+        ):
+            if not math.isfinite(val):
+                raise ValueError(f"{name} must be finite, got {val!r}")
+        if self.cpu_release_c >= self.cpu_engage_c:
+            raise ValueError(
+                f"cpu_release_c ({self.cpu_release_c}) must be < cpu_engage_c ({self.cpu_engage_c})"
+            )
+        if self.release_hold_s < 0.0:
+            raise ValueError(f"release_hold_s ({self.release_hold_s}) must be >= 0")
+        if self.load_engage <= 0.0:
+            raise ValueError(f"load_engage ({self.load_engage}) must be > 0")
+        if self.load_sustain_s < 0.0:
+            raise ValueError(f"load_sustain_s ({self.load_sustain_s}) must be >= 0")
+        if self.renew_s <= 0.0:
+            raise ValueError(f"renew_s ({self.renew_s}) must be > 0")
+
         self.want: str | None = None
         self.applied_at: float = 0.0
         self.last_detail: str | None = None
@@ -530,6 +585,8 @@ class FanController:
                         self.thermal_engaged = False
                 else:
                     self.fails += 1
+                    if target == "stock":
+                        self.cool_since = now
                 sensors = read_sensors(sysfs_root=self.sysfs_root, proc_root=self.proc_root)
                 readback = mode_readback(sensors=sensors)
             elif target == "stock":

@@ -318,6 +318,11 @@ chaos-cut/
 │   ├── test_cut_domain_packs_and_contracts.py
 │   ├── test_uiux101_rapid_dictionary_and_bento_scene.py
 │   ├── test_sub30s_twenty_terms_micro_explainer.py
+│   ├── test_studio_release_exposure_and_safetensors_guard.py
+│   ├── test_live_voice_guardrail_and_bpe_caption_governor.py
+│   ├── test_bls_prerender_qa_and_beatgrid_engine.py
+│   ├── test_bls_glb_digital_twin_rig.py
+│   ├── test_egyptian_voice_quick_refiner_and_harakat_chunker.py
 │   └── test_oss_demo_smoke.py
 ```
 
