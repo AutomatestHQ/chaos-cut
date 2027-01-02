@@ -70,6 +70,17 @@ The ONLY place this aspect's rules and numbers live. Numbers are read from `shar
 - **Ambient backgrounds (owner 2026-12-12):** scope (`ambient.scope`: retro, Automatest and school or course projects, retro added by owner request pt87u; anime characters stay excluded from retro). Real motion only (`ambient.motion_source`), retro pixel profile (`ambient.retro_pixel`), presenter-composite zone (`ambient.presenter`), subtle caps (`ambient.subtle`), optional declared light blur (`ambient.dof_blur`) and the same renderer rule (`ambient.renderer`: fframes never renders text). Depth plates move by `ambient.parallax_depth`, loops close by construction, and the render gate (`ambient.motion_energy_min_per_s`, `ambient.loop_seam_ratio_max`, `ambient.flash_max_per_second`) is `skills/ambient-background-package/scripts/check_ambient_render.py`.
 - **Shared workstation:** several beats at once only with the worker cap in `workstation.thermal`, under the thermal guard (`thermal-gpu-session`).
 
+## Automatest stylized character roster and animation rules
+
+Owner decision 2027-01-02 (Confirmed-by: Mohab (2027-01-02)). These rules apply to all new productions and supersede any earlier roster or idle-motion guidance that conflicts with them.
+
+- **Retired:** cartoon Mohab (`cartoon-mohab`, `cartoon-mohab-v1` and all later versions) is **RETIRED** as of 2027-01-02 by owner decision. **DO NOT USE.** Do not select, render, regenerate or upload it for new content. Any remaining upstream copies are retained only as historical records and must not be reactivated.
+- **Allowed stylized characters:** only pixel Mohab (`pixel-mohab-hd`, including `pixel-mohab-hd-v1`), chibi Mohab (`pixel-mohab-chibi`, including `pixel-mohab-chibi-v1`) and anime Mohab (`anime-mohab`, including `anime-mohab-v4final2`). The Voice P voice clone remains allowed for narration.
+- **3D model:** the 3D Mohab model remains banned from content until it is good enough and the owner approves it. Studying and improving it is still allowed.
+- **Already-published videos:** previously published videos that feature any likeness character may still be shared and reposted. The retirement applies to new productions.
+- **Frame integrity:** every movement between poses must use genuinely drawn intermediate frames. Cross-fades, blends, morphs and hard cuts do not replace drawn in-betweens. In every keyframe and every intermediate frame, the whole body must remain complete and in proportion: no arm, hand or other body part may be cut off, disappear or deform. Inspect every intermediate frame before delivery and redraw any frame that fails.
+- **Calm idle motion:** idle animation is limited to a slight, smooth neck sway, natural blinking, gentle breathing and a small back adjustment. Keep eyebrows and other facial features steady while idle. Nothing may move erratically, jump or jitter.
+
 ## Commands
 ```bash
 python3 skills/anime-motion-expression-timeline/scripts/cue_check.py expr/B01.json beats_aligned/B01_words.json 51.0
