@@ -3,8 +3,10 @@
 from __future__ import annotations
 
 from dataclasses import dataclass
+import errno
 from fractions import Fraction
 import hashlib
+import hmac
 import json
 import math
 import os
@@ -30,6 +32,7 @@ TRUE_PEAK_192KHZ_HZ: int = _h.require_strict_int(
 MAX_BROLL_SPAN_NS: int = int(round(_h.require_finite_number(_hs.get("broll.max_clip_s"), "broll.max_clip_s", strict_gt=0.0) * NS_PER_SEC))
 ROG_VRAM_CAP_MIB: int = _h.require_strict_int(_hs.vram_limits()["guard_mib"], "vram.guard_mib", min_value=1)
 BJQ_TIMEOUT_S = 30.0
+MAX_BJQ_BINARY_BYTES = 64 * 1024 * 1024
 
 
 class BudgetTrapError(RuntimeError):
@@ -97,10 +100,12 @@ class Timebase:
     def true_peak_192khz(cls) -> "Timebase":
         return cls(1, TRUE_PEAK_192KHZ_HZ)
 
-    def ns_to_pcm_samples(self, ns: int, rate_hz: int = PCM_48KHZ_HZ) -> int:
+    def ns_to_pcm_samples(self, ns: int, rate_hz: Optional[int] = None) -> int:
         ns_val = _h.require_strict_int(ns, "ns", min_value=0)
-        rate = _h.require_strict_int(rate_hz, "rate_hz", min_value=1)
-        return (ns_val * rate) // NS_PER_SEC
+        if rate_hz is not None:
+            rate = _h.require_strict_int(rate_hz, "rate_hz", min_value=1)
+            return (ns_val * rate) // NS_PER_SEC
+        return (ns_val * self.den) // (NS_PER_SEC * self.num)
 
 
 def conform_broll_span_ns(start_ns: int, end_ns: int, max_span_ns: int = MAX_BROLL_SPAN_NS) -> Tuple[int, int]:
@@ -160,38 +165,44 @@ class RenderStageBudget:
         self.heap_allocs = _h.require_strict_int(self.heap_allocs, "heap_allocs", min_value=0)
         self.buffer_copies = _h.require_strict_int(self.buffer_copies, "buffer_copies", min_value=0)
         self.peak_vram_mib = _h.require_strict_int(self.peak_vram_mib, "peak_vram_mib", min_value=0)
-        self._enforce()
+        self._check(self.steps, self.heap_allocs, self.buffer_copies, self.peak_vram_mib)
 
-    def _enforce(self) -> None:
-        if self.steps > self.max_steps:
-            raise BudgetTrapError(f"steps {self.steps} > {self.max_steps}")
-        if self.heap_allocs > self.max_heap_allocs:
-            raise BudgetTrapError(f"allocs {self.heap_allocs} > {self.max_heap_allocs}")
-        if self.buffer_copies > self.max_buffer_copies:
-            raise BudgetTrapError(f"copies {self.buffer_copies} > {self.max_buffer_copies}")
-        if self.peak_vram_mib > self.max_vram_mib:
-            raise BudgetTrapError(f"vram {self.peak_vram_mib} > {self.max_vram_mib}")
+    def _check(self, steps: int, allocs: int, copies: int, vram: int) -> None:
+        if steps > self.max_steps:
+            raise BudgetTrapError(f"steps {steps} > {self.max_steps}")
+        if allocs > self.max_heap_allocs:
+            raise BudgetTrapError(f"allocs {allocs} > {self.max_heap_allocs}")
+        if copies > self.max_buffer_copies:
+            raise BudgetTrapError(f"copies {copies} > {self.max_buffer_copies}")
+        if vram > self.max_vram_mib:
+            raise BudgetTrapError(f"vram {vram} > {self.max_vram_mib}")
 
     def record(self, steps: int = 0, heap_allocs: int = 0, buffer_copies: int = 0, vram_mib: int = 0) -> None:
-        self.steps += _h.require_strict_int(steps, "steps", min_value=0)
-        self.heap_allocs += _h.require_strict_int(heap_allocs, "heap_allocs", min_value=0)
-        self.buffer_copies += _h.require_strict_int(buffer_copies, "buffer_copies", min_value=0)
-        self.peak_vram_mib = max(self.peak_vram_mib, _h.require_strict_int(vram_mib, "vram_mib", min_value=0))
-        self._enforce()
+        d_steps = _h.require_strict_int(steps, "steps", min_value=0)
+        d_allocs = _h.require_strict_int(heap_allocs, "heap_allocs", min_value=0)
+        d_copies = _h.require_strict_int(buffer_copies, "buffer_copies", min_value=0)
+        v_mib = _h.require_strict_int(vram_mib, "vram_mib", min_value=0)
+        next_steps = self.steps + d_steps
+        next_allocs = self.heap_allocs + d_allocs
+        next_copies = self.buffer_copies + d_copies
+        next_vram = max(self.peak_vram_mib, v_mib)
+        self._check(next_steps, next_allocs, next_copies, next_vram)
+        self.steps = next_steps
+        self.heap_allocs = next_allocs
+        self.buffer_copies = next_copies
+        self.peak_vram_mib = next_vram
 
 
-def _hash_regular_binary_nofollow(bin_path: str) -> str:
-    clean = _h.require_str(bin_path, "bin_path", non_empty=True, max_len=4096)
-    if _h.has_cf_or_ctrl_chars(clean):
-        raise ValueError("bin_path contains forbidden control or Cf characters")
-    st = os.lstat(clean)
-    if not stat.S_ISREG(st.st_mode):
-        raise RuntimeError(f"bjq path must be a regular non-symlink file: {clean!r}")
-    h = hashlib.sha256()
-    with open(clean, "rb") as fh:
-        for chunk in iter(lambda: fh.read(65536), b""):
-            h.update(chunk)
-    return h.hexdigest()
+def _parse_ndjson_objects(ndjson_text: str) -> List[Dict[str, object]]:
+    rows: List[Dict[str, object]] = []
+    for idx, line in enumerate(ndjson_text.splitlines(), 1):
+        if not line.strip():
+            continue
+        obj = json.loads(line)
+        if not isinstance(obj, dict):
+            raise ValueError(f"EDL NDJSON line {idx} must be a JSON object")
+        rows.append(obj)
+    return rows
 
 
 def scan_edl_ndjson_with_fallback(
@@ -202,21 +213,65 @@ def scan_edl_ndjson_with_fallback(
 ) -> List[Dict[str, object]]:
     text = _h.require_str(ndjson_text, "ndjson_text", max_len=10_000_000)
     ae = env if env is not None else os.environ
-    if ae.get("CHAOS_BLOOD_TOOLS") == "1" and bin_path and expected_sha256:
+    if ae.get("CHAOS_BLOOD_TOOLS") == "1" and bin_path is not None and expected_sha256 is not None:
+        clean_bin = _h.require_str(bin_path, "bin_path", non_empty=True, max_len=4096)
+        if _h.has_cf_or_ctrl_chars(clean_bin):
+            raise ValueError("bin_path contains forbidden control or Cf characters")
+        if not os.path.isabs(clean_bin):
+            raise ValueError("bin_path must be an absolute path")
         exp = _h.require_str(expected_sha256, "expected_sha256", non_empty=True, max_len=128).strip().lower()
         if _h.SHA256_HEX_RE.fullmatch(exp) is None:
             raise ValueError("expected_sha256 must be 64 lowercase hex characters")
-        if os.path.lexists(bin_path):
-            dig = _hash_regular_binary_nofollow(bin_path)
-            if dig != exp:
+
+        open_flags = os.O_RDONLY | getattr(os, "O_NOFOLLOW", 0) | getattr(os, "O_NONBLOCK", 0)
+        try:
+            fd = os.open(clean_bin, open_flags)
+        except OSError as exc:
+            if exc.errno == errno.ENOENT:
+                return _parse_ndjson_objects(text)
+            raise RuntimeError(f"bjq path open rejected: {exc}") from exc
+
+        try:
+            st = os.fstat(fd)
+            if not stat.S_ISREG(st.st_mode):
+                raise RuntimeError(f"bjq path must be a regular non-symlink file: {clean_bin!r}")
+            if st.st_size > MAX_BJQ_BINARY_BYTES:
+                raise RuntimeError(f"bjq binary exceeds max allowed size ({MAX_BJQ_BINARY_BYTES} B)")
+            h = hashlib.sha256()
+            total_read = 0
+            while True:
+                chunk = os.read(fd, 65536)
+                if not chunk:
+                    break
+                total_read += len(chunk)
+                if total_read > MAX_BJQ_BINARY_BYTES:
+                    raise RuntimeError(f"bjq binary exceeds max allowed size ({MAX_BJQ_BINARY_BYTES} B)")
+                h.update(chunk)
+            dig = h.hexdigest()
+            if not hmac.compare_digest(dig, exp):
                 raise RuntimeError(f"bjq SHA-256 mismatch: {dig} != {exp}")
-            out = subprocess.run(
-                [bin_path, "-c", "."],
-                input=text,
-                text=True,
-                capture_output=True,
-                check=True,
-                timeout=BJQ_TIMEOUT_S,
-            ).stdout
-            return [json.loads(line) for line in out.splitlines() if line.strip()]
-    return [json.loads(line) for line in text.splitlines() if line.strip()]
+            os.lseek(fd, 0, os.SEEK_SET)
+            if os.path.isdir("/proc/self/fd"):
+                exec_target = f"/proc/self/fd/{fd}"
+                proc = subprocess.run(
+                    [exec_target, "-c", "."],
+                    input=text,
+                    text=True,
+                    capture_output=True,
+                    check=True,
+                    timeout=BJQ_TIMEOUT_S,
+                    pass_fds=(fd,),
+                )
+            else:
+                proc = subprocess.run(
+                    [clean_bin, "-c", "."],
+                    input=text,
+                    text=True,
+                    capture_output=True,
+                    check=True,
+                    timeout=BJQ_TIMEOUT_S,
+                )
+            return _parse_ndjson_objects(proc.stdout)
+        finally:
+            os.close(fd)
+    return _parse_ndjson_objects(text)

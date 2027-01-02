@@ -2,12 +2,14 @@
 """CPU look-dev shader, .cube 3D LUT parser, and Formula v9.3 audio verifier."""
 from __future__ import annotations
 
-from collections.abc import Mapping as AbcMapping
+from collections.abc import Mapping as AbcMapping, Sequence as AbcSequence
 from dataclasses import dataclass
 import math
 from pathlib import Path
+import re
 import sys
 from typing import List, Mapping, Sequence, Tuple
+import unicodedata
 
 _SHARED_SCRIPTS = str(Path(__file__).resolve().parents[1] / "shared" / "scripts")
 if _SHARED_SCRIPTS not in sys.path:
@@ -18,15 +20,37 @@ import house_standards as _hs  # noqa: E402
 _HOUSE_LOUDNESS = _h.load_house_loudness_defaults()
 ALIMITER_LIMIT: float = _HOUSE_LOUDNESS["alimiter_limit_linear_2dbtp"]
 HOUSE_MASTER_LUFS: float = _HOUSE_LOUDNESS["integrated_lufs"]
+HOUSE_MASTER_LUFS_TOL: float = _HOUSE_LOUDNESS["master_lufs_tol_strict"]
 HOUSE_TRUE_PEAK_MAX_DBTP: float = _HOUSE_LOUDNESS["true_peak_max_dbtp"]
 HOUSE_ALIMITER_AUTO_LEVEL: bool = _HOUSE_LOUDNESS["alimiter_auto_level"]
 HOUSE_BGM_BED_LUFS: float = _h.require_finite_number(_hs.get("bgm.under_voice_lufs"), "bgm.under_voice_lufs")
+_FACE_Y_RANGE = _hs.get("cpu_failover_hd.face_y_mean_range")
+FACE_Y_MIN: float = _h.require_finite_number(_FACE_Y_RANGE[0], "cpu_failover_hd.face_y_mean_range[0]")
+FACE_Y_MAX: float = _h.require_finite_number(_FACE_Y_RANGE[1], "cpu_failover_hd.face_y_mean_range[1]")
+RIM_YELLOW_MEAN_MAX: float = _h.require_finite_number(
+    _hs.get("cpu_failover_hd.rim_yellow_mean_max"), "cpu_failover_hd.rim_yellow_mean_max", strict_gt=0.0
+)
+HOUSE_SHOW_SERIES_SUBTITLE: bool = _h.require_bool(
+    _hs.get("end_card.show_series_subtitle"), "end_card.show_series_subtitle"
+)
+_RAW_BANNED_SUBTITLES: tuple[str, ...] = tuple(str(x) for x in _hs.get("end_card.banned_subtitles"))
+BANNED_SUBTITLE: str = _RAW_BANNED_SUBTITLES[0]
 MAX_CUBE_LUT_SIZE = 65
-BANNED_SUBTITLE = "\u0642\u0635\u0629 \u0644\u0639\u0628\u0629"
+_ARABIC_STRIP_RE = re.compile(r"[\u00AD\u061C\u064B-\u065F\u0670\u0640]")
 
 
 def _is_finite_num(value: object) -> bool:
     return not isinstance(value, bool) and isinstance(value, (int, float)) and math.isfinite(float(value))
+
+
+def _normalize_arabic_subtitle(text: str) -> str:
+    nfkc = unicodedata.normalize("NFKC", text)
+    no_cf = "".join(ch for ch in nfkc if unicodedata.category(ch) != "Cf")
+    stripped = _ARABIC_STRIP_RE.sub("", no_cf)
+    return " ".join(stripped.split()).casefold()
+
+
+_NORMALIZED_BANNED_SUBTITLES: tuple[str, ...] = tuple(_normalize_arabic_subtitle(s) for s in _RAW_BANNED_SUBTITLES)
 
 
 @dataclass(frozen=True)
@@ -63,13 +87,13 @@ class CpuLookDevShader:
     def check_golden_pixels(self, rim_pixels: Sequence[Tuple[float, float, float]], wb_anchor_luma: float) -> List[str]:
         errs: List[str] = []
         luma = _h.require_finite_number(wb_anchor_luma, "wb_anchor_luma")
-        if not (80.0 <= luma <= 92.0):
-            errs.append(f"wb_anchor_luma {luma} outside [80, 92]")
+        if not (FACE_Y_MIN <= luma <= FACE_Y_MAX):
+            errs.append(f"wb_anchor_luma {luma} outside [{FACE_Y_MIN}, {FACE_Y_MAX}]")
         if rim_pixels:
             yv = [max(0.0, 0.5 * (o[0] + o[1]) - o[2]) for o in (self.eval_pixel(r, g, b, 0.99, 0.5) for r, g, b in rim_pixels)]
             mean_y = sum(yv) / len(yv)
-            if mean_y > 2.0:
-                errs.append(f"rim_yellow_mean {mean_y:.3f} > 2.0")
+            if mean_y > RIM_YELLOW_MEAN_MAX:
+                errs.append(f"rim_yellow_mean {mean_y:.3f} > {RIM_YELLOW_MEAN_MAX}")
         return errs
 
     def to_wgsl(self) -> str:
@@ -88,6 +112,20 @@ class CubeLut3D:
     domain_min: Tuple[float, float, float]
     domain_max: Tuple[float, float, float]
     table: Tuple[Tuple[float, float, float], ...]
+
+    def __post_init__(self) -> None:
+        sz = _h.require_strict_int(self.size, "size", min_value=2, max_value=MAX_CUBE_LUT_SIZE)
+        if len(self.domain_min) != 3 or len(self.domain_max) != 3:
+            raise ValueError("domain_min and domain_max must be 3-tuples")
+        dmin = tuple(_h.require_finite_number(x, f"domain_min[{i}]") for i, x in enumerate(self.domain_min))
+        dmax = tuple(_h.require_finite_number(x, f"domain_max[{i}]") for i, x in enumerate(self.domain_max))
+        if any(dmax[i] <= dmin[i] for i in range(3)):
+            raise ValueError("Invalid domain bounds")
+        if len(self.table) != sz**3:
+            raise ValueError(f"Bad LUT size={sz} n={len(self.table)}")
+        for idx, entry in enumerate(self.table):
+            if len(entry) != 3 or not all(_is_finite_num(c) for c in entry):
+                raise ValueError(f"Non-finite or malformed LUT entry at {idx}")
 
     def _at(self, ri: int, gi: int, bi: int) -> Tuple[float, float, float]:
         return self.table[ri + gi * self.size + bi * self.size * self.size]
@@ -118,50 +156,69 @@ def parse_and_eval_cube_lut(
     check_rgb: Tuple[float, float, float] = (0.5, 0.5, 0.5),
 ) -> Tuple[CubeLut3D, Tuple[float, float, float]]:
     text = _h.require_str(cube_text, "cube_text", max_len=20_000_000)
-    if len(check_rgb) != 3:
-        raise ValueError("check_rgb must be a 3-tuple")
+    if isinstance(check_rgb, (str, bytes, bytearray)) or not isinstance(check_rgb, AbcSequence) or len(check_rgb) != 3:
+        raise ValueError("check_rgb must be a 3-tuple of finite floats")
+    chk = (
+        _h.require_finite_number(check_rgb[0], "check_rgb[0]"),
+        _h.require_finite_number(check_rgb[1], "check_rgb[1]"),
+        _h.require_finite_number(check_rgb[2], "check_rgb[2]"),
+    )
     size = 0
     seen_size = False
+    seen_dmin = False
+    seen_dmax = False
     dmin: Tuple[float, float, float] = (0.0, 0.0, 0.0)
     dmax: Tuple[float, float, float] = (1.0, 1.0, 1.0)
     entries: List[Tuple[float, float, float]] = []
+    max_entries_cap = MAX_CUBE_LUT_SIZE**3
+
     for raw in text.splitlines():
         s = raw.strip()
-        if not s or s[0] == "#" or s.startswith("TITLE"):
+        if not s or s[0] == "#":
             continue
         p = s.split()
+        if p[0] == "TITLE":
+            if entries:
+                raise ValueError("TITLE header cannot appear after LUT entries")
+            continue
         if p[0] == "LUT_3D_SIZE":
-            if len(p) != 2 or seen_size:
+            if entries or len(p) != 2 or seen_size:
                 raise ValueError(f"Invalid LUT_3D_SIZE directive: {s!r}")
             size = int(p[1])
             seen_size = True
             if not (2 <= size <= MAX_CUBE_LUT_SIZE):
                 raise ValueError(f"LUT_3D_SIZE out of bounds [2, {MAX_CUBE_LUT_SIZE}]: {size}")
+            max_entries_cap = size**3
         elif p[0] == "DOMAIN_MIN":
-            if len(p) != 4:
+            if entries or len(p) != 4 or seen_dmin:
                 raise ValueError(f"Invalid DOMAIN_MIN directive: {s!r}")
             dmin = (float(p[1]), float(p[2]), float(p[3]))
             if not all(math.isfinite(x) for x in dmin):
                 raise ValueError(f"Non-finite DOMAIN_MIN: {dmin}")
+            seen_dmin = True
         elif p[0] == "DOMAIN_MAX":
-            if len(p) != 4:
+            if entries or len(p) != 4 or seen_dmax:
                 raise ValueError(f"Invalid DOMAIN_MAX directive: {s!r}")
             dmax = (float(p[1]), float(p[2]), float(p[3]))
             if not all(math.isfinite(x) for x in dmax):
                 raise ValueError(f"Non-finite DOMAIN_MAX: {dmax}")
+            seen_dmax = True
         elif len(p) == 3:
+            if len(entries) >= max_entries_cap:
+                raise ValueError(f"LUT entry count exceeds capacity ({max_entries_cap})")
             rgb = (float(p[0]), float(p[1]), float(p[2]))
             if not all(math.isfinite(x) for x in rgb):
                 raise ValueError(f"Non-finite LUT: {rgb}")
             entries.append(rgb)
         else:
             raise ValueError(f"Unsupported or malformed .cube line: {s!r}")
-    if not (2 <= size <= MAX_CUBE_LUT_SIZE) or len(entries) != size**3:
+
+    if not seen_size or len(entries) != size**3:
         raise ValueError(f"Bad LUT size={size} n={len(entries)}")
     if any(dmax[i] <= dmin[i] for i in range(3)):
         raise ValueError("Invalid domain bounds")
     lut = CubeLut3D(size, dmin, dmax, tuple(entries))
-    return lut, lut.sample(*check_rgb)
+    return lut, lut.sample(*chk)
 
 
 def verify_formula_v93_master_envelope(spec: Mapping[str, object]) -> List[str]:
@@ -170,7 +227,7 @@ def verify_formula_v93_master_envelope(spec: Mapping[str, object]) -> List[str]:
     if not _is_finite_num(bgm) or abs(float(bgm) - HOUSE_BGM_BED_LUFS) > 0.5:
         errs.append("bgm_bed_lufs")
     master = spec.get("master_lufs")
-    if not _is_finite_num(master) or abs(float(master) - HOUSE_MASTER_LUFS) > 0.3:
+    if not _is_finite_num(master) or abs(float(master) - HOUSE_MASTER_LUFS) > HOUSE_MASTER_LUFS_TOL:
         errs.append("master_lufs")
     tp = spec.get("true_peak_dbtp")
     if not _is_finite_num(tp) or float(tp) > HOUSE_TRUE_PEAK_MAX_DBTP:
@@ -190,9 +247,13 @@ def verify_formula_v93_master_envelope(spec: Mapping[str, object]) -> List[str]:
         errs.append("end_card")
         return errs
     show_sub = ec.get("show_series_subtitle", False)
-    if not isinstance(show_sub, bool) or show_sub:
+    if not isinstance(show_sub, bool) or show_sub is not HOUSE_SHOW_SERIES_SUBTITLE:
         errs.append("show_series_subtitle")
-    sub_text = _h.strip_cf_format_chars(str(ec.get("subtitle_text", "")))
-    if BANNED_SUBTITLE in sub_text:
+    raw_sub = ec.get("subtitle_text", "")
+    if not isinstance(raw_sub, str):
         errs.append("banned_subtitle")
+    else:
+        norm_sub = _normalize_arabic_subtitle(raw_sub)
+        if any(banned in norm_sub for banned in _NORMALIZED_BANNED_SUBTITLES):
+            errs.append("banned_subtitle")
     return errs

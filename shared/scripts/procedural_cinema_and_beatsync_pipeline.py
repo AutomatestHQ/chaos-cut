@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from dataclasses import dataclass
+from fractions import Fraction
 import math
 from pathlib import Path
 import sys
@@ -12,6 +13,11 @@ _SCRIPT_DIR = str(Path(__file__).resolve().parent)
 if _SCRIPT_DIR not in sys.path:
     sys.path.insert(0, _SCRIPT_DIR)
 import _cut3_hardening as _h  # noqa: E402
+
+MAX_BEAT_TIME_MS = 1e12
+MIN_BEAT_PERIOD_MS = 1e-3
+MAX_HIT_TIME_S = 1e7
+MAX_FREEZE_S = 1e4
 
 
 @dataclass(frozen=True)
@@ -25,24 +31,33 @@ class BeatGridFit:
 
 def fit_ols_beat_grid(beat_times_ms: Sequence[float], tolerance_ms: float = 15.0) -> BeatGridFit:
     """Fit t_i = offset + period * i via ordinary least squares (stdlib only)."""
-    tol = _h.require_finite_number(tolerance_ms, "tolerance_ms", min_value=0.0)
+    tol = _h.require_finite_number(tolerance_ms, "tolerance_ms", min_value=0.0, max_value=MAX_BEAT_TIME_MS)
     n = len(beat_times_ms)
     if n < 2:
         raise ValueError("need at least 2 beat timestamps")
     xs = [float(i) for i in range(n)]
-    ys = [_h.require_finite_number(t, f"beat_times_ms[{i}]") for i, t in enumerate(beat_times_ms)]
+    ys = [
+        _h.require_finite_number(t, f"beat_times_ms[{i}]", min_value=0.0, max_value=MAX_BEAT_TIME_MS)
+        for i, t in enumerate(beat_times_ms)
+    ]
+    for i in range(1, n):
+        if ys[i] <= ys[i - 1]:
+            raise ValueError("beat timestamps must be strictly increasing")
     mx = sum(xs) / n
     my = sum(ys) / n
     denom = sum((x - mx) ** 2 for x in xs)
     period = sum((x - mx) * (y - my) for x, y in zip(xs, ys)) / denom
-    if period <= 0.0 or not math.isfinite(period):
-        raise ValueError("beat timestamps must be increasing")
+    if not math.isfinite(period) or period < MIN_BEAT_PERIOD_MS:
+        raise ValueError("beat period must be finite and >= 1e-3 ms")
+    bpm = 60000.0 / period
+    if not math.isfinite(bpm):
+        raise ValueError("computed bpm is non-finite")
     offset = my - period * mx
     max_err = max(abs((offset + period * x) - y) for x, y in zip(xs, ys))
     return BeatGridFit(
         period_ms=round(period, 4),
         offset_ms=round(offset, 4),
-        bpm=round(60000.0 / period, 2),
+        bpm=round(bpm, 2),
         max_abs_error_ms=round(max_err, 4),
         within_tolerance=max_err <= tol,
     )
@@ -50,9 +65,9 @@ def fit_ols_beat_grid(beat_times_ms: Sequence[float], tolerance_ms: float = 15.0
 
 def disambiguate_tempo_octave(raw_bpm: float, target_min: float = 85.0, target_max: float = 170.0) -> float:
     """Normalize 0.5x / 1x / 2x librosa tempo estimates into target window."""
-    bpm = _h.require_finite_number(raw_bpm, "raw_bpm", strict_gt=0.0)
-    lo = _h.require_finite_number(target_min, "target_min", strict_gt=0.0)
-    hi = _h.require_finite_number(target_max, "target_max", strict_gt=0.0)
+    bpm = _h.require_finite_number(raw_bpm, "raw_bpm", strict_gt=0.0, max_value=1e6)
+    lo = _h.require_finite_number(target_min, "target_min", strict_gt=0.0, max_value=1e6)
+    hi = _h.require_finite_number(target_max, "target_max", strict_gt=0.0, max_value=1e6)
     if hi < lo:
         raise ValueError("target_max must be >= target_min")
     for mult in (1.0, 2.0, 0.5):
@@ -64,13 +79,14 @@ def disambiguate_tempo_octave(raw_bpm: float, target_min: float = 85.0, target_m
 
 def quantize_hit_freeze_frames(hit_time_s: float, freeze_s: float, sim_hz: int = 120, fps: int = 30) -> Dict[str, int]:
     """Quantize pixelfx 120 Hz hit freeze metadata cleanly onto integer Remotion frames."""
-    hit_s = _h.require_finite_number(hit_time_s, "hit_time_s", min_value=0.0)
-    frz_s = _h.require_finite_number(freeze_s, "freeze_s", min_value=0.0)
+    hit_s = _h.require_finite_number(hit_time_s, "hit_time_s", min_value=0.0, max_value=MAX_HIT_TIME_S)
+    frz_s = _h.require_finite_number(freeze_s, "freeze_s", min_value=0.0, max_value=MAX_FREEZE_S)
     hz = _h.require_strict_int(sim_hz, "sim_hz", min_value=1, max_value=10_000)
     out_fps = _h.require_strict_int(fps, "fps", min_value=1, max_value=1_000)
-    sim_frame = round(hit_s * hz)
-    out_frame = round(hit_s * out_fps)
-    freeze_frames = max(1, math.ceil(frz_s * out_fps)) if frz_s > 0.0 else 0
+    hit_exact = Fraction(str(hit_s))
+    sim_frame = round(hit_exact * hz)
+    out_frame = round(hit_exact * out_fps)
+    freeze_frames = max(1, math.ceil(Fraction(str(frz_s)) * out_fps)) if frz_s > 0.0 else 0
     return {
         "sim_frame_120hz": sim_frame,
         "video_frame": out_frame,

@@ -57,7 +57,15 @@ class TestProceduralCinemaAndBeatsyncPipeline(unittest.TestCase):
         with self.assertRaises(ValueError):
             pipe.fit_ols_beat_grid([100.0, float("nan"), 1100.0])
         with self.assertRaises(ValueError):
+            pipe.fit_ols_beat_grid([0.0, 1e-320])
+        with self.assertRaises(ValueError):
+            pipe.fit_ols_beat_grid([1000.0, 2000.0, 1500.0, 3000.0])
+        with self.assertRaises(ValueError):
             pipe.quantize_hit_freeze_frames(-0.1, 0.05)
+        with self.assertRaises(ValueError):
+            pipe.quantize_hit_freeze_frames(1e307, 0.05)
+        # Exact rational ceiling prevents float phantom frame (0.14 * 50 == 7, not 8)
+        self.assertEqual(pipe.quantize_hit_freeze_frames(0.0, 0.14, fps=50)["freeze_frames"], 7)
         with self.assertRaises(ValueError):
             pipe.rapier_remotion_props(True)  # type: ignore[arg-type]
         with self.assertRaises(ValueError):

@@ -13,25 +13,31 @@ from chaos_cut import voicestudio_zero_stretch_dub_and_m4b_narration as dub  # n
 class TestVoiceStudioZeroStretchDubAndNarration(unittest.TestCase):
     def test_preflight_halts_on_missing_or_unconsented_or_crosstalk_voice(self) -> None:
         reg = {
-            "mohab_clean": dub.VoiceRegistryEntry("mohab_clean", "a" * 64, True, 12.0, False),
+            "host_clean": dub.VoiceRegistryEntry("host_clean", "a" * 64, True, 12.0, False),
             "revoked": dub.VoiceRegistryEntry("revoked", "b" * 64, False, 10.0, False),
             "bleed": dub.VoiceRegistryEntry("bleed", "c" * 64, True, 9.0, True),
             "short_ref": dub.VoiceRegistryEntry("short_ref", "d" * 64, True, 2.2, False),
             "bad_dur": dub.VoiceRegistryEntry("bad_dur", "e" * 64, True, float("nan"), False),
+            "zero_dur": dub.VoiceRegistryEntry("zero_dur", "f" * 64, True, 0.0, False),
+            "bad_sha": dub.VoiceRegistryEntry("bad_sha", "not-a-sha", True, 10.0, False),
+            "wrong_id": dub.VoiceRegistryEntry("other_id", "1" * 64, True, 10.0, False),
         }
         res = dub.preflight_dub_voice_bindings(
             [
-                {"cue_id": "c1", "voice_id": "mohab_clean"},
+                {"cue_id": "c1", "voice_id": "host_clean"},
                 {"cue_id": "c2", "voice_id": "deleted_voice"},
                 {"cue_id": "c3", "voice_id": "revoked"},
                 {"cue_id": "c4", "voice_id": "bleed"},
                 {"cue_id": "c5", "voice_id": "short_ref"},
                 {"cue_id": "c6", "voice_id": "bad_dur"},
+                {"cue_id": "c7", "voice_id": "zero_dur"},
+                {"cue_id": "c8", "voice_id": "bad_sha"},
+                {"cue_id": "c9", "voice_id": "wrong_id"},
             ],
             reg,
         )
         self.assertFalse(res["ok"])
-        self.assertEqual([h["cue_id"] for h in res["halted_cues"]], ["c2", "c3", "c4", "c6"])
+        self.assertEqual([h["cue_id"] for h in res["halted_cues"]], ["c2", "c3", "c4", "c6", "c7", "c8", "c9"])
         self.assertEqual([w["cue_id"] for w in res["warnings"]], ["c5"])
 
     def test_zero_stretch_slot_solver_maintains_atempo_1(self) -> None:
@@ -94,7 +100,7 @@ class TestVoiceStudioZeroStretchDubAndNarration(unittest.TestCase):
             [
                 "# Intro Module",
                 "Page 12 of 90",
-                "[voice:mohab][speed:1.4] Welcome to SHAFT[1] automation\u00b2.[pause:0.5]",
+                "[voice:host][speed:1.4] Welcome to SHAFT[1] automation\u00b2.[pause:0.5]",
                 "42",
             ]
         )
@@ -115,12 +121,18 @@ class TestVoiceStudioZeroStretchDubAndNarration(unittest.TestCase):
         lines = []
         for idx in range(1, 261):
             lines.append(f"# Chapter {idx}")
-            lines.append(f"Module {idx} covers API and API_V2 with backslash token BS[2].")
+            lines.append(f"Module {idx} covers API, API_V2, C++ and .NET with backslash token BS[2].")
         doc = "\n".join(lines)
         out = dub.compile_narration_chapters_and_checkpoints(
             doc,
-            default_voice="mohab_clean",
-            pronunciation_map={"API": "ay pee eye", "API_V2": "ay pee eye vee two", "BS": r"b\1s"},
+            default_voice="host_clean",
+            pronunciation_map={
+                "API": "ay pee eye",
+                "API_V2": "ay pee eye vee two",
+                "C++": "see plus plus",
+                ".NET": "dot net",
+                "BS": r"b\1s",
+            },
             free_disk_bytes=500_000_000,
         )
         self.assertTrue(out["ok"])
@@ -128,13 +140,27 @@ class TestVoiceStudioZeroStretchDubAndNarration(unittest.TestCase):
         self.assertIn("(Merged Tail)", out["chapters"][-1]["title"])
         self.assertEqual(len(out["chapters"][-1]["segments"]), 6)
         first_spoken = out["chapters"][0]["segments"][0]["spoken_text"]
-        self.assertIn("ay pee eye and ay pee eye vee two", first_spoken)
+        self.assertIn("ay pee eye, ay pee eye vee two, see plus plus and dot net", first_spoken)
         self.assertIn(r"b\1s.", first_spoken)
         self.assertGreater(out["checkpoint_20s_count"], 1)
 
+        # Pipe-delimiter SHA collision guard
+        c_a = dub.compile_narration_chapters_and_checkpoints("b|c", default_voice="a", pronunciation_map={}, free_disk_bytes=10_000_000)
+        c_b = dub.compile_narration_chapters_and_checkpoints("c", default_voice="a|b", pronunciation_map={}, free_disk_bytes=10_000_000)
+        self.assertNotEqual(
+            c_a["chapters"][0]["segments"][0]["segment_sha256"],
+            c_b["chapters"][0]["segments"][0]["segment_sha256"],
+        )
+
+        # Empty voice directive fails closed
+        with self.assertRaises(ValueError):
+            dub.compile_narration_chapters_and_checkpoints(
+                "[voice:] hello", default_voice="host_clean", pronunciation_map={}, free_disk_bytes=10_000_000
+            )
+
         low_disk = dub.compile_narration_chapters_and_checkpoints(
             doc,
-            default_voice="mohab_clean",
+            default_voice="host_clean",
             pronunciation_map={},
             free_disk_bytes=1024,
         )

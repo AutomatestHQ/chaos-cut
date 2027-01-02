@@ -36,10 +36,11 @@ MIN_INTER_LINE_GAP_S = 0.12
 MAX_MOBILE_M4B_CHAPTERS = 255
 CHECKPOINT_INTERVAL_S = 20.0
 DISK_HEADROOM_MULTIPLIER = 2.5
+MAX_LEXICON_ENTRIES = 4096
 
 STANDALONE_PAGE_NUM_RE = re.compile(r"^\s*(?:page\s+)?\d{1,4}(?:\s+of\s+\d{1,4})?\s*$", re.IGNORECASE)
 FOOTNOTE_MARKER_RE = re.compile(r"(?:\[\d{1,3}\]|[\u00b9\u00b2\u00b3\u2070-\u2079]+)")
-INLINE_DIRECTIVE_RE = re.compile(r"\[(voice|speed|pause):([^\]]+)\]", re.IGNORECASE)
+INLINE_DIRECTIVE_RE = re.compile(r"\[(voice|speed|pause):([^\]]*)\]", re.IGNORECASE)
 CHAPTER_HEADING_RE = re.compile(r"^#{1,3}\s+(.+?)\s*$")
 
 
@@ -74,7 +75,11 @@ def preflight_dub_voice_bindings(
             affected.append({"cue_id": cid or "<missing>", "reason": f"missing_saved_voice:{vid}"})
             continue
         entry = voice_registry[vid]
-        if entry.consent_active is not True:
+        if not isinstance(entry.voice_id, str) or entry.voice_id != vid:
+            affected.append({"cue_id": cid, "reason": f"voice_id_registry_mismatch:{vid}"})
+        elif not isinstance(entry.sha256, str) or _h.SHA256_HEX_RE.fullmatch(entry.sha256.lower()) is None:
+            affected.append({"cue_id": cid, "reason": f"invalid_voice_sha256:{vid}"})
+        elif entry.consent_active is not True:
             affected.append({"cue_id": cid, "reason": f"speaker_consent_withdrawn:{vid}"})
         elif entry.has_overlap_crosstalk is not False:
             affected.append({"cue_id": cid, "reason": f"overlapping_crosstalk_reference_blocked:{vid}"})
@@ -82,7 +87,7 @@ def preflight_dub_voice_bindings(
             isinstance(entry.clean_ref_duration_s, bool)
             or not isinstance(entry.clean_ref_duration_s, (int, float))
             or not math.isfinite(float(entry.clean_ref_duration_s))
-            or float(entry.clean_ref_duration_s) < 0.0
+            or float(entry.clean_ref_duration_s) <= 0.0
         ):
             affected.append({"cue_id": cid, "reason": f"invalid_clean_ref_duration:{vid}"})
         elif float(entry.clean_ref_duration_s) < MIN_CLONE_CLEAN_SPEECH_S:
@@ -130,14 +135,18 @@ def solve_zero_stretch_slot_fit(
                 placed_start = min(start_s, latest_end - dur_s)
                 placed_start = max(earliest_start, placed_start)
                 if placed_start + dur_s <= latest_end + 1e-9:
+                    placed_start_r = round(placed_start, 4)
+                    placed_end_r = round(placed_start + dur_s, 4)
+                    if placed_end_r > latest_end:
+                        placed_end_r = math.floor(latest_end * 10_000) / 10_000
                     return {
                         "ok": True,
                         "cue_id": cid,
                         "atempo": 1.0,
                         "selected_index": idx,
                         "selected_text": text,
-                        "placed_start_s": round(placed_start, 4),
-                        "placed_end_s": round(placed_start + dur_s, 4),
+                        "placed_start_s": placed_start_r,
+                        "placed_end_s": placed_end_r,
                     }
     return {
         "ok": False,
@@ -145,6 +154,12 @@ def solve_zero_stretch_slot_fit(
         "atempo": 1.0,
         "reason": f"requires_shorter_rephrase:available={available_s:.3f}s",
     }
+
+
+def _opt_str(value: Any, name: str, *, max_len: int = 65536) -> str:
+    if value is None:
+        return ""
+    return _h.require_str(value, name, max_len=max_len)
 
 
 def plan_incremental_dirty_line_renders(
@@ -170,10 +185,10 @@ def plan_incremental_dirty_line_renders(
         synthesis_key = json.dumps(
             {
                 "cue_id": cid,
-                "speaker": str(cue.get("speaker", "")),
-                "voice_sha256": str(cue.get("voice_sha256", "")),
-                "text": str(cue.get("text", "")).strip(),
-                "direction": str(cue.get("direction", "")).strip(),
+                "speaker": _opt_str(cue.get("speaker"), f"speaker for {cid}", max_len=256),
+                "voice_sha256": _opt_str(cue.get("voice_sha256"), f"voice_sha256 for {cid}", max_len=128),
+                "text": _opt_str(cue.get("text"), f"text for {cid}").strip(),
+                "direction": _opt_str(cue.get("direction"), f"direction for {cid}", max_len=1024).strip(),
             },
             sort_keys=True,
             separators=(",", ":"),
@@ -193,6 +208,8 @@ def plan_incremental_dirty_line_renders(
 
 
 def _compile_pronunciation_regex(pronunciation_map: Mapping[str, str]) -> tuple[re.Pattern[str] | None, dict[str, str]]:
+    if len(pronunciation_map) > MAX_LEXICON_ENTRIES:
+        raise ValueError(f"pronunciation_map exceeds max entries ({MAX_LEXICON_ENTRIES})")
     clean_map: dict[str, str] = {}
     for term, phonetic in pronunciation_map.items():
         t_str = _h.require_str(term, "pronunciation term", non_empty=True, max_len=256)
@@ -201,7 +218,7 @@ def _compile_pronunciation_regex(pronunciation_map: Mapping[str, str]) -> tuple[
     if not clean_map:
         return None, clean_map
     keys = sorted(clean_map.keys(), key=len, reverse=True)
-    pattern = re.compile("|".join(rf"\b{re.escape(k)}\b" for k in keys))
+    pattern = re.compile(rf"(?<!\w)(?:{'|'.join(re.escape(k) for k in keys)})(?!\w)")
     return pattern, clean_map
 
 
@@ -247,9 +264,9 @@ def compile_narration_chapters_and_checkpoints(
         for kind, val in INLINE_DIRECTIVE_RE.findall(cleaned):
             k = kind.lower()
             v = val.strip()
-            if k == "voice" and v:
-                if _h.has_cf_or_ctrl_chars(v):
-                    raise ValueError(f"unsafe voice directive: {v!r}")
+            if k == "voice":
+                if not v or len(v) > 256 or _h.has_cf_or_ctrl_chars(v):
+                    raise ValueError(f"invalid or unsafe voice directive: {v!r}")
                 active_voice = v
             elif k == "pause":
                 try:
@@ -275,7 +292,13 @@ def compile_narration_chapters_and_checkpoints(
         words = len(spoken.split())
         est_s = round(words * sec_per_word + pause_after_s, 3)
         total_est_s += est_s
-        seg_sha = hashlib.sha256(f"{active_voice}|{spoken}|{pause_after_s}".encode("utf-8")).hexdigest()
+        seg_payload = json.dumps(
+            {"voice_id": active_voice, "spoken_text": spoken, "pause_after_s": pause_after_s},
+            sort_keys=True,
+            separators=(",", ":"),
+            ensure_ascii=False,
+        )
+        seg_sha = hashlib.sha256(seg_payload.encode("utf-8")).hexdigest()
         current_segments.append(
             {
                 "voice_id": active_voice,

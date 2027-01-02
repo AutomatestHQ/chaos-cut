@@ -1,12 +1,16 @@
 # SPDX-License-Identifier: Apache-2.0
 from __future__ import annotations
 
+from pathlib import Path
+import sys
 import unittest
 
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 from scripts.blood_cpu_shader_lut_and_lufs_verifier import (
     ALIMITER_LIMIT,
     BANNED_SUBTITLE,
     CpuLookDevShader,
+    CubeLut3D,
     parse_and_eval_cube_lut,
     verify_formula_v93_master_envelope,
 )
@@ -28,6 +32,9 @@ class BloodCpuShaderLutTests(unittest.TestCase):
     def test_shader_rim_and_wb_fail(self) -> None:
         sh = CpuLookDevShader(rim_despill=0.0, vignette_strength=0.0)
         self.assertEqual(len(sh.check_golden_pixels([(200.0, 200.0, 100.0)], 72.0)), 2)
+        # Blue channel must clamp to 255.0 so high gain cannot mask yellow rim
+        clamped = CpuLookDevShader(wb_gain_b=2.0, vignette_strength=0.0, rim_despill=0.0).eval_pixel(200.0, 200.0, 200.0, 0.5, 0.5)
+        self.assertEqual(clamped, (200.0, 200.0, 255.0))
         with self.assertRaises(ValueError):
             CpuLookDevShader(wb_gain_r=float("nan"))
 
@@ -46,6 +53,12 @@ class BloodCpuShaderLutTests(unittest.TestCase):
             parse_and_eval_cube_lut("LUT_3D_SIZE 66\n0 0 0\n")
         with self.assertRaises(ValueError):
             parse_and_eval_cube_lut("LUT_1D_SIZE 2\n0 0 0\n1 1 1\n")
+        with self.assertRaises(ValueError):
+            parse_and_eval_cube_lut("TITLE_EVIL foo\n" + _lut2())
+        with self.assertRaises(ValueError):
+            parse_and_eval_cube_lut(_lut2() + "\n0.0 0.0 0.0\n")
+        with self.assertRaises(ValueError):
+            CubeLut3D(2, (1.0, 0.0, 0.0), (1.0, 1.0, 1.0), ())
 
     def test_cube_lut_bad_domain(self) -> None:
         with self.assertRaises(ValueError):
@@ -99,6 +112,19 @@ class BloodCpuShaderLutTests(unittest.TestCase):
             set(nan_errs),
             {"bgm_bed_lufs", "master_lufs", "true_peak_dbtp", "alimiter_limit", "alimiter_auto_level", "banned_subtitle"},
         )
+        # Strict 0.15 LUFS tolerance rejects -14.25 LUFS and Arabic tashkeel/tatweel/double-space smuggling
+        for bad_sub in ("\u0642\u0650\u0635\u0651\u064e\u0629 \u0644\u064f\u0639\u0652\u0628\u064e\u0629", "\u0642\u0635\u0640\u0629  \u0644\u0639\u0628\u0629"):
+            errs = verify_formula_v93_master_envelope(
+                {
+                    "bgm_bed_lufs": -25.0,
+                    "master_lufs": -14.25,
+                    "true_peak_dbtp": -1.6,
+                    "alimiter_limit": ALIMITER_LIMIT,
+                    "alimiter_auto_level": False,
+                    "end_card": {"show_series_subtitle": False, "subtitle_text": bad_sub},
+                }
+            )
+            self.assertEqual(set(errs), {"master_lufs", "banned_subtitle"}, bad_sub)
 
 
 if __name__ == "__main__":

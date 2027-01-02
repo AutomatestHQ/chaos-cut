@@ -9,6 +9,7 @@ import sys
 import tempfile
 import unittest
 
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 from scripts.blood_rational_timeline_and_budget_gate import (
     MAX_BROLL_SPAN_NS,
     ROG_VRAM_CAP_MIB,
@@ -41,6 +42,7 @@ class BloodRationalTimelineTests(unittest.TestCase):
         tb = Timebase.pcm_48khz()
         self.assertEqual(tb.ns_to_pcm_samples(10**9), 48_000)
         self.assertEqual(tb.ns_to_pcm_samples(10**9, 192_000), 192_000)
+        self.assertEqual(Timebase.true_peak_192khz().ns_to_pcm_samples(10**9), 192_000)
         orig_start = RationalFps.ntsc_2997().frame_to_seconds(10)
         orig_end = RationalFps.ntsc_2997().frame_to_seconds(100)
         mid = RationalFps.ntsc_2997().frame_to_seconds(47)
@@ -69,6 +71,10 @@ class BloodRationalTimelineTests(unittest.TestCase):
         b.record(steps=50, vram_mib=ROG_VRAM_CAP_MIB)
         with self.assertRaises(BudgetTrapError):
             b.record(vram_mib=ROG_VRAM_CAP_MIB + 1)
+        self.assertEqual(b.peak_vram_mib, ROG_VRAM_CAP_MIB)
+        with self.assertRaises(ValueError):
+            b.record(steps=5, vram_mib=-1)
+        self.assertEqual(b.steps, 50)
         with self.assertRaises(BudgetTrapError):
             RenderStageBudget(10, 10, 4).record(steps=11)
         with self.assertRaises(ValueError):
@@ -78,6 +84,18 @@ class BloodRationalTimelineTests(unittest.TestCase):
         ndjson = '{"id":1,"dur_ns":100}\n{"id":2,"dur_ns":200}\n'
         rows = scan_edl_ndjson_with_fallback(ndjson)
         self.assertEqual((len(rows), rows[1]["dur_ns"]), (2, 200))
+
+        with self.assertRaises(ValueError):
+            scan_edl_ndjson_with_fallback("[1, 2, 3]\n")
+
+        # Relative bin_path rejected to block $PATH hijack
+        with self.assertRaises(ValueError):
+            scan_edl_ndjson_with_fallback(
+                ndjson,
+                {"CHAOS_BLOOD_TOOLS": "1"},
+                "bjq",
+                "a" * 64,
+            )
 
         with tempfile.TemporaryDirectory() as td:
             td_path = Path(td)

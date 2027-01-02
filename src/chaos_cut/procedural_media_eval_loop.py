@@ -10,17 +10,23 @@ import math
 from pathlib import Path
 import sys
 from typing import Any, Mapping, Sequence
+import unicodedata
 
 _SHARED_SCRIPTS = str(Path(__file__).resolve().parents[2] / "shared" / "scripts")
 if _SHARED_SCRIPTS not in sys.path:
     sys.path.insert(0, _SHARED_SCRIPTS)
 import _cut3_hardening as _h  # noqa: E402
+import house_standards as _hs  # noqa: E402
 
 _HOUSE_LOUDNESS = _h.load_house_loudness_defaults()
+_SCREEN_CENTER = _hs.get("framing.screen_center_1080x1920")
 HOUSE_TARGET_LUFS: float = _HOUSE_LOUDNESS["integrated_lufs"]
 HOUSE_LUFS_TOL: float = _HOUSE_LOUDNESS["master_lufs_tol_strict"]
 HOUSE_TRUE_PEAK_MAX_DBTP: float = _HOUSE_LOUDNESS["true_peak_max_dbtp"]
-HOUSE_CENTER_XY: tuple[float, float] = (540.0, 960.0)
+HOUSE_CENTER_XY: tuple[float, float] = (
+    _h.require_finite_number(_SCREEN_CENTER["target_cx_px"], "target_cx_px"),
+    _h.require_finite_number(_SCREEN_CENTER["target_cy_px"], "target_cy_px"),
+)
 FORBIDDEN_SAPPHIRE_HEX = "#" + "005596"
 
 
@@ -30,6 +36,22 @@ def _finite(val: Any, name: str) -> float:
 
 def _clamp(val: float, lo: float, hi: float) -> float:
     return max(lo, min(hi, val))
+
+
+def _normalize_palette_hex(raw: Any) -> str:
+    s = _h.require_str(raw, "palette_hex[]", max_len=64, reject_nul=False)
+    decoded = _h.decode_escapes_fixed_point(s)
+    nfkc = unicodedata.normalize("NFKC", decoded)
+    cleaned = "".join(ch for ch in nfkc if unicodedata.category(ch) not in ("Cf", "Cc"))
+    return cleaned.strip().upper()
+
+
+def _is_forbidden_sapphire(token: str) -> bool:
+    if token == FORBIDDEN_SAPPHIRE_HEX:
+        return True
+    if len(token) == 9 and token[:7] == FORBIDDEN_SAPPHIRE_HEX:
+        return all(ch in "0123456789ABCDEF" for ch in token[7:])
+    return False
 
 
 @dataclass(frozen=True)
@@ -77,17 +99,15 @@ def compile_code_scene_manifest(
             "center_y": round(_finite(cam.get("center_y", HOUSE_CENTER_XY[1]), "camera.center_y"), 2),
         },
     }
-    palette = [
-        _h.strip_cf_format_chars(_h.require_str(c, "palette_hex[]", max_len=32)).strip().upper()
-        for c in raw_palette
-    ]
+    palette = [_normalize_palette_hex(c) for c in raw_palette]
     brand_ok = True
-    if surface != "automatest" and FORBIDDEN_SAPPHIRE_HEX in palette:
+    if surface != "automatest" and any(_is_forbidden_sapphire(tok) for tok in palette):
         brand_ok = False
     if (norm["camera"]["center_x"], norm["camera"]["center_y"]) != HOUSE_CENTER_XY:
         brand_ok = False
 
-    canonical = json.dumps(norm, sort_keys=True, separators=(",", ":")).encode("utf-8")
+    canonical_payload = {"params": norm, "palette_hex": palette}
+    canonical = json.dumps(canonical_payload, sort_keys=True, separators=(",", ":")).encode("utf-8")
     digest = hashlib.sha256(canonical).hexdigest()
     return ProceduralSceneManifest(
         scene_sha256=digest,
@@ -128,26 +148,42 @@ def run_closed_loop_parameter_tuning(
     tgt = {k: _finite(target_params[k], k) for k in keys}
     history: list[dict[str, Any]] = []
 
+    init_rmse = compute_target_vector_rmse([tgt[k] for k in keys], [cur[k] for k in keys])
+    if init_rmse <= tol:
+        snap = {k: round(cur[k], 5) for k in keys}
+        history.append({"try": 1, "rmse": round(init_rmse, 6), "params": snap})
+        return {
+            "converged": True,
+            "tries": 1,
+            "final_rmse": round(init_rmse, 6),
+            "final_params": snap,
+            "monotonic": True,
+            "history": history,
+        }
+
     for attempt in range(1, tries_cap + 1):
+        cur = {k: cur[k] + gain * (tgt[k] - cur[k]) for k in keys}
         rmse = compute_target_vector_rmse([tgt[k] for k in keys], [cur[k] for k in keys])
-        history.append({"try": attempt, "rmse": round(rmse, 6), "params": {k: round(cur[k], 5) for k in keys}})
+        snap = {k: round(cur[k], 5) for k in keys}
+        history.append({"try": attempt, "rmse": round(rmse, 6), "params": snap})
         if rmse <= tol:
             monotonic = all(history[i]["rmse"] >= history[i + 1]["rmse"] for i in range(len(history) - 1))
             return {
                 "converged": True,
                 "tries": attempt,
                 "final_rmse": round(rmse, 6),
+                "final_params": snap,
                 "monotonic": monotonic,
                 "history": history,
             }
-        cur = {k: cur[k] + gain * (tgt[k] - cur[k]) for k in keys}
 
-    final_rmse = compute_target_vector_rmse([tgt[k] for k in keys], [cur[k] for k in keys])
+    final_rmse = history[-1]["rmse"]
     monotonic = all(history[i]["rmse"] >= history[i + 1]["rmse"] for i in range(len(history) - 1))
     return {
         "converged": final_rmse <= tol,
         "tries": tries_cap,
-        "final_rmse": round(final_rmse, 6),
+        "final_rmse": final_rmse,
+        "final_params": history[-1]["params"],
         "monotonic": monotonic,
         "history": history,
     }
@@ -171,15 +207,21 @@ def select_blind_2x2_prototype(
         if cid in seen_ids:
             raise ValueError(f"duplicate prototype id: {cid}")
         seen_ids.add(cid)
-        lufs = _finite(item.get("integrated_lufs", HOUSE_TARGET_LUFS), "integrated_lufs")
-        tp = _finite(item.get("true_peak_dbtp", -2.0), "true_peak_dbtp")
+        raw_lufs = item.get("integrated_lufs")
+        raw_tp = item.get("true_peak_dbtp")
+        if raw_lufs is None or raw_tp is None:
+            rejected[cid] = "audio gate failed (missing integrated_lufs or true_peak_dbtp)"
+            continue
+        lufs = _finite(raw_lufs, "integrated_lufs")
+        tp = _finite(raw_tp, "true_peak_dbtp")
         fwd = _finite(item.get("judge_forward", 0.0), "judge_forward")
         rev = _finite(item.get("judge_reverse", 0.0), "judge_reverse")
+        mean_score = _finite((fwd / 2.0) + (rev / 2.0), "judge_mean")
         if abs(lufs - HOUSE_TARGET_LUFS) > HOUSE_LUFS_TOL or tp > HOUSE_TRUE_PEAK_MAX_DBTP:
             rejected[cid] = f"audio gate failed (lufs={lufs}, tp={tp})"
             continue
         blind_slot = hashlib.sha256(f"{blind_seed}:{cid}".encode("utf-8")).hexdigest()[:6]
-        eligible.append((cid, round((fwd + rev) / 2.0, 4), blind_slot))
+        eligible.append((cid, round(mean_score, 4), blind_slot))
 
     if not eligible:
         return {"ok": False, "winner": None, "rejected": rejected}

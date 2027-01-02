@@ -25,11 +25,14 @@ class ProceduralMediaEvalLoopTests(unittest.TestCase):
         self.assertTrue(m1.brand_ok)
 
         leaked = dict(scene, palette_hex=["#0F172A", "#" + "005596"])
-        self.assertFalse(pm.compile_code_scene_manifest(leaked, brand_surface="chaos").brand_ok)
+        leaked_m = pm.compile_code_scene_manifest(leaked, brand_surface="chaos")
+        self.assertFalse(leaked_m.brand_ok)
+        self.assertNotEqual(leaked_m.scene_sha256, m1.scene_sha256)
         self.assertTrue(pm.compile_code_scene_manifest(leaked, brand_surface="automatest").brand_ok)
 
-        cf_smuggled = dict(scene, palette_hex=["#\u200b005596"])
-        self.assertFalse(pm.compile_code_scene_manifest(cf_smuggled, brand_surface="chaos").brand_ok)
+        for smuggled_hex in ("#\u200b005596", "#" + "005596FF", "#\x07" + "005596", "\uff03" + "005596", "%23" + "005596"):
+            smuggled = dict(scene, palette_hex=[smuggled_hex])
+            self.assertFalse(pm.compile_code_scene_manifest(smuggled, brand_surface="chaos").brand_ok, smuggled_hex)
 
         off_center = dict(scene, camera={"fov_deg": 50.0, "center_x": 500.0, "center_y": 960.0})
         self.assertFalse(pm.compile_code_scene_manifest(off_center, brand_surface="chaos").brand_ok)
@@ -50,6 +53,9 @@ class ProceduralMediaEvalLoopTests(unittest.TestCase):
         self.assertTrue(res["converged"])
         self.assertTrue(res["monotonic"])
         self.assertLessEqual(res["tries"], 5)
+        self.assertEqual(res["history"][-1]["rmse"], res["final_rmse"])
+        self.assertEqual(res["history"][-1]["params"], res["final_params"])
+        self.assertLessEqual(res["history"][-1]["rmse"], 0.02)
 
         with self.assertRaises(ValueError):
             pm.run_closed_loop_parameter_tuning({"a": 1.0}, {"b": 2.0})
@@ -76,6 +82,25 @@ class ProceduralMediaEvalLoopTests(unittest.TestCase):
         out_bad = pm.select_blind_2x2_prototype(all_bad)
         self.assertFalse(out_bad["ok"])
         self.assertIsNone(out_bad["winner"])
+
+        # Missing audio metrics fail closed (never default to passing -14.0 LUFS)
+        unmeasured_grid = [
+            {"id": "unmeasured", "judge_forward": 9.9, "judge_reverse": 9.9},
+            grid[0],
+            grid[1],
+            grid[3],
+        ]
+        out_unm = pm.select_blind_2x2_prototype(unmeasured_grid)
+        self.assertTrue(out_unm["ok"])
+        self.assertIn("unmeasured", out_unm["rejected"])
+        self.assertEqual(out_unm["winner"], "proto_b")
+
+        # Large finite scores do not overflow mean calculation
+        big_grid = [
+            {"id": f"big_{i}", "judge_forward": 1e308, "judge_reverse": 1e308, "integrated_lufs": -14.0, "true_peak_dbtp": -1.8}
+            for i in range(4)
+        ]
+        self.assertTrue(pm.select_blind_2x2_prototype(big_grid)["ok"])
 
     def test_e2e_tune_compile_and_blind_select_journey(self) -> None:
         tuned = pm.run_closed_loop_parameter_tuning(
