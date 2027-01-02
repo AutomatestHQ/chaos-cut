@@ -110,7 +110,7 @@ def audit_cut_corpus_hygiene(
         failures.append("CUT_OC_REF_OVER_51200B")
     if jaccard >= MAX_FOURGRAM_JACCARD:
         failures.append("CUT_FOURGRAM_JACCARD_HIGH")
-    if LEGACY_BLUE_HEX in sample.upper():
+    if LEGACY_BLUE_HEX in "".join(sample.split()).upper():
         failures.append("CUT_LEGACY_BLUE_TOKEN")
 
     reclaimed = sum(len(v) for v in STUDIO_PACKS_8.values())

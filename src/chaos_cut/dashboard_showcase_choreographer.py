@@ -10,6 +10,7 @@ import math
 from pathlib import Path
 import re
 from typing import Any
+import unicodedata
 
 _HOUSE_STANDARDS_PATH = Path(__file__).resolve().parents[2] / "shared" / "house-standards.json"
 _HEX_COLOR_RE = re.compile(r"\A#[0-9A-Fa-f]{6}\Z")
@@ -336,7 +337,8 @@ def plan_globe_keyframes(
 
 
 def isolate_bdi_metrics(text: str) -> tuple[str, str]:
-    raw = _require_str(text, "text", max_len=_MAX_STR_LEN)
+    raw_in = _require_str(text, "text", max_len=_MAX_STR_LEN)
+    raw = "".join(ch for ch in raw_in if unicodedata.category(ch) != "Cf")
     if not _ARABIC_CHAR_RE.search(raw):
         return (raw, html.escape(raw, quote=True))
     plain = _LATIN_METRIC_RE.sub(lambda m: f"{FSI}{m.group(0)}{PDI}", raw)
@@ -462,14 +464,18 @@ def plan_swarm_build_replay(
         validated_stages.append((mod_id, label, weight, bundle_kb))
 
     total_frames = max(1, int(round(dur * fps_val)))
+    if len(validated_stages) > total_frames:
+        raise ValueError("too_many_stages_for_total_frames")
     tot_w = sum(max(0.01, weight) for _, _, weight, _ in validated_stages)
     tot_kb = sum(bundle_kb for _, _, _, bundle_kb in validated_stages)
     cur, cum_kb, out = 0, 0.0, []
     for idx, (mod_id, label, weight, bundle_kb) in enumerate(validated_stages):
+        remaining_stages = len(validated_stages) - idx - 1
+        max_span = total_frames - cur - remaining_stages
         span = (
             total_frames - cur
             if idx == len(validated_stages) - 1
-            else max(1, int(round(total_frames * max(0.01, weight) / tot_w)))
+            else max(1, min(max_span, int(round(total_frames * max(0.01, weight) / tot_w))))
         )
         end_f = min(total_frames, cur + span)
         cum_kb += bundle_kb

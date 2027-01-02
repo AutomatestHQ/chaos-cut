@@ -113,6 +113,13 @@ class BrollAndTranscriptHybridRagTests(unittest.TestCase):
             parse_clean_rewrites(("one",), max_rewrites=True)  # type: ignore[arg-type]
         with self.assertRaises(ValueError):
             MediaAsset("x", "broll", "t", 1, 0.1, True)  # type: ignore[arg-type]
+        with self.assertRaises(ValueError):
+            multi_query_hybrid_rrf(
+                queries=["test"],
+                assets=(MediaAsset("dup", "broll", "one"), MediaAsset("dup", "broll", "two")),
+            )
+        with self.assertRaises(ValueError):
+            validate_caliber_palette_tokens({"primary": "rgb(0, 85, 150)"})
 
 
 if __name__ == "__main__":

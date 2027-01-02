@@ -88,7 +88,7 @@ class TestFgsA2fRidgeAndBilingualJali60hz(unittest.TestCase):
             ridge1d([[1e200]], [1.0], 0.0)
 
     def test_jali_cls_bilingual_and_hardening(self) -> None:
-        for ch in ("m", "M", "b", "p", "م", "ب", "پ"):
+        for ch in ("m", "M", "m\u200b", "b", "p", "م", "ب", "پ"):
             self.assertEqual(jali_cls(ch), "BIL")
         for ch in ("f", "F", "v", "ف"):
             self.assertEqual(jali_cls(ch), "LAB")

@@ -182,6 +182,51 @@ class TestVisualContextAsrAndDisentangledDubEngine(unittest.TestCase):
                 master_lufs=MASTER_TARGET_LUFS,
                 master_dbtp=MASTER_MAX_TRUE_PEAK_DBTP - 0.1,
             )
+
+        # R1 regressions: quote=True escaping, inverted DiarizedSpan, zero natural_duration_sec, output_format allowlist
+        quoted = format_bdi_callout_and_two_lines('test "attr" <tag>')
+        self.assertIn("&quot;attr&quot;", str(quoted["callout_html"]))
+        with self.assertRaises(ValueError):
+            DiarizedSpan("s1", 900, 100, "inverted")
+        with self.assertRaises(ValueError):
+            plan_disentangled_iso_duration_dub(
+                is_cloned_voice=True,
+                is_locked_voice_p=True,
+                speaker_timbre="voice_p",
+                speaker_prosody=None,
+                speech_mode="similarity",
+                target_duration_sec=5.0,
+                natural_duration_sec=0.0,
+                inter_sentence_gap_sec=10.0,
+                output_format="wav",
+                sample_rate_hz=48000,
+                word_timestamp_enabled=True,
+                sse_streaming_enabled=True,
+                studio_dereverb_applied=True,
+                premix_vocal_lufs=PREMIX_VOCAL_STEM_LUFS,
+                master_lufs=MASTER_TARGET_LUFS,
+                master_dbtp=MASTER_MAX_TRUE_PEAK_DBTP - 0.1,
+            )
+        bad_fmt = plan_disentangled_iso_duration_dub(
+            is_cloned_voice=True,
+            is_locked_voice_p=True,
+            speaker_timbre="   ",
+            speaker_prosody=None,
+            speech_mode="similarity",
+            target_duration_sec=5.0,
+            natural_duration_sec=4.9,
+            inter_sentence_gap_sec=0.4,
+            output_format="exe",
+            sample_rate_hz=48000,
+            word_timestamp_enabled=True,
+            sse_streaming_enabled=True,
+            studio_dereverb_applied=True,
+            premix_vocal_lufs=PREMIX_VOCAL_STEM_LUFS,
+            master_lufs=MASTER_TARGET_LUFS,
+            master_dbtp=MASTER_MAX_TRUE_PEAK_DBTP - 0.1,
+        )
+        self.assertFalse(bad_fmt["ok"])
+        self.assertIn("unsupported_output_format:exe", list(bad_fmt["violations"]))
         with self.assertRaises(ValueError):
             plan_disentangled_iso_duration_dub(
                 is_cloned_voice=True,
@@ -201,6 +246,51 @@ class TestVisualContextAsrAndDisentangledDubEngine(unittest.TestCase):
                 master_lufs=MASTER_TARGET_LUFS,
                 master_dbtp=MASTER_MAX_TRUE_PEAK_DBTP - 0.1,
             )
+
+        # R1 regressions: quote=True escaping, inverted DiarizedSpan, zero natural_duration_sec, output_format allowlist
+        quoted = format_bdi_callout_and_two_lines('test "attr" <tag>')
+        self.assertIn("&quot;attr&quot;", str(quoted["callout_html"]))
+        with self.assertRaises(ValueError):
+            DiarizedSpan("s1", 900, 100, "inverted")
+        with self.assertRaises(ValueError):
+            plan_disentangled_iso_duration_dub(
+                is_cloned_voice=True,
+                is_locked_voice_p=True,
+                speaker_timbre="voice_p",
+                speaker_prosody=None,
+                speech_mode="similarity",
+                target_duration_sec=5.0,
+                natural_duration_sec=0.0,
+                inter_sentence_gap_sec=10.0,
+                output_format="wav",
+                sample_rate_hz=48000,
+                word_timestamp_enabled=True,
+                sse_streaming_enabled=True,
+                studio_dereverb_applied=True,
+                premix_vocal_lufs=PREMIX_VOCAL_STEM_LUFS,
+                master_lufs=MASTER_TARGET_LUFS,
+                master_dbtp=MASTER_MAX_TRUE_PEAK_DBTP - 0.1,
+            )
+        bad_fmt = plan_disentangled_iso_duration_dub(
+            is_cloned_voice=True,
+            is_locked_voice_p=True,
+            speaker_timbre="   ",
+            speaker_prosody=None,
+            speech_mode="similarity",
+            target_duration_sec=5.0,
+            natural_duration_sec=4.9,
+            inter_sentence_gap_sec=0.4,
+            output_format="exe",
+            sample_rate_hz=48000,
+            word_timestamp_enabled=True,
+            sse_streaming_enabled=True,
+            studio_dereverb_applied=True,
+            premix_vocal_lufs=PREMIX_VOCAL_STEM_LUFS,
+            master_lufs=MASTER_TARGET_LUFS,
+            master_dbtp=MASTER_MAX_TRUE_PEAK_DBTP - 0.1,
+        )
+        self.assertFalse(bad_fmt["ok"])
+        self.assertIn("unsupported_output_format:exe", list(bad_fmt["violations"]))
 
 
 if __name__ == "__main__":

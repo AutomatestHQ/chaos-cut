@@ -7,7 +7,9 @@ import datetime as dt
 import importlib.util
 import json
 import math
+import os
 from pathlib import Path
+import subprocess
 import sys
 import tempfile
 import unittest
@@ -156,6 +158,60 @@ class PostmuxEchoGateTests(unittest.TestCase):
             echo_rows_ok = [r for r in gate_ok.results if r["id"] == "final.format.postmux_echo"]
             self.assertEqual(len(echo_rows_ok), 1)
             self.assertEqual(echo_rows_ok[0]["status"], "PASS")
+
+            # Unsafe postmux_echo_telemetry_file surfaces tf_err diagnostic
+            manifest_bad_path = {
+                "video_id": "test-ep",
+                "brand": "retro",
+                "format": "short",
+                "postmux_echo_telemetry_file": "../escape.json",
+            }
+            gate_esc = pg.Gate(
+                manifest_bad_path,
+                root,
+                dummy_final,
+                "pre-delivery",
+                dt.date(2027, 1, 2),
+                root / "out3",
+                None,
+                check_postmux_echo=True,
+            )
+            gate_esc._probe = dict(gate._probe)
+            gate_esc.group = "final.format"
+            gate_esc.final_format()
+            esc_rows = [r for r in gate_esc.results if r["id"] == "final.format.postmux_echo"]
+            self.assertEqual(len(esc_rows), 1)
+            self.assertEqual(esc_rows[0]["status"], "FAIL")
+            self.assertIn("unsafe postmux_echo_telemetry_file", esc_rows[0]["msg"])
+
+    def test_precommit_hook_blocks_spaces_nonascii_dash_and_staged_blob(self) -> None:
+        hook = REPO_ROOT / ".githooks" / "pre-commit"
+        legacy = "#" + bytes((0x00, 0x55, 0x96)).hex()
+        secret = "gh" + "p_" + "A" * 24
+        with tempfile.TemporaryDirectory() as td:
+            repo = Path(td)
+            subprocess.run(["git", "init", "-q"], cwd=repo, check=True, timeout=15)
+            for fname, payload in (
+                ("my file.txt", f"color: {legacy}\n"),
+                ("مصر.txt", f"color: {legacy}\n"),
+                ("-q.txt", f"token={secret}\n"),
+            ):
+                p = repo / fname
+                p.write_text(payload, encoding="utf-8")
+                subprocess.run(["git", "add", "--", fname], cwd=repo, check=True, timeout=15)
+                # Clean working tree after staging to verify index-blob inspection
+                p.write_text("clean worktree\n", encoding="utf-8")
+                res = subprocess.run([str(hook)], cwd=repo, capture_output=True, text=True, timeout=30)
+                self.assertNotEqual(res.returncode, 0, f"pre-commit failed to catch {fname!r}: {res.stdout}{res.stderr}")
+                subprocess.run(["git", "reset", "--", fname], cwd=repo, check=True, timeout=15)
+                p.unlink()
+
+            # Clean staged file passes
+            ok_file = repo / "clean note.txt"
+            ok_file.write_text("Caliber v2.1 #0F172A\n", encoding="utf-8")
+            subprocess.run(["git", "add", "--", "clean note.txt"], cwd=repo, check=True, timeout=15)
+            ok_res = subprocess.run([str(hook)], cwd=repo, capture_output=True, text=True, timeout=30)
+            self.assertEqual(ok_res.returncode, 0, ok_res.stdout + ok_res.stderr)
 
 
 if __name__ == "__main__":

@@ -6,7 +6,9 @@ from __future__ import annotations
 import argparse
 import json
 import math
+import os
 from pathlib import Path
+import stat
 import sys
 import tomllib
 from typing import Any
@@ -24,7 +26,47 @@ from _cut3_hardening import (  # noqa: E402
 
 MAX_PAUSE_TAIL_DBFS = -44.0
 MIN_DECAY_DROP_DB = 18.0
+MAX_READ_BYTES = 262_144
 _COMPAT_KEYS = ("skills", "rules", "agents", "mcps", "hooks", "sessions")
+
+
+def _read_regular_nofollow_text(path: Path, *, max_bytes: int = MAX_READ_BYTES) -> str:
+    """Safely read a regular non-symlink UTF-8 file with O_NOFOLLOW|O_NONBLOCK and byte cap."""
+    flags = os.O_RDONLY | getattr(os, "O_NOFOLLOW", 0) | getattr(os, "O_NONBLOCK", 0)
+    fd = os.open(str(path), flags)
+    try:
+        st = os.fstat(fd)
+        if not stat.S_ISREG(st.st_mode):
+            raise ValueError(f"not a regular file: {path}")
+        if st.st_size > max_bytes:
+            raise ValueError(f"file exceeds {max_bytes} B cap: {path}")
+        chunks: list[bytes] = []
+        total = 0
+        while True:
+            buf = os.read(fd, 65536)
+            if not buf:
+                break
+            total += len(buf)
+            if total > max_bytes:
+                raise ValueError(f"file exceeds {max_bytes} B cap: {path}")
+            chunks.append(buf)
+        return b"".join(chunks).decode("utf-8")
+    finally:
+        os.close(fd)
+
+
+def _is_regular_executable_nofollow(path: Path) -> bool:
+    """Verify path is a non-symlink regular file with at least one execute bit set."""
+    flags = os.O_RDONLY | getattr(os, "O_NOFOLLOW", 0) | getattr(os, "O_NONBLOCK", 0)
+    try:
+        fd = os.open(str(path), flags)
+    except OSError:
+        return False
+    try:
+        st = os.fstat(fd)
+        return stat.S_ISREG(st.st_mode) and bool(st.st_mode & 0o111)
+    finally:
+        os.close(fd)
 
 
 def _extract_finite_metric(telemetry: dict[str, Any], key: str) -> float | None:
@@ -136,15 +178,21 @@ def main(argv: list[str] | None = None) -> int:
         root = args.check_posture.resolve()
         toml_path = root / ".grok" / "config.toml"
         hook_path = root / ".githooks" / "pre-commit"
-        toml_txt = toml_path.read_text(encoding="utf-8") if toml_path.is_file() else ""
-        verdict = verify_grok_and_precommit_posture(toml_txt, has_precommit_hook=hook_path.is_file())
+        try:
+            toml_txt = _read_regular_nofollow_text(toml_path)
+        except (OSError, UnicodeDecodeError, ValueError):
+            toml_txt = ""
+        verdict = verify_grok_and_precommit_posture(
+            toml_txt,
+            has_precommit_hook=_is_regular_executable_nofollow(hook_path),
+        )
     else:
         telem: dict[str, Any] | None = None
         if args.telemetry is not None:
             try:
-                loaded = json.loads(args.telemetry.read_text(encoding="utf-8"))
+                loaded = json.loads(_read_regular_nofollow_text(args.telemetry))
                 telem = loaded if isinstance(loaded, dict) else None
-            except (OSError, ValueError) as exc:
+            except (OSError, UnicodeDecodeError, ValueError) as exc:
                 print(f"ERROR: cannot read telemetry JSON: {exc}", file=sys.stderr)
                 return 2
         verdict = evaluate_postmux_echo_telemetry(

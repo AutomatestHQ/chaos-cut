@@ -16,7 +16,7 @@ class CutDomainPacksAndContractsTest(unittest.TestCase):
         self.assertEqual(manifest["copilot_cli_max_skills_per_pack"], 32)
         packs = manifest["packs"]
         counts = [len(v) for v in packs.values()]
-        self.assertEqual(counts, [28, 17, 29])
+        self.assertEqual(counts, [29, 18, 29])
         self.assertTrue(all(c <= 32 for c in counts))
         all_skills = [s for v in packs.values() for s in v]
         on_disk = sorted(p.parent.name for p in (ROOT / "skills").glob("*/SKILL.md"))

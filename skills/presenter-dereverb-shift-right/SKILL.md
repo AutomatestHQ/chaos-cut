@@ -13,4 +13,4 @@ Suppress room slapback and late reverb tails on presenter tracks, restore `-58 d
 
 ## Validation Gate
 
-- Require `shared/scripts/postmux_echo_gate.py` `rc=0` in both `qa_gate.sh` and `publish_gate.py` unless `--explicit-echo-exempt` is passed with recorded justification.
+- Enable `shared/scripts/postmux_echo_gate.py` `rc=0` enforcement via `CHAOSCUT_REQUIRE_POSTMUX_ECHO=1` + `CHAOSCUT_STRICT_WPE=1` (with `POSTMUX_ECHO_TELEMETRY_JSON`) in `qa_gate.sh`, and `--check-postmux-echo` (or manifest `verify_postmux_echo: true`) in `publish_gate.py`, unless `--explicit-echo-exempt` / `EXPLICIT_NO_WPE_REASON` is passed with recorded justification.

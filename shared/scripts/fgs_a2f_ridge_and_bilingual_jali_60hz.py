@@ -126,7 +126,7 @@ def ridge1d(
 
 def jali_cls(ch: str) -> str:
     """Classify an English or Arabic character into JALI viseme group (BIL/LAB/EMP/NEU)."""
-    c = _h.require_str(ch, "ch", max_len=16).lower()
+    c = _h.strip_cf_format_chars(_h.require_str(ch, "ch", max_len=16)).lower()
     if c in _BIL_CHARS:
         return "BIL"
     if c in _LAB_CHARS:

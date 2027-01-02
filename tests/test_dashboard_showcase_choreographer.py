@@ -149,6 +149,14 @@ class TestDashboardShowcaseChoreographer(unittest.TestCase):
         with self.assertRaises(ValueError):
             plan_swarm_build_replay(stages, prefers_reduced_motion=0)  # type: ignore[arg-type]
 
+        # R1 regressions: strip Cf BiDi overrides and reject len(stages) > total_frames
+        plain_cf, html_cf = isolate_bdi_metrics("معدل \u202e99%")
+        self.assertNotIn("\u202e", plain_cf)
+        self.assertNotIn("\u202e", html_cf)
+        many_stages = [SwarmStageSpec(f"s{i}", f"S{i}", 1.0, 1.0) for i in range(5)]
+        with self.assertRaises(ValueError):
+            plan_swarm_build_replay(many_stages, fps=30, duration_s=0.1)
+
 
 if __name__ == "__main__":
     unittest.main()

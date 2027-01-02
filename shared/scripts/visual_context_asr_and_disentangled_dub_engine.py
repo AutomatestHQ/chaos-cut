@@ -85,8 +85,10 @@ class DiarizedSpan:
 
     def __post_init__(self) -> None:
         require_str(self.speaker_id, "speaker_id", non_empty=True)
-        require_strict_int(self.begin_ms, "begin_ms", min_value=0)
-        require_strict_int(self.end_ms, "end_ms", min_value=0)
+        b_ms = require_strict_int(self.begin_ms, "begin_ms", min_value=0)
+        e_ms = require_strict_int(self.end_ms, "end_ms", min_value=0)
+        if e_ms < b_ms:
+            raise ValueError(f"end_ms ({e_ms}) must be >= begin_ms ({b_ms})")
         require_str(self.text, "text", max_len=1_000_000)
 
 
@@ -213,7 +215,7 @@ def format_bdi_callout_and_two_lines(text: str) -> dict[str, object]:
     """HTML-escape text, wrap pure-Latin callouts in <bdi dir='ltr'>, and split into <= 2 lines."""
     clean = refine_technical_acronyms(" ".join(require_str(text, "text").strip().split()))
     has_arabic = bool(_ARABIC_CHAR_RE.search(clean))
-    escaped = html.escape(clean, quote=False)
+    escaped = html.escape(clean, quote=True)
     callout_html = escaped if has_arabic else f'<bdi dir="ltr">{escaped}</bdi>'
     words = clean.split(" ") if clean else []
     if len(words) <= 3:
@@ -256,24 +258,24 @@ def plan_disentangled_iso_duration_dub(
     cloned = require_bool(is_cloned_voice, "is_cloned_voice")
     locked_voice_p = require_bool(is_locked_voice_p, "is_locked_voice_p")
     timbre = (
-        strip_cf_format_chars(require_str(speaker_timbre, "speaker_timbre"))
+        strip_cf_format_chars(require_str(speaker_timbre, "speaker_timbre")).strip()
         if speaker_timbre is not None
         else None
     )
     prosody = (
-        strip_cf_format_chars(require_str(speaker_prosody, "speaker_prosody"))
+        strip_cf_format_chars(require_str(speaker_prosody, "speaker_prosody")).strip()
         if speaker_prosody is not None
         else None
     )
-    mode = strip_cf_format_chars(require_str(speech_mode, "speech_mode"))
+    mode = strip_cf_format_chars(require_str(speech_mode, "speech_mode")).strip()
     target_dur = require_finite_number(target_duration_sec, "target_duration_sec")
     natural_dur = require_finite_number(
-        natural_duration_sec, "natural_duration_sec", min_value=0.0
+        natural_duration_sec, "natural_duration_sec", strict_gt=0.0
     )
     gap_sec = require_finite_number(
         inter_sentence_gap_sec, "inter_sentence_gap_sec", min_value=0.0
     )
-    out_fmt = strip_cf_format_chars(require_str(output_format, "output_format"))
+    out_fmt = strip_cf_format_chars(require_str(output_format, "output_format")).strip().lower()
     sr_hz = require_strict_int(sample_rate_hz, "sample_rate_hz", min_value=1)
     word_ts = require_bool(word_timestamp_enabled, "word_timestamp_enabled")
     sse = require_bool(sse_streaming_enabled, "sse_streaming_enabled")
@@ -291,9 +293,11 @@ def plan_disentangled_iso_duration_dub(
         violations.append("similarity_mode_requires_cloned_voice")
     if word_ts and not sse:
         violations.append("word_timestamps_require_sse_streaming")
+    if out_fmt not in ("wav", "pcm", "flac", "mp3", "aac", "opus"):
+        violations.append(f"unsupported_output_format:{out_fmt}")
     if sr_hz not in ALL_ALLOWED_SAMPLE_RATES:
         violations.append(f"unsupported_sample_rate:{sr_hz}")
-    if out_fmt.lower() == "opus" and sr_hz not in OPUS_ALLOWED_SAMPLE_RATES:
+    if out_fmt == "opus" and sr_hz not in OPUS_ALLOWED_SAMPLE_RATES:
         violations.append(f"opus_forbids_sample_rate:{sr_hz}")
     if not (0.0 < target_dur <= 60.0):
         violations.append(f"duration_outside_0_60s:{target_dur}")

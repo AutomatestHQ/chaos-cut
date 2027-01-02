@@ -1,43 +1,84 @@
 #!/usr/bin/env sh
 # SPDX-License-Identifier: MIT
-# ChaosCut pre-commit hygiene hook (ADR-SKH-004): CWE-798 secret scan, legacy blue guard, L1 skill budget.
+# ChaosCut pre-commit hygiene hook (ADR-SKH-004): NUL-safe index-blob CWE-798 secret scan, legacy blue guard, L1 skill budget.
 set -eu
 
-STAGED=$(git diff --cached --name-only --diff-filter=ACMR)
-[ -z "$STAGED" ] && exit 0
+exec python3 - <<'PY'
+from __future__ import annotations
 
-LEGACY_HEX=$(printf '#0055%s' '96')
-SECRET_RE='(g''hp_[0-9A-Za-z_-]{20,}|github''_pat_[0-9A-Za-z_-]{20,}|AI''za[0-9A-Za-z_-]{20,}|-----BEGIN [A-Z ]*PRIVATE KEY-----)'
+import os
+from pathlib import Path
+import re
+import subprocess
+import sys
+import unicodedata
 
-CHECK_L1=0
-for f in $STAGED; do
-  [ -f "$f" ] || continue
-  case "$f" in
-    SKILL.md|skills/*/SKILL.md)
-      CHECK_L1=1
-      ;;
-  esac
-  case "$f" in
-    *.png|*.jpg|*.jpeg|*.webp|*.woff2|*.ttf|*.wav|*.mp4|*.mov|*.bin)
-      continue
-      ;;
-  esac
-  if grep -E -q "$SECRET_RE" "$f"; then
-    echo "pre-commit FAIL: potential secret literal detected in $f (CWE-798)" >&2
-    exit 1
-  fi
-  case "$f" in
-    tests/*|scripts/ci/check_caliber_brand.py)
-      ;;
-    *)
-      if grep -i -q "$LEGACY_HEX" "$f"; then
-        echo "pre-commit FAIL: forbidden legacy blue hex detected in $f" >&2
-        exit 1
-      fi
-      ;;
-  esac
-done
+BINARY_EXTS = {
+    ".png", ".jpg", ".jpeg", ".webp", ".woff2", ".ttf",
+    ".wav", ".mp4", ".mov", ".bin", ".gif", ".ico", ".zip",
+}
+LEGACY_RGB = (0x00, 0x55, 0x96)
+LEGACY_HEX = bytes(LEGACY_RGB).hex()
+LEGACY_HEX_RE = re.compile(r"#\s*" + r"\s*".join(LEGACY_HEX), re.IGNORECASE)
+_SECRET_PREFIXES = ("gh" + "p_", "github" + "_pat_", "AI" + "za")
+SECRET_RE = re.compile(
+    "("
+    + "|".join(re.escape(p) + r"[0-9A-Za-z_-]{20,}" for p in _SECRET_PREFIXES)
+    + "|-----BEGIN [A-Z ]*PRIVATE KEY-----)"
+)
 
-if [ "$CHECK_L1" -eq 1 ] && [ -f "scripts/ci/check_l1_skill_budget.py" ]; then
-  python3 scripts/ci/check_l1_skill_budget.py
-fi
+
+def strip_cf(text: str) -> str:
+    return "".join(ch for ch in text if unicodedata.category(ch) != "Cf")
+
+
+proc = subprocess.run(
+    ["git", "diff", "--cached", "--name-only", "-z", "--diff-filter=ACMR"],
+    capture_output=True,
+    check=False,
+    timeout=30,
+)
+if proc.returncode != 0:
+    sys.stderr.write("pre-commit FAIL: git diff --cached failed\n")
+    sys.exit(1)
+
+raw_paths = [p.decode("utf-8", errors="surrogateescape") for p in proc.stdout.split(b"\x00") if p]
+if not raw_paths:
+    sys.exit(0)
+
+check_l1 = False
+for rel in raw_paths:
+    if rel == "SKILL.md" or (rel.startswith("skills/") and rel.endswith("/SKILL.md") and rel.count("/") == 2):
+        check_l1 = True
+    ext = os.path.splitext(rel)[1].lower()
+    if ext in BINARY_EXTS:
+        continue
+    blob_proc = subprocess.run(
+        ["git", "show", f":{rel}"],
+        capture_output=True,
+        check=False,
+        timeout=30,
+    )
+    if blob_proc.returncode != 0:
+        sys.stderr.write(f"pre-commit FAIL: cannot read staged blob for {rel!r}\n")
+        sys.exit(1)
+    if b"\x00" in blob_proc.stdout[:8192]:
+        continue
+    text = strip_cf(blob_proc.stdout.decode("utf-8", errors="replace"))
+    if SECRET_RE.search(text):
+        sys.stderr.write(f"pre-commit FAIL: potential secret literal detected in staged {rel} (CWE-798)\n")
+        sys.exit(1)
+    if not rel.startswith("tests/") and rel != "scripts/ci/check_caliber_brand.py":
+        if LEGACY_HEX_RE.search(text):
+            sys.stderr.write(f"pre-commit FAIL: forbidden legacy blue hex detected in staged {rel}\n")
+            sys.exit(1)
+
+if check_l1 and Path("scripts/ci/check_l1_skill_budget.py").is_file():
+    l1_proc = subprocess.run(
+        [sys.executable, "scripts/ci/check_l1_skill_budget.py"],
+        check=False,
+        timeout=60,
+    )
+    if l1_proc.returncode != 0:
+        sys.exit(l1_proc.returncode)
+PY

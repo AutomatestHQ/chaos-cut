@@ -1117,17 +1117,37 @@ class Gate:
             import postmux_echo_gate as _peg
 
             telem_obj = self.m.get("postmux_echo_telemetry")
-            if telem_obj is None and isinstance(self.m.get("postmux_echo_telemetry_file"), str):
-                tf_p, tf_err = self._safe_root_path(self.m["postmux_echo_telemetry_file"])
-                if tf_err is None and tf_p is not None and tf_p.is_file():
-                    try:
-                        loaded_telem = json.loads(tf_p.read_text(encoding="utf-8"))
-                        telem_obj = loaded_telem if isinstance(loaded_telem, dict) else None
-                    except (OSError, ValueError):
-                        telem_obj = None
+            unsafe_telem_err: str | None = None
+            if telem_obj is None and "postmux_echo_telemetry_file" in self.m:
+                raw_tf = self.m.get("postmux_echo_telemetry_file")
+                if not isinstance(raw_tf, str) or not raw_tf.strip():
+                    unsafe_telem_err = "postmux_echo_telemetry_file must be a non-empty string path"
+                else:
+                    tf_p, tf_err = self._safe_root_path(raw_tf)
+                    if tf_err is not None:
+                        unsafe_telem_err = f"unsafe postmux_echo_telemetry_file path: {tf_err}"
+                    elif tf_p is None or not tf_p.is_file():
+                        unsafe_telem_err = f"missing postmux_echo_telemetry_file: {raw_tf!r}"
+                    else:
+                        try:
+                            loaded_telem = json.loads(tf_p.read_text(encoding="utf-8"))
+                            if isinstance(loaded_telem, dict):
+                                telem_obj = loaded_telem
+                            else:
+                                unsafe_telem_err = "postmux_echo_telemetry_file JSON root must be an object"
+                        except (OSError, ValueError) as exc:
+                            unsafe_telem_err = f"unreadable postmux_echo_telemetry_file: {exc}"
             raw_no_wpe = self.m.get("allow_no_wpe_flag", False)
             raw_exempt = self.m.get("explicit_echo_exempt_reason", "")
-            if not isinstance(raw_no_wpe, bool) or not isinstance(raw_exempt, str):
+            if unsafe_telem_err is not None:
+                self._postmux_echo = {"ok": False, "errors": [unsafe_telem_err]}
+                self.add(
+                    "postmux_echo",
+                    "FAIL",
+                    unsafe_telem_err,
+                    "Point postmux_echo_telemetry_file at a regular JSON file inside the episode root without symlinks",
+                )
+            elif not isinstance(raw_no_wpe, bool) or not isinstance(raw_exempt, str):
                 self.add(
                     "postmux_echo",
                     "FAIL",
@@ -1419,6 +1439,8 @@ def main(argv=None) -> int:
            "counts": counts, "verdict": "FAIL" if counts["FAIL"] else "PASS", "next_action": next_act, "results": g.results}
     if g._loudness is not None:
         rep["loudness"] = g._loudness
+    if g._postmux_echo is not None:
+        rep["postmux_echo"] = g._postmux_echo
     if a.trace_cell_out:
         if counts["FAIL"] > 0:
             print(

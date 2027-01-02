@@ -32,16 +32,23 @@ class TestStudioMicroGen(unittest.TestCase):
         house = json.loads(house_path.read_text(encoding="utf-8"))
         exp_lufs = float(house["loudness"]["integrated_lufs"])
         exp_tp = float(house["loudness"]["true_peak_max_dbtp"])
+        exp_lim = float(house["loudness"]["alimiter_limit_linear_2dbtp"])
+        exp_lvl = 1 if house["loudness"]["alimiter_auto_level"] else 0
+        exp_sr = int(house["qa_thresholds"]["audio_sample_rate_hz"])
 
         cmd = mod.build_ffmpeg_filtergraph_cmd("in.mp4", "out.mp4")
         self.assertIn("-protocol_whitelist", cmd)
         self.assertIn("file,pipe", cmd)
         self.assertLess(cmd.index("-protocol_whitelist"), cmd.index("-i"))
+        self.assertIn("-ar", cmd)
+        self.assertEqual(cmd[cmd.index("-ar") + 1], str(exp_sr))
         af = cmd[cmd.index("-af") + 1]
-        self.assertIn("alimiter=limit=0.84:level=0", af)
+        self.assertIn(f"alimiter=limit={exp_lim}:level={exp_lvl}", af)
         self.assertIn(f"I={exp_lufs:.1f}:TP={exp_tp:.1f}", af)
         with self.assertRaises(ValueError):
             mod.build_ffmpeg_filtergraph_cmd("in.mp4", "out.mp4", true_peak=exp_tp + 1.0)
+        with self.assertRaises(ValueError):
+            mod.build_ffmpeg_filtergraph_cmd("in.mp4", "out.mp4", lufs=-1000.0)
 
     def test_sfx_manifest_and_nofollow(self) -> None:
         m = json.loads(
@@ -95,6 +102,13 @@ class TestStudioMicroGen(unittest.TestCase):
             mod.build_sfx_manifest([{"frame": True, "cue": "tick"}])  # type: ignore[list-item]
         with self.assertRaises(ValueError):
             mod.build_sfx_manifest([{"frame": 1, "cue": "tick", "gainDb": math.nan}])
+        with self.assertRaises(ValueError):
+            mod.build_sfx_manifest([{"frame": 0, "cue": "tick\n\x1b[31m"}])
+        with tempfile.TemporaryDirectory() as td:
+            fifo = os.path.join(td, "pipe.cmg1")
+            os.mkfifo(fifo)
+            with self.assertRaises((OSError, ValueError)):
+                mod.verify_cartridge_nofollow(fifo)
 
 
 if __name__ == "__main__":

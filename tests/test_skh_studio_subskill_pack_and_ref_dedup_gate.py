@@ -87,6 +87,19 @@ class SkhCutCorpusTests(unittest.TestCase):
         self.assertFalse(res["ok"])
         self.assertIn("CUT_LEGACY_BLUE_TOKEN", res["failures"])
 
+        spaced = "#" + " ".join(bytes((0x00, 0x55, 0x96)).hex()[i : i + 2] for i in (0, 2, 4))
+        res_spaced = audit_cut_corpus_hygiene(
+            has_root_skill_md=False,
+            has_video_producer_leaf=True,
+            has_cloud_failover_leaf=True,
+            has_dereverb_leaf=True,
+            oversized_refs_bytes=[1024],
+            sprite_jaccard=0.05,
+            brand_sample_text=spaced,
+        )
+        self.assertFalse(res_spaced["ok"])
+        self.assertIn("CUT_LEGACY_BLUE_TOKEN", res_spaced["failures"])
+
     def test_upstreams_new_studio_skills_exist(self) -> None:
         for slug in ("cloud-failover-av-remaster", "presenter-dereverb-shift-right"):
             skill_md = REPO_ROOT / "skills" / slug / "SKILL.md"

@@ -156,6 +156,8 @@ def multi_query_hybrid_rrf(
     for idx, asset in enumerate(a_seq):
         if not isinstance(asset, MediaAsset):
             raise ValueError(f"assets[{idx}] must be a MediaAsset")
+        if asset.asset_id in corpus:
+            raise ValueError(f"duplicate asset_id: {asset.asset_id!r}")
         corpus[asset.asset_id] = asset.text
     rrf: dict[str, float] = {}
     for q in clean_queries:
@@ -221,8 +223,15 @@ def chain_beat_to_plates(
     return chain, cycle
 
 
+_RGB_FUNC_RE = re.compile(
+    r"rgba?\(\s*(\d{1,3})\s*(?:,|\s)\s*(\d{1,3})\s*(?:,|\s)\s*(\d{1,3})(?:\s*[,/][^)]*)?\)",
+    re.IGNORECASE,
+)
+_LEGACY_BLUE_RGB = (0x00, 0x55, 0x96)
+
+
 def validate_caliber_palette_tokens(tokens: Mapping[str, str]) -> bool:
-    """Reject legacy Sapphire blue token values (constructed dynamically)."""
+    """Reject legacy Sapphire blue token values (hex or rgb/rgba, constructed dynamically)."""
     if not isinstance(tokens, Mapping):
         raise ValueError("tokens must be a Mapping")
     for key, value in tokens.items():
@@ -231,4 +240,7 @@ def validate_caliber_palette_tokens(tokens: Mapping[str, str]) -> bool:
         compact = "".join(v_str.lower().split()).lstrip("#")
         if _LEGACY_BLUE_HEX in compact:
             raise ValueError("LEGACY_BLUE_TOKEN_REJECTED")
+        for m in _RGB_FUNC_RE.finditer(v_str):
+            if (int(m.group(1)), int(m.group(2)), int(m.group(3))) == _LEGACY_BLUE_RGB:
+                raise ValueError("LEGACY_BLUE_TOKEN_REJECTED")
     return True

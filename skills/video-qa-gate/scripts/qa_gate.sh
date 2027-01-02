@@ -229,8 +229,12 @@ stage_1_bgm() {
     if [ -n "$_w" ]; then echo "WAIVED bgm_under_voice: $_w"
     else chk bgm_under_voice bad "not checked: VOICE_STEM and MUSIC_STEM are required for QA_PROFILE=short (or declare waivers.bgm_under_voice.reason in plan)"; fi
   fi
+  _qa_clean_no_wpe_reason=""
+  if [ -n "${EXPLICIT_NO_WPE_REASON:-}" ]; then
+    _qa_clean_no_wpe_reason=$("$VP_PYTHON" -c 'import sys,unicodedata; s=sys.argv[1]; print("".join(c for c in s if unicodedata.category(c)!="Cf").strip())' "$EXPLICIT_NO_WPE_REASON" 2>/dev/null || true)
+  fi
   _qa_allow_no_wpe=1
-  if [ "${CHAOSCUT_STRICT_WPE:-0}" = "1" ] && [ -z "${EXPLICIT_NO_WPE_REASON:-}" ]; then
+  if [ "${CHAOSCUT_STRICT_WPE:-0}" = "1" ] && [ -z "$_qa_clean_no_wpe_reason" ]; then
     _qa_allow_no_wpe=""
   fi
   if [ -n "${VOICE_CLEAN_STEM:-}" ]; then
@@ -252,12 +256,12 @@ stage_1_bgm() {
     if [ -z "${POSTMUX_ECHO_TELEMETRY_JSON:-}" ] || [ ! -f "${POSTMUX_ECHO_TELEMETRY_JSON:-}" ]; then
       chk postmux_echo_gate bad "missing post-mux echo telemetry JSON (POSTMUX_ECHO_TELEMETRY_JSON)"
     else
-      _pme_args=(--telemetry "$POSTMUX_ECHO_TELEMETRY_JSON")
+      _pme_args=(--telemetry="$POSTMUX_ECHO_TELEMETRY_JSON")
       if [ "${CHAOSCUT_ALLOW_NO_WPE_ECHO:-0}" = "1" ]; then
         _pme_args+=(--no-wpe-requested)
       fi
-      if [ -n "${EXPLICIT_NO_WPE_REASON:-}" ]; then
-        _pme_args+=(--explicit-echo-exempt "$EXPLICIT_NO_WPE_REASON")
+      if [ -n "$_qa_clean_no_wpe_reason" ]; then
+        _pme_args+=(--explicit-echo-exempt="$_qa_clean_no_wpe_reason")
       fi
       py postmux_echo_gate "post-mux pause reverb tail, decay drop, true peak, or unconditional WPE bypass failed" "$VP_PYTHON" "$HERE/../../../shared/scripts/postmux_echo_gate.py" "${_pme_args[@]}"
     fi
