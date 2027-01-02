@@ -21,6 +21,7 @@ class TestVoiceStudioZeroStretchDubAndNarration(unittest.TestCase):
             "zero_dur": dub.VoiceRegistryEntry("zero_dur", "f" * 64, True, 0.0, False),
             "bad_sha": dub.VoiceRegistryEntry("bad_sha", "not-a-sha", True, 10.0, False),
             "wrong_id": dub.VoiceRegistryEntry("other_id", "1" * 64, True, 10.0, False),
+            "huge_dur": dub.VoiceRegistryEntry("huge_dur", "2" * 64, True, 10**400, False),
         }
         res = dub.preflight_dub_voice_bindings(
             [
@@ -33,11 +34,13 @@ class TestVoiceStudioZeroStretchDubAndNarration(unittest.TestCase):
                 {"cue_id": "c7", "voice_id": "zero_dur"},
                 {"cue_id": "c8", "voice_id": "bad_sha"},
                 {"cue_id": "c9", "voice_id": "wrong_id"},
+                {"cue_id": "c10", "voice_id": "huge_dur"},
+                {"cue_id": "c11\n", "voice_id": "host_clean"},
             ],
             reg,
         )
         self.assertFalse(res["ok"])
-        self.assertEqual([h["cue_id"] for h in res["halted_cues"]], ["c2", "c3", "c4", "c6", "c7", "c8", "c9"])
+        self.assertEqual([h["cue_id"] for h in res["halted_cues"]], ["c2", "c3", "c4", "c6", "c7", "c8", "c9", "c10", "c11"])
         self.assertEqual([w["cue_id"] for w in res["warnings"]], ["c5"])
 
     def test_zero_stretch_slot_solver_maintains_atempo_1(self) -> None:
@@ -66,6 +69,26 @@ class TestVoiceStudioZeroStretchDubAndNarration(unittest.TestCase):
         self.assertFalse(unfit["ok"])
         self.assertEqual(unfit["atempo"], 1.0)
         self.assertIn("requires_shorter_rephrase", unfit["reason"])
+
+        # Sub-100us boundary must not emit inverted interval or violate earliest_start gap
+        tight = dub.solve_zero_stretch_slot_fit(
+            cue_id="tight_01",
+            slot_start_s=2.0,
+            slot_end_s=2.10017,
+            prev_end_s=1.88016,
+            candidates=[("hi", 0.00001), ("huge", 10**400)],
+        )
+        self.assertFalse(tight["ok"])
+        gap_check = dub.solve_zero_stretch_slot_fit(
+            cue_id="gap_01",
+            slot_start_s=2.0,
+            slot_end_s=3.0,
+            prev_end_s=1.88004,
+            candidates=[("fits cleanly", 0.5)],
+        )
+        self.assertTrue(gap_check["ok"])
+        self.assertGreaterEqual(gap_check["placed_start_s"], 2.00004)
+        self.assertLess(gap_check["placed_start_s"], gap_check["placed_end_s"])
 
         with self.assertRaises(ValueError):
             dub.solve_zero_stretch_slot_fit(

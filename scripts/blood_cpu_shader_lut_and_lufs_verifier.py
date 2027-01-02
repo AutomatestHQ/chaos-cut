@@ -6,7 +6,6 @@ from collections.abc import Mapping as AbcMapping, Sequence as AbcSequence
 from dataclasses import dataclass
 import math
 from pathlib import Path
-import re
 import sys
 from typing import List, Mapping, Sequence, Tuple
 import unicodedata
@@ -36,18 +35,28 @@ HOUSE_SHOW_SERIES_SUBTITLE: bool = _h.require_bool(
 _RAW_BANNED_SUBTITLES: tuple[str, ...] = tuple(str(x) for x in _hs.get("end_card.banned_subtitles"))
 BANNED_SUBTITLE: str = _RAW_BANNED_SUBTITLES[0]
 MAX_CUBE_LUT_SIZE = 65
-_ARABIC_STRIP_RE = re.compile(r"[\u00AD\u061C\u064B-\u065F\u0670\u0640]")
+MAX_SUBTITLE_LEN = 65536
 
 
 def _is_finite_num(value: object) -> bool:
-    return not isinstance(value, bool) and isinstance(value, (int, float)) and math.isfinite(float(value))
+    if isinstance(value, bool) or not isinstance(value, (int, float)):
+        return False
+    if isinstance(value, int) and value.bit_length() > 512:
+        return False
+    return math.isfinite(float(value))
 
 
 def _normalize_arabic_subtitle(text: str) -> str:
-    nfkc = unicodedata.normalize("NFKC", text)
-    no_cf = "".join(ch for ch in nfkc if unicodedata.category(ch) != "Cf")
-    stripped = _ARABIC_STRIP_RE.sub("", no_cf)
-    return " ".join(stripped.split()).casefold()
+    cur = text
+    for _ in range(8):
+        nxt = unicodedata.normalize("NFKC", cur)
+        nxt = _h.decode_escapes_fixed_point(nxt)
+        nxt = unicodedata.normalize("NFKC", nxt)
+        nxt = "".join(ch for ch in nxt if unicodedata.category(ch) not in ("Cf", "Cc", "Mn") and ch != "\u0640")
+        if nxt == cur:
+            break
+        cur = nxt
+    return " ".join(cur.split()).casefold()
 
 
 _NORMALIZED_BANNED_SUBTITLES: tuple[str, ...] = tuple(_normalize_arabic_subtitle(s) for s in _RAW_BANNED_SUBTITLES)
@@ -119,7 +128,7 @@ class CubeLut3D:
             raise ValueError("domain_min and domain_max must be 3-tuples")
         dmin = tuple(_h.require_finite_number(x, f"domain_min[{i}]") for i, x in enumerate(self.domain_min))
         dmax = tuple(_h.require_finite_number(x, f"domain_max[{i}]") for i, x in enumerate(self.domain_max))
-        if any(dmax[i] <= dmin[i] for i in range(3)):
+        if any(dmax[i] <= dmin[i] or not math.isfinite(dmax[i] - dmin[i]) for i in range(3)):
             raise ValueError("Invalid domain bounds")
         if len(self.table) != sz**3:
             raise ValueError(f"Bad LUT size={sz} n={len(self.table)}")
@@ -136,7 +145,12 @@ class CubeLut3D:
         bf = _h.require_finite_number(b, "b")
 
         def _norm(v: float, idx: int) -> float:
-            return max(0.0, min(1.0, (v - self.domain_min[idx]) / (self.domain_max[idx] - self.domain_min[idx]))) * (self.size - 1)
+            lo, hi = self.domain_min[idx], self.domain_max[idx]
+            if v <= lo:
+                return 0.0
+            if v >= hi:
+                return float(self.size - 1)
+            return ((v - lo) / (hi - lo)) * (self.size - 1)
 
         fr, fg, fb = _norm(rf, 0), _norm(gf, 1), _norm(bf, 2)
         r0, g0, b0 = int(fr), int(fg), int(fb)
@@ -250,7 +264,7 @@ def verify_formula_v93_master_envelope(spec: Mapping[str, object]) -> List[str]:
     if not isinstance(show_sub, bool) or show_sub is not HOUSE_SHOW_SERIES_SUBTITLE:
         errs.append("show_series_subtitle")
     raw_sub = ec.get("subtitle_text", "")
-    if not isinstance(raw_sub, str):
+    if not isinstance(raw_sub, str) or len(raw_sub) > MAX_SUBTITLE_LEN:
         errs.append("banned_subtitle")
     else:
         norm_sub = _normalize_arabic_subtitle(raw_sub)

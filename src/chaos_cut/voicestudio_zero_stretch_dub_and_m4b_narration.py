@@ -36,7 +36,15 @@ MIN_INTER_LINE_GAP_S = 0.12
 MAX_MOBILE_M4B_CHAPTERS = 255
 CHECKPOINT_INTERVAL_S = 20.0
 DISK_HEADROOM_MULTIPLIER = 2.5
-MAX_LEXICON_ENTRIES = 4096
+MAX_LEXICON_ENTRIES = 512
+
+
+def _is_safe_finite_float(val: Any) -> bool:
+    if isinstance(val, bool) or not isinstance(val, (int, float)):
+        return False
+    if isinstance(val, int) and val.bit_length() > 512:
+        return False
+    return math.isfinite(float(val))
 
 STANDALONE_PAGE_NUM_RE = re.compile(r"^\s*(?:page\s+)?\d{1,4}(?:\s+of\s+\d{1,4})?\s*$", re.IGNORECASE)
 FOOTNOTE_MARKER_RE = re.compile(r"(?:\[\d{1,3}\]|[\u00b9\u00b2\u00b3\u2070-\u2079]+)")
@@ -66,10 +74,12 @@ def preflight_dub_voice_bindings(
         cid = raw_cid.strip() if isinstance(raw_cid, str) else ""
         vid = raw_vid.strip() if isinstance(raw_vid, str) else ""
         if (
-            not cid
+            not isinstance(raw_cid, str)
+            or not isinstance(raw_vid, str)
+            or not cid
             or not vid
-            or _h.has_cf_or_ctrl_chars(cid)
-            or _h.has_cf_or_ctrl_chars(vid)
+            or _h.has_cf_or_ctrl_chars(raw_cid)
+            or _h.has_cf_or_ctrl_chars(raw_vid)
             or vid not in voice_registry
         ):
             affected.append({"cue_id": cid or "<missing>", "reason": f"missing_saved_voice:{vid}"})
@@ -83,12 +93,7 @@ def preflight_dub_voice_bindings(
             affected.append({"cue_id": cid, "reason": f"speaker_consent_withdrawn:{vid}"})
         elif entry.has_overlap_crosstalk is not False:
             affected.append({"cue_id": cid, "reason": f"overlapping_crosstalk_reference_blocked:{vid}"})
-        elif (
-            isinstance(entry.clean_ref_duration_s, bool)
-            or not isinstance(entry.clean_ref_duration_s, (int, float))
-            or not math.isfinite(float(entry.clean_ref_duration_s))
-            or float(entry.clean_ref_duration_s) <= 0.0
-        ):
+        elif not _is_safe_finite_float(entry.clean_ref_duration_s) or float(entry.clean_ref_duration_s) <= 0.0:
             affected.append({"cue_id": cid, "reason": f"invalid_clean_ref_duration:{vid}"})
         elif float(entry.clean_ref_duration_s) < MIN_CLONE_CLEAN_SPEECH_S:
             warnings.append({"cue_id": cid, "warning": f"clean_speech_below_3s:{float(entry.clean_ref_duration_s):.2f}s"})
@@ -126,28 +131,33 @@ def solve_zero_stretch_slot_fit(
         for idx, (text, raw_dur_s) in enumerate(candidates):
             if not isinstance(text, str) or not text.strip():
                 continue
-            if isinstance(raw_dur_s, bool) or not isinstance(raw_dur_s, (int, float)):
+            if not _is_safe_finite_float(raw_dur_s):
                 continue
             dur_s = float(raw_dur_s)
-            if dur_s <= 0.0 or not math.isfinite(dur_s):
+            if dur_s <= 0.0:
                 continue
             if dur_s <= available_s + 1e-9:
                 placed_start = min(start_s, latest_end - dur_s)
                 placed_start = max(earliest_start, placed_start)
                 if placed_start + dur_s <= latest_end + 1e-9:
-                    placed_start_r = round(placed_start, 4)
-                    placed_end_r = round(placed_start + dur_s, 4)
+                    placed_start_r = math.ceil(placed_start * 10_000 - 1e-12) / 10_000
+                    placed_end_r = round(placed_start_r + dur_s, 4)
                     if placed_end_r > latest_end:
-                        placed_end_r = math.floor(latest_end * 10_000) / 10_000
-                    return {
-                        "ok": True,
-                        "cue_id": cid,
-                        "atempo": 1.0,
-                        "selected_index": idx,
-                        "selected_text": text,
-                        "placed_start_s": placed_start_r,
-                        "placed_end_s": placed_end_r,
-                    }
+                        placed_end_r = math.floor(latest_end * 10_000 + 1e-12) / 10_000
+                    if (
+                        placed_start_r >= earliest_start - 1e-12
+                        and placed_end_r <= latest_end + 1e-12
+                        and placed_end_r > placed_start_r
+                    ):
+                        return {
+                            "ok": True,
+                            "cue_id": cid,
+                            "atempo": 1.0,
+                            "selected_index": idx,
+                            "selected_text": text,
+                            "placed_start_s": placed_start_r,
+                            "placed_end_s": placed_end_r,
+                        }
     return {
         "ok": False,
         "cue_id": cid,
@@ -232,7 +242,10 @@ def compile_narration_chapters_and_checkpoints(
 ) -> dict[str, Any]:
     """Strip page numbers & footnotes (#v0.6.4-beta.5), enforce atempo 1.0, cap M4B at 255 chapters, and plan 20s checkpoints."""
     text = _h.require_str(raw_text, "raw_text", max_len=4_000_000)
-    active_voice = _h.require_str(default_voice, "default_voice", non_empty=True, max_len=256).strip()
+    raw_default_voice = _h.require_str(default_voice, "default_voice", non_empty=True, max_len=256)
+    if _h.has_cf_or_ctrl_chars(raw_default_voice):
+        raise ValueError(f"unsafe default_voice: {default_voice!r}")
+    active_voice = raw_default_voice.strip()
     free_bytes = _h.require_strict_int(free_disk_bytes, "free_disk_bytes", min_value=0)
     sec_per_word = _h.require_finite_number(
         estimated_seconds_per_word, "estimated_seconds_per_word", strict_gt=0.0, max_value=10.0

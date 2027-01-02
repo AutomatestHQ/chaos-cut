@@ -193,12 +193,16 @@ class RenderStageBudget:
         self.peak_vram_mib = next_vram
 
 
+def _reject_json_constant(token: str) -> None:
+    raise ValueError(f"Non-standard JSON constant rejected in EDL NDJSON: {token!r}")
+
+
 def _parse_ndjson_objects(ndjson_text: str) -> List[Dict[str, object]]:
     rows: List[Dict[str, object]] = []
     for idx, line in enumerate(ndjson_text.splitlines(), 1):
         if not line.strip():
             continue
-        obj = json.loads(line)
+        obj = json.loads(line, parse_constant=_reject_json_constant)
         if not isinstance(obj, dict):
             raise ValueError(f"EDL NDJSON line {idx} must be a JSON object")
         rows.append(obj)

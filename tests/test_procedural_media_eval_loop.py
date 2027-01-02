@@ -30,7 +30,20 @@ class ProceduralMediaEvalLoopTests(unittest.TestCase):
         self.assertNotEqual(leaked_m.scene_sha256, m1.scene_sha256)
         self.assertTrue(pm.compile_code_scene_manifest(leaked, brand_surface="automatest").brand_ok)
 
-        for smuggled_hex in ("#\u200b005596", "#" + "005596FF", "#\x07" + "005596", "\uff03" + "005596", "%23" + "005596"):
+        for smuggled_hex in (
+            "#\u200b005596",
+            "#" + "005596FF",
+            "#\x07" + "005596",
+            "\uff03" + "005596",
+            "%23" + "005596",
+            "\uff0523" + "005596",
+            "#\u034f" + "005596",
+            "#" + "005596\ufe0f",
+            "005596",
+            "# 005596",
+            "#" + "005596;",
+            "rgb(0,85,150)",
+        ):
             smuggled = dict(scene, palette_hex=[smuggled_hex])
             self.assertFalse(pm.compile_code_scene_manifest(smuggled, brand_surface="chaos").brand_ok, smuggled_hex)
 
@@ -56,6 +69,13 @@ class ProceduralMediaEvalLoopTests(unittest.TestCase):
         self.assertEqual(res["history"][-1]["rmse"], res["final_rmse"])
         self.assertEqual(res["history"][-1]["params"], res["final_params"])
         self.assertLessEqual(res["history"][-1]["rmse"], 0.02)
+        # Huge finite vectors compute RMSE without float overflow
+        self.assertAlmostEqual(pm.compute_target_vector_rmse([1e200], [0.0]), 1e200, delta=1e194)
+        # Unconverged sub-rounding tolerance must return converged=False
+        unconv = pm.run_closed_loop_parameter_tuning(
+            {"x": 0.0}, {"x": 1e-6}, step_gain=0.6, max_tries=1, tolerance_rmse=1e-7
+        )
+        self.assertFalse(unconv["converged"])
 
         with self.assertRaises(ValueError):
             pm.run_closed_loop_parameter_tuning({"a": 1.0}, {"b": 2.0})

@@ -65,6 +65,8 @@ class BloodCpuShaderLutTests(unittest.TestCase):
             parse_and_eval_cube_lut(_lut2().replace("DOMAIN_MAX 1 1 1", "DOMAIN_MAX 0 1 1"))
         with self.assertRaises(ValueError):
             parse_and_eval_cube_lut(_lut2().replace("DOMAIN_MAX 1 1 1", "DOMAIN_MAX inf 1 1"))
+        with self.assertRaises(ValueError):
+            CubeLut3D(2, (-1e308, 0.0, 0.0), (1e308, 1.0, 1.0), tuple((0.0, 0.0, 0.0) for _ in range(8)))
 
     def test_v93_envelope_valid(self) -> None:
         self.assertEqual(
@@ -112,8 +114,16 @@ class BloodCpuShaderLutTests(unittest.TestCase):
             set(nan_errs),
             {"bgm_bed_lufs", "master_lufs", "true_peak_dbtp", "alimiter_limit", "alimiter_auto_level", "banned_subtitle"},
         )
-        # Strict 0.15 LUFS tolerance rejects -14.25 LUFS and Arabic tashkeel/tatweel/double-space smuggling
-        for bad_sub in ("\u0642\u0650\u0635\u0651\u064e\u0629 \u0644\u064f\u0639\u0652\u0628\u064e\u0629", "\u0642\u0635\u0640\u0629  \u0644\u0639\u0628\u0629"):
+        # Strict 0.15 LUFS tolerance rejects -14.25 LUFS and Arabic tashkeel/tatweel/Cc/Mn/escape smuggling
+        for bad_sub in (
+            "\u0642\u0650\u0635\u0651\u064e\u0629 \u0644\u064f\u0639\u0652\u0628\u064e\u0629",
+            "\u0642\u0635\u0640\u0629  \u0644\u0639\u0628\u0629",
+            "\u0642\x00\u0635\u0629 \u0644\u0639\u0628\u0629",
+            "\u0642\u034f\u0635\u0629 \u0644\u0639\u0628\u0629",
+            "\u0642\u0618\u0635\u0629 \u0644\u0639\u0628\u0629",
+            "&#x0642;\u0635\u0629 \u0644\u0639\u0628\u0629",
+            "%D9%82%D8%B5%D8%A9%20%D9%84%D8%B9%D8%A8%D8%A9",
+        ):
             errs = verify_formula_v93_master_envelope(
                 {
                     "bgm_bed_lufs": -25.0,
@@ -125,6 +135,18 @@ class BloodCpuShaderLutTests(unittest.TestCase):
                 }
             )
             self.assertEqual(set(errs), {"master_lufs", "banned_subtitle"}, bad_sub)
+        # Huge ints fail closed without OverflowError
+        huge_errs = verify_formula_v93_master_envelope(
+            {
+                "bgm_bed_lufs": 10**400,
+                "master_lufs": -14.0,
+                "true_peak_dbtp": -1.6,
+                "alimiter_limit": ALIMITER_LIMIT,
+                "alimiter_auto_level": False,
+                "end_card": {"show_series_subtitle": False, "subtitle_text": ""},
+            }
+        )
+        self.assertEqual(huge_errs, ["bgm_bed_lufs"])
 
 
 if __name__ == "__main__":

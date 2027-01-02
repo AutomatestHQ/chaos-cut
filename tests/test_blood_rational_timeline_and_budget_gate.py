@@ -87,6 +87,8 @@ class BloodRationalTimelineTests(unittest.TestCase):
 
         with self.assertRaises(ValueError):
             scan_edl_ndjson_with_fallback("[1, 2, 3]\n")
+        with self.assertRaises(ValueError):
+            scan_edl_ndjson_with_fallback('{"id": NaN}\n')
 
         # Relative bin_path rejected to block $PATH hijack
         with self.assertRaises(ValueError):

@@ -28,6 +28,7 @@ HOUSE_CENTER_XY: tuple[float, float] = (
     _h.require_finite_number(_SCREEN_CENTER["target_cy_px"], "target_cy_px"),
 )
 FORBIDDEN_SAPPHIRE_HEX = "#" + "005596"
+_PALETTE_HEX_ALLOW_RE = _h.compile_exact_regex(r"#(?:[0-9A-F]{3}|[0-9A-F]{4}|[0-9A-F]{6}|[0-9A-F]{8})")
 
 
 def _finite(val: Any, name: str) -> float:
@@ -40,10 +41,16 @@ def _clamp(val: float, lo: float, hi: float) -> float:
 
 def _normalize_palette_hex(raw: Any) -> str:
     s = _h.require_str(raw, "palette_hex[]", max_len=64, reject_nul=False)
-    decoded = _h.decode_escapes_fixed_point(s)
-    nfkc = unicodedata.normalize("NFKC", decoded)
-    cleaned = "".join(ch for ch in nfkc if unicodedata.category(ch) not in ("Cf", "Cc"))
-    return cleaned.strip().upper()
+    cur = s
+    for _ in range(8):
+        nxt = unicodedata.normalize("NFKC", cur)
+        nxt = _h.decode_escapes_fixed_point(nxt)
+        nxt = unicodedata.normalize("NFKC", nxt)
+        nxt = "".join(ch for ch in nxt if unicodedata.category(ch) not in ("Cf", "Cc", "Mn"))
+        if nxt == cur:
+            break
+        cur = nxt
+    return cur.strip().upper()
 
 
 def _is_forbidden_sapphire(token: str) -> bool:
@@ -101,6 +108,8 @@ def compile_code_scene_manifest(
     }
     palette = [_normalize_palette_hex(c) for c in raw_palette]
     brand_ok = True
+    if any(_PALETTE_HEX_ALLOW_RE.fullmatch(tok) is None for tok in palette):
+        brand_ok = False
     if surface != "automatest" and any(_is_forbidden_sapphire(tok) for tok in palette):
         brand_ok = False
     if (norm["camera"]["center_x"], norm["camera"]["center_y"]) != HOUSE_CENTER_XY:
@@ -121,11 +130,13 @@ def compute_target_vector_rmse(target: Sequence[float], measured: Sequence[float
     """Tip 2 ('Give it a target'): compute RMSE between reference target spec/pose and render."""
     if not target or len(target) != len(measured):
         raise ValueError("target and measured vectors must be non-empty and equal length")
-    acc = 0.0
+    diffs: list[float] = []
     for idx, (t_val, m_val) in enumerate(zip(target, measured)):
         diff = _finite(t_val, f"target[{idx}]") - _finite(m_val, f"measured[{idx}]")
-        acc += diff * diff
-    return math.sqrt(acc / len(target))
+        if not math.isfinite(diff):
+            raise ValueError(f"target/measured diff[{idx}] overflowed float")
+        diffs.append(diff)
+    return math.hypot(*diffs) / math.sqrt(len(target))
 
 
 def run_closed_loop_parameter_tuning(
@@ -180,7 +191,7 @@ def run_closed_loop_parameter_tuning(
     final_rmse = history[-1]["rmse"]
     monotonic = all(history[i]["rmse"] >= history[i + 1]["rmse"] for i in range(len(history) - 1))
     return {
-        "converged": final_rmse <= tol,
+        "converged": False,
         "tries": tries_cap,
         "final_rmse": final_rmse,
         "final_params": history[-1]["params"],
