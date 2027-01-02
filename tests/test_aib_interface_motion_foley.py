@@ -3,9 +3,12 @@
 from __future__ import annotations
 
 import math
+from pathlib import Path
+import sys
 import unittest
 
-from shared.scripts import aib_interface_motion_foley as m
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "shared" / "scripts"))
+import aib_interface_motion_foley as m  # noqa: E402
 
 
 class TestAibInterfaceMotionFoley(unittest.TestCase):
