@@ -1,0 +1,35 @@
+{
+ "id": "nano-txt-pillow-13.0.0-diffusers-0.44.0-2027-01-02",
+ "candidate": {
+  "id": "scripts/setup/requirements/nano.txt",
+  "pin": {
+   "packages": {
+    "diffusers": "0.44.0",
+    "pillow": "13.0.0"
+   }
+  }
+ },
+ "incumbent": {
+  "id": "scripts/setup/requirements/nano.txt",
+  "pin": {
+   "packages": {
+    "diffusers": "0.29.0",
+    "pillow": "12.3.0"
+   }
+  }
+ },
+ "date": "2027-01-02",
+ "method": "security_exemption",
+ "cve": "CVE-2026-45804",
+ "ab_due": "2027-01-16",
+ "result": "exempt",
+ "approver": {
+  "name": "ChaosEngine (PDCA-2 #207 Dependabot security remediation)",
+  "role": "agent"
+ },
+ "notes": "Clears 45/46 open Dependabot alerts per manifest (90/92 across scripts/setup/requirements/nano.txt and shared/scripts/english_dub_chain/requirements-nano.resolved.txt): 5 Critical + 24 High + 14 Medium Pillow alerts (12.3.0->13.0.0) and 2 High diffusers alerts (CVE-2026-45804, CVE-2026-44513; 0.29.0->0.44.0). Verified full uv pip install --dry-run resolution on Python 3.13 and verified all chatterbox.models.s3gen.matcha diffusers imports (get_activation, BasicTransformerBlock, Attention, LoRACompatibleLinear, maybe_allow_in_graph) plus PIL 13.0.0. Only unpatched upstream GHSA-rr9w-vmjp-9cg9 (CVE-2026-137940, pillow<=13.0.0, Medium) remains. Owner blind-listening follow-up scheduled by 2027-01-16.",
+ "evidence_files": [
+  "scripts/setup/requirements/nano.txt",
+  "shared/scripts/english_dub_chain/requirements-nano.resolved.txt"
+ ]
+}

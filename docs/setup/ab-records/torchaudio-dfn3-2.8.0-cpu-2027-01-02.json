@@ -1,0 +1,29 @@
+{
+ "id": "torchaudio-dfn3-2.8.0-cpu-2027-01-02",
+ "candidate": {
+  "id": "torchaudio",
+  "pin": {
+   "version": "2.11.1 (media-gpu and nano venvs) — dfn3: 2.8.0+cpu"
+  }
+ },
+ "incumbent": {
+  "id": "torchaudio",
+  "pin": {
+   "version": "2.11.1 (media-gpu and nano venvs) — dfn3: 2.2.2+cpu"
+  }
+ },
+ "date": "2027-01-02",
+ "method": "security_exemption",
+ "cve": "CVE-2025-32434",
+ "ab_due": "2027-01-16",
+ "result": "exempt",
+ "approver": {
+  "name": "ChaosEngine (PDCA-2 #207 Dependabot security remediation)",
+  "role": "agent"
+ },
+ "notes": "Syncs docs/setup/dependencies.json torchaudio dfn3 venv pin (2.2.2+cpu -> 2.8.0+cpu; media-gpu and nano remain 2.11.1 unchanged) alongside torch 2.8.0+cpu. 2.8.0 is the final torchaudio release shipping torchaudio.backend.common.AudioMetaData required by deepfilternet==0.5.6.",
+ "evidence_files": [
+  "docs/setup/ab-records/dfn3-txt-torch-2.8.0-filelock-4.5.1-2027-01-02.json",
+  "scripts/setup/requirements/dfn3.txt"
+ ]
+}

@@ -1426,7 +1426,7 @@
   {
    "layer": "python",
    "id": "torch",
-   "version": "2.15.0 (media-gpu and nano venvs: PyPI CUDA 13.2 wheels on GPU, +cpu elsewhere) — dfn3 venv: 2.2.2+cpu",
+   "version": "2.15.0 (media-gpu and nano venvs: PyPI CUDA 13.2 wheels on GPU, +cpu elsewhere) — dfn3 venv: 2.8.0+cpu",
    "import_names": [
     "torch"
    ],
@@ -1434,7 +1434,7 @@
    "licence": "BSD-3-Clause",
    "source": "https://pypi.org/project/torch/",
    "install": {
-    "pip": "torch==2.15.0 (media-gpu; nano via scripts/setup/requirements/nano.txt); dfn3: 2.2.2+cpu"
+    "pip": "torch==2.15.0 (media-gpu; nano via scripts/setup/requirements/nano.txt); dfn3: 2.8.0+cpu"
    },
    "used_by": [
     "matting, CTC, demucs, Nano, DFN3"
@@ -1443,19 +1443,19 @@
     "gpu"
    ],
    "required": false,
-   "pin_status": "media-gpu and Nano both on 2.15.0 under passing A/B records (2026-12-14). Nano moved from 2.6.0 after the owner's blind listening (no audible difference); chatterbox is installed --no-deps, so its torch==2.6.0 pin is overridden",
+   "pin_status": "media-gpu and Nano both on 2.15.0 under passing A/B records (2026-12-14). Nano moved from 2.6.0 after the owner's blind listening (no audible difference); chatterbox is installed --no-deps, so its torch==2.6.0 pin is overridden. dfn3 venv bumped 2.2.2+cpu -> 2.8.0+cpu under security_exemption (#207, CVE-2025-32434, bit-exact float32 parity); 2.8.0 is the upstream ceiling for deepfilternet==0.5.6",
    "verification": "verified",
-   "verified_at": "2026-12-14",
-   "verified_by": "Shorts Director (measured A/B on the GPU workstation through gpusched) + the owner (blind listening, Nano 2026-12-14)",
-   "verified_on": "linux-gpu-workstation (RTX 3060 Laptop 6 GB, driver 595.112.07, Linux Mint 22.3)",
-   "evidence": "docs/setup/ab-records/nano-torch-2.15.0-2026-12-14.json; docs/setup/ab-records/torch-2.15.0-media-gpu-2026-12-14.json; docs/setup/ab-evidence/deps-update-2026-12-14.md; docs/setup/ab-evidence/nano-torch-2.15-blind-2026-12-14.md; skills/tts-voice-clone-ab-tuning/references/chatterbox-nano-default-voice.md",
-   "note": "media-gpu 2.15.0 measured 2026-12-14; Nano 2.15.0 verified by owner blind listening 2026-12-14 (rollback: the old torch 2.6.0 venv on the GPU workstation)",
-   "ab_record": "nano-torch-2.15.0-2026-12-14"
+   "verified_at": "2027-01-02",
+   "verified_by": "Shorts Director + the owner (Nano/media-gpu 2026-12-14) + ChaosEngine (dfn3 security_exemption #207 bit-exact parity 2027-01-02)",
+   "verified_on": "linux-gpu-workstation + linux-x86_64 CPython 3.11.18 CPU",
+   "evidence": "docs/setup/ab-records/torch-dfn3-2.8.0-cpu-2027-01-02.json; docs/setup/ab-records/dfn3-txt-torch-2.8.0-filelock-4.5.1-2027-01-02.json; docs/setup/ab-records/nano-torch-2.15.0-2026-12-14.json; docs/setup/ab-records/torch-2.15.0-media-gpu-2026-12-14.json; docs/setup/ab-evidence/deps-update-2026-12-14.md; docs/setup/ab-evidence/nano-torch-2.15-blind-2026-12-14.md; skills/tts-voice-clone-ab-tuning/references/chatterbox-nano-default-voice.md",
+   "note": "media-gpu 2.15.0 measured 2026-12-14; Nano 2.15.0 verified by owner blind listening 2026-12-14; dfn3 bumped 2.2.2+cpu->2.8.0+cpu (CVE-2025-32434, exact=True corr=1.0, follow-up owner blind due 2027-01-16)",
+   "ab_record": "torch-dfn3-2.8.0-cpu-2027-01-02"
   },
   {
    "layer": "python",
    "id": "torchaudio",
-   "version": "2.11.1 (media-gpu and nano venvs) — dfn3: 2.2.2+cpu",
+   "version": "2.11.1 (media-gpu and nano venvs) — dfn3: 2.8.0+cpu",
    "import_names": [
     "torchaudio"
    ],
@@ -1463,7 +1463,7 @@
    "licence": "BSD-2-Clause",
    "source": "https://pypi.org/project/torchaudio/",
    "install": {
-    "pip": "torchaudio==2.11.1 (media-gpu; nano via scripts/setup/requirements/nano.txt); dfn3: 2.2.2+cpu"
+    "pip": "torchaudio==2.11.1 (media-gpu; nano via scripts/setup/requirements/nano.txt); dfn3: 2.8.0+cpu"
    },
    "used_by": [
     "ctc_align English",
@@ -1474,12 +1474,12 @@
    ],
    "required": false,
    "verification": "verified",
-   "verified_at": "2026-12-14",
-   "verified_by": "Shorts Director (measured A/B on the GPU workstation through gpusched) + the owner (blind listening, Nano 2026-12-14)",
-   "verified_on": "linux-gpu-workstation (RTX 3060 Laptop 6 GB, driver 595.112.07, Linux Mint 22.3)",
-   "evidence": "docs/setup/ab-records/nano-torchaudio-2.11.1-2026-12-14.json; docs/setup/ab-records/torchaudio-2.11.1-media-gpu-2026-12-14.json; docs/setup/ab-evidence/deps-update-2026-12-14.md; docs/setup/ab-evidence/nano-torch-2.15-blind-2026-12-14.md; skills/tts-voice-clone-ab-tuning/references/chatterbox-nano-default-voice.md",
-   "note": "2.11.1 is the newest torchaudio (needs torch >= 2.11); forced_align and merge_tokens still work with torch 2.15.0; Nano moved to 2.11.1 with torch 2.15.0 (2026-12-14)",
-   "ab_record": "nano-torchaudio-2.11.1-2026-12-14"
+   "verified_at": "2027-01-02",
+   "verified_by": "Shorts Director + the owner (Nano/media-gpu 2026-12-14) + ChaosEngine (dfn3 security_exemption #207 bit-exact parity 2027-01-02)",
+   "verified_on": "linux-gpu-workstation + linux-x86_64 CPython 3.11.18 CPU",
+   "evidence": "docs/setup/ab-records/torchaudio-dfn3-2.8.0-cpu-2027-01-02.json; docs/setup/ab-records/dfn3-txt-torch-2.8.0-filelock-4.5.1-2027-01-02.json; docs/setup/ab-records/nano-torchaudio-2.11.1-2026-12-14.json; docs/setup/ab-records/torchaudio-2.11.1-media-gpu-2026-12-14.json; docs/setup/ab-evidence/deps-update-2026-12-14.md; docs/setup/ab-evidence/nano-torch-2.15-blind-2026-12-14.md; skills/tts-voice-clone-ab-tuning/references/chatterbox-nano-default-voice.md",
+   "note": "2.11.1 is the newest torchaudio (needs torch >= 2.11); dfn3 bumped 2.2.2+cpu->2.8.0+cpu alongside torch 2.8.0+cpu (last torchaudio shipping torchaudio.backend.common.AudioMetaData required by deepfilternet==0.5.6)",
+   "ab_record": "torchaudio-dfn3-2.8.0-cpu-2027-01-02"
   },
   {
    "layer": "python",

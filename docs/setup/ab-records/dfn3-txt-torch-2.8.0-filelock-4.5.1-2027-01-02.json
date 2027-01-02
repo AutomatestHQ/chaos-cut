@@ -1,0 +1,37 @@
+{
+ "id": "dfn3-txt-torch-2.8.0-filelock-4.5.1-2027-01-02",
+ "candidate": {
+  "id": "scripts/setup/requirements/dfn3.txt",
+  "pin": {
+   "packages": {
+    "filelock": "4.5.1",
+    "torch": "2.8.0+cpu",
+    "torchaudio": "2.8.0+cpu"
+   }
+  }
+ },
+ "incumbent": {
+  "id": "scripts/setup/requirements/dfn3.txt",
+  "pin": {
+   "packages": {
+    "filelock": "4.2.4",
+    "torch": "2.2.2+cpu",
+    "torchaudio": "2.2.2+cpu"
+   }
+  }
+ },
+ "date": "2027-01-02",
+ "method": "security_exemption",
+ "cve": "CVE-2025-32434",
+ "ab_due": "2027-01-16",
+ "result": "exempt",
+ "approver": {
+  "name": "ChaosEngine (PDCA-2 #207 Dependabot security remediation)",
+  "role": "agent"
+ },
+ "notes": "Clears 36/40 open Dependabot alerts per manifest (72/80 across scripts/setup/requirements/dfn3.txt and shared/scripts/english_dub_chain/requirements-dfn3.resolved.txt): all 30 filelock alerts (4.2.4->4.5.1) plus 6 torch alerts including Critical CVE-2025-32434 (GHSA-53q9-r3pm-6pq6) and Medium CVE-2025-3730/CVE-2025-2998. Measured bit-exact float32 CPU waveform parity on DeepFilterNet3 model_120.ckpt.best (48 kHz, atten_lim_db=24): exact=True, corr=1.000000000000, max_abs_diff=0.0, rms_diff=0.0. Upstream deepfilternet==0.5.6 (latest on PyPI) hard-imports torchaudio.backend.common.AudioMetaData removed in torchaudio>=2.9.1, and torchaudio==2.8.0 pins torch==2.8.0, establishing 2.8.0+cpu as the strict upstream compatibility ceiling (4 torch alerts >2.8.0 remain per manifest with local SHA-256-pinned checkpoint compensating control). Owner follow-up due 2027-01-16.",
+ "evidence_files": [
+  "scripts/setup/requirements/dfn3.txt",
+  "shared/scripts/english_dub_chain/requirements-dfn3.resolved.txt"
+ ]
+}

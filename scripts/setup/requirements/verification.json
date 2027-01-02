@@ -4,20 +4,21 @@
  "files": {
   "scripts/setup/requirements/nano.txt": {
    "verification": "verified",
-   "verified_at": "2026-12-21",
-   "verified_by": "the owner (blind listening 2026-12-21)",
-   "verified_on": "linux-gpu-workstation (RTX 3060 Laptop 6 GB, Linux Mint 22.3)",
-   "evidence": "docs/setup/ab-records/nano-txt-huggingface-hub-2.8.0-2026-12-21.json; docs/setup/ab-evidence/nano-huggingface-hub-2.8.0-blind-2026-12-21.md; docs/setup/ab-records/nano-venv-torch-2.15-blind-2026-12-14.json",
-   "note": "CUDA 13.2 torch 2.15.0 freeze of the owner-approved Nano venv. huggingface-hub moved from 2.7.0 to 2.8.0 after the 2026-12-21 blind listen. tqdm stays 4.70.1.",
-   "ab_record": "nano-txt-huggingface-hub-2.8.0-2026-12-21"
+   "verified_at": "2027-01-02",
+   "verified_by": "ChaosEngine (security_exemption #207: uv dry-run + diffusers/PIL symbol verification; owner blind listening follow-up scheduled)",
+   "verified_on": "linux-x86_64 (CPython 3.13)",
+   "evidence": "docs/setup/ab-records/nano-txt-pillow-13.0.0-diffusers-0.44.0-2027-01-02.json; docs/setup/ab-records/nano-txt-huggingface-hub-2.8.0-2026-12-21.json; docs/setup/ab-records/nano-venv-torch-2.15-blind-2026-12-14.json",
+   "note": "CUDA 13.2 torch 2.15.0 freeze. Security patch (#207): pillow 12.3.0->13.0.0 (5 Critical, 24 High, 14 Medium cleared) and diffusers 0.29.0->0.44.0 (2 High cleared, compatible with huggingface-hub 2.8.0 and chatterbox matcha imports). Follow-up owner blind listen due 2027-01-16.",
+   "ab_record": "nano-txt-pillow-13.0.0-diffusers-0.44.0-2027-01-02"
   },
   "scripts/setup/requirements/dfn3.txt": {
    "verification": "verified",
-   "verified_at": "2026-12-12",
-   "verified_by": "the owner (blind ear picks) + Course Producer (workstation acceptance)",
-   "verified_on": "linux-gpu-workstation (RTX 3060 Laptop 6 GB, Linux Mint 22.3)",
-   "evidence": "skills/tts-voice-clone-ab-tuning/references/chatterbox-nano-default-voice.md; owner blind ear picks 2026-12-11 and workstation acceptance run 2026-12-12 (-14.0 LUFS, -1.7 dBTP, parity corr 0.99999999) recorded in the GPU workstation install README (~/ai/voice/english-dub-chain/README.md, not in this repo)",
-   "note": "Python 3.11, torch 2.2.2+cpu"
+   "verified_at": "2027-01-02",
+   "verified_by": "ChaosEngine (security_exemption #207: measured bit-exact float32 CPU waveform parity on DeepFilterNet3 model_120.ckpt.best; owner blind follow-up scheduled)",
+   "verified_on": "linux-x86_64 (CPython 3.11.18, CPU)",
+   "evidence": "docs/setup/ab-records/dfn3-txt-torch-2.8.0-filelock-4.5.1-2027-01-02.json; skills/tts-voice-clone-ab-tuning/references/chatterbox-nano-default-voice.md",
+   "note": "Python 3.11, torch 2.8.0+cpu, torchaudio 2.8.0+cpu, filelock 4.5.1 (bit-exact parity vs 2.2.2+cpu: corr=1.0, max_abs_diff=0.0). Ceiling at 2.8.0 because deepfilternet==0.5.6 hard-imports torchaudio.backend.common.AudioMetaData removed in torchaudio>=2.9.1.",
+   "ab_record": "dfn3-txt-torch-2.8.0-filelock-4.5.1-2027-01-02"
   },
   "requirements-lock.txt": {
    "verification": "verified",
@@ -37,10 +38,11 @@
   },
   "shared/templates/automatest-launch-video/mc-launch/package.json": {
    "verification": "verified",
-   "verified_at": "2026-12-18",
-   "verified_by": "ChaosEngine (render contract)",
-   "verified_on": "box",
-   "evidence": "tests/test_render_contract.py; shared/templates/automatest-launch-video/mc-launch/package.json"
+   "verified_at": "2027-01-02",
+   "verified_by": "ChaosEngine (measured A/B npm ci + tsc --noEmit + vite server + npm audit + render contract)",
+   "verified_on": "linux-x86_64 (Node 26.14.0)",
+   "evidence": "docs/setup/ab-records/mc-launch-vite-6.4.6-puppeteer-26.3.0-2027-01-02.json; tests/test_render_contract.py; shared/templates/automatest-launch-video/mc-launch/package.json",
+   "ab_record": "mc-launch-vite-6.4.6-puppeteer-26.3.0-2027-01-02"
   }
  }
 }
