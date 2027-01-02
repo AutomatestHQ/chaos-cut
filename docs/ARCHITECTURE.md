@@ -332,6 +332,15 @@ chaos-cut/
 │   ├── test_lastkv_hybrid_forcing_and_tile_scratch_governor.py
 │   ├── test_dory2_elastic_loop_caption_and_cue_governor.py
 │   ├── test_dual_sink_continuity_and_async_decode.py
+│   ├── test_cut3_hardening.py
+│   ├── test_deterministic_spring_and_chart_choreographer.py
+│   ├── test_window_seat_callout_and_morph_planner.py
+│   ├── test_chaoscut_kinetic_text_36_engine.py
+│   ├── test_ux_pattern_split_explainer_compiler.py
+│   ├── test_aib_interface_motion_foley.py
+│   ├── test_remotion_unslop_wireframe_and_variant_gate.py
+│   ├── test_unslop_before_after_story_and_split_wipe_planner.py
+│   ├── test_tri_viewport_bento_microinteraction_stage.py
 │   └── test_oss_demo_smoke.py
 ```
 
