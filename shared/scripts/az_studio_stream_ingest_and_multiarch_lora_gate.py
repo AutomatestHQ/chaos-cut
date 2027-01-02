@@ -201,8 +201,11 @@ def verify_confined_output_path(
         if not rel_parts:
             raise ValueError(f"Directory output_wav_path rejected: {output_wav_path!r}")
         checked = _walk_check_components(anchor, rel_parts)
-        return checked if candidate.is_absolute() else Path(*rel_parts)
-    return _walk_check_components(root_real, parts)
+        out = checked if candidate.is_absolute() else Path(*rel_parts)
+    else:
+        out = _walk_check_components(root_real, parts)
+    _cut3_hardening.guard_ffmpeg_operand(str(out), "output_wav_path")
+    return out
 
 
 def open_output_wav_nofollow(
@@ -244,12 +247,17 @@ def open_output_wav_nofollow(
                 raise ValueError(f"Symlink output target rejected: {parts[-1]!r}") from exc
             if exc.errno == errno.ENXIO:
                 raise ValueError(f"Non-regular output target rejected (FIFO/device): {parts[-1]!r}") from exc
+            if exc.errno == errno.EISDIR:
+                raise ValueError(f"Directory output target rejected: {parts[-1]!r}") from exc
             raise
-        if not stat.S_ISREG(os.fstat(leaf_fd).st_mode):
+        try:
+            if not stat.S_ISREG(os.fstat(leaf_fd).st_mode):
+                raise ValueError(f"Non-regular output target rejected: {parts[-1]!r}")
+            flags = fcntl.fcntl(leaf_fd, fcntl.F_GETFL)
+            fcntl.fcntl(leaf_fd, fcntl.F_SETFL, flags & ~os.O_NONBLOCK)
+        except BaseException:
             os.close(leaf_fd)
-            raise ValueError(f"Non-regular output target rejected: {parts[-1]!r}")
-        flags = fcntl.fcntl(leaf_fd, fcntl.F_GETFL)
-        fcntl.fcntl(leaf_fd, fcntl.F_SETFL, flags & ~os.O_NONBLOCK)
+            raise
         return leaf_fd
     finally:
         os.close(cur_fd)

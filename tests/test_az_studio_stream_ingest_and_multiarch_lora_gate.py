@@ -309,10 +309,26 @@ class AzStudioStreamIngestAndMultiArchLoraGateTests(unittest.TestCase):
             with self.assertRaises(ValueError):
                 az.open_output_wav_nofollow(str(sym_dir / "out.wav"), allowed_root=root)
 
+            for bad_rel in ("./-f", "./-filter_complex", "./pipe:1", "./file:foo.wav", "./async_http:foo.wav", "./a,b:c.wav"):
+                with self.assertRaises(ValueError, msg=bad_rel):
+                    az.build_http_range_audio_extract_command(
+                        loopback_port=18923,
+                        folder="ok",
+                        filename="take.mkv",
+                        output_wav_path=bad_rel,
+                    )
+                with self.assertRaises(ValueError, msg=bad_rel):
+                    az.verify_confined_output_path(bad_rel, allowed_root=None)
+
             fifo_path = real_dir / "trap.wav"
             os.mkfifo(fifo_path)
             with self.assertRaises(ValueError):
                 az.open_output_wav_nofollow(str(fifo_path), allowed_root=root)
+
+            dir_leaf = real_dir / "subdir"
+            dir_leaf.mkdir()
+            with self.assertRaises(ValueError):
+                az.open_output_wav_nofollow(str(dir_leaf), allowed_root=root)
 
             sym_file = real_dir / "sym.wav"
             target_file = real_dir / "target.wav"
