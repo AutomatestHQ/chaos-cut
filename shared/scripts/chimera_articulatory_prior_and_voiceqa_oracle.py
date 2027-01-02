@@ -11,6 +11,7 @@ from typing import Any
 _SCRIPT_DIR = str(Path(__file__).resolve().parent)
 if _SCRIPT_DIR not in sys.path:
     sys.path.insert(0, _SCRIPT_DIR)
+import _cut3_hardening as _h  # noqa: E402
 import house_standards  # noqa: E402
 
 HOUSE_VRAM_GUARD_MIB: int = int(house_standards.vram_limits()["guard_mib"])
@@ -237,18 +238,18 @@ def build_remux_alimiter_cmd(
     target_lufs: float | None = None,
 ) -> list[str]:
     """Build safe local-only ffmpeg remux command with alimiter=level=0 using house loudness targets."""
-    for label, p in (("video_in", video_in), ("audio_in", audio_in), ("out_mp4", out_mp4)):
-        if not isinstance(p, str) or not p.strip():
-            raise ValueError(f"{label} must be a non-empty path")
+    v_in = _h.guard_ffmpeg_operand(video_in, "video_in")
+    a_in = _h.guard_ffmpeg_operand(audio_in, "audio_in")
+    out_p = _h.guard_ffmpeg_operand(out_mp4, "out_mp4")
     lufs = HOUSE_TARGET_LUFS if target_lufs is None else _require_finite(target_lufs, "target_lufs")
-    return [
+    cmd = [
         "ffmpeg", "-y",
-        "-protocol_whitelist", "file,pipe",
-        "-i", video_in,
-        "-i", audio_in,
+        "-protocol_whitelist", "file,pipe", "-i", v_in,
+        "-protocol_whitelist", "file,pipe", "-i", a_in,
         "-c:v", "copy",
         "-af", f"loudnorm=I={lufs:.1f}:TP={HOUSE_TRUE_PEAK_MAX_DBTP:.1f}:LRA=11,alimiter=limit=0.8414:level=0",
         "-map", "0:v:0",
         "-map", "1:a:0",
-        out_mp4,
+        out_p,
     ]
+    return _h.validate_ffmpeg_protocol_whitelist(cmd)

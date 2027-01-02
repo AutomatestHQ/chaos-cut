@@ -15,7 +15,6 @@ from dataclasses import dataclass, replace
 import json
 import math
 from pathlib import Path
-import re
 import struct
 import sys
 from typing import Any, Sequence
@@ -25,6 +24,7 @@ import zlib
 _SCRIPT_DIR = str(Path(__file__).resolve().parent)
 if _SCRIPT_DIR not in sys.path:
     sys.path.insert(0, _SCRIPT_DIR)
+import _cut3_hardening as _h  # noqa: E402
 import house_standards  # noqa: E402
 
 EXIT_OK = 0
@@ -51,14 +51,6 @@ COMPANION_ALCOVE_BOX: tuple[int, int, int, int] = tuple(
     int(v) for v in _STAGE_CFG["pixel_companion_alcove_px"]
 )  # type: ignore[assignment]
 COMPANION_ALCOVE_MAX_X: int = int(_STAGE_CFG["pixel_companion_left_content_max_x_px"])
-
-_FORBIDDEN_SPDX_RE = re.compile(
-    r"(?<!L)GPL"
-    r"|CC[\s_-]*BY(?:[\s_-]*[A-Z0-9.]+)*[\s_-]*NC"
-    r"|NON[\s_./-]*COMMERCIAL"
-    r"|BLENDER|UNVERIFIED|UNKNOWN|NOASSERTION|UNLICENSED|ALL[\s_-]*RIGHTS[\s_-]*RESERVED|SSPL|BUSL|PROPRIETARY"
-    r"|(?<![A-Z])(?:NONE|TBD|PENDING)(?![A-Z])"
-)
 
 
 class StudioRollbackError(RuntimeError):
@@ -91,12 +83,13 @@ def assert_commercial_spdx_clean(spdx_id: str) -> None:
             "COMMERCIAL_SPDX_BLOCKED",
             f"SPDX must be a string, got {type(spdx_id).__name__} (exit 3).",
         )
-    norm = spdx_id.strip().upper()
-    if not norm or _FORBIDDEN_SPDX_RE.search(norm):
+    try:
+        _h.assert_clean_license(spdx_id, allow_lgpl=True)
+    except ValueError as exc:
         raise StudioRollbackError(
             "COMMERCIAL_SPDX_BLOCKED",
             f"SPDX {spdx_id!r} forbidden in commercial Chaos Cut pipelines (exit 3).",
-        )
+        ) from exc
 
 
 def assert_stage_and_alcove_layout(

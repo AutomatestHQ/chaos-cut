@@ -8,6 +8,7 @@ import unittest
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "shared" / "scripts"))
+import _cut3_hardening as h  # noqa: E402
 import chimera_articulatory_prior_and_voiceqa_oracle as mod  # noqa: E402
 
 
@@ -64,9 +65,26 @@ class TestChimeraPriorAndOracle(unittest.TestCase):
 
     def test_remux_cmd_security_and_alimiter(self) -> None:
         cmd = mod.build_remux_alimiter_cmd("in.mp4", "in.wav", "out.mp4")
+        self.assertEqual(h.validate_ffmpeg_protocol_whitelist(cmd), cmd)
+        self.assertEqual(cmd.count("-protocol_whitelist"), 2)
         self.assertIn("file,pipe", cmd)
         self.assertTrue(any("alimiter=" in c and "level=0" in c for c in cmd))
         self.assertTrue(any("loudnorm=I=-14.0:TP=-1.5:" in c for c in cmd))
+        for bad_op in (
+            "http://example.invalid/ssrf",
+            "file:///etc/passwd",
+            "concat:a.mp4|b.mp4",
+            "-i",
+            "\u200b-i",
+            "\u200bhttp://example.invalid/",
+            "bad\n.mp4",
+        ):
+            with self.assertRaises(ValueError, msg=f"video_in={bad_op!r}"):
+                mod.build_remux_alimiter_cmd(bad_op, "in.wav", "out.mp4")
+            with self.assertRaises(ValueError, msg=f"audio_in={bad_op!r}"):
+                mod.build_remux_alimiter_cmd("in.mp4", bad_op, "out.mp4")
+            with self.assertRaises(ValueError, msg=f"out_mp4={bad_op!r}"):
+                mod.build_remux_alimiter_cmd("in.mp4", "in.wav", bad_op)
 
 
 if __name__ == "__main__":

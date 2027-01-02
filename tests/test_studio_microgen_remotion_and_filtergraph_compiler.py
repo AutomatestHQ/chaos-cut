@@ -87,10 +87,19 @@ class TestStudioMicroGen(unittest.TestCase):
             with self.assertRaises(ValueError):
                 mod.build_ffmpeg_filtergraph_cmd("in.mp4", "out.mp4", true_peak=bad_num)  # type: ignore[arg-type]
 
-        with self.assertRaises(ValueError):
-            mod.build_ffmpeg_filtergraph_cmd("-bad.mp4", "out.mp4")
-        with self.assertRaises(ValueError):
-            mod.build_ffmpeg_filtergraph_cmd("http://example.com/a.mp4", "out.mp4")
+        for bad_op in (
+            "-bad.mp4",
+            "http://example.com/a.mp4",
+            "\u200b-i",
+            "\u200bhttp://example.invalid/",
+            "file:///etc/passwd",
+            "concat:a.mp4|b.mp4",
+            "bad\n.mp4",
+        ):
+            with self.assertRaises(ValueError, msg=f"in={bad_op!r}"):
+                mod.build_ffmpeg_filtergraph_cmd(bad_op, "out.mp4")
+            with self.assertRaises(ValueError, msg=f"out={bad_op!r}"):
+                mod.build_ffmpeg_filtergraph_cmd("in.mp4", bad_op)
         with self.assertRaises(ValueError):
             mod.build_ffmpeg_filtergraph_cmd("same.mp4", "same.mp4")
 

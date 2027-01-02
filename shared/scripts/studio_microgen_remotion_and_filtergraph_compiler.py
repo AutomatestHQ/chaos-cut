@@ -16,6 +16,7 @@ if _SCRIPTS_DIR not in sys.path:
     sys.path.insert(0, _SCRIPTS_DIR)
 
 from _cut3_hardening import (  # noqa: E402
+    guard_ffmpeg_operand,
     load_house_loudness_defaults,
     require_finite_number,
     require_hex_color,
@@ -38,7 +39,6 @@ CALIBER_V21_PALETTE: frozenset[str] = frozenset(
 )
 FORBIDDEN_LEGACY_HEX = "#" + bytes((0x00, 0x55, 0x96)).hex().upper()
 _JS_IDENT_RE = re.compile(r"\A[A-Za-z_][A-Za-z0-9_]*\Z")
-_URI_SCHEME_RE = re.compile(r"\A[A-Za-z][A-Za-z0-9+.-]*[,:]")
 _CTRL_CHAR_RE = re.compile(r"[\x00-\x1f\x7f]")
 
 
@@ -69,11 +69,7 @@ def validate_caliber_hex(color: str) -> str:
 
 
 def _guard_ffmpeg_operand(value: Any, name: str) -> str:
-    raw = require_str(value, name, non_empty=True, max_len=4096)
-    s = raw.strip()
-    if s.startswith("-") or "\n" in s or "\r" in s or "::" in s or _URI_SCHEME_RE.match(s):
-        raise ValueError(f"Unsafe FFmpeg {name}: {value!r}")
-    return s
+    return guard_ffmpeg_operand(value, name)
 
 
 def emit_remotion_scene_props(

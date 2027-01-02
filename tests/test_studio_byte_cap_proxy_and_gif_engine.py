@@ -4,8 +4,12 @@ from __future__ import annotations
 import importlib.util
 import os
 import pathlib
+import sys
 import tempfile
 import unittest
+
+sys.path.insert(0, str(pathlib.Path(__file__).resolve().parents[1] / "shared" / "scripts"))
+import _cut3_hardening as h  # noqa: E402
 
 _MOD_PATH = pathlib.Path(__file__).resolve().parents[1] / "shared" / "scripts" / "studio_byte_cap_proxy_and_gif_engine.py"
 _SPEC = importlib.util.spec_from_file_location("studio_byte_cap_proxy_and_gif_engine", _MOD_PATH)
@@ -96,6 +100,9 @@ class TestStudioByteCapProxyAndGifEngine(unittest.TestCase):
             self.assertEqual(res["plan"]["dither"], "none")
             self.assertIn("palettegen=stats_mode=diff", " ".join(res["pass1_argv"]))
             self.assertIn("paletteuse=dither=none", " ".join(res["pass2_argv"]))
+            self.assertEqual(h.validate_ffmpeg_protocol_whitelist(res["pass1_argv"]), res["pass1_argv"])
+            self.assertEqual(h.validate_ffmpeg_protocol_whitelist(res["pass2_argv"]), res["pass2_argv"])
+            self.assertEqual(res["pass2_argv"].count("-protocol_whitelist"), 2)
 
     def test_house_standards_loaded_dynamically(self) -> None:
         self.assertEqual(eng.ROG_VRAM_LIMIT_MIB, 4740)
@@ -127,6 +134,8 @@ class TestStudioByteCapProxyAndGifEngine(unittest.TestCase):
                 "http://example.com/a.mp4",
                 "concat:a.mp4|b.mp4",
                 " file:///tmp/x.mp4",
+                "\u200b-i",
+                "\u200bhttp://example.invalid/a.mp4",
             ):
                 with self.assertRaises(ValueError, msg=f"src={bad_uri!r}"):
                     eng.validate_non_destructive_paths(bad_uri, dst, 10)

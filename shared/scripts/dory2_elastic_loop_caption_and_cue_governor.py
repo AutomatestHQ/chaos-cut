@@ -5,13 +5,13 @@ from __future__ import annotations
 
 import math
 from pathlib import Path
-import re
 import sys
 from typing import Any, Sequence
 
 _SCRIPT_DIR = str(Path(__file__).resolve().parent)
 if _SCRIPT_DIR not in sys.path:
     sys.path.insert(0, _SCRIPT_DIR)
+import _cut3_hardening as _h  # noqa: E402
 import house_standards  # noqa: E402
 
 SAFE_916_STAGE = {"center_x": 540.0, "center_y": 960.0, "x_min": 72, "x_max": 1008, "y_min": 339, "y_max": 1581}
@@ -22,10 +22,8 @@ _LEGACY_BLUE = "#" + bytes((0x00, 0x55, 0x96)).hex()
 
 
 def wrap_arz_en_bdi(text: str) -> str:
-    """Wrap English tokens in <bdi dir="ltr"> when Arabic script is present."""
-    if not any("\u0600" <= ch <= "\u06ff" for ch in text):
-        return text
-    return re.sub(r"([A-Za-z][A-Za-z0-9_.:/\- ]*[A-Za-z0-9])", r'<bdi dir="ltr">\1</bdi>', text)
+    """HTML-escape caption text and wrap English tokens in <bdi dir="ltr"> when Arabic is present."""
+    return _h.wrap_bidi_ltr_html(text)
 
 
 def select_caption_loop_depth(*, pass_kind: str, cloud_cpu_failover: bool = False) -> dict[str, Any]:
@@ -86,15 +84,21 @@ def run_adaptive_delta_refinement(
 
 def build_safe_audio_remux_cmd(video_in: str, audio_in: str, video_out: str, accent_hex: str = "#3C8527") -> list[str]:
     """Build -c:v copy audio remux command preserving picture and enforcing alimiter level=0."""
-    for label, p in (("video_in", video_in), ("audio_in", audio_in), ("video_out", video_out)):
-        if not isinstance(p, str) or not p.strip():
-            raise ValueError(f"{label} must be a non-empty path")
-    if accent_hex.strip().lower() == _LEGACY_BLUE:
+    v_in = _h.guard_ffmpeg_operand(video_in, "video_in")
+    a_in = _h.guard_ffmpeg_operand(audio_in, "audio_in")
+    v_out = _h.guard_ffmpeg_operand(video_out, "video_out")
+    accent_raw = _h.require_str(accent_hex, "accent_hex", non_empty=True, max_len=64)
+    if _h.strip_cf_format_chars(accent_raw).strip().lower() == _LEGACY_BLUE:
         raise ValueError("Legacy blue is forbidden in Caliber v2.1 studio overlays")
-    return [
-        "ffmpeg", "-y", "-protocol_whitelist", "file,pipe",
-        "-i", video_in, "-i", audio_in,
+    if _h.has_cf_or_ctrl_chars(accent_raw):
+        raise ValueError("accent_hex must not contain control or Cf characters")
+    _h.require_hex_color(accent_raw.strip(), "accent_hex")
+    cmd = [
+        "ffmpeg", "-y",
+        "-protocol_whitelist", "file,pipe", "-i", v_in,
+        "-protocol_whitelist", "file,pipe", "-i", a_in,
         "-c:v", "copy",
         "-af", f"loudnorm=I={TARGET_LUFS}:TP={MAX_TRUE_PEAK_DBTP}:LRA=11,alimiter=limit=0.84:level=0",
-        "-c:a", "aac", "-b:a", HOUSE_AUDIO_BITRATE, "-map", "0:v:0", "-map", "1:a:0", video_out,
+        "-c:a", "aac", "-b:a", HOUSE_AUDIO_BITRATE, "-map", "0:v:0", "-map", "1:a:0", v_out,
     ]
+    return _h.validate_ffmpeg_protocol_whitelist(cmd)

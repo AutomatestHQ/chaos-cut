@@ -4,7 +4,6 @@ from __future__ import annotations
 
 import math
 from pathlib import Path
-import re
 import sys
 from typing import Sequence
 
@@ -31,12 +30,6 @@ BLOCKED_LICENSES = frozenset(
         "UNVERIFIED_LICENSE",
     }
 )
-_BLOCKED_LICENSES_NORM = frozenset(" ".join(x.lower().split()) for x in BLOCKED_LICENSES)
-_SPDX_SPLIT_RE = re.compile(r"[(),;]+|\b(?:and|or|with)\b", re.IGNORECASE)
-_BLOCKED_PATTERNS = tuple(
-    re.compile(rf"(?<![a-z0-9]){re.escape(item)}(?![a-z0-9])", re.IGNORECASE)
-    for item in _BLOCKED_LICENSES_NORM
-)
 
 AGENTIC_STATES = (
     "idle",
@@ -52,16 +45,8 @@ AGENTIC_STATES = (
 
 
 def assert_clean_license(spdx: str) -> None:
-    """Fail closed if a single or compound SPDX license matches the clean-room firewall."""
-    raw = _h.require_str(spdx, "spdx", non_empty=True, max_len=512)
-    decoded = " ".join(_h.decode_escapes_fixed_point(raw).lower().split())
-    if raw in BLOCKED_LICENSES or decoded in _BLOCKED_LICENSES_NORM:
-        raise ValueError(f"License blocked by clean-room firewall: {spdx}")
-    clauses = [" ".join(part.strip().split()) for part in _SPDX_SPLIT_RE.split(decoded) if part.strip()]
-    if any(clause in _BLOCKED_LICENSES_NORM for clause in clauses) or any(
-        pat.search(decoded) for pat in _BLOCKED_PATTERNS
-    ):
-        raise ValueError(f"License blocked by clean-room firewall: {spdx}")
+    """Fail closed via shared SPDX clean-room firewall for single or compound expressions."""
+    _h.assert_clean_license(spdx)
 
 
 def gooey_melt_smin(d1: float, d2: float, k: float = 16.0) -> float:
