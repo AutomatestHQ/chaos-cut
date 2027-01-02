@@ -146,6 +146,19 @@ def req_packages(text):
     return pk
 
 
+def _flatten_npm_overrides(obj, prefix="overrides:"):
+    out = {}
+    if not isinstance(obj, dict):
+        return out
+    for name, val in sorted(obj.items()):
+        key = f"{prefix}{name}"
+        if isinstance(val, dict):
+            out.update(_flatten_npm_overrides(val, f"{key}>"))
+        else:
+            out[key] = str(val)
+    return out
+
+
 def npm_packages(text):
     """Extract normalized {package: version} pin map from a package.json document."""
     try:
@@ -160,6 +173,9 @@ def npm_packages(text):
         if isinstance(deps, dict):
             for name, ver in sorted(deps.items()):
                 pk[str(name)] = str(ver)
+    overrides = doc.get("overrides")
+    if isinstance(overrides, dict):
+        pk.update(_flatten_npm_overrides(overrides))
     return pk
 
 
@@ -278,6 +294,10 @@ def changed_fields(base_sig, new_sig):
                             out.append(f"{k}[{fk}].{sk} changed")
                 elif nf != fv:
                     out.append(f"{k}[{fk}] {fv} -> {nf}")
+            if k == "packages" and isinstance(nv, dict):
+                for fk, nf in sorted(nv.items()):
+                    if fk.startswith("overrides:") and fk not in bv:
+                        out.append(f"{k}[{fk}] added -> {nf}")
         elif nv != bv:
             if k == "version" and _version_note_only_change(bv, nv):
                 continue

@@ -190,6 +190,10 @@ py-modules = [
   "skill_evaluator_cut_gate",
   "uiux101_rapid_dictionary_and_bento_scene",
   "sub30s_twenty_terms_micro_explainer",
+  "studio_release_exposure_and_safetensors_guard",
+  "bls_prerender_qa_and_beatgrid_engine",
+  "bls_glb_digital_twin_rig",
+  "egyptian_voice_quick_refiner_and_harakat_chunker",
 ]
 
 [tool.setuptools.package-data]

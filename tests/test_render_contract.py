@@ -4,7 +4,6 @@
 from __future__ import annotations
 
 import importlib.util
-import shutil
 import tempfile
 import unittest
 from pathlib import Path
@@ -40,10 +39,8 @@ class TestRenderContract64(unittest.TestCase):
         self.assertEqual(len(bad_minterp), 1)
 
     def test_render_mg_interface_qa_mode_and_determinism_check(self) -> None:
-        base = REPO_ROOT / ".chaos-engine-state" / "logs"
-        base.mkdir(parents=True, exist_ok=True)
-        tmp = Path(tempfile.mkdtemp(prefix="render-mg-test-", dir=base))
-        try:
+        with tempfile.TemporaryDirectory(prefix="render-mg-test-") as td:
+            tmp = Path(td)
             sb = {"t0": 0.0, "t1": 2.0, "states": [{"id": "s1", "state": "S1", "start": 0.0, "end": 2.0}]}
             words = {"words": [{"w": "hello", "s": 0.0, "e": 0.5}]}
             brand = {"automatest": {"bgTop": "#000000"}}
@@ -70,8 +67,6 @@ class TestRenderContract64(unittest.TestCase):
 
             with self.assertRaises(ValueError):
                 rmg_mod.render_mg(sb, words, brand, out_dir=tmp / "bad", renderer="unknown")
-        finally:
-            shutil.rmtree(tmp)
 
 
 if __name__ == "__main__":

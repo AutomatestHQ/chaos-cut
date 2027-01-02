@@ -20,7 +20,7 @@ Exit code 3 = loudness gate failed (outside -14 +-0.5 LUFS (house key loudness.i
 
 ## Layout
 - run_english_dub_chain.sh (driver), nano_render.py (step 1), chain_audio.py (mix + loudness), dfn.py (DFN3), fetch_nano_weights.py, install_envs.sh
-- venv-nano (Python 3.13, torch 2.15.0+cu132, torchaudio 2.11.1, transformers 5.27.1, numpy 2.5.5; since 2026-12-14, was torch 2.6.0+cu124; freeze: requirements-nano.resolved.txt), venv-dfn3 (Python 3.11, torch 2.2.2+cpu, numpy 1.26.4, deepfilternet 0.5.6; requirements-dfn3.pinned.txt = box pins, requirements-dfn3.resolved.txt = what was installed)
+- venv-nano (Python 3.13, torch 2.15.0+cu132, torchaudio 2.11.1, transformers 5.27.1, numpy 2.5.5; since 2026-12-14, was torch 2.6.0+cu124; freeze: requirements-nano.resolved.txt), venv-dfn3 (Python 3.11, torch 2.8.0+cpu, numpy 1.26.4, deepfilternet 0.5.6; requirements-dfn3.pinned.txt = box pins, requirements-dfn3.resolved.txt = what was installed)
 - src/chatterbox (git, detached at ab55923c27757c90cfcc407baa57dc25a7d25217)
 - models/hf (Nano weights, revision 71ccd1d0081b430592cea481f4307e764e07bc64), models/DeepFilterNet3 (model_120.ckpt.best sha256 23b92884f63ccf54bb026014604625ab231657b6480df65db4095c4c171e6003)
 - ref/c09.wav (the owner's real reference, 11.96 s, 24 kHz, sha256 c7a4d73a55f05b5b2986b0cbfbbf1f5cbc965f3f2d4a66d159eddca666c6ba0c; same file as ~/voice-env/train/clips/c09.wav)

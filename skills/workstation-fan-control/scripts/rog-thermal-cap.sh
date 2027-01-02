@@ -71,7 +71,8 @@ load_config() {
           DISABLE_BOOST) DISABLE_BOOST="$val" ;;
           PLATFORM_PROFILE) PLATFORM_PROFILE="$val" ;;
           *)
-            echo "rog-thermal-cap: ignoring unknown config key '$key' in $cfg" >&2
+            echo "rog-thermal-cap: unknown config key '$key' in $cfg" >&2
+            return 2
             ;;
         esac
         ;;
@@ -91,6 +92,14 @@ validate_int_range() {
       return 2
       ;;
   esac
+  # Strip leading zeros safely before base-10 arithmetic to avoid octal parsing or 64-bit overflow.
+  val="${val#"${val%%[!0]*}"}"
+  val="${val:-0}"
+  if [ "${#val}" -gt 9 ]; then
+    echo "rog-thermal-cap: $name=$val out of safe range [${lo}..${hi}]" >&2
+    return 2
+  fi
+  val=$((10#$val))
   if [ "$val" -lt "$lo" ] || [ "$val" -gt "$hi" ]; then
     echo "rog-thermal-cap: $name=$val out of safe range [${lo}..${hi}]" >&2
     return 2
@@ -118,6 +127,8 @@ load_config "$CONFIG_FILE" || exit 2
 
 validate_int_range "PPT_PL1" "$PPT_PL1" 15 80 || exit 2
 validate_int_range "PPT_PL2" "$PPT_PL2" 15 80 || exit 2
+PPT_PL1=$((10#$PPT_PL1))
+PPT_PL2=$((10#$PPT_PL2))
 if [ "$PPT_PL1" -gt "$PPT_PL2" ]; then
   echo "rog-thermal-cap: PPT_PL1 ($PPT_PL1) must be <= PPT_PL2 ($PPT_PL2)" >&2
   exit 2

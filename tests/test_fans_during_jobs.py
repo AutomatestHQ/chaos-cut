@@ -579,6 +579,125 @@ class TestFansDuringJobsThermalControl(unittest.TestCase):
                 else:
                     os.environ["FANS_CPU_ENGAGE_C"] = old_val
 
+    def test_stock_apply_failure_resets_cool_since_to_prevent_thrash(self) -> None:
+        with tempfile.TemporaryDirectory() as td:
+            root = Path(td)
+            env = FakeSensorsEnv(root)
+            clk = FakeClock(9800.0)
+            busy_state = {"busy": False, "detail": "api running=0 leases=0 jobs=[]"}
+            stock_calls: list[float] = []
+            fail_stock = {"fail": True}
+
+            def flaky_stock(mode: str) -> tuple[bool, str]:
+                if mode == "stock":
+                    stock_calls.append(clk())
+                    if fail_stock["fail"]:
+                        fail_stock["fail"] = False
+                        return False, "transient stock error"
+                env.set_mode_hwmon(mode)
+                return True, "ok"
+
+            ctl = fans_mod.FanController(
+                sysfs_root=env.sys,
+                proc_root=env.proc,
+                busy_fn=lambda: (busy_state["busy"], busy_state["detail"]),
+                apply_fn=flaky_stock,
+                log_fn=lambda _m, _s=None: None,
+                status_path=root / "status.json",
+                clock=clk,
+                wall_clock=clk,
+            )
+            env.set_cpu_c(76.0)
+            self.assertEqual(ctl.step()["want"], "full")
+
+            # Cool to 55 C and hold full release_hold_s (45 s) -> first stock apply fails and resets cool_since
+            clk.advance(2.0)
+            env.set_cpu_c(55.0)
+            ctl.step()
+            clk.advance(45.0)
+            s_fail = ctl.step()
+            self.assertEqual(s_fail["target"], "stock")
+            self.assertFalse(s_fail["apply_ok"])
+            self.assertEqual(len(stock_calls), 1)
+            self.assertEqual(ctl.cool_since, clk())
+
+            # 2 s and 44 s later must NOT retry stock; only after a full 45 s cooldown
+            clk.advance(2.0)
+            ctl.step()
+            self.assertEqual(len(stock_calls), 1)
+            clk.advance(42.0)
+            ctl.step()
+            self.assertEqual(len(stock_calls), 1)
+            clk.advance(1.0)
+            s_ok = ctl.step()
+            self.assertEqual(s_ok["want"], "stock")
+            self.assertTrue(s_ok["apply_ok"])
+            self.assertEqual(len(stock_calls), 2)
+
+    def test_load_thresholds_and_controller_validate_relations_and_signs(self) -> None:
+        self.assertEqual(
+            fans_mod.load_thresholds({}),
+            (72.0, 60.0, 45.0, 4.0, 10.0, True),
+        )
+        self.assertEqual(
+            fans_mod.load_thresholds(
+                {
+                    "FANS_CPU_ENGAGE_C": "65",
+                    "FANS_CPU_RELEASE_C": "70",
+                    "FANS_RELEASE_HOLD_S": "-5",
+                    "FANS_LOAD_ENGAGE": "0",
+                    "FANS_LOAD_SUSTAIN_S": "-1",
+                    "FANS_RUNNER_WORKER_ENGAGE": "0",
+                }
+            ),
+            (72.0, 60.0, 45.0, 4.0, 10.0, False),
+        )
+        self.assertEqual(
+            fans_mod.load_thresholds({"FANS_CPU_ENGAGE_C": "60", "FANS_CPU_RELEASE_C": "60"})[:2],
+            (72.0, 60.0),
+        )
+        self.assertEqual(
+            fans_mod.load_thresholds({"FANS_LOAD_ENGAGE": "-2.5"})[3],
+            4.0,
+        )
+        self.assertEqual(
+            fans_mod.load_thresholds(
+                {
+                    "FANS_CPU_ENGAGE_C": "75",
+                    "FANS_CPU_RELEASE_C": "62",
+                    "FANS_RELEASE_HOLD_S": "0",
+                    "FANS_LOAD_ENGAGE": "3.5",
+                    "FANS_LOAD_SUSTAIN_S": "0",
+                }
+            ),
+            (75.0, 62.0, 0.0, 3.5, 0.0, True),
+        )
+
+        with tempfile.TemporaryDirectory() as td:
+            root = Path(td)
+            env = FakeSensorsEnv(root)
+            for kwargs in (
+                {"cpu_engage_c": 60.0, "cpu_release_c": 60.0},
+                {"cpu_engage_c": 60.0, "cpu_release_c": 65.0},
+                {"release_hold_s": -1.0},
+                {"load_engage": 0.0},
+                {"load_engage": -2.0},
+                {"load_sustain_s": -0.1},
+                {"renew_s": 0.0},
+                {"cpu_engage_c": float("nan")},
+                {"renew_s": float("inf")},
+            ):
+                with self.assertRaises(ValueError, msg=f"expected ValueError for {kwargs}"):
+                    fans_mod.FanController(
+                        sysfs_root=env.sys,
+                        proc_root=env.proc,
+                        busy_fn=lambda: (False, "idle"),
+                        apply_fn=lambda _m: (True, "ok"),
+                        log_fn=lambda _m, _s=None: None,
+                        status_path=None,
+                        **kwargs,
+                    )
+
 
 class TestRogThermalCapTemplateAndContracts(unittest.TestCase):
     def _run_cap(self, env_obj: FakeSensorsEnv, cfg_path: Path, *extra_args: str) -> subprocess.CompletedProcess[str]:
@@ -678,14 +797,53 @@ class TestRogThermalCapTemplateAndContracts(unittest.TestCase):
             self.assertEqual(rd.returncode, 2)
 
             # Non-writable sysfs path without --dry-run fails closed (exit 2) (P1-2)
-            prof_path = env.sys / "firmware/acpi/platform_profile"
-            prof_path.chmod(0o444)
-            try:
-                rnw = self._run_cap(env, ROG_CAP_TPL)
-                self.assertEqual(rnw.returncode, 2)
-                self.assertIn("sudo", rnw.stderr)
-            finally:
-                prof_path.chmod(0o644)
+            if os.geteuid() != 0:
+                prof_path = env.sys / "firmware/acpi/platform_profile"
+                prof_path.chmod(0o444)
+                try:
+                    rnw = self._run_cap(env, ROG_CAP_TPL)
+                    self.assertEqual(rnw.returncode, 2)
+                    self.assertIn("sudo", rnw.stderr)
+                finally:
+                    prof_path.chmod(0o644)
+
+    def test_rog_thermal_cap_rejects_unknown_key_and_normalizes_leading_zero_ppt(self) -> None:
+        with tempfile.TemporaryDirectory() as td:
+            root = Path(td)
+            env = FakeSensorsEnv(root)
+
+            # Unknown config key fails closed (exit 2)
+            cfg_unk = root / "unknown.cfg"
+            cfg_unk.write_text("PLATFROM_PROFILE=preserve\n", encoding="utf-8")
+            ru = self._run_cap(env, cfg_unk, "--dry-run")
+            self.assertEqual(ru.returncode, 2, ru.stdout + ru.stderr)
+            self.assertIn("unknown config key 'PLATFROM_PROFILE'", ru.stderr)
+
+            # Leading-zero valid PPT values normalize cleanly to base-10 (035 -> 35, 045 -> 45)
+            cfg_lz = root / "leading_zero.cfg"
+            cfg_lz.write_text("PPT_PL1=035\nPPT_PL2=045\n", encoding="utf-8")
+            rlz = self._run_cap(env, cfg_lz)
+            self.assertEqual(rlz.returncode, 0, rlz.stdout + rlz.stderr)
+            self.assertEqual(
+                (env.sys / "class/firmware-attributes/asus-armoury/attributes/ppt_pl1_spl/current_value")
+                .read_text(encoding="utf-8")
+                .strip(),
+                "35",
+            )
+            self.assertEqual(
+                (env.sys / "class/firmware-attributes/asus-armoury/attributes/ppt_pl2_sppt/current_value")
+                .read_text(encoding="utf-8")
+                .strip(),
+                "45",
+            )
+
+            # Leading-zero out-of-range PPT values (008, 009) fail closed without octal error
+            for bad_val in ("008", "009"):
+                cfg_bad_lz = root / f"bad_lz_{bad_val}.cfg"
+                cfg_bad_lz.write_text(f"PPT_PL1={bad_val}\n", encoding="utf-8")
+                rblz = self._run_cap(env, cfg_bad_lz, "--dry-run")
+                self.assertEqual(rblz.returncode, 2, f"{bad_val}: {rblz.stdout}{rblz.stderr}")
+                self.assertIn("out of safe range", rblz.stderr)
 
     def test_rog_thermal_cap_writes_platform_profile_before_ppt_caps(self) -> None:
         """P1-2: platform_profile must be written before boost and PPT SPL/SPPT so EC does not clobber caps."""
