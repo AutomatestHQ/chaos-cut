@@ -201,6 +201,13 @@ py-modules = [
   "chimera_articulatory_prior_and_voiceqa_oracle",
   "lastkv_hybrid_forcing_and_tile_scratch_governor",
   "dory2_elastic_loop_caption_and_cue_governor",
+  "_cut3_hardening",
+  "deterministic_spring_and_chart_choreographer",
+  "chaoscut_kinetic_text_36_engine",
+  "ux_pattern_split_explainer_compiler",
+  "aib_interface_motion_foley",
+  "remotion_unslop_wireframe_and_variant_gate",
+  "tri_viewport_bento_microinteraction_stage",
 ]
 
 [tool.setuptools.package-data]
