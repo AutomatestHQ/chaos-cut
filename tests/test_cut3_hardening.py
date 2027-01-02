@@ -68,9 +68,15 @@ class TestCut3Hardening(unittest.TestCase):
             "http://example.invalid/ssrf",
             "file:///etc/passwd",
             "concat:a.mp4|b.mp4",
+            "android_content://local.provider/video/1",
             "-bad.mp4",
             "\u200b-i",
             "\u200bhttp://example.invalid/",
+            "\u202ehttp://127.0.0.1/x.mp4",
+            "\ufeffconcat:a|b",
+            "\x1b/tmp/in.mp4",
+            "/tmp/in.mp4\x7f",
+            "/tmp/in.mp4\t",
             "bad\n.mp4",
         ):
             with self.assertRaises(ValueError):
@@ -78,6 +84,7 @@ class TestCut3Hardening(unittest.TestCase):
             with self.assertRaises(ValueError):
                 h.guard_ffmpeg_operand(bad_in, "input")
         self.assertEqual(h.guard_ffmpeg_operand("video.mp4", "input"), "video.mp4")
+        self.assertEqual(h.guard_ffmpeg_operand("clip_01.mp4", "input"), "clip_01.mp4")
 
     def test_wrap_bidi_ltr_html_escapes_xss_and_drops_cf_only(self) -> None:
         mixed = h.wrap_bidi_ltr_html("اختبار <img src=x onerror=alert(1)> hello")

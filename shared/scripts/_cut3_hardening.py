@@ -39,7 +39,7 @@ _UNICODE_ESCAPE_RE = re.compile(
     r"\\u\{([0-9A-Fa-f]{1,6})\}|\\u([0-9A-Fa-f]{4})|\\x([0-9A-Fa-f]{2})"
 )
 _PROTOCOL_TOKEN_RE = re.compile(r"\A[a-z0-9_+-]+\Z")
-_FFMPEG_URI_SCHEME_RE = re.compile(r"\A[A-Za-z][A-Za-z0-9+.-]*[,:]")
+_FFMPEG_URI_SCHEME_RE = re.compile(r"\A[A-Za-z][A-Za-z0-9+_.-]*[,:]")
 _WIN_DRIVE_RE = re.compile(r"\A[A-Za-z]:[\\/](?![\\/])")
 _SPDX_TOKEN_RE = re.compile(r"\(|\)|[^\s()]+")
 _DEFAULT_ALLOWED_PROTOCOLS: frozenset[str] = frozenset({"file", "pipe"})

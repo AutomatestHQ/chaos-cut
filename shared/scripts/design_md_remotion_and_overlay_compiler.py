@@ -12,6 +12,7 @@ _SCRIPTS_DIR = str(Path(__file__).resolve().parent)
 if _SCRIPTS_DIR not in sys.path:
     sys.path.insert(0, _SCRIPTS_DIR)
 
+import _cut3_hardening as _h  # noqa: E402
 import house_standards  # noqa: E402
 
 LUFS_TARGET = float(house_standards.get("loudness.integrated_lufs"))
@@ -22,7 +23,6 @@ _LEGACY_BLUE = "#" + bytes((0x00, 0x55, 0x96)).hex()
 _HEX_RE = re.compile(r"^#?([0-9a-fA-F]{6})$")
 _HTML_TOKEN_RE = re.compile(r"(<bdi\b[^>]*>.*?</bdi>|<[^>]+>|&[A-Za-z0-9#]+;)", re.S | re.I)
 _LATIN_SPAN_RE = re.compile(r"(?<![A-Za-z0-9_])([A-Za-z](?:[A-Za-z0-9_.:/\- ]*[A-Za-z0-9])?)(?![A-Za-z0-9_])")
-_URI_SCHEME_RE = re.compile(r"^[A-Za-z][A-Za-z0-9+.-]*[,:]")
 SAFE_916 = {"center_x": 540.0, "center_y": 960.0, "x_min": 72, "x_max": 1008, "y_min": 339, "y_max": 1581}
 
 
@@ -62,13 +62,8 @@ def wrap_mixed_arz_en(text: str) -> str:
     return "".join(out)
 
 
-def _guard_ffmpeg_operand(value: str, label: str) -> str:
-    if not isinstance(value, str) or not value.strip():
-        raise ValueError(f"{label} must be a non-empty path")
-    s = value.strip()
-    if s.startswith("-") or "\x00" in s or "\n" in s or "\r" in s or "::" in s or _URI_SCHEME_RE.match(s):
-        raise ValueError(f"Unsafe FFmpeg {label}: {value!r}")
-    return s
+def _guard_ffmpeg_operand(value: Any, label: str) -> str:
+    return _h.guard_ffmpeg_operand(value, label)
 
 
 def build_ffmpeg_remux_args(input_video: str, input_audio: str, output_video: str) -> list[str]:
@@ -79,7 +74,7 @@ def build_ffmpeg_remux_args(input_video: str, input_audio: str, output_video: st
     if out_vid in (in_vid, in_aud) or Path(out_vid).resolve() in {Path(in_vid).resolve(), Path(in_aud).resolve()}:
         raise ValueError(f"output_video must not overwrite an input file: {output_video!r}")
     af_chain = f"loudnorm=I={LUFS_TARGET:.1f}:TP={TP_MAX:.1f}:LRA=11,alimiter=limit=0.84:level=0"
-    return [
+    cmd = [
         "ffmpeg",
         "-y",
         "-protocol_whitelist",
@@ -104,6 +99,7 @@ def build_ffmpeg_remux_args(input_video: str, input_audio: str, output_video: st
         "1:a:0",
         out_vid,
     ]
+    return _h.validate_ffmpeg_protocol_whitelist(cmd)
 
 
 def compile_remotion_theme(
