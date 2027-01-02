@@ -187,14 +187,14 @@ class PostmuxEchoGateTests(unittest.TestCase):
     def test_precommit_hook_blocks_spaces_nonascii_dash_and_staged_blob(self) -> None:
         hook = REPO_ROOT / ".githooks" / "pre-commit"
         legacy = "#" + bytes((0x00, 0x55, 0x96)).hex()
-        secret = "gh" + "p_" + "A" * 24
+        synthetic_pat_fixture = "gh" + "p_" + "A" * 24
         with tempfile.TemporaryDirectory() as td:
             repo = Path(td)
             subprocess.run(["git", "init", "-q"], cwd=repo, check=True, timeout=15)
             for fname, payload in (
                 ("my file.txt", f"color: {legacy}\n"),
                 ("مصر.txt", f"color: {legacy}\n"),
-                ("-q.txt", f"token={secret}\n"),
+                ("-q.txt", f"fixture={synthetic_pat_fixture}\n"),
             ):
                 p = repo / fname
                 p.write_text(payload, encoding="utf-8")

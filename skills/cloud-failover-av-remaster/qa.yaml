@@ -1,0 +1,26 @@
+# Skill QA declaration. Schema: docs/skill-map/QA_SCHEMA.md. Thresholds name house keys only (shared/house-standards.json).
+schema: video-producer/skill-qa/v1
+skill: cloud-failover-av-remaster
+status: active
+items:
+- id: cloud-failover-av-remaster.loudness_and_protocol_gate
+  title: CPU-only Cloud-VM failover master hits house loudness and safe local FFmpeg protocol whitelist
+  description: Output mastered on CPU-only Cloud VM uses local-only FFmpeg protocol whitelist and satisfies house loudness target and true-peak ceiling.
+  kind: mechanical
+  severity: blocker
+  stage: qa
+  layer: metric
+  thresholds:
+  - key: loudness.integrated_lufs
+    op: ==
+    label: integrated LUFS
+  - key: loudness.true_peak_max_dbtp
+    op: <=
+    label: true peak dBTP
+  when_any:
+  - presenter_footage
+  source: skills/cloud-failover-av-remaster/SKILL.md
+  check:
+    script: repo:shared/scripts/studio_microgen_remotion_and_filtergraph_compiler.py
+    args: --check-failover
+    pass: exit code 0
