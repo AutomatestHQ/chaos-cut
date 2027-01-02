@@ -7,6 +7,7 @@ from __future__ import annotations
 from collections.abc import Sequence
 from dataclasses import dataclass
 import json
+import math
 import struct
 
 GLB_MAGIC = 0x46546C67
@@ -110,6 +111,12 @@ def compile_bilabial_dominant_track(words: Sequence[TimedWord], *, seed: int = 2
     keys: list[VisemeKey] = []
     rng = seed
     for w_idx, tw in enumerate(words):
+        if isinstance(tw.start_s, bool) or isinstance(tw.end_s, bool):
+            raise ValueError("word timestamps must be finite real numbers")
+        if not (math.isfinite(tw.start_s) and math.isfinite(tw.end_s)):
+            raise ValueError(f"word timestamps must be finite: start_s={tw.start_s!r}, end_s={tw.end_s!r}")
+        if tw.end_s < tw.start_s:
+            raise ValueError(f"word end_s ({tw.end_s}) must be >= start_s ({tw.start_s})")
         raw_vis = word_to_visemes_bilingual(tw.text)
         has_bilabial_char = any(c in BILABIAL_CHARS for c in tw.text.lower())
         if has_bilabial_char and "Mm" not in raw_vis:

@@ -467,6 +467,7 @@ class FanController:
         self.thermal_engaged: bool = False
         self.last_alert_keys: tuple[str, ...] = ()
         self.last_alert_at: float = 0.0
+        self.last_stock_drift_attempt_at: float | None = None
 
     def decide(
         self,
@@ -567,7 +568,15 @@ class FanController:
         if target is not None:
             drift = readback != target
             renew = target == "full" and (now - self.applied_at) >= self.renew_s
-            if target != self.want or drift or renew:
+            stock_drift_only = target == "stock" and self.want == "stock" and drift
+            if not stock_drift_only:
+                self.last_stock_drift_attempt_at = None
+            stock_drift_throttled = (
+                stock_drift_only
+                and self.last_stock_drift_attempt_at is not None
+                and (now - self.last_stock_drift_attempt_at) < self.renew_s
+            )
+            if (target != self.want or drift or renew) and not stock_drift_throttled:
                 ok, msg = self.apply_fn(target)
                 applied = True
                 apply_ok = ok
@@ -589,6 +598,11 @@ class FanController:
                         self.cool_since = now
                 sensors = read_sensors(sysfs_root=self.sysfs_root, proc_root=self.proc_root)
                 readback = mode_readback(sensors=sensors)
+                if stock_drift_only:
+                    if ok and readback == "stock":
+                        self.last_stock_drift_attempt_at = None
+                    else:
+                        self.last_stock_drift_attempt_at = now
             elif target == "stock":
                 self.thermal_engaged = False
 

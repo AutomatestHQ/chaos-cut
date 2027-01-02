@@ -634,6 +634,84 @@ class TestFansDuringJobsThermalControl(unittest.TestCase):
             self.assertTrue(s_ok["apply_ok"])
             self.assertEqual(len(stock_calls), 2)
 
+    def test_stock_drift_retry_throttled_while_want_is_stock(self) -> None:
+        with tempfile.TemporaryDirectory() as td:
+            root = Path(td)
+            env = FakeSensorsEnv(root)
+            clk = FakeClock(9900.0)
+            busy_state = {"busy": False, "detail": "api running=0 leases=0 jobs=[]"}
+            stock_calls: list[float] = []
+            full_calls: list[float] = []
+            allow_stock_restore = {"ok": False}
+
+            def stubborn_apply(mode: str) -> tuple[bool, str]:
+                if mode == "stock":
+                    stock_calls.append(clk())
+                    if allow_stock_restore["ok"]:
+                        env.set_mode_hwmon("stock")
+                        return True, "ok"
+                    return False, "stuck hwmon"
+                full_calls.append(clk())
+                env.set_mode_hwmon("full")
+                return True, "ok"
+
+            ctl = fans_mod.FanController(
+                sysfs_root=env.sys,
+                proc_root=env.proc,
+                busy_fn=lambda: (busy_state["busy"], busy_state["detail"]),
+                apply_fn=stubborn_apply,
+                log_fn=lambda _m, _s=None: None,
+                status_path=root / "status.json",
+                clock=clk,
+                wall_clock=clk,
+            )
+            env.set_cpu_c(48.0)
+            allow_stock_restore["ok"] = True
+            self.assertEqual(ctl.step()["want"], "stock")
+            self.assertEqual(len(stock_calls), 1)
+
+            allow_stock_restore["ok"] = False
+            env.set_mode_hwmon("full")
+            clk.advance(2.0)
+            s_drift = ctl.step()
+            self.assertTrue(s_drift["applied"])
+            self.assertFalse(s_drift["apply_ok"])
+            self.assertEqual(len(stock_calls), 2)
+
+            clk.advance(2.0)
+            s_throttled1 = ctl.step()
+            self.assertFalse(s_throttled1["applied"])
+            self.assertEqual(len(stock_calls), 2)
+
+            clk.advance(40.0)
+            s_throttled2 = ctl.step()
+            self.assertFalse(s_throttled2["applied"])
+            self.assertEqual(len(stock_calls), 2)
+
+            allow_stock_restore["ok"] = True
+            clk.advance(3.0)
+            s_recover = ctl.step()
+            self.assertTrue(s_recover["applied"])
+            self.assertTrue(s_recover["apply_ok"])
+            self.assertEqual(s_recover["readback"], "stock")
+            self.assertEqual(len(stock_calls), 3)
+
+            env.set_mode_hwmon("full")
+            clk.advance(2.0)
+            s_new_drift = ctl.step()
+            self.assertTrue(s_new_drift["applied"])
+            self.assertEqual(len(stock_calls), 4)
+
+            allow_stock_restore["ok"] = False
+            env.set_mode_hwmon("full")
+            clk.advance(2.0)
+            ctl.step()
+            env.set_cpu_c(76.0)
+            clk.advance(2.0)
+            s_full = ctl.step()
+            self.assertEqual(s_full["want"], "full")
+            self.assertEqual(len(full_calls), 1)
+
     def test_load_thresholds_and_controller_validate_relations_and_signs(self) -> None:
         self.assertEqual(
             fans_mod.load_thresholds({}),

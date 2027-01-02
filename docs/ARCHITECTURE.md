@@ -323,6 +323,15 @@ chaos-cut/
 │   ├── test_bls_prerender_qa_and_beatgrid_engine.py
 │   ├── test_bls_glb_digital_twin_rig.py
 │   ├── test_egyptian_voice_quick_refiner_and_harakat_chunker.py
+│   ├── test_webshot_cube_lut_scopes_and_nle_exporter.py
+│   ├── test_webshot_nondestructive_overrides_and_bidi_guard.py
+│   ├── test_webshot_shuffled_determinism_and_visual_prover.py
+│   ├── test_shotcraft_segment_cache_and_nle_draft_exporter.py
+│   ├── test_chimera_articulatory_prior_and_voiceqa_oracle.py
+│   ├── test_console_recomp_widescreen_and_comparison_planner.py
+│   ├── test_lastkv_hybrid_forcing_and_tile_scratch_governor.py
+│   ├── test_dory2_elastic_loop_caption_and_cue_governor.py
+│   ├── test_dual_sink_continuity_and_async_decode.py
 │   └── test_oss_demo_smoke.py
 ```
 
