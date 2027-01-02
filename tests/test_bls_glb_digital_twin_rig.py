@@ -74,6 +74,21 @@ class BlsGlbDigitalTwinRigTests(unittest.TestCase):
     def test_empty_word_defaults_to_rest(self) -> None:
         self.assertEqual(MOD.word_to_visemes_bilingual("   "), ["Rest"])
 
+    def test_reversed_or_non_finite_word_timestamps_rejected(self) -> None:
+        for bad_word in (
+            MOD.TimedWord("backwards", 1.2, 0.8),
+            MOD.TimedWord("nan_start", float("nan"), 1.0),
+            MOD.TimedWord("nan_end", 0.0, float("nan")),
+            MOD.TimedWord("inf_start", float("inf"), 1.0),
+            MOD.TimedWord("inf_end", 0.0, float("inf")),
+            MOD.TimedWord("neginf_end", 0.0, float("-inf")),
+        ):
+            with self.assertRaises(ValueError, msg=str(bad_word)):
+                MOD.compile_bilabial_dominant_track([bad_word])
+        zero_track = MOD.compile_bilabial_dominant_track([MOD.TimedWord("hi", 0.5, 0.5)])
+        self.assertGreaterEqual(len(zero_track), 2)
+        self.assertEqual(zero_track[-1].viseme, "Rest")
+
 
 if __name__ == "__main__":
     unittest.main()

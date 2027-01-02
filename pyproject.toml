@@ -194,6 +194,13 @@ py-modules = [
   "bls_prerender_qa_and_beatgrid_engine",
   "bls_glb_digital_twin_rig",
   "egyptian_voice_quick_refiner_and_harakat_chunker",
+  "webshot_cube_lut_scopes_and_nle_exporter",
+  "webshot_nondestructive_overrides_and_bidi_guard",
+  "webshot_shuffled_determinism_and_visual_prover",
+  "shotcraft_segment_cache_and_nle_draft_exporter",
+  "chimera_articulatory_prior_and_voiceqa_oracle",
+  "lastkv_hybrid_forcing_and_tile_scratch_governor",
+  "dory2_elastic_loop_caption_and_cue_governor",
 ]
 
 [tool.setuptools.package-data]
