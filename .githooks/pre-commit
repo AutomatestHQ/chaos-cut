@@ -1,0 +1,43 @@
+#!/usr/bin/env sh
+# SPDX-License-Identifier: MIT
+# ChaosCut pre-commit hygiene hook (ADR-SKH-004): CWE-798 secret scan, legacy blue guard, L1 skill budget.
+set -eu
+
+STAGED=$(git diff --cached --name-only --diff-filter=ACMR)
+[ -z "$STAGED" ] && exit 0
+
+LEGACY_HEX=$(printf '#0055%s' '96')
+SECRET_RE='(g''hp_[0-9A-Za-z_-]{20,}|github''_pat_[0-9A-Za-z_-]{20,}|AI''za[0-9A-Za-z_-]{20,}|-----BEGIN [A-Z ]*PRIVATE KEY-----)'
+
+CHECK_L1=0
+for f in $STAGED; do
+  [ -f "$f" ] || continue
+  case "$f" in
+    SKILL.md|skills/*/SKILL.md)
+      CHECK_L1=1
+      ;;
+  esac
+  case "$f" in
+    *.png|*.jpg|*.jpeg|*.webp|*.woff2|*.ttf|*.wav|*.mp4|*.mov|*.bin)
+      continue
+      ;;
+  esac
+  if grep -E -q "$SECRET_RE" "$f"; then
+    echo "pre-commit FAIL: potential secret literal detected in $f (CWE-798)" >&2
+    exit 1
+  fi
+  case "$f" in
+    tests/*|scripts/ci/check_caliber_brand.py)
+      ;;
+    *)
+      if grep -i -q "$LEGACY_HEX" "$f"; then
+        echo "pre-commit FAIL: forbidden legacy blue hex detected in $f" >&2
+        exit 1
+      fi
+      ;;
+  esac
+done
+
+if [ "$CHECK_L1" -eq 1 ] && [ -f "scripts/ci/check_l1_skill_budget.py" ]; then
+  python3 scripts/ci/check_l1_skill_budget.py
+fi

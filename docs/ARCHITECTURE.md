@@ -341,6 +341,14 @@ chaos-cut/
 │   ├── test_remotion_unslop_wireframe_and_variant_gate.py
 │   ├── test_unslop_before_after_story_and_split_wipe_planner.py
 │   ├── test_tri_viewport_bento_microinteraction_stage.py
+│   ├── test_postmux_echo_gate.py
+│   ├── test_skh_studio_subskill_pack_and_ref_dedup_gate.py
+│   ├── test_dashboard_showcase_choreographer.py
+│   ├── test_studio_microgen_remotion_and_filtergraph_compiler.py
+│   ├── test_fgs_triangle_3dgs_and_capture_rig.py
+│   ├── test_fgs_a2f_ridge_and_bilingual_jali_60hz.py
+│   ├── test_broll_and_transcript_hybrid_rag.py
+│   ├── test_visual_context_asr_and_disentangled_dub_engine.py
 │   └── test_oss_demo_smoke.py
 ```
 

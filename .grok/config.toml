@@ -1,0 +1,30 @@
+# ChaosCut Grok host isolation and deduplication policy (ADR-SKH-004)
+[tools]
+respect_gitignore = true
+ignore_paths = [
+  ".secrets/**",
+  "*.p12",
+  "*.jks",
+  "*.keystore",
+  "gdrive-queue.env",
+  "*vault*.json",
+]
+
+[features]
+worktree_inherits_main_approvals = false
+
+[compat.claude]
+skills = false
+rules = false
+agents = false
+mcps = false
+hooks = false
+sessions = false
+
+[compat.cursor]
+skills = false
+rules = false
+agents = false
+mcps = false
+hooks = false
+sessions = false

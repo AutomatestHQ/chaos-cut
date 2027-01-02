@@ -160,7 +160,9 @@ BUNDLE_SPECS: list[dict[str, object]] = [
         "skills": [
             "aroll-edit-conform",
             "capture-brief-presenter",
+            "cloud-failover-av-remaster",
             "colour-grade-node-chain",
+            "presenter-dereverb-shift-right",
             "presenter-plate-cleanup",
             "selfie-cam-restore",
             "temporal-denoise",

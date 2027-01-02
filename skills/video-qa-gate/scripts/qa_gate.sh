@@ -229,19 +229,37 @@ stage_1_bgm() {
     if [ -n "$_w" ]; then echo "WAIVED bgm_under_voice: $_w"
     else chk bgm_under_voice bad "not checked: VOICE_STEM and MUSIC_STEM are required for QA_PROFILE=short (or declare waivers.bgm_under_voice.reason in plan)"; fi
   fi
+  _qa_allow_no_wpe=1
+  if [ "${CHAOSCUT_STRICT_WPE:-0}" = "1" ] && [ -z "${EXPLICIT_NO_WPE_REASON:-}" ]; then
+    _qa_allow_no_wpe=""
+  fi
   if [ -n "${VOICE_CLEAN_STEM:-}" ]; then
     if need studio_voice_qa VOICE_RAW VOICE_CLEAN_STEM; then
       if [ ! -f "$VOICE_RAW" ] || [ ! -f "$VOICE_CLEAN_STEM" ]; then
         chk studio_voice_qa bad "missing isolated voice file(s): VOICE_RAW=${VOICE_RAW} VOICE_CLEAN_STEM=${VOICE_CLEAN_STEM}"
       else
-        py studio_voice_qa "voice dereverb/anti-chop/SNR/lag/telemetry outside studio voice thresholds" "$VP_PYTHON" "$HERE/voiceqa.py" --check-studio --allow-no-wpe ${VOICE_BASELINE:+--baseline "$VOICE_BASELINE"} ${VOICE_TELEMETRY_JSON:+--telemetry "$VOICE_TELEMETRY_JSON"} -- "$VOICE_RAW" "$VOICE_CLEAN_STEM"
+        py studio_voice_qa "voice dereverb/anti-chop/SNR/lag/telemetry outside studio voice thresholds" "$VP_PYTHON" "$HERE/voiceqa.py" --check-studio ${_qa_allow_no_wpe:+--allow-no-wpe} ${VOICE_BASELINE:+--baseline "$VOICE_BASELINE"} ${VOICE_TELEMETRY_JSON:+--telemetry "$VOICE_TELEMETRY_JSON"} -- "$VOICE_RAW" "$VOICE_CLEAN_STEM"
       fi
     fi
   elif need studio_voice_qa VOICE_RAW VOICE_STEM; then
     if [ ! -f "$VOICE_RAW" ] || [ ! -f "$VOICE_STEM" ]; then
       chk studio_voice_qa bad "missing isolated voice file(s): VOICE_RAW=${VOICE_RAW} VOICE_STEM=${VOICE_STEM}"
     else
-      py studio_voice_qa "voice dereverb/anti-chop/SNR/lag/telemetry outside studio voice thresholds" "$VP_PYTHON" "$HERE/voiceqa.py" --check-studio --allow-no-wpe ${VOICE_BASELINE:+--baseline "$VOICE_BASELINE"} ${VOICE_TELEMETRY_JSON:+--telemetry "$VOICE_TELEMETRY_JSON"} -- "$VOICE_RAW" "$VOICE_STEM"
+      py studio_voice_qa "voice dereverb/anti-chop/SNR/lag/telemetry outside studio voice thresholds" "$VP_PYTHON" "$HERE/voiceqa.py" --check-studio ${_qa_allow_no_wpe:+--allow-no-wpe} ${VOICE_BASELINE:+--baseline "$VOICE_BASELINE"} ${VOICE_TELEMETRY_JSON:+--telemetry "$VOICE_TELEMETRY_JSON"} -- "$VOICE_RAW" "$VOICE_STEM"
+    fi
+  fi
+  if [ -n "${POSTMUX_ECHO_TELEMETRY_JSON:-}" ] || [ "${CHAOSCUT_REQUIRE_POSTMUX_ECHO:-0}" = "1" ]; then
+    if [ -z "${POSTMUX_ECHO_TELEMETRY_JSON:-}" ] || [ ! -f "${POSTMUX_ECHO_TELEMETRY_JSON:-}" ]; then
+      chk postmux_echo_gate bad "missing post-mux echo telemetry JSON (POSTMUX_ECHO_TELEMETRY_JSON)"
+    else
+      _pme_args=(--telemetry "$POSTMUX_ECHO_TELEMETRY_JSON")
+      if [ "${CHAOSCUT_ALLOW_NO_WPE_ECHO:-0}" = "1" ]; then
+        _pme_args+=(--no-wpe-requested)
+      fi
+      if [ -n "${EXPLICIT_NO_WPE_REASON:-}" ]; then
+        _pme_args+=(--explicit-echo-exempt "$EXPLICIT_NO_WPE_REASON")
+      fi
+      py postmux_echo_gate "post-mux pause reverb tail, decay drop, true peak, or unconditional WPE bypass failed" "$VP_PYTHON" "$HERE/../../../shared/scripts/postmux_echo_gate.py" "${_pme_args[@]}"
     fi
   fi
 }
