@@ -141,7 +141,7 @@ def project_prior_to_liveportrait_5dof(
 ) -> dict[str, Any]:
     """Map 9-DOF prior into ArticulatorNet v5.1 5-DOF Jacobian IK with Arabic locks."""
     if musetalk_enabled:
-        raise ValueError("MuseTalk must remain OFF for Digital Twin pipeline")
+        raise ValueError("MuseTalk is banned and must not be enabled for Digital Twin pipeline")
     if not insightface_excluded:
         raise ValueError("insightface must remain excluded for clean-room pipeline")
     if isinstance(peak_vram_mib, bool) or not isinstance(peak_vram_mib, int) or peak_vram_mib < 0:
