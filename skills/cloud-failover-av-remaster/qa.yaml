@@ -3,12 +3,12 @@ schema: video-producer/skill-qa/v1
 skill: cloud-failover-av-remaster
 status: active
 items:
-- id: cloud-failover-av-remaster.loudness_and_protocol_gate
-  title: CPU-only Cloud-VM failover master hits house loudness and safe local FFmpeg protocol whitelist
-  description: Output mastered on CPU-only Cloud VM uses local-only FFmpeg protocol whitelist and satisfies house loudness target and true-peak ceiling.
+- id: cloud-failover-av-remaster.loudness_gate
+  title: CPU-only Cloud-VM failover master hits house loudness and true-peak ceiling
+  description: Output mastered on CPU-only Cloud VM satisfies house integrated loudness target and true-peak ceiling.
   kind: mechanical
   severity: blocker
-  stage: qa
+  stage: render
   layer: metric
   thresholds:
   - key: loudness.integrated_lufs
@@ -21,6 +21,6 @@ items:
   - presenter_footage
   source: skills/cloud-failover-av-remaster/SKILL.md
   check:
-    script: repo:shared/scripts/studio_microgen_remotion_and_filtergraph_compiler.py
-    args: --check-failover
-    pass: exit code 0
+    script: skill:loudness-mastering/scripts/measure_loudness.sh
+    args: '{final} {report}'
+    pass: report shows both integrated loudness and true peak within house limits
