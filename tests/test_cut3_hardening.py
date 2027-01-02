@@ -61,6 +61,69 @@ class TestCut3Hardening(unittest.TestCase):
             h.validate_ffmpeg_protocol_whitelist(["-protocol_whitelist", "file,http", "-i", "in.mp4"])
         with self.assertRaises(ValueError):
             h.validate_ffmpeg_protocol_whitelist(["-protocol_whitelist=tcp", "-i", "in.mp4"])
+        for raw_bad in ("-protocol_whitelist file -i in.mp4", b"-i in.mp4", bytearray(b"-i")):
+            with self.assertRaises(ValueError):
+                h.validate_ffmpeg_protocol_whitelist(raw_bad)  # type: ignore[arg-type]
+        for bad_in in (
+            "http://example.invalid/ssrf",
+            "file:///etc/passwd",
+            "concat:a.mp4|b.mp4",
+            "-bad.mp4",
+            "\u200b-i",
+            "\u200bhttp://example.invalid/",
+            "bad\n.mp4",
+        ):
+            with self.assertRaises(ValueError):
+                h.validate_ffmpeg_protocol_whitelist(["-protocol_whitelist", "file,pipe", "-i", bad_in, "out.mp4"])
+            with self.assertRaises(ValueError):
+                h.guard_ffmpeg_operand(bad_in, "input")
+        self.assertEqual(h.guard_ffmpeg_operand("video.mp4", "input"), "video.mp4")
+
+    def test_wrap_bidi_ltr_html_escapes_xss_and_drops_cf_only(self) -> None:
+        mixed = h.wrap_bidi_ltr_html("اختبار <img src=x onerror=alert(1)> hello")
+        self.assertNotIn("<img", mixed)
+        self.assertIn("&lt;", mixed)
+        self.assertIn("&gt;", mixed)
+        self.assertIn('<bdi dir="ltr">hello</bdi>', mixed)
+        self.assertEqual(h.wrap_bidi_ltr_html("<svg onload=alert(1)>"), "&lt;svg onload=alert(1)&gt;")
+        self.assertEqual(h.wrap_bidi_ltr_html("\u200b\u200d\u202e"), "")
+
+    def test_assert_clean_license_compound_cf_confusable_and_lgpl_flag(self) -> None:
+        for ok in ("MIT", "Apache-2.0", "MIT OR Apache-2.0", "(MIT AND BSD-3-Clause)"):
+            self.assertEqual(h.assert_clean_license(ok), ok)
+        for bad in (
+            "GPL-3.0-only",
+            "AGPL-3.0-only",
+            "LGPL-2.1-only",
+            "MIT AND GPL-3.0-only",
+            "MIT OR GPL-3.0-only",
+            "NOASSERTION",
+            "PROPRIETARY",
+            "SSPL-1.0",
+            "Apache-2.0 WITH Commons Clause",
+            "G\u200bPL-3.0-only",
+            "NO\u200dASSERTION",
+            "G\u0420L-3.0-only",
+            "M\u200bIT",
+            "MIT\n",
+        ):
+            with self.assertRaises(ValueError, msg=bad):
+                h.assert_clean_license(bad)
+        self.assertEqual(h.assert_clean_license("LGPL-2.1-only", allow_lgpl=True), "LGPL-2.1-only")
+        self.assertEqual(h.assert_clean_license("MIT OR LGPL-2.1-only", allow_lgpl=True), "MIT OR LGPL-2.1-only")
+        for bad_lgpl in (
+            "GPL-3.0-only",
+            "AGPL-3.0-only",
+            "LGPL-2.1-only AND GPL-3.0-only",
+            "G\u200bPL-3.0-only",
+            "NO\u200dASSERTION",
+            "NOASSERTION",
+            "PROPRIETARY",
+            "SSPL-1.0",
+            "Apache-2.0 WITH Commons Clause",
+        ):
+            with self.assertRaises(ValueError, msg=bad_lgpl):
+                h.assert_clean_license(bad_lgpl, allow_lgpl=True)
 
     def test_cf_strip_and_iterative_escape_decode(self) -> None:
         obfuscated = "request&#x41;nim\u200bation%46rame\\u0028\\x29"

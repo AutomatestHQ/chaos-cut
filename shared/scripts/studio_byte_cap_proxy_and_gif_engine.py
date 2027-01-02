@@ -6,15 +6,17 @@ import errno
 import json
 import math
 import os
-import re
 import stat
 import sys
 from pathlib import Path
 from typing import Any
 
+_SCRIPT_DIR = str(Path(__file__).resolve().parent)
+if _SCRIPT_DIR not in sys.path:
+    sys.path.insert(0, _SCRIPT_DIR)
+import _cut3_hardening as _h  # noqa: E402
+
 _HOUSE_STANDARDS_PATH = Path(__file__).resolve().parents[1] / "house-standards.json"
-_URI_SCHEME_RE = re.compile(r"^[A-Za-z][A-Za-z0-9+.-]*:")
-_WIN_DRIVE_RE = re.compile(r"^[A-Za-z]:[\\/]")
 
 
 def _load_house_standards() -> dict[str, Any]:
@@ -85,16 +87,7 @@ def _validate_safe_path_str(raw: str | os.PathLike[str], label: str) -> str:
     s = os.fspath(raw)
     if not isinstance(s, str):
         raise ValueError(f"{label} must be a string path")
-    if not s or not s.strip():
-        raise ValueError(f"{label} must not be empty")
-    if any(ord(c) < 32 or ord(c) == 127 for c in s):
-        raise ValueError(f"{label} contains disallowed control character")
-    if s.startswith("-"):
-        raise ValueError(f"{label} must not start with '-' (FFmpeg flag injection rejected)")
-    s_lead = s.lstrip()
-    if _URI_SCHEME_RE.match(s_lead) and not _WIN_DRIVE_RE.match(s_lead):
-        raise ValueError(f"{label} must not contain a URI/protocol scheme (FFmpeg protocol injection rejected): {s!r}")
-    return s
+    return _h.guard_ffmpeg_operand(s, label)
 
 
 def _check_no_ancestor_symlinks(path: Path, label: str) -> None:
@@ -325,6 +318,7 @@ def build_proxy_ffmpeg_argv(
         if strip_metadata:
             argv += ["-map_metadata", "-1"]
         argv += ["-movflags", "+faststart", dst_str]
+    argv = _h.validate_ffmpeg_protocol_whitelist(argv)
     return {
         "argv": argv,
         "shell": False,
@@ -410,14 +404,16 @@ def build_gif_ffmpeg_argv(
     sf = plan["scale_flags"]
     w, fps, colors, dither = plan["width"], plan["fps"], plan["max_colors"], plan["dither"]
     base_vf = f"fps={fps},scale={w}:-2:flags={sf}"
-    pass1 = [
+    pass1 = _h.validate_ffmpeg_protocol_whitelist([
         "ffmpeg", "-hide_banner", "-nostdin", "-y", *PROTOCOL_WHITELIST_FLAGS, "-i", src_str,
         "-vf", f"{base_vf},palettegen=stats_mode=diff:max_colors={colors}",
         pal_str,
-    ]
-    pass2 = [
-        "ffmpeg", "-hide_banner", "-nostdin", "-y", *PROTOCOL_WHITELIST_FLAGS, "-i", src_str, "-i", pal_str,
+    ])
+    pass2 = _h.validate_ffmpeg_protocol_whitelist([
+        "ffmpeg", "-hide_banner", "-nostdin", "-y",
+        *PROTOCOL_WHITELIST_FLAGS, "-i", src_str,
+        *PROTOCOL_WHITELIST_FLAGS, "-i", pal_str,
         "-lavfi", f"{base_vf} [x]; [x][1:v] paletteuse=dither={dither}",
         "-loop", "0", dst_str,
-    ]
+    ])
     return {"plan": plan, "pass1_argv": pass1, "pass2_argv": pass2, "shell": False}

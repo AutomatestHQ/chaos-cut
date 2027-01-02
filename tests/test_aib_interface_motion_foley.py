@@ -66,6 +66,16 @@ class TestAibInterfaceMotionFoley(unittest.TestCase):
             "MIT OR CC-BY-NC-4.0",
             "Apache-2.0 WITH Commons Clause",
             "(MIT AND Bencho-Pro)",
+            "GPL-3.0-only",
+            "AGPL-3.0-only",
+            "MIT AND GPL-3.0-only",
+            "MIT OR GPL-3.0-only",
+            "NOASSERTION",
+            "PROPRIETARY",
+            "SSPL-1.0",
+            "G\u200bPL-3.0-only",
+            "NO\u200dASSERTION",
+            "G\u0420L-3.0-only",
         ):
             with self.assertRaises(ValueError):
                 m.assert_clean_license(bad)

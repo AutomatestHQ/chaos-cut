@@ -201,6 +201,13 @@ class Chaos3dStudioEngineTests(unittest.TestCase):
             "TBD",
             "UNVERIFIED",
             "NOASSERTION",
+            "G\u200bPL-3.0-only",
+            "NO\u200dASSERTION",
+            "G\u0420L-3.0-only",
+            "MIT AND GPL-3.0-only",
+            "MIT OR GPL-3.0-only",
+            "LGPL-2.1-only AND GPL-3.0-only",
+            "Apache-2.0 WITH Commons Clause",
             "",
         ):
             with self.assertRaises(eng.StudioRollbackError, msg=bad_spdx):
