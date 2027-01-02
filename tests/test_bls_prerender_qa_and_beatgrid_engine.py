@@ -22,7 +22,7 @@ class BlsPreRenderQaAndBeatGridTests(unittest.TestCase):
         f0 = linter.inspect_frame(0, [MOD.LayerBox("title", 120, 360, 400, 120, opacity=0.5)], vram_mib=2400)
         self.assertEqual(f0, [])
 
-    def test_invalid_fps_and_knee_rejected(self) -> None:
+    def test_invalid_fps_knee_and_nan_contrast_rejected(self) -> None:
         with self.assertRaises(ValueError):
             MOD.FourFramePreRenderLinter(fps=0.0)
         with self.assertRaises(ValueError):
@@ -31,6 +31,11 @@ class BlsPreRenderQaAndBeatGridTests(unittest.TestCase):
             MOD.smoothstep_duck_gain_db(-30.0, knee_db=0.0)
         with self.assertRaises(ValueError):
             MOD.smoothstep_duck_gain_db(-30.0, knee_db=-2.0)
+        with self.assertRaises(ValueError):
+            MOD.smoothstep_duck_gain_db(float("nan"))
+        linter = MOD.FourFramePreRenderLinter()
+        nan_res = linter.inspect_frame(0, [MOD.LayerBox("cap", 200, 500, 300, 100, contrast_ratio=float("nan"))])
+        self.assertEqual(nan_res, ["f0:NonFinite:cap"])
 
     def test_safe_zone_cut_and_outside_detected(self) -> None:
         linter = MOD.FourFramePreRenderLinter()

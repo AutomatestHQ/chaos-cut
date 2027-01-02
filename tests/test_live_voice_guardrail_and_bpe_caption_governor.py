@@ -140,6 +140,34 @@ class TestLiveVoiceGuardrailAndBpeCaptionGovernor(unittest.TestCase):
         with self.assertRaises(ValueError):
             budget_bilingual_caption_line("hello", "4:3")
 
+    def test_rejects_non_monotonic_usage_dip_before_last_pair(self) -> None:
+        pcm = _make_pcm(200, 16000, tail_amp=40)
+        res = evaluate_live_voice_guardrail_release(
+            pcm16le_bytes=pcm,
+            start_ms=0,
+            end_ms=200,
+            sample_rate_hz=16000,
+            generation_epoch=1,
+            active_epoch=1,
+            caption_queue_depth=0,
+            usage_snapshots_seconds=[5.0, 1.0, 2.0],
+            loudness_metrics={
+                "pre_limiter_dbtp": -7.2,
+                "integrated_lufs": -14.0,
+                "true_peak_dbtp": -1.8,
+            },
+        )
+        self.assertFalse(res["release_allowed"])
+        self.assertIn("non_monotonic_usage_snapshot", res["violations"])
+
+    def test_bilingual_caption_escapes_html_injection(self) -> None:
+        res = budget_bilingual_caption_line("جرب <script>x</script> الآن", "9:16")
+        self.assertTrue(res["has_bidi"])
+        self.assertNotIn("<script>", res["formatted_caption"])
+        self.assertNotIn("</script>", res["formatted_caption"])
+        self.assertIn("&lt;", res["formatted_caption"])
+        self.assertIn("&gt;", res["formatted_caption"])
+
     def test_bilingual_caption_flags_over_budget_line(self) -> None:
         res = budget_bilingual_caption_line("x" * 200, "9:16", max_lines=2, px_per_char=18.0)
         self.assertFalse(res["within_budget"])

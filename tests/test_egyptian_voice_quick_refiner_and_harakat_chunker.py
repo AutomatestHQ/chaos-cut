@@ -53,12 +53,22 @@ class TestEgyptianVoiceQuickRefiner(unittest.TestCase):
         self.assertIn("150 جنيه مصري", out)
         self.assertIn("الساعة 14 و 30 دقيقة", out)
         self.assertIn("الساعة 9", mod.verbalize_egyptian_currency_and_clock("9:00"))
+        # Already-verbalized Egyptian pounds must not duplicate "مصري", and invalid hours (>=24) stay untouched
+        self.assertEqual(mod.verbalize_egyptian_currency_and_clock("السعر 150 جنيه مصري"), "السعر 150 جنيه مصري")
+        self.assertEqual(mod.verbalize_egyptian_currency_and_clock("25:30"), "25:30")
 
     def test_dual_asr_anti_tanween_and_manifest(self) -> None:
         ok = mod.evaluate_dual_asr_anti_tanween(
             "اختبار API سهل", "اختبار API سهل", "اختبار api سهل", required_acronyms=["API"]
         )
         self.assertTrue(ok["passed"])
+        # Whisper disagreement or missing acronym must fail the Dual-ASR gate
+        whisper_drift = mod.evaluate_dual_asr_anti_tanween(
+            "اختبار API سهل", "اختبار API سهل", "كلام مختلف تماما", required_acronyms=["API"]
+        )
+        self.assertFalse(whisper_drift["passed"])
+        self.assertEqual(whisper_drift["missing_acronyms"], ["API"])
+        self.assertEqual(whisper_drift["whisper_overlap"], 0.0)
         bad = mod.evaluate_dual_asr_anti_tanween("شكرا لك", "شكراً لك", "شكرا لك")
         self.assertFalse(bad["passed"])
         missing = mod.evaluate_dual_asr_anti_tanween("اختبار API سهل", "اختبار سهل", "اختبار سهل", required_acronyms=["API"])

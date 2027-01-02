@@ -37,16 +37,21 @@ class TestStudioReleaseExposureAndSafetensorsGuard(unittest.TestCase):
         too_large = struct.pack("<Q", guard.MAX_HEADER_BYTES + 1) + b"{}"
         self.assertEqual(guard.validate_safetensors_release_header(too_large), {"ok": False, "r": "len"})
 
-    def test_bad_json_and_utf8_fail_closed(self) -> None:
+    def test_bad_json_non_dict_and_utf8_fail_closed(self) -> None:
         self.assertEqual(guard.validate_safetensors_release_header(_pack_header(b"{bad")), {"ok": False, "r": "json"})
         self.assertEqual(guard.validate_safetensors_release_header(_pack_header(b"\xff\xfe")), {"ok": False, "r": "json"})
+        self.assertEqual(guard.validate_safetensors_release_header(_pack_header(b"[]")), {"ok": False, "r": "json"})
+        self.assertEqual(guard.validate_safetensors_release_header(_pack_header(b"null")), {"ok": False, "r": "json"})
 
     def test_depth_exceeded_fails_closed_without_recursion_error(self) -> None:
-        nested = "[" * 40 + "1" + "]" * 40
-        res = guard.validate_safetensors_release_header(_pack_header(nested.encode("utf-8")), max_depth=32)
+        at_limit = '{"a":' * 32 + "1" + "}" * 32
+        self.assertTrue(guard.validate_safetensors_release_header(_pack_header(at_limit.encode("utf-8")), max_depth=32)["ok"])
+
+        over_limit = '{"a":' * 33 + "1" + "}" * 33
+        res = guard.validate_safetensors_release_header(_pack_header(over_limit.encode("utf-8")), max_depth=32)
         self.assertEqual(res, {"ok": False, "r": "depth"})
 
-        extreme = "[" * 1500 + "1" + "]" * 1500
+        extreme = '{"a":' + "[" * 1500 + "1" + "]" * 1500 + "}"
         res_extreme = guard.validate_safetensors_release_header(_pack_header(extreme.encode("utf-8")), max_depth=32)
         self.assertEqual(res_extreme, {"ok": False, "r": "depth"})
 

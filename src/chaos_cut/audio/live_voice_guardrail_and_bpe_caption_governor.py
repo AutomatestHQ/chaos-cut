@@ -8,6 +8,7 @@ Pure Python 3.11+ stdlib only; zero third-party dependencies.
 from __future__ import annotations
 
 from collections.abc import Mapping, Sequence
+import html
 import json
 import math
 from pathlib import Path
@@ -114,7 +115,7 @@ def evaluate_live_voice_guardrail_release(
         snapshot_usage_s = 0.0
     else:
         snapshot_usage_s = usage_vals[-1] if usage_vals else 0.0
-        if len(usage_vals) >= 2 and snapshot_usage_s < usage_vals[-2]:
+        if any(curr < prev for prev, curr in zip(usage_vals, usage_vals[1:])):
             violations.append("non_monotonic_usage_snapshot")
 
     target_lufs, true_peak_max_dbtp = _load_house_loudness_targets()
@@ -162,11 +163,11 @@ def _isolate_latin_runs(text: str) -> str:
             j = i
             while j < n and text[j].isascii() and (text[j].isalnum() or text[j] in "_-./:#+"):
                 j += 1
-            token = text[i:j]
+            token = html.escape(text[i:j], quote=True)
             out.append(f'{_FSI}<bdi dir="ltr">{token}</bdi>{_PDI}')
             i = j
         else:
-            out.append(ch)
+            out.append(html.escape(ch, quote=True))
             i += 1
     return "".join(out)
 
@@ -196,7 +197,7 @@ def budget_bilingual_caption_line(
     has_bidi = arabic_chars > 0 and latin_chars > 0
 
     fertility = round(1.0 + (arabic_chars / max(1, arabic_chars + latin_chars)) * 1.85, 4)
-    formatted_html = _isolate_latin_runs(text) if has_bidi else text
+    formatted_html = _isolate_latin_runs(text) if has_bidi else html.escape(text, quote=True)
     within_budget = len(text) <= total_char_budget
 
     return {

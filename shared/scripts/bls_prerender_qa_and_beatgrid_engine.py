@@ -77,7 +77,10 @@ class FourFramePreRenderLinter:
         if vram_mib > self.max_vram_mib:
             findings.append(f"f{frame_idx}:GpuCapExceeded:{vram_mib}>{self.max_vram_mib}")
         for box in layers:
-            if not all(math.isfinite(v) for v in (box.x, box.y, box.w, box.h, box.opacity)):
+            if not all(
+                math.isfinite(v)
+                for v in (box.x, box.y, box.w, box.h, box.opacity, box.contrast_ratio, box.font_pt, box.motion_blur_px)
+            ):
                 findings.append(f"f{frame_idx}:NonFinite:{box.key}")
                 continue
             if box.key in seen:
@@ -144,8 +147,8 @@ def smoothstep_duck_gain_db(
     knee_db: float = 9.0,
     max_duck_db: float = -4.5,
 ) -> float:
-    if not math.isfinite(knee_db) or knee_db <= 0.0:
-        raise ValueError("knee_db must be finite and > 0")
+    if not all(math.isfinite(v) for v in (speech_rms_dbfs, threshold_dbfs, knee_db, max_duck_db)) or knee_db <= 0.0:
+        raise ValueError("smoothstep_duck_gain_db inputs must be finite and knee_db > 0")
     if speech_rms_dbfs <= threshold_dbfs - 0.5 * knee_db:
         return 0.0
     if speech_rms_dbfs >= threshold_dbfs + 0.5 * knee_db:

@@ -27,8 +27,8 @@ HARD_AUDIO_SPEED_CAP = 1.25
 _COMBINING_AR_RE = re.compile(r"[\u064B-\u065F\u0670]")
 _TANWEEN_RE = re.compile(r"[\u064B\u064C\u064D]")
 _TAG_RE = re.compile(r"\[(slow|fast|emphasis|spell|pause|normal)\]", re.IGNORECASE)
-_EGP_RE = re.compile(r"\b(\d+(?:\.\d{1,2})?)\s*(?:EGP|جنيه(?:ات)?|ج\.م)\b", re.IGNORECASE)
-_CLOCK_RE = re.compile(r"\b(\d{1,2}):([0-5]\d)\b")
+_EGP_RE = re.compile(r"\b(\d+(?:\.\d{1,2})?)\s*(?:EGP|جنيه(?:ات)?(?!\s+مصري)|ج\.م)\b", re.IGNORECASE)
+_CLOCK_RE = re.compile(r"\b([01]?\d|2[0-3]):([0-5]\d)\b")
 
 _DIGIT_AR = {
     "0": "صفر", "1": "واحد", "2": "اتنين", "3": "تلاتة", "4": "أربعة",
@@ -151,20 +151,33 @@ def evaluate_dual_asr_anti_tanween(
     required_acronyms: Sequence[str] = (),
 ) -> dict[str, object]:
     """Check Dual-ASR agreement, tanween drift, and acronym preservation."""
-    tanween_count = len(_TANWEEN_RE.findall(qwencleo_transcript or "")) + len(_TANWEEN_RE.findall(whisper_transcript or ""))
+    q_text = qwencleo_transcript or ""
+    w_text = whisper_transcript or ""
+    tanween_count = len(_TANWEEN_RE.findall(q_text)) + len(_TANWEEN_RE.findall(w_text))
+    q_low = q_text.lower()
+    w_low = w_text.lower()
     missing_acronyms = [
         ac for ac in required_acronyms
-        if ac.lower() not in (qwencleo_transcript or "").lower()
-        and ac.lower() not in (whisper_transcript or "").lower()
+        if ac.lower() not in q_low or ac.lower() not in w_low
     ]
     ref_norm = set((reference_text or "").lower().split())
-    q_norm = set((qwencleo_transcript or "").lower().split())
-    overlap = (len(ref_norm & q_norm) / len(ref_norm)) if ref_norm else 1.0
+    q_norm = set(q_low.split())
+    w_norm = set(w_low.split())
+    if ref_norm:
+        q_overlap = len(ref_norm & q_norm) / len(ref_norm)
+        w_overlap = len(ref_norm & w_norm) / len(ref_norm)
+        overlap = min(q_overlap, w_overlap)
+    else:
+        q_overlap = 1.0
+        w_overlap = 1.0
+        overlap = 1.0
     return {
         "passed": tanween_count == 0 and not missing_acronyms and overlap >= 0.75,
         "tanween_hits": tanween_count,
         "missing_acronyms": missing_acronyms,
         "token_overlap": round(overlap, 4),
+        "qwencleo_overlap": round(q_overlap, 4),
+        "whisper_overlap": round(w_overlap, 4),
     }
 
 

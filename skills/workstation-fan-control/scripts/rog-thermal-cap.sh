@@ -92,6 +92,13 @@ validate_int_range() {
       return 2
       ;;
   esac
+  # Strip leading zeros safely before base-10 arithmetic to avoid octal parsing or 64-bit overflow.
+  val="${val#"${val%%[!0]*}"}"
+  val="${val:-0}"
+  if [ "${#val}" -gt 9 ]; then
+    echo "rog-thermal-cap: $name=$val out of safe range [${lo}..${hi}]" >&2
+    return 2
+  fi
   val=$((10#$val))
   if [ "$val" -lt "$lo" ] || [ "$val" -gt "$hi" ]; then
     echo "rog-thermal-cap: $name=$val out of safe range [${lo}..${hi}]" >&2

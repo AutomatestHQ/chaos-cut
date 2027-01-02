@@ -17,7 +17,9 @@ REJECTED_BUNDLE_SUFFIXES: tuple[str, ...] = (".js.map", ".pkl", ".pt")
 
 
 def _json_max_depth(obj: object) -> int:
-    """Return maximum container nesting depth iteratively without recursion."""
+    """Return maximum JSON container nesting depth iteratively without recursion."""
+    if not isinstance(obj, (dict, list)):
+        return 0
     max_depth = 1
     stack: list[tuple[object, int]] = [(obj, 1)]
     while stack:
@@ -27,11 +29,13 @@ def _json_max_depth(obj: object) -> int:
         if isinstance(current, dict):
             next_depth = depth + 1
             for value in current.values():
-                stack.append((value, next_depth))
+                if isinstance(value, (dict, list)):
+                    stack.append((value, next_depth))
         elif isinstance(current, list):
             next_depth = depth + 1
             for item in current:
-                stack.append((item, next_depth))
+                if isinstance(item, (dict, list)):
+                    stack.append((item, next_depth))
     return max_depth
 
 
@@ -52,6 +56,9 @@ def validate_safetensors_release_header(
     except RecursionError:
         return {"ok": False, "r": "depth"}
     except (UnicodeDecodeError, ValueError, TypeError):
+        return {"ok": False, "r": "json"}
+
+    if not isinstance(meta, dict):
         return {"ok": False, "r": "json"}
 
     if _json_max_depth(meta) > max_depth:
